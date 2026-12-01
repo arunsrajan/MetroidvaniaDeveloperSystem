@@ -367,6 +367,9 @@ func open(p_world: MDSWorld, id: String, p_painter: MDSRoomPainter, keep_view :=
 		_room_node.add_child(painter.items_root)
 	_room_node.move_child(painter.items_root, -1)
 	_order_room(_room_node, room_id)
+	# Backgrounds dropped on the room cover it as it is now (it may have been resized since).
+	if MDSEnvironment.fit_placed(painter.items_root, room_bounds(), painter.items_root):
+		painter.dirty = true
 	if not session.is_empty():
 		refresh_context()
 	selected = null
@@ -2711,7 +2714,14 @@ func refresh_layers() -> void:
 				c.visible = is_layer_visible(MDSRoomLayers.GROUPS[g])
 				continue
 			for item in c.get_children():
-				if item is CanvasItem:
+				if item is MDSParallaxBackground:
+					# Dropped on the room: its layers behind it follow Parallax background, the
+					# ones in front of it Parallax foreground.
+					var back_on := is_layer_visible("parallax_back")
+					var fore_on := is_layer_visible("parallax_fore")
+					(item as MDSParallaxBackground).set_parts_visible(back_on, fore_on)
+					_show_item(item, back_on or fore_on)
+				elif item is CanvasItem:
 					_show_item(item, is_layer_visible(MDSRoomLayers.of_item(item)))
 		painter.objects_hidden = not is_layer_visible("objects")
 		if cave_mask:

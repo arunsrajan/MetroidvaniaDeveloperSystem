@@ -199,6 +199,27 @@ func _library_and_room() -> void:
 		src.free()
 		check(placed.fit_room and Rect2(placed.position, placed.size).encloses(canvas.room_bounds()), "covering the room (%s)" % Rect2(placed.position, placed.size))
 		check(canvas.selected_effect == placed, "and selected")
+		check(placed.horizon_from_view, "an imported background fits rooms of any height")
+		# The room grows: what was dropped on it covers it again.
+		var bigger := Rect2(0, 0, 3000, 2000)
+		check(MDSEnvironment.fit_placed(painter.items_root, bigger, painter.items_root) and Rect2(placed.position, placed.size).is_equal_approx(bigger.grow(MDSEnvironment.ROOM_MARGIN)), "fit_placed covers the room as it is now (%s)" % Rect2(placed.position, placed.size))
+		check(not MDSEnvironment.fit_placed(painter.items_root, bigger, painter.items_root), "and says when nothing changed")
+		# The Room view's Parallax background and Parallax foreground layers.
+		placed.foreground = MDSParallaxBackground.Foreground.MIST
+		await get_tree().process_frame
+		var back_q: Polygon2D = placed._layer_quads[1]
+		var fore_q: Polygon2D = placed._layer_quads[placed.layers.size()]
+		canvas.set_layer_visible("parallax_fore", false)
+		check(placed.visible and back_q.visible and not fore_q.visible, "hiding Parallax foreground hides only its layers in front")
+		canvas.set_layer_visible("parallax_back", false)
+		check(not placed.visible, "and Parallax background too: all of it")
+		canvas.set_layer_visible("parallax_fore", true)
+		check(placed.visible and not back_q.visible and fore_q.visible, "Parallax foreground alone")
+		canvas.set_layer_visible("parallax_back", true)
+		check(back_q.visible and fore_q.visible, "both")
+		painter.dirty = false
+		canvas.open(world, "Garden_01", painter, true)
+		check(Rect2(placed.position, placed.size).is_equal_approx(canvas.room_bounds().grow(MDSEnvironment.ROOM_MARGIN)) and painter.dirty, "opening the room in the Room view fits it to the room (%s)" % Rect2(placed.position, placed.size))
 	painter.undo()
 	check(painter.effects().is_empty(), "undo takes it out")
 	canvas.close()

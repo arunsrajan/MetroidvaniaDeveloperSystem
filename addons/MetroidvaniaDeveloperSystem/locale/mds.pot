@@ -630,6 +630,7 @@ msgstr ""
 
 #. A room of the game's world map (a cave, a hall): a part of the level the player walks through. Not a hotel room.
 #: metsys_panel.gd
+#: ui/parallax_tester.gd
 #: world_panel.gd
 msgid "Room"
 msgstr ""
@@ -790,7 +791,8 @@ msgstr ""
 
 #: metsys_panel.gd
 #: ui/area_generate_dialog.gd
-#: world_panel.gd
+#: ui/parallax_tester.gd
+# and 1 more files
 msgid "x"
 msgstr ""
 
@@ -3222,7 +3224,31 @@ msgid "Centre"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Back to the middle, zoom 1"
+msgid "Stop the camera in the middle of the room (across and up and down), at zoom 1, with every layer shown: each layer is then where it was drawn"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Floor"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Stop the camera on the room's floor (as low as it goes), in the middle across: where the player usually stands"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Screen"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "A room the size of the game's screen"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Fit room height"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Each layer stands where it was drawn with the camera on the room's floor, however tall the room (horizon_from_view). Save keeps it"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3279,14 +3305,14 @@ msgid "Spread the selected layers' scroll from Far to Near again, along the curv
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Take back the last change (Ctrl+Z)"
-msgstr ""
-
-#: ui/parallax_tester.gd
 #: ui/room_view.gd
 #: ui/world_canvas.gd
 # and 1 more files
 msgid "Undo"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Take back the last change (Ctrl+Z)"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3306,11 +3332,11 @@ msgid "Camera: %d, %d (%+d, %+d from the middle), zoom %.2f"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Only picture layers repeat"
+msgid "Repeats the picture sideways; off: drawn once"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Repeats the picture sideways; off: drawn once"
+msgid "Only picture layers repeat"
 msgstr ""
 
 #: ui/parallax_tester.gd

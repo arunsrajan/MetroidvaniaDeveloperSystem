@@ -34,6 +34,9 @@ var motion: Motion = Motion.PAN_X
 var speed := 240.0 ## px/s along its path
 var motion_range := 600.0 ## px
 var zoom := 1.0
+## The room the background is tried in (px): the screen's size, or the room's when the tester was
+## opened on a room's background. Its middle is where Centre puts the camera.
+var room_size := Vector2.ZERO
 var playing := true
 ## The scene being tested ("" when it is a room's background).
 var source_path := ""
@@ -62,6 +65,9 @@ var _play: Button
 var _speed: SpinBox
 var _range_spin: SpinBox
 var _readout: Label
+var _room_w: SpinBox
+var _room_h: SpinBox
+var _fit_height: CheckBox
 var _status: Label ## the last message (Apply, Save...), shown in the window itself
 var _dragging := false
 var _file_dialog: EditorFileDialog
@@ -125,12 +131,32 @@ func _init() -> void:
 	_speed = _spin(cam_row, 10, 3000, 10, speed, "How fast the camera moves (px/s)", func(v: float) -> void: speed = v)
 	cam_row.add_child(MDSUi.label("Range"))
 	_range_spin = _spin(cam_row, 50, 20000, 50, motion_range, "How far the camera goes from the middle (px)", func(v: float) -> void: motion_range = v)
-	var centre := MDSUi.button("Centre", "Back to the middle, zoom 1")
-	centre.pressed.connect(func() -> void:
-		_time = 0.0
-		zoom = 1.0
-		move_camera(camera_center))
+	var centre := MDSUi.button("Centre", "Stop the camera in the middle of the room (across and up and down), at zoom 1, with every layer shown: each layer is then where it was drawn")
+	centre.pressed.connect(centre_camera)
 	cam_row.add_child(centre)
+	var floor_btn := MDSUi.button("Floor", "Stop the camera on the room's floor (as low as it goes), in the middle across: where the player usually stands")
+	floor_btn.pressed.connect(floor_camera)
+	cam_row.add_child(floor_btn)
+	var room_row := HBoxContainer.new()
+	left.add_child(room_row)
+	room_row.add_child(MDSUi.label("Room"))
+	_room_w = _spin(room_row, 64, 100000, 16, 1152, "The room's width (px) to try the background in", Callable())
+	room_row.add_child(MDSUi.label("x"))
+	_room_h = _spin(room_row, 64, 100000, 16, 648, "The room's height (px) to try the background in", Callable())
+	var w_changed := func(_v: float) -> void: set_room_size(Vector2(_room_w.value, _room_h.value))
+	_room_w.value_changed.connect(w_changed)
+	_room_h.value_changed.connect(w_changed)
+	var screen_btn := MDSUi.button("Screen", "A room the size of the game's screen")
+	screen_btn.pressed.connect(func() -> void: set_room_size(Vector2(screen_width(), MDSEnvironmentEffect.screen_height())))
+	room_row.add_child(screen_btn)
+	_fit_height = CheckBox.new()
+	_fit_height.text = "Fit room height"
+	_fit_height.tooltip_text = "Each layer stands where it was drawn with the camera on the room's floor, however tall the room (horizon_from_view). Save keeps it"
+	_fit_height.toggled.connect(func(on: bool) -> void:
+		if is_instance_valid(preview_bg) and preview_bg.horizon_from_view != on:
+			_checkpoint()
+			preview_bg.horizon_from_view = on)
+	room_row.add_child(_fit_height)
 	_readout = MDSUi.hint("")
 	left.add_child(_readout)
 
@@ -233,6 +259,45 @@ func _spin(parent: Control, lo: float, hi: float, step: float, value: float, tip
 
 # --- Opening ------------------------------------------------------------------------------------
 
+## Stops the camera in the middle of the room, at zoom 1, every layer shown: all the layers then
+## lie as drawn (none is moved by the camera).
+func centre_camera() -> void:
+	set_playing(false)
+	_time = 0.0
+	zoom = 1.0
+	if not _hidden.is_empty():
+		_hidden.clear()
+		refresh_list()
+	move_camera(camera_center)
+
+## Stops the camera on the room's floor: as low as it goes (its view's bottom on the room's
+## bottom edge), in the middle across.
+func floor_camera() -> void:
+	set_playing(false)
+	_time = 0.0
+	move_camera(floor_point())
+
+## Where the camera is on the room's floor (see [method floor_camera]).
+func floor_point() -> Vector2:
+	if not is_instance_valid(preview_bg):
+		return camera_center
+	var r := preview_bg.get_effect_rect()
+	var h := MDSEnvironmentEffect.screen_height() / maxf(zoom, 0.01)
+	return Vector2(r.get_center().x, maxf(r.get_center().y, r.end.y - h * 0.5))
+
+## Tries the background in a room [param p_size] px big: the camera's middle is its middle.
+func set_room_size(p_size: Vector2) -> void:
+	room_size = p_size.max(Vector2(64, 64))
+	if _room_w and not is_equal_approx(_room_w.value, room_size.x):
+		_room_w.set_value_no_signal(room_size.x)
+	if _room_h and not is_equal_approx(_room_h.value, room_size.y):
+		_room_h.set_value_no_signal(room_size.y)
+	if not is_instance_valid(preview_bg):
+		return
+	preview_bg.size = room_size
+	camera_center = preview_bg.get_effect_rect().get_center()
+	move_camera(camera_center)
+
 ## Tests the background in scene [param path].
 func open_scene(path: String) -> bool:
 	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
@@ -246,7 +311,7 @@ func open_scene(path: String) -> bool:
 	source_path = path
 	source_node = null
 	source_painter = null
-	_start(bg.to_data())
+	_start(bg.to_data(), Vector2(screen_width(), MDSEnvironmentEffect.screen_height()))
 	inst.free()
 	title = MDSL10n.tf("Parallax tester: %s", [path.get_file()])
 	_popup()
@@ -257,7 +322,7 @@ func open_node(bg: MDSParallaxBackground, painter: MDSRoomPainter = null) -> voi
 	source_path = ""
 	source_node = bg
 	source_painter = painter
-	_start(bg.to_data())
+	_start(bg.to_data(), bg.room_rect().size)
 	title = MDSL10n.tf("Parallax tester: %s", [bg.name])
 	_popup()
 
@@ -280,8 +345,9 @@ func _popup() -> void:
 	var lim := MDSUi.popup_limit(get_parent().get_window() if get_parent() else null)
 	popup_centered(Vector2i(mini(int(1100 * MDSUi.editor_scale()), lim.x), mini(int(640 * MDSUi.editor_scale()), lim.y)))
 
-## Starts again from [param data] (an [method MDSEnvironmentEffect.to_data] of the source).
-func _start(data: Dictionary) -> void:
+## Starts again from [param data] (an [method MDSEnvironmentEffect.to_data] of the source), in a
+## room [param p_size] big (none: the size it has now).
+func _start(data: Dictionary, p_size := Vector2.ZERO) -> void:
 	if is_instance_valid(preview_bg):
 		preview_bg.free()
 	_undo.clear()
@@ -291,11 +357,14 @@ func _start(data: Dictionary) -> void:
 	preview_bg.fit_room = false
 	preview_bg.follow_camera = true
 	preview_bg.cover_view = true
-	preview_bg.size = Vector2(screen_width(), MDSEnvironmentEffect.screen_height())
+	if p_size.x > 0.0 and p_size.y > 0.0:
+		room_size = p_size
+	if room_size.x <= 0.0 or room_size.y <= 0.0:
+		room_size = Vector2(screen_width(), MDSEnvironmentEffect.screen_height())
 	_holder.add_child(preview_bg)
-	camera_center = preview_bg.get_effect_rect().get_center()
+	set_room_size(room_size)
+	_fit_height.set_pressed_no_signal(preview_bg.horizon_from_view)
 	_time = 0.0
-	move_camera(camera_center)
 	refresh_list()
 	# Spread over the layers the background has, unless a layer is selected.
 	var scroll := preview_bg.layers.filter(func(l: MDSParallaxLayer) -> bool: return l and l.scroll_scale.x > 0.0).map(func(l: MDSParallaxLayer) -> float: return l.scroll_scale.x)
@@ -594,7 +663,8 @@ func undo() -> bool:
 		return false
 	MDSEnvironmentEffect.apply_data(preview_bg, _undo.pop_back())
 	preview_bg.transform = Transform2D.IDENTITY
-	preview_bg.size = Vector2(screen_width(), MDSEnvironmentEffect.screen_height())
+	preview_bg.size = room_size
+	_fit_height.set_pressed_no_signal(preview_bg.horizon_from_view)
 	refresh_list()
 	return true
 
@@ -614,6 +684,7 @@ func save() -> Error:
 			source_painter.checkpoint()
 		source_node.preset = MDSParallaxBackground.Preset.CUSTOM
 		source_node.foreground = MDSParallaxBackground.Foreground.CUSTOM
+		source_node.horizon_from_view = preview_bg.horizon_from_view
 		source_node.layers = back
 		source_node.foreground_layers = front
 		if source_painter:
@@ -631,6 +702,7 @@ func save() -> Error:
 		return ERR_INVALID_DATA
 	bg.preset = MDSParallaxBackground.Preset.CUSTOM
 	bg.foreground = MDSParallaxBackground.Foreground.CUSTOM
+	bg.horizon_from_view = preview_bg.horizon_from_view
 	bg.layers = back
 	bg.foreground_layers = front
 	var scene := PackedScene.new()

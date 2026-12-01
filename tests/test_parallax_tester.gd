@@ -114,6 +114,8 @@ func _run() -> void:
 	check(not tester.is_shown(1) and tester.is_shown(2) and bg._layer_quads[1].self_modulate.a == 0.0 and bg._layer_quads[2].self_modulate.a == 1.0, "solo shows only the selected layers")
 	tester.set_solo(PackedInt32Array([2]))
 	check(tester.is_shown(1), "solo again shows them all")
+	await _room_and_centre(tester)
+	bg = tester.preview_bg
 	# Spread and save.
 	tester.select_layers("1, 2, 10")
 	tester.redistribute_selected(0.1, 0.5, 1.0)
@@ -133,12 +135,65 @@ func _run() -> void:
 	node.size = Vector2(3000, 900)
 	add_child(node)
 	tester.open_node(node)
-	check(tester.preview_bg != node and tester.preview_bg.size != node.size, "a room's background is tested on a copy, screen-sized")
+	check(tester.preview_bg != node and tester.preview_bg.size == node.size and tester.room_size == node.size, "a room's background is tested on a copy, in a room its size")
+	tester._fit_height.button_pressed = true
 	tester.select_layers("all")
 	tester.apply_bulk("haze", "set", 0.9)
 	check(node.layers[2].haze != 0.9, "the room's untouched until Save")
 	tester.save()
-	check(is_equal_approx(node.layers[2].haze, 0.9) and node.preset == MDSParallaxBackground.Preset.CUSTOM and node.size == Vector2(3000, 900), "Save gives it the layers, keeping its place")
+	check(is_equal_approx(node.layers[2].haze, 0.9) and node.preset == MDSParallaxBackground.Preset.CUSTOM and node.size == Vector2(3000, 900) and node.horizon_from_view, "Save gives it the layers and Fit room height, keeping its place")
 	node.free()
 	tester.queue_free()
 	await get_tree().process_frame
+
+## The room the background is tried in, Centre and Floor, and Fit room height.
+func _room_and_centre(tester: MDSParallaxTester) -> void:
+	var bg := tester.preview_bg
+	check(bg.horizon_from_view and tester._fit_height.button_pressed, "an imported background has Fit room height, and the tick shows it")
+	tester._fit_height.button_pressed = false
+	tester.undo() # not a change to keep: start from the scene's layers, the fit off
+	bg.horizon_from_view = false
+	tester._fit_height.set_pressed_no_signal(false)
+	tester.set_room_size(Vector2(2400, 2000))
+	check(bg.size == Vector2(2400, 2000) and tester.camera_center.is_equal_approx(bg.get_effect_rect().get_center()) and tester._room_w.value == 2400.0, "a room 2400 x 2000: the camera's middle is its middle")
+	# Centre: still, zoom 1, every layer shown, each lying as drawn (no layer moved).
+	tester.zoom = 2.0
+	tester.set_solo(PackedInt32Array([1]))
+	tester.set_playing(true)
+	tester.motion = MDSParallaxTester.Motion.CIRCLE
+	tester.centre_camera()
+	await get_tree().process_frame
+	check(not tester.playing and tester.zoom == 1.0 and tester.is_shown(2) and tester.camera_pos.is_equal_approx(tester.camera_center), "Centre: the camera still in the middle, zoom 1, all layers shown")
+	check(bg.get_materials().all(func(m: ShaderMaterial) -> bool: return (m.get_shader_parameter("offset") as Vector2).length() < 1.0), "every layer where it was drawn")
+	# Floor: the camera as low as it goes.
+	tester.floor_camera()
+	var h := MDSEnvironmentEffect.screen_height()
+	check(is_equal_approx(tester.camera_pos.y, 2000.0 - h * 0.5) and is_equal_approx(tester.camera_pos.x, 1200.0), "Floor: the view's bottom on the room's floor (%s)" % tester.camera_pos)
+	await get_tree().process_frame
+	var view_bottom := tester.camera_pos.y + h * 0.5
+	var pics: Array[int] = []
+	for i in bg.layers.size():
+		if bg.layers[i].kind == MDSParallaxLayer.Kind.PICTURE:
+			pics.append(i)
+	# Without the fit, the far pictures stand far above the floor in a tall room.
+	var far_m := bg.get_materials()[pics[0]]
+	var seen_far := view_bottom - (far_m.get_shader_parameter("offset") as Vector2).y
+	check(absf(seen_far - float(far_m.get_shader_parameter("base_y"))) > 100.0, "off: the farthest picture is not on the view's bottom (%s vs %s)" % [seen_far, far_m.get_shader_parameter("base_y")])
+	tester._fit_height.button_pressed = true
+	check(bg.horizon_from_view and tester.can_undo(), "Fit room height (undoable)")
+	await get_tree().process_frame
+	var all_on_floor := true
+	for i in pics:
+		var m := bg.get_materials()[i]
+		var seen := view_bottom - (m.get_shader_parameter("offset") as Vector2).y
+		all_on_floor = all_on_floor and absf(seen - float(m.get_shader_parameter("base_y"))) < 0.5
+	check(all_on_floor, "on: with the camera on the floor every picture stands on the view's bottom, near or far")
+	tester.set_room_size(Vector2(MDSParallaxTester.screen_width(), h))
+	var small_ok := true
+	for i in pics:
+		small_ok = small_ok and is_equal_approx(bg.layer_base_y(bg.layers[i], i), bg.get_effect_rect().end.y)
+	check(small_ok, "in a room the screen's size it is as without it: on the bottom edge")
+	tester.undo()
+	await get_tree().process_frame
+	check(not tester.preview_bg.horizon_from_view and not tester._fit_height.button_pressed and tester.preview_bg.size == tester.room_size, "undo takes it back, in the same room")
+	tester.centre_camera()

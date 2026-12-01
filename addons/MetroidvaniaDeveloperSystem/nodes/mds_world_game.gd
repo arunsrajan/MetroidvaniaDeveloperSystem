@@ -673,6 +673,7 @@ func _clean_room(room: Node, path: String) -> void:
 
 ## Presentation added to a room as it loads.
 func _dress_room(room: Node2D, id: String) -> void:
+	_fit_placed(room, id)
 	_apply_backdrop(room, id)
 	if is_depth_25d_on():
 		_add_depth(room)
@@ -779,6 +780,16 @@ func _apply_weather(room: Node2D, id: String) -> void:
 	weather = MDSEnvironment.build(spec, b)
 	if weather:
 		room.add_child(weather)
+
+## Fits the backgrounds placed in the room to its size now (see [method MDSEnvironment.fit_placed]).
+func _fit_placed(room: Node2D, id: String) -> void:
+	var rects := world.get_local_rects(id)
+	if rects.is_empty():
+		return
+	var b := rects[0]
+	for r in rects:
+		b = b.merge(r)
+	MDSEnvironment.fit_placed(room, b, room)
 
 ## Adds the room's parallax background to it.
 func _apply_parallax(room: Node2D, id: String) -> void:

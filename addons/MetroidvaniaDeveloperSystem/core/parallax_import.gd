@@ -185,6 +185,7 @@ static func build(files: PackedStringArray, options: Dictionary = {}, loader := 
 		(front_list if nums[i] in front else list).append(l)
 	var bg := MDSParallaxBackground.new()
 	bg.preset = MDSParallaxBackground.Preset.CUSTOM
+	bg.horizon_from_view = true
 	bg.layers = list
 	if not front_list.is_empty():
 		bg.foreground = MDSParallaxBackground.Foreground.CUSTOM

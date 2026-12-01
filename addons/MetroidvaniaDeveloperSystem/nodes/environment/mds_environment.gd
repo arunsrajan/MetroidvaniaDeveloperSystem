@@ -478,6 +478,21 @@ static func fit_effects(node: Node, rect: Rect2, space: Node) -> void:
 		if fx.fit_room:
 			fx.fit_to(_to_local(fx.get_parent(), space) * rect)
 
+## Fits the effects placed in a room (under [param node]) that cover it
+## ([member MDSEnvironmentEffect.fit_room]: a parallax background dropped on it) to the room as it
+## is now, [param bounds] in [param space]'s coordinates, and [constant ROOM_MARGIN] past it: a
+## room made bigger or smaller since is still covered. Returns whether any moved or changed size.
+static func fit_placed(node: Node, bounds: Rect2, space: Node) -> bool:
+	var changed := false
+	if not node or not bounds.has_area():
+		return false
+	for fx in effects_in(node):
+		if fx.fit_room:
+			var before := Rect2(fx.position, fx.size)
+			fx.fit_to(_to_local(fx.get_parent(), space) * bounds.grow(ROOM_MARGIN))
+			changed = changed or not before.is_equal_approx(Rect2(fx.position, fx.size))
+	return changed
+
 ## Every effect under [param root], [param root] included, in tree order.
 static func effects_in(root: Node) -> Array[MDSEnvironmentEffect]:
 	var out: Array[MDSEnvironmentEffect] = []
