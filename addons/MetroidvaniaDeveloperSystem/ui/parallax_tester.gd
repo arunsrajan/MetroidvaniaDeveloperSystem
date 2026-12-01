@@ -14,7 +14,7 @@ enum Motion { STILL, PAN_X, PAN_Y, CIRCLE, FIGURE_8 }
 # l10n: text
 const MOTION_NAMES: PackedStringArray = ["Still", "Pan left-right", "Pan up-down", "Circle", "Figure 8"]
 # l10n: text
-const PROP_NAMES: PackedStringArray = ["Scroll sideways", "Scroll up-down", "Up-down share", "Horizon", "Picture scale", "Alpha", "Tint", "Haze", "Drift (px/s)", "Repeat sideways", "Additive", "Fill below", "Hang", "Height"]
+const PROP_NAMES: PackedStringArray = ["Scroll sideways", "Scroll up-down", "Up-down share", "Horizon", "Picture scale", "Alpha", "Tint", "Haze", "Drift (px/s)", "Repeat sideways", "Centre picture", "Additive", "Fill below", "Hang", "Height"]
 # l10n: text
 const OP_NAMES: PackedStringArray = ["Set to", "Add", "Multiply by"]
 const COL_SHOW := 0
@@ -202,9 +202,9 @@ func _init() -> void:
 	var spread := HBoxContainer.new()
 	right.add_child(spread)
 	spread.add_child(MDSUi.label("Far"))
-	_far = _spin(spread, 0, 2, 0.005, MDSParallaxImport.DEFAULTS.far, "The scroll of the farthest selected layer", Callable())
+	_far = _spin(spread, 0, MDSParallaxImport.FOREGROUND_MAX, 0.005, MDSParallaxImport.DEFAULTS.far, "The scroll of the farthest selected layer", Callable())
 	spread.add_child(MDSUi.label("Near"))
-	_near = _spin(spread, 0, 2, 0.005, MDSParallaxImport.DEFAULTS.near, "The scroll of the nearest selected layer", Callable())
+	_near = _spin(spread, 0, MDSParallaxImport.FOREGROUND_MAX, 0.005, MDSParallaxImport.DEFAULTS.near, "The scroll of the nearest selected layer", Callable())
 	spread.add_child(MDSUi.label("Curve"))
 	_curve = _spin(spread, 0.2, 5, 0.05, MDSParallaxImport.DEFAULTS.curve, "1: evenly spaced; above 1 the far layers close together", Callable())
 	var spread_btn := MDSUi.button("Spread depth", "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share")
@@ -533,7 +533,7 @@ func _item_edited() -> void:
 
 func _show_value_editor() -> void:
 	var prop := MDSParallaxImport.BULK_PROPS[_prop.selected]
-	var is_bool := prop in ["repeat_x", "blend_add", "fill_below", "hang"]
+	var is_bool := prop in ["repeat_x", "center_picture", "blend_add", "fill_below", "hang"]
 	var is_color := prop == "color"
 	_value.visible = not is_bool and not is_color
 	_value_bool.visible = is_bool

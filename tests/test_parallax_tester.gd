@@ -85,6 +85,29 @@ func _run() -> void:
 	check(pictures.all(func(l: MDSParallaxLayer) -> bool: return l.repeat_x) and tester._items()[pic_row].is_checked(MDSParallaxTester.COL_REPEAT), "On turns it back on")
 	tester.undo()
 	tester.undo()
+	# Centre picture: a picture drawn once stands with its middle on the background's middle.
+	check(MDSParallaxTester.PROP_NAMES.size() == MDSParallaxImport.BULK_PROPS.size(), "a name for every property")
+	check(is_zero_approx(bg.get_materials()[pic_row].get_shader_parameter("picture_x")), "by default its left edge is on x = 0")
+	tester.select_layers("all")
+	tester._prop.select(MDSParallaxImport.BULK_PROPS.find("center_picture"))
+	tester._show_value_editor()
+	check(tester._value_bool.visible and not tester._op.visible, "Centre picture is set Off or On")
+	tester._value_bool.select(1)
+	tester._apply_pressed()
+	var pic: MDSParallaxLayer = bg.layers[pic_row]
+	var left: float = bg.get_materials()[pic_row].get_shader_parameter("picture_x")
+	var middle := left + pic.picture.get_width() * pic.picture_scale * 0.5
+	check(pic.center_picture and is_equal_approx(middle, bg.get_effect_rect().get_center().x), "centred: its middle on the background's (%s, %s)" % [middle, bg.get_effect_rect().get_center().x])
+	check(is_equal_approx(left, bg.picture_left(pic)), "picture_left says where")
+	var sky_rows := bg.layers.filter(func(l: MDSParallaxLayer) -> bool: return l.kind != MDSParallaxLayer.Kind.PICTURE)
+	check(sky_rows.all(func(l: MDSParallaxLayer) -> bool: return bg.picture_left(l) == 0.0), "other kinds have no picture to move")
+	check(tester.save() == OK, "Save")
+	var saved_bg := (load_fresh(SCENE) as PackedScene).instantiate() as MDSParallaxBackground
+	check(saved_bg.layers[pic_row].center_picture, "is kept in the scene")
+	saved_bg.free()
+	tester.undo()
+	await get_tree().process_frame # the layers are made again on the next frame
+	check(not bg.layers[pic_row].center_picture and is_zero_approx(bg.get_materials()[pic_row].get_shader_parameter("picture_x")), "undo puts it back on x = 0 (%s)" % bg.get_materials()[pic_row].get_shader_parameter("picture_x"))
 	# Solo.
 	tester.set_solo(PackedInt32Array([2]))
 	tester._apply_hidden()

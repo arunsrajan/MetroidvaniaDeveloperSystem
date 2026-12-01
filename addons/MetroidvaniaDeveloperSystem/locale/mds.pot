@@ -2958,7 +2958,7 @@ msgid "Import parallax folder"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
-msgid "Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts)."
+msgid "Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts), and In front for layers drawn over the room and the player (leaves, rocks close to the camera)."
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -2983,7 +2983,23 @@ msgid "Additive"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
+msgid "In front"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
 msgid "The numbers of the layers drawn added to what is behind them (blend_add): ranges like 3-5, single numbers like 40"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "The numbers of the layers drawn in front of the room and the player, scrolling faster than the room (foreground layers): usually the last, nearest pictures"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Behind the room (scroll 0 to 1)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "In front of the room (scroll 1 and above)"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -2991,7 +3007,7 @@ msgid "Add a sky behind"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
-msgid "A sky first, in the top and bottom colors of picture 1, so a view taller than the pictures shows no gap"
+msgid "A sky first, in the top and bottom colors of the farthest picture behind the room, so a view taller than the pictures shows no gap"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -3133,6 +3149,10 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Repeat sideways"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Centre picture"
 msgstr ""
 
 #: ui/parallax_tester.gd

@@ -10,12 +10,22 @@ extends RefCounted
 ## [b]Depth.[/b] With [i]n[/i] pictures, the one at [i]i[/i] (0 the farthest) scrolls by
 ## [code]far + (near - far) * t^curve[/code] sideways, [code]t = i / (n - 1)[/code], and by
 ## [code]vertical[/code] times that up and down. A curve above 1 keeps the far layers close
-## together and spreads the near ones out.
+## together and spreads the near ones out. Behind the room the scroll stays from 0 (still, like a
+## sky) to 1 (with the room).
+##
+## [b]In front.[/b] The pictures whose numbers are in [code]foreground[/code] become
+## [member MDSParallaxBackground.foreground_layers] instead: drawn over the room and the player,
+## scrolling faster than the room, from [code]fg_far[/code] to [code]fg_near[/code] (1 and above;
+## [constant FOREGROUND_MAX] at most) along [code]fg_curve[/code], the lowest number farthest. Up
+## and down they move [code]1 + (x - 1) * vertical[/code].
 
 ## Picture files a numbered folder may hold.
 const IMAGE_EXTENSIONS: PackedStringArray = ["png", "webp", "jpg", "jpeg", "svg", "tga", "bmp"]
 ## The defaults of an import's options (see [method build]).
-const DEFAULTS := {"far": 0.02, "near": 0.6, "curve": 1.6, "vertical": 0.5, "sky": true, "blend_add": []}
+const DEFAULTS := {"far": 0.02, "near": 0.6, "curve": 1.6, "vertical": 0.5, "sky": true, "blend_add": [],
+	"foreground": [], "fg_far": 1.15, "fg_near": 1.5, "fg_curve": 1.0}
+## The most a foreground layer scrolls (times the room's movement).
+const FOREGROUND_MAX := 4.0
 ## The project setting listing the imported backgrounds (scene paths).
 const LIBRARY_SETTING := "metroidvania_developer_system/parallax/backgrounds"
 ## Backgrounds that ship with the Painted Parallax pack, listed too when it is installed.
@@ -25,7 +35,7 @@ const SCENE_PREFIX := "parallax_scene:"
 ## The meta an effect placed from a background scene keeps that scene's path in.
 const SOURCE_META := &"mds_parallax_source"
 ## What [method apply] can change, as the tester and MCP name it.
-const BULK_PROPS: PackedStringArray = ["scroll_x", "scroll_y", "vertical", "horizon", "picture_scale", "alpha", "color", "haze", "autoscroll", "repeat_x", "blend_add", "fill_below", "hang", "height"]
+const BULK_PROPS: PackedStringArray = ["scroll_x", "scroll_y", "vertical", "horizon", "picture_scale", "alpha", "color", "haze", "autoscroll", "repeat_x", "center_picture", "blend_add", "fill_below", "hang", "height"]
 ## How [method apply] combines a value with a layer's own.
 const OPS: PackedStringArray = ["set", "add", "multiply"]
 
@@ -85,15 +95,55 @@ static func default_scene_path(dir: String) -> String:
 		name = "parallax"
 	return dir.path_join(name + "_parallax.tscn")
 
-## How much layer [param i] of [param n] scrolls (see the class description).
+## How much background layer [param i] of [param n] scrolls (see the class description): from
+## [code]far[/code] to [code]near[/code], both kept from 0 to 1.
 static func depth_scroll(i: int, n: int, options: Dictionary = {}) -> Vector2:
 	var o := DEFAULTS.merged(options, true)
-	var t := 1.0 if n <= 1 else float(i) / float(n - 1)
-	var x := float(o.far) + (float(o.near) - float(o.far)) * pow(t, maxf(float(o.curve), 0.01))
+	var x := _along(i, n, clampf(float(o.far), 0.0, 1.0), clampf(float(o.near), 0.0, 1.0), float(o.curve))
 	return Vector2(x, x * float(o.vertical))
+
+## How much foreground layer [param i] of [param n] scrolls: from [code]fg_far[/code] to
+## [code]fg_near[/code], both kept from 1 to [constant FOREGROUND_MAX]; up and down
+## [code]1 + (x - 1) * vertical[/code], so it also passes faster than the room vertically.
+static func foreground_scroll(i: int, n: int, options: Dictionary = {}) -> Vector2:
+	var o := DEFAULTS.merged(options, true)
+	var x := _along(i, n, clampf(float(o.fg_far), 1.0, FOREGROUND_MAX), clampf(float(o.fg_near), 1.0, FOREGROUND_MAX), float(o.fg_curve))
+	return Vector2(x, 1.0 + (x - 1.0) * float(o.vertical))
+
+static func _along(i: int, n: int, from: float, to: float, curve: float) -> float:
+	var t := 1.0 if n <= 1 else float(i) / float(n - 1)
+	return from + (to - from) * pow(t, maxf(curve, 0.01))
+
+## How much each of the pictures numbered [param numbers] (farthest first) will scroll, the ones
+## in [code]options.foreground[/code] in front of the room, the others behind it.
+static func scrolls_for(numbers: PackedInt32Array, options: Dictionary = {}) -> PackedVector2Array:
+	var front := _ints(DEFAULTS.merged(options, true).foreground)
+	var n_front := 0
+	for v in numbers:
+		if v in front:
+			n_front += 1
+	var n_back := numbers.size() - n_front
+	var out := PackedVector2Array()
+	var i_back := 0
+	var i_front := 0
+	for v in numbers:
+		if v in front:
+			out.append(foreground_scroll(i_front, n_front, options))
+			i_front += 1
+		else:
+			out.append(depth_scroll(i_back, n_back, options))
+			i_back += 1
+	return out
+
+static func _ints(list: Variant) -> Array:
+	if list is String:
+		return Array(parse_numbers(list))
+	return Array(list).map(func(v: Variant) -> int: return int(v))
 
 ## The background for [param files] (farthest first, as [method numbered_images] gives them),
 ## not yet in a tree. [param options]: [code]far, near, curve, vertical[/code] (the depth),
+## [code]foreground[/code] (the numbers drawn in front of the room) with [code]fg_far, fg_near,
+## fg_curve[/code] (their depth),
 ## [code]sky[/code] (a sky first in the first picture's top and bottom colors, so a view taller
 ## than the art shows no gap), [code]blend_add[/code] (the numbers drawn added), [code]numbers[/code]
 ## (each file's number; default 1, 2, 3...), [code]name[/code]. [param loader] loads a file
@@ -101,7 +151,8 @@ static func depth_scroll(i: int, n: int, options: Dictionary = {}) -> Vector2:
 static func build(files: PackedStringArray, options: Dictionary = {}, loader := Callable()) -> MDSParallaxBackground:
 	var o := DEFAULTS.merged(options, true)
 	var numbers: PackedInt32Array = o.get("numbers", PackedInt32Array())
-	var additive: Array = Array(o.blend_add).map(func(v: Variant) -> int: return int(v))
+	var additive := _ints(o.blend_add)
+	var front := _ints(o.foreground)
 	var textures: Array[Texture2D] = []
 	var nums: PackedInt32Array = []
 	for i in files.size():
@@ -110,23 +161,34 @@ static func build(files: PackedStringArray, options: Dictionary = {}, loader := 
 			textures.append(tex)
 			nums.append(numbers[i] if i < numbers.size() else i + 1)
 	var list: Array[MDSParallaxLayer] = []
-	if bool(o.sky) and not textures.is_empty():
-		var c := edge_colors(textures[0])
+	var front_list: Array[MDSParallaxLayer] = []
+	# The sky takes the colors of the farthest picture behind the room (none: no sky).
+	var first_back := 0
+	while first_back < nums.size() and nums[first_back] in front:
+		first_back += 1
+	if bool(o.sky) and first_back < textures.size():
+		var c := edge_colors(textures[first_back])
 		var sky := MDSParallaxLayer.make(MDSParallaxLayer.Kind.SKY, {"color_top": c[0], "color_bottom": c[1], "scroll_scale": Vector2.ZERO})
 		sky.resource_name = "sky"
 		list.append(sky)
 	var screen_h := MDSEnvironmentEffect.screen_height()
+	o.foreground = front
+	var scrolls := scrolls_for(nums, o)
 	for i in textures.size():
 		var tex := textures[i]
+		# In front, its horizon is a share of the room: 1 stands it on the room's bottom edge.
 		var l := MDSParallaxLayer.make(MDSParallaxLayer.Kind.PICTURE, {
-			"picture": tex, "color": Color.WHITE, "scroll_scale": depth_scroll(i, textures.size(), o),
+			"picture": tex, "color": Color.WHITE, "scroll_scale": scrolls[i],
 			"horizon": 1.0, "fill_below": false, "haze": 0.0, "alpha": 1.0, "autoscroll": 0.0, "repeat_x": true,
 			"picture_scale": screen_h / maxf(float(tex.get_height()), 1.0), "blend_add": nums[i] in additive})
 		l.resource_name = str(nums[i])
-		list.append(l)
+		(front_list if nums[i] in front else list).append(l)
 	var bg := MDSParallaxBackground.new()
 	bg.preset = MDSParallaxBackground.Preset.CUSTOM
 	bg.layers = list
+	if not front_list.is_empty():
+		bg.foreground = MDSParallaxBackground.Foreground.CUSTOM
+		bg.foreground_layers = front_list
 	var name := str(o.get("name", "")).strip_edges().to_pascal_case().validate_node_name()
 	bg.name = name if not name.is_empty() else "Parallax"
 	return bg
@@ -275,7 +337,7 @@ static func apply(layers: Array, indices: PackedInt32Array, prop: String, op: St
 			"color":
 				var c: Color = value if value is Color else Color(str(value))
 				l.color = l.color * c if op == "multiply" else c
-			"repeat_x", "blend_add", "fill_below", "hang":
+			"repeat_x", "center_picture", "blend_add", "fill_below", "hang":
 				l.set(prop, bool(value))
 			"horizon", "picture_scale", "alpha", "haze", "autoscroll", "height":
 				var v := _combine(float(l.get(prop)), op, value)

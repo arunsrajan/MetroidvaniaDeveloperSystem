@@ -7,6 +7,7 @@ extends "res://tests/test_case.gd"
 const Fixture := preload("res://tests/game_fixture.gd")
 const DIR := TMP + "/parallax_numbered"
 const OUT := TMP + "/parallax_numbered_out.tscn"
+const FRONT_OUT := TMP + "/parallax_numbered_front.tscn"
 const PICTURE_H := 90
 
 ## Writes numbered test pictures (each [constant PICTURE_H] px tall, its top row red and its
@@ -85,6 +86,7 @@ func _build() -> void:
 	check(again != null and again.layers.size() == 4 and again.layers[2].blend_add and again.layers[3].resource_name == "10" and again.layers[3].picture != null, "it loads back with its layers")
 	if again:
 		again.free()
+	await _foreground(found)
 	# Many pictures at once.
 	var many: PackedStringArray = []
 	for i in 44:
@@ -94,6 +96,39 @@ func _build() -> void:
 	await get_tree().process_frame
 	check(big.layers.size() == 44 and big.get_materials().size() == 44 and big.layers[43].resource_name == "44", "44 pictures, 44 layers (%d)" % big.get_materials().size())
 	big.free()
+
+## Pictures picked as "in front": foreground layers scrolling 1 and above, the rest 0 to 1.
+func _foreground(found: Dictionary) -> void:
+	var opts := {"numbers": found.numbers, "far": 0.1, "near": 0.8, "curve": 1.0, "vertical": 0.5,
+		"foreground": [2, 10], "fg_far": 1.2, "fg_near": 1.8, "fg_curve": 1.0}
+	var bg := MDSParallaxImport.build(found.files, opts, load_picture)
+	check(bg.layers.size() == 2 and bg.foreground_layers.size() == 2 and bg.foreground == MDSParallaxBackground.Foreground.CUSTOM, "two in front, the sky and one behind (%d, %d)" % [bg.layers.size(), bg.foreground_layers.size()])
+	var fg := bg.foreground_layers
+	check(Array(fg.map(func(l: MDSParallaxLayer) -> String: return l.resource_name)) == ["2", "10"], "in front, farthest first")
+	check_near(fg[0].scroll_scale.x, 1.2, 0.0001, "the farthest in front scrolls fg_far")
+	check_near(fg[1].scroll_scale.x, 1.8, 0.0001, "the nearest fg_near")
+	check_near(fg[1].scroll_scale.y, 1.0 + 0.8 * 0.5, 0.0001, "up and down 1 + (x - 1) * share: faster than the room that way too")
+	check_near(bg.layers[1].scroll_scale.x, 0.8, 0.0001, "one picture behind: it takes Nearest")
+	check(fg[0].kind == MDSParallaxLayer.Kind.PICTURE and fg[0].horizon == 1.0 and fg[0].picture != null, "pictures standing on the room's bottom edge")
+	var scrolls := MDSParallaxImport.scrolls_for(found.numbers, opts)
+	check(scrolls.size() == 3 and is_equal_approx(scrolls[1].x, 1.2) and is_equal_approx(scrolls[0].x, 0.8), "scrolls_for gives the same (%s)" % [scrolls])
+	add_child(bg)
+	await get_tree().process_frame
+	check(bg.is_foreground_index(2) and bg._layer_quads[2].z_index >= MDSParallaxBackground.FOREGROUND_Z, "drawn over the room")
+	remove_child(bg)
+	MDSParallaxImport.save(bg, FRONT_OUT, true)
+	bg.free()
+	var again := (load_fresh(FRONT_OUT) as PackedScene).instantiate() as MDSParallaxBackground
+	check(again.foreground_layers.size() == 2 and again.foreground == MDSParallaxBackground.Foreground.CUSTOM and is_equal_approx(again.foreground_layers[1].scroll_scale.x, 1.8), "kept in the scene")
+	again.free()
+	# Behind stays 0 to 1, in front 1 to FOREGROUND_MAX.
+	var wild := {"far": -1.0, "near": 3.0, "fg_far": 0.5, "fg_near": 9.0}
+	check(MDSParallaxImport.depth_scroll(0, 2, wild).x == 0.0 and MDSParallaxImport.depth_scroll(1, 2, wild).x == 1.0, "behind the room: 0 to 1")
+	check(MDSParallaxImport.foreground_scroll(0, 2, wild).x == 1.0 and MDSParallaxImport.foreground_scroll(1, 2, wild).x == MDSParallaxImport.FOREGROUND_MAX, "in front: 1 to %s" % MDSParallaxImport.FOREGROUND_MAX)
+	# All in front: no sky (nothing behind to take its colors from).
+	var front_only := MDSParallaxImport.build(found.files, {"numbers": found.numbers, "foreground": "1-10"}, load_picture)
+	check(front_only.layers.is_empty() and front_only.foreground_layers.size() == 3, "all in front (numbers typed as a range)")
+	front_only.free()
 
 func _bulk() -> void:
 	var layers: Array[MDSParallaxLayer] = []
@@ -203,5 +238,20 @@ func _dialog() -> void:
 	bg.free()
 	check(str(world.get_areas()[world.get_room_area("Garden_01")].get("parallax", "")) == OUT, "and makes it the area's Parallax")
 	check(MDSParallaxImport.library().has(OUT), "listed in the Room view")
+	# In front of the room.
+	check(dialog._far.max_value == 1.0 and dialog._near.max_value == 1.0 and dialog._fg_far.min_value == 1.0 and dialog._fg_near.min_value == 1.0, "behind: 0 to 1; in front: 1 and above")
+	dialog.set_front_all("last")
+	check(Array(dialog.front_numbers()) == [10] and dialog._front.text == "10", "Last puts the nearest picture in front")
+	dialog.set_foreground_depth(1.3, 1.6)
+	check(dialog._items()[2].get_text(MDSParallaxImportDialog.COL_SCROLL) == "1.600" and dialog._items()[1].get_text(MDSParallaxImportDialog.COL_SCROLL) == "0.500", "its scroll shows, and the one behind becomes the nearest behind (%s)" % dialog._items()[1].get_text(MDSParallaxImportDialog.COL_SCROLL))
+	dialog.set_front_text("2-10")
+	check(Array(dialog.front_numbers()) == [2, 10] and dialog._items()[1].get_text(MDSParallaxImportDialog.COL_SCROLL) == "1.300", "typed ranges too")
+	dialog.set_use_for(MDSParallaxImportDialog.UseFor.NOTHING)
+	check(dialog.import_now() == OUT, "Import")
+	bg = (load_fresh(OUT) as PackedScene).instantiate() as MDSParallaxBackground
+	check(bg.layers.size() == 2 and bg.foreground_layers.size() == 2 and is_equal_approx(bg.foreground_layers[0].scroll_scale.x, 1.3) and is_equal_approx(bg.foreground_layers[1].scroll_scale.x, 1.6) and bg.foreground_layers[1].blend_add, "saves them as foreground layers, keeping Additive")
+	bg.free()
+	dialog.set_front_all("none")
+	check(dialog.front_numbers().is_empty() and dialog._front.text.is_empty(), "None")
 	MDSParallaxImport.remove_from_library(OUT, false)
 	dialog.queue_free()

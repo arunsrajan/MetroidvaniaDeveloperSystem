@@ -105,6 +105,12 @@ enum Kind { SKY, MOUNTAINS, HILLS, FOREST, CITY, RUINS, CAVE, DUNES, CLOUDS, FOG
 	set(v):
 		repeat_x = v
 		emit_changed()
+## The picture's middle on the background's middle (with the camera there) instead of its left
+## edge on x = 0: a picture drawn once ([member repeat_x] off) stands centred in the room.
+@export var center_picture := false:
+	set(v):
+		center_picture = v
+		emit_changed()
 
 ## A layer of [param p_kind] with [param settings] (property name -> value).
 static func make(p_kind: Kind, settings: Dictionary = {}) -> MDSParallaxLayer:

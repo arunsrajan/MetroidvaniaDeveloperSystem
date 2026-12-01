@@ -42,10 +42,11 @@ func _register() -> void:
 			"groups_add": S.array(S.text()), "groups_remove": S.array(S.text()), "meta": S.any_object(), "on_unsaved": _unsaved_schema(),
 		}), ["node"], _node_update)
 	_add("mds_node_remove", "Removes a node from a scene, with what is under it.", AUTHOR, where.merged({"node": S.text(), "on_unsaved": _unsaved_schema()}), ["node"], _node_remove, {"destructive": true})
-	_add("mds_parallax_import", "Makes a parallax background scene from a folder of pictures named by numbers (1.png ... 44.png): a layer each, 1 farthest, scroll from far to near along a curve (far + (near - far) * t^curve). blend_add: layer numbers drawn additive. Listed in the Room view's Effects. Give it to an area with mds_area_set parallax.", AUTHOR,
-		{"folder": S.text("res:// folder"), "path": S.text("Scene to write; default <folder>/<name>_parallax.tscn"), "far": S.number("Default 0.02", 0, 2), "near": S.number("Default 0.6", 0, 2),
+	_add("mds_parallax_import", "Makes a parallax background scene from a folder of pictures named by numbers (1.png ... 44.png): a layer each, 1 farthest, scroll from far to near along a curve (far + (near - far) * t^curve). blend_add: layer numbers drawn additive. foreground: numbers drawn in front of the room, scrolling faster than it (fg_far to fg_near, 1 to 4). Background scroll stays 0 to 1. Listed in the Room view's Effects. Give it to an area with mds_area_set parallax.", AUTHOR,
+		{"folder": S.text("res:// folder"), "path": S.text("Scene to write; default <folder>/<name>_parallax.tscn"), "far": S.number("Default 0.02", 0, 1), "near": S.number("Default 0.6", 0, 1),
 		"curve": S.number("Default 1.6", 0.05, 10), "vertical": S.number("Up-down scroll share, default 0.5", 0, 2), "sky": S.boolean("A sky behind, default true"),
-		"blend_add": S.array(S.integer()), "overwrite": S.boolean("Default false")}, ["folder"], _parallax_import, {"project_file": true})
+		"blend_add": S.array(S.integer()), "foreground": S.array(S.integer()), "fg_far": S.number("Default 1.15", 1, 4), "fg_near": S.number("Default 1.5", 1, 4),
+		"fg_curve": S.number("Default 1", 0.05, 10), "overwrite": S.boolean("Default false")}, ["folder"], _parallax_import, {"project_file": true})
 	_add("mds_parallax_edit", "Changes many layers of a parallax background scene at once. layers: all, numbers or ranges like 3-10, 40 (picture numbers). set: %s -> value. op: set, add or multiply. redistribute: {far, near, curve} spreads their scroll again." % ", ".join(MDSParallaxImport.BULK_PROPS), AUTHOR,
 		{"path": S.text("res://....tscn"), "layers": S.text("Default all"), "set": S.any_object("Property -> value; colors #rrggbb"), "op": S.choice(Array(MDSParallaxImport.OPS)),
 		"redistribute": S.any_object("{far, near, curve}")}, ["path"], _parallax_edit)
@@ -490,16 +491,16 @@ func _parallax_import(args: Dictionary, _report: Callable) -> Dictionary:
 		return ctx.fail("already_exists", "%s already exists." % path, "Pass overwrite: true to replace it.")
 	if not ctx.touch(path):
 		return ctx.error
-	var options := {"numbers": found.numbers, "name": folder.get_file(), "blend_add": args.get("blend_add", [])}
-	for k in ["far", "near", "curve", "vertical", "sky"]:
+	var options := {"numbers": found.numbers, "name": folder.get_file(), "blend_add": args.get("blend_add", []), "foreground": args.get("foreground", [])}
+	for k in ["far", "near", "curve", "vertical", "sky", "fg_far", "fg_near", "fg_curve"]:
 		if args.has(k):
 			options[k] = args[k]
 	var bg := MDSParallaxImport.build(found.files, options)
-	if bg.layers.is_empty():
+	if bg.all_layers().is_empty():
 		bg.free()
 		return ctx.fail("not_loaded", "None of the pictures in %s could be loaded (not imported yet?)." % folder)
 	var err := MDSParallaxImport.save(bg, path, true)
-	var layers := _layer_summary(bg.layers)
+	var layers := _layer_summary(bg.all_layers(), PackedInt32Array(), bg.layers.size())
 	bg.free()
 	if err != OK:
 		return ctx.fail("save_failed", "Could not save %s: %s." % [path, error_string(err)])
@@ -545,7 +546,7 @@ func _parallax_edit(args: Dictionary, _report: Callable) -> Dictionary:
 	var err := out.pack(inst)
 	if err == OK:
 		err = ResourceSaver.save(out, path)
-	var summary := _layer_summary(all, which)
+	var summary := _layer_summary(all, which, bg.layers.size())
 	inst.free()
 	if err != OK:
 		return ctx.fail("save_failed", "Could not save %s: %s." % [path, error_string(err)])
@@ -553,7 +554,8 @@ func _parallax_edit(args: Dictionary, _report: Callable) -> Dictionary:
 	ctx.host.resource_written(path)
 	return {"path": path, "changed": which.size(), "layers": summary}
 
-static func _layer_summary(layers: Array, only := PackedInt32Array()) -> Array:
+## [param back_count]: how many of [param layers] are behind the room (the rest are in front).
+static func _layer_summary(layers: Array, only := PackedInt32Array(), back_count := -1) -> Array:
 	var out := []
 	for i in layers.size():
 		var l: MDSParallaxLayer = layers[i]
@@ -561,5 +563,5 @@ static func _layer_summary(layers: Array, only := PackedInt32Array()) -> Array:
 			continue
 		out.append({"number": MDSParallaxImport.layer_number(l), "kind": String(MDSParallaxLayer.Kind.keys()[l.kind]).to_lower(),
 			"picture": l.picture.resource_path if l.picture else "", "scroll": [snappedf(l.scroll_scale.x, 0.001), snappedf(l.scroll_scale.y, 0.001)],
-			"blend_add": l.blend_add, "alpha": l.alpha})
+			"blend_add": l.blend_add, "alpha": l.alpha, "in_front": back_count >= 0 and i >= back_count})
 	return out

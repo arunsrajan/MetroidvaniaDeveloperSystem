@@ -208,10 +208,20 @@ func _update_params() -> void:
 		m.set_shader_parameter("picture_size", Vector2(l.picture.get_size()) if l.picture else Vector2.ONE)
 		m.set_shader_parameter("picture_scale", l.picture_scale)
 		m.set_shader_parameter("repeat_x", l.repeat_x)
+		m.set_shader_parameter("picture_x", picture_left(l, base))
 		m.set_shader_parameter("hang", l.hang)
 	if swapped:
 		_push_cave()
 		_tick(0.0)
+
+## Where picture layer [param l]'s left edge is (content x): 0, or with
+## [member MDSParallaxLayer.center_picture] its middle on [param base]'s middle (the effect
+## rectangle by default).
+func picture_left(l: MDSParallaxLayer, base := Rect2()) -> float:
+	if not l or not l.center_picture or not l.picture:
+		return 0.0
+	var r := base if base.has_area() else get_effect_rect()
+	return r.get_center().x - l.picture.get_width() * l.picture_scale * 0.5
 
 ## What the camera sees, in this node's coordinates (its rectangle when there is no viewport).
 func view_rect() -> Rect2:

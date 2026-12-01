@@ -48,6 +48,8 @@ uniform sampler2D picture : source_color, filter_linear, repeat_enable;
 uniform vec2 picture_size = vec2(1.0);
 uniform float picture_scale = 1.0;
 uniform bool repeat_x = true;
+/// Where the picture's left edge is (content x, px): 0, or half its width left of the middle.
+uniform float picture_x = 0.0;
 /// Hangs from base_y instead of standing on it (mirrored; a picture's top edge on it): foliage
 /// hanging into a foreground's top edge, stalactites.
 uniform bool hang = false;
@@ -216,7 +218,7 @@ void fragment() {
 		vec2 size = picture_size * picture_scale;
 		// Standing: its bottom edge on base_y. Hanging: its top edge on it.
 		float top_y = hang ? base_y : base_y - size.y;
-		vec2 uv = vec2(c.x / max(size.x, 1.0), (c.y - top_y) / max(size.y, 1.0));
+		vec2 uv = vec2((c.x - picture_x) / max(size.x, 1.0), (c.y - top_y) / max(size.y, 1.0));
 		if ((repeat_x || (uv.x >= 0.0 && uv.x <= 1.0)) && uv.y >= 0.0 && uv.y <= 1.0) {
 			vec4 t = texture(picture, vec2(fract(uv.x), uv.y));
 			col = t.rgb * color.rgb;
