@@ -258,8 +258,36 @@ static func parallax_field(grid: GridContainer, text: String, value: String, pla
 	popup.set_item_metadata(popup.item_count - 1, "none")
 	popup.add_item("Clear")
 	popup.set_item_metadata(popup.item_count - 1, "")
+	# Backgrounds imported from numbered folders (and the Painted Parallax pack's), listed as the
+	# menu opens, and the import itself.
+	var fixed := popup.item_count
+	popup.about_to_popup.connect(func() -> void:
+		while popup.item_count > fixed:
+			popup.remove_item(popup.item_count - 1)
+		var scenes := MDSParallaxImport.library()
+		popup.add_separator("Parallax backgrounds" if not scenes.is_empty() else "")
+		for path in scenes:
+			popup.add_icon_item(MDSEnvironment.icon("parallax"), MDSParallaxImport.display_name(path))
+			popup.set_item_metadata(popup.item_count - 1, path)
+			popup.set_item_tooltip(popup.item_count - 1, path)
+		if Engine.is_editor_hint():
+			popup.add_item("Import numbered folder...")
+			popup.set_item_metadata(popup.item_count - 1, "import:"))
 	popup.index_pressed.connect(func(i: int) -> void:
 		var picked := str(popup.get_item_metadata(i))
+		if picked == "import:":
+			var dialog := MDSParallaxImportDialog.new()
+			edit.add_child(dialog)
+			dialog.set_open_tester(false)
+			dialog.imported.connect(func(path: String, _test: bool) -> void:
+				var fg := MDSParallaxBackground.foreground_of(edit.text)
+				edit.text = MDSParallaxBackground.with_foreground(path, fg) if not fg.is_empty() else path
+				edit.text_submitted.emit(edit.text))
+			dialog.visibility_changed.connect(func() -> void:
+				if not dialog.visible:
+					dialog.queue_free.call_deferred())
+			dialog.open()
+			return
 		if picked.begins_with("fg:"):
 			edit.text = MDSParallaxBackground.with_foreground(edit.text, picked.trim_prefix("fg:"))
 		elif picked.is_empty() or picked == "none":

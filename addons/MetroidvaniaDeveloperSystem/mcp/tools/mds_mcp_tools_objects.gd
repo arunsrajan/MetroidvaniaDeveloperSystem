@@ -42,6 +42,13 @@ func _register() -> void:
 			"groups_add": S.array(S.text()), "groups_remove": S.array(S.text()), "meta": S.any_object(), "on_unsaved": _unsaved_schema(),
 		}), ["node"], _node_update)
 	_add("mds_node_remove", "Removes a node from a scene, with what is under it.", AUTHOR, where.merged({"node": S.text(), "on_unsaved": _unsaved_schema()}), ["node"], _node_remove, {"destructive": true})
+	_add("mds_parallax_import", "Makes a parallax background scene from a folder of pictures named by numbers (1.png ... 44.png): a layer each, 1 farthest, scroll from far to near along a curve (far + (near - far) * t^curve). blend_add: layer numbers drawn additive. Listed in the Room view's Effects. Give it to an area with mds_area_set parallax.", AUTHOR,
+		{"folder": S.text("res:// folder"), "path": S.text("Scene to write; default <folder>/<name>_parallax.tscn"), "far": S.number("Default 0.02", 0, 2), "near": S.number("Default 0.6", 0, 2),
+		"curve": S.number("Default 1.6", 0.05, 10), "vertical": S.number("Up-down scroll share, default 0.5", 0, 2), "sky": S.boolean("A sky behind, default true"),
+		"blend_add": S.array(S.integer()), "overwrite": S.boolean("Default false")}, ["folder"], _parallax_import, {"project_file": true})
+	_add("mds_parallax_edit", "Changes many layers of a parallax background scene at once. layers: all, numbers or ranges like 3-10, 40 (picture numbers). set: %s -> value. op: set, add or multiply. redistribute: {far, near, curve} spreads their scroll again." % ", ".join(MDSParallaxImport.BULK_PROPS), AUTHOR,
+		{"path": S.text("res://....tscn"), "layers": S.text("Default all"), "set": S.any_object("Property -> value; colors #rrggbb"), "op": S.choice(Array(MDSParallaxImport.OPS)),
+		"redistribute": S.any_object("{far, near, curve}")}, ["path"], _parallax_edit)
 
 ## The arguments that say which scene: a room's, or a file.
 static func _where_schema() -> Dictionary:
@@ -466,3 +473,93 @@ class MDSGuardedLoad:
 		if p.is_empty() or not p.get_extension() in ["tscn", "scn"] or not FileAccess.file_exists(p):
 			return null
 		return load(p) as PackedScene
+
+# --- Parallax backgrounds -------------------------------------------------------------------------
+
+func _parallax_import(args: Dictionary, _report: Callable) -> Dictionary:
+	var folder := MDSMcpGuard.normalize(str(args.folder)).trim_suffix("/")
+	if folder.is_empty() or not DirAccess.dir_exists_absolute(folder):
+		return ctx.fail("not_found", "%s isn't a folder in the project." % args.folder)
+	var found := MDSParallaxImport.numbered_images(folder)
+	if (found.files as PackedStringArray).is_empty():
+		return ctx.fail("no_pictures", "%s has no pictures named by a number." % folder, "Name them 1.png, 2.png...", {"skipped": found.skipped})
+	var path := MDSMcpGuard.normalize(str(args.get("path", MDSParallaxImport.default_scene_path(folder))))
+	if path.is_empty() or path.get_extension() != "tscn":
+		return ctx.fail("bad_arguments", "%s must be a .tscn path inside res://." % args.get("path"))
+	if FileAccess.file_exists(path) and not args.get("overwrite", false):
+		return ctx.fail("already_exists", "%s already exists." % path, "Pass overwrite: true to replace it.")
+	if not ctx.touch(path):
+		return ctx.error
+	var options := {"numbers": found.numbers, "name": folder.get_file(), "blend_add": args.get("blend_add", [])}
+	for k in ["far", "near", "curve", "vertical", "sky"]:
+		if args.has(k):
+			options[k] = args[k]
+	var bg := MDSParallaxImport.build(found.files, options)
+	if bg.layers.is_empty():
+		bg.free()
+		return ctx.fail("not_loaded", "None of the pictures in %s could be loaded (not imported yet?)." % folder)
+	var err := MDSParallaxImport.save(bg, path, true)
+	var layers := _layer_summary(bg.layers)
+	bg.free()
+	if err != OK:
+		return ctx.fail("save_failed", "Could not save %s: %s." % [path, error_string(err)])
+	MDSWorldSceneTools.load_fresh(path)
+	ctx.host.resource_written(path)
+	MDSParallaxImport.add_to_library(path)
+	return {"path": path, "layers": layers, "skipped": found.skipped, "problems": found.problems}
+
+func _parallax_edit(args: Dictionary, _report: Callable) -> Dictionary:
+	var path := MDSMcpGuard.normalize(str(args.path))
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return ctx.fail("not_found", "%s isn't a scene in the project." % args.path)
+	var packed := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
+	var inst := packed.instantiate() if packed else null
+	var bg := MDSParallaxImport.background_in(inst)
+	if not bg:
+		if inst:
+			inst.free()
+		return ctx.fail("not_parallax", "%s holds no MDSParallaxBackground." % path)
+	var all := bg.all_layers()
+	var which := MDSParallaxImport.select(all, args.get("layers", "all"))
+	if which.is_empty():
+		inst.free()
+		return ctx.fail("no_layers", "No layer matches %s." % args.get("layers"), "Layers are named by their picture numbers.")
+	var op := str(args.get("op", "set"))
+	var sets: Dictionary = args.get("set", {})
+	for key: String in sets:
+		if not key in MDSParallaxImport.BULK_PROPS:
+			inst.free()
+			return ctx.fail("bad_arguments", "%s can't be set. These can: %s." % [key, ", ".join(MDSParallaxImport.BULK_PROPS)])
+	if not ctx.touch(path):
+		inst.free()
+		return ctx.error
+	for key: String in sets:
+		var v: Variant = S.color(sets[key]) if key == "color" else sets[key]
+		MDSParallaxImport.apply(all, which, key, op, v)
+	var spread: Dictionary = args.get("redistribute", {})
+	if not spread.is_empty():
+		MDSParallaxImport.redistribute(all, which, float(spread.get("far", MDSParallaxImport.DEFAULTS.far)), float(spread.get("near", MDSParallaxImport.DEFAULTS.near)), float(spread.get("curve", MDSParallaxImport.DEFAULTS.curve)))
+	bg.preset = MDSParallaxBackground.Preset.CUSTOM
+	bg.foreground = MDSParallaxBackground.Foreground.CUSTOM
+	var out := PackedScene.new()
+	var err := out.pack(inst)
+	if err == OK:
+		err = ResourceSaver.save(out, path)
+	var summary := _layer_summary(all, which)
+	inst.free()
+	if err != OK:
+		return ctx.fail("save_failed", "Could not save %s: %s." % [path, error_string(err)])
+	MDSWorldSceneTools.load_fresh(path)
+	ctx.host.resource_written(path)
+	return {"path": path, "changed": which.size(), "layers": summary}
+
+static func _layer_summary(layers: Array, only := PackedInt32Array()) -> Array:
+	var out := []
+	for i in layers.size():
+		var l: MDSParallaxLayer = layers[i]
+		if not l or (not only.is_empty() and not i in only):
+			continue
+		out.append({"number": MDSParallaxImport.layer_number(l), "kind": String(MDSParallaxLayer.Kind.keys()[l.kind]).to_lower(),
+			"picture": l.picture.resource_path if l.picture else "", "scroll": [snappedf(l.scroll_scale.x, 0.001), snappedf(l.scroll_scale.y, 0.001)],
+			"blend_add": l.blend_add, "alpha": l.alpha})
+	return out

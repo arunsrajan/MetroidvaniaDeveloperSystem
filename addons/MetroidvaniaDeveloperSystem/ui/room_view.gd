@@ -60,6 +60,8 @@ const STAMP_LAYERS: PackedStringArray = ["Behind terrain", "In front of terrain"
 const STAMP_GROUPS: PackedStringArray = ["StampsBack", "StampsFront", "StampsForeground"]
 ## The most paint cells a passage Generate all makes between rooms far apart may take.
 const PASSAGE_CELLS := 16
+## The Effects list's entry that opens the parallax import dialog.
+const ACTION_IMPORT_PARALLAX := "action:import_parallax"
 
 var canvas: MDSRoomCanvas
 var palette: MDSTilePalette
@@ -100,10 +102,15 @@ var _shape_rows: Array[Control] = []
 var _check_host: SubViewport
 var _convert_dialog: MDSConvertDialog
 var _decorate_dialog: MDSDecorateDialog
+var _parallax_import_dialog: MDSParallaxImportDialog
+var _parallax_tester: MDSParallaxTester
+var _parallax_menu: PopupMenu
 var _fill_style_opt: OptionButton
 var _trace_dialog: MDSTraceDialog
 ## The Effects tool's list (drag an effect onto the room).
 var effect_list: ItemList
+## The Effects section's category picker (environment effects, gameplay objects, parallax backgrounds).
+var effect_category: OptionButton
 var _effect_box: VBoxContainer
 var no_effects_check: CheckBox
 ## What Generate cave makes besides terrain: background, decor, foreground, stamps, paths.
@@ -198,7 +205,7 @@ class EffectList extends ItemList:
 			l.text = get_item_text(i)
 			preview.add_child(l)
 			set_drag_preview(preview)
-		if str(get_item_metadata(i)).is_empty():
+		if str(get_item_metadata(i)).is_empty() or str(get_item_metadata(i)).begins_with("action:"):
 			return null
 		return {"type": MDSRoomCanvas.DRAG_EFFECT, "effect": str(get_item_metadata(i))}
 
@@ -330,9 +337,11 @@ func _init() -> void:
 	_effect_box = VBoxContainer.new()
 	controls.add_child(_effect_box)
 
-	var effect_category := OptionButton.new()
+	effect_category = OptionButton.new()
 	effect_category.add_item("Environment Effects")
 	effect_category.add_item("Gameplay Objects")
+	effect_category.add_item("Parallax backgrounds")
+	effect_category.tooltip_text = "Parallax backgrounds: the ones imported from numbered folders (Import parallax folder...) and the Painted Parallax pack's, to drag onto the room"
 	_effect_box.add_child(effect_category)
 
 	effect_list = EffectList.new()
@@ -340,65 +349,38 @@ func _init() -> void:
 	effect_list.fixed_icon_size = Vector2i(16, 16) * int(maxf(1.0, MDSUi.editor_scale()))
 	effect_list.tooltip_text = "Drag an effect onto the room, or pick one and click in the room: it is placed, and clicks then select, move and resize effects again (the new one too). Ctrl+click keeps it picked, to place several. Click a selected effect again for the next one under it"
 
-	var fill_effect_list := func(cat: int) -> void:
-		effect_list.clear()
-		if cat == 0:
-			effect_list.add_item("No effect (select and move)")
-			effect_list.set_item_metadata(0, "")
-			effect_list.set_item_tooltip(0, "Place nothing: click an effect in the room to select it, drag it to move it, drag the handles on its sides and corners to resize it")
-			for id in MDSEnvironment.EFFECTS:
-				effect_list.add_item(MDSEnvironment.display_name(id), MDSEnvironment.icon(id))
-				effect_list.set_item_metadata(effect_list.item_count - 1, id)
-				effect_list.set_item_tooltip(effect_list.item_count - 1, MDSEnvironment.describe(id))
-		else:
-			effect_list.add_item("No object (select and move)")
-			effect_list.set_item_metadata(0, "")
-			effect_list.set_item_tooltip(0, "Place nothing: click an object in the room to select it, drag it to move it, drag the handles on its sides and corners to resize it")
-			# l10n: text
-			const GAMEPLAY_ITEMS: Array = [
-				["Ability pickup", "gameplay:ability_pickup", "mds_ability_pickup.svg", "MDSAbilityPickup: grants an ability on touch and persists"],
-				["Item pickup", "gameplay:item_pickup", "mds_pickup.svg", "MDSPickup: item or collectible"],
-				["Health fragment", "gameplay:health_fragment", "mds_health_upgrade.svg", "MDSPickup: health fragment"],
-				["Breakable wall", "gameplay:breakable_wall", "mds_breakable.svg", "MDSBreakable: wall that breaks on attack"],
-				["Cracked floor", "gameplay:cracked_floor", "mds_breakable.svg", "MDSBreakable: floor that breaks on ground pound"],
-				["Switch", "gameplay:switch", "mds_switch.svg", "MDSSwitch: sets a flag on hit or interact"],
-				["Hazard (spikes)", "gameplay:hazard", "mds_hazard.svg", "MDSHazard: spikes/thorns that hurt and respawn"],
-				["Checkpoint", "gameplay:checkpoint", "mds_checkpoint.svg", "MDSCheckpoint: respawn point in hazard rooms"],
-				["Grapple point", "gameplay:grapple_point", "mds_grapple_point.svg", "MDSGrapplePoint: anchor for the grapple hook"],
-				["Enemy (Walker)", "gameplay:enemy_walker", "mds_walker.svg", "Walker template enemy"],
-				["Enemy (Flyer)", "gameplay:enemy_flyer", "mds_flyer.svg", "Flyer template enemy"],
-				["Enemy (Turret)", "gameplay:enemy_turret", "mds_turret.svg", "Turret template enemy"],
-				["Enemy (Charger)", "gameplay:enemy_charger", "mds_charger.svg", "Charger template enemy"],
-				["Enemy (Ambusher)", "gameplay:enemy_ambusher", "mds_ambusher.svg", "Ambusher template enemy"],
-				["Boss arena", "gameplay:boss_arena", "mds_boss_arena.svg", "MDSBossArena: locks doors during boss fight"],
-				["NPC", "gameplay:npc", "mds_npc.svg", "MDSNPC: dialogue and interaction"],
-				["Dialogue trigger", "gameplay:dialogue_trigger", "mds_dialogue_trigger.svg", "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"],
-			]
-			for item in GAMEPLAY_ITEMS:
-				var icon_path: String = "res://addons/MetroidvaniaDeveloperSystem/icons/gameplay/" + str(item[2])
-				var icon: Texture2D = load(icon_path) if ResourceLoader.exists(icon_path) else null
-				effect_list.add_item(item[0], icon)
-				effect_list.set_item_metadata(effect_list.item_count - 1, item[1])
-				effect_list.set_item_tooltip(effect_list.item_count - 1, item[3])
-		effect_list.select(0)
-		if canvas:
-			canvas.effect_id = ""
-
-	effect_category.item_selected.connect(fill_effect_list)
-	fill_effect_list.call(0)
+	effect_category.item_selected.connect(_fill_effect_list)
+	_fill_effect_list(0)
 
 	# Clicking an entry picks it, the one already selected too (to place another).
 	effect_list.item_clicked.connect(func(i: int, _at: Vector2, button: int) -> void:
+		var id := str(effect_list.get_item_metadata(i))
+		if button == MOUSE_BUTTON_RIGHT and id.begins_with(MDSParallaxImport.SCENE_PREFIX):
+			_parallax_item_menu(id.trim_prefix(MDSParallaxImport.SCENE_PREFIX))
+			return
 		if button != MOUSE_BUTTON_LEFT:
 			return
-		canvas.effect_id = str(effect_list.get_item_metadata(i))
+		if id == ACTION_IMPORT_PARALLAX:
+			effect_list.select(0)
+			canvas.effect_id = ""
+			open_parallax_import_dialog()
+			return
+		canvas.effect_id = id
 		if canvas.effect_id.is_empty():
 			status_message.emit("No effect: click an effect in the room to select, move or resize it.")
 		else:
 			status_message.emit("Click in the room to place %s, then drag it into place (Ctrl+click to place several)." % effect_list.get_item_text(i)))
 	effect_list.item_selected.connect(func(i: int) -> void:
-		canvas.effect_id = str(effect_list.get_item_metadata(i)))
+		var id := str(effect_list.get_item_metadata(i))
+		canvas.effect_id = "" if id.begins_with("action:") else id)
+	effect_list.allow_rmb_select = true
 	_effect_box.add_child(effect_list)
+	var import_parallax := MDSUi.button("Import parallax folder...", "Make a parallax background from a folder of numbered pictures (1.png, 2.png ... 44.png): one layer each, 1 the farthest, each moving a little more than the one behind it. It is saved as a scene and listed under Parallax backgrounds")
+	import_parallax.pressed.connect(open_parallax_import_dialog)
+	var test_parallax := MDSUi.button("Test parallax...", "Preview the selected parallax background (or one you pick) with a moving camera, and change many of its layers at once")
+	test_parallax.pressed.connect(open_parallax_tester)
+	MDSSidePanel.row(_effect_box, [import_parallax, test_parallax])
+	MDSParallaxImport.notifier().changed.connect(_on_parallax_library_changed)
 	var clear_effects := MDSUi.button("Remove all", "Remove every effect placed in this room (Ctrl+Z undoes it)")
 	clear_effects.pressed.connect(remove_all_effects)
 	no_effects_check = CheckBox.new()
@@ -1722,6 +1704,143 @@ func open_convert_dialog() -> void:
 		_convert_dialog = MDSConvertDialog.new()
 		add_child(_convert_dialog)
 	_convert_dialog.open(self, _styles, canvas.freeform_style)
+
+## Fills the Effects list with category [param cat]: environment effects (0), gameplay objects
+## (1) or parallax backgrounds (2: [method MDSParallaxImport.library]).
+func _fill_effect_list(cat: int) -> void:
+	effect_list.clear()
+	if cat == 0:
+		effect_list.add_item("No effect (select and move)")
+		effect_list.set_item_metadata(0, "")
+		effect_list.set_item_tooltip(0, "Place nothing: click an effect in the room to select it, drag it to move it, drag the handles on its sides and corners to resize it")
+		for id in MDSEnvironment.EFFECTS:
+			effect_list.add_item(MDSEnvironment.display_name(id), MDSEnvironment.icon(id))
+			effect_list.set_item_metadata(effect_list.item_count - 1, id)
+			effect_list.set_item_tooltip(effect_list.item_count - 1, MDSEnvironment.describe(id))
+	elif cat == 1:
+		effect_list.add_item("No object (select and move)")
+		effect_list.set_item_metadata(0, "")
+		effect_list.set_item_tooltip(0, "Place nothing: click an object in the room to select it, drag it to move it, drag the handles on its sides and corners to resize it")
+		# l10n: text
+		const GAMEPLAY_ITEMS: Array = [
+			["Ability pickup", "gameplay:ability_pickup", "mds_ability_pickup.svg", "MDSAbilityPickup: grants an ability on touch and persists"],
+			["Item pickup", "gameplay:item_pickup", "mds_pickup.svg", "MDSPickup: item or collectible"],
+			["Health fragment", "gameplay:health_fragment", "mds_health_upgrade.svg", "MDSPickup: health fragment"],
+			["Breakable wall", "gameplay:breakable_wall", "mds_breakable.svg", "MDSBreakable: wall that breaks on attack"],
+			["Cracked floor", "gameplay:cracked_floor", "mds_breakable.svg", "MDSBreakable: floor that breaks on ground pound"],
+			["Switch", "gameplay:switch", "mds_switch.svg", "MDSSwitch: sets a flag on hit or interact"],
+			["Hazard (spikes)", "gameplay:hazard", "mds_hazard.svg", "MDSHazard: spikes/thorns that hurt and respawn"],
+			["Checkpoint", "gameplay:checkpoint", "mds_checkpoint.svg", "MDSCheckpoint: respawn point in hazard rooms"],
+			["Grapple point", "gameplay:grapple_point", "mds_grapple_point.svg", "MDSGrapplePoint: anchor for the grapple hook"],
+			["Enemy (Walker)", "gameplay:enemy_walker", "mds_walker.svg", "Walker template enemy"],
+			["Enemy (Flyer)", "gameplay:enemy_flyer", "mds_flyer.svg", "Flyer template enemy"],
+			["Enemy (Turret)", "gameplay:enemy_turret", "mds_turret.svg", "Turret template enemy"],
+			["Enemy (Charger)", "gameplay:enemy_charger", "mds_charger.svg", "Charger template enemy"],
+			["Enemy (Ambusher)", "gameplay:enemy_ambusher", "mds_ambusher.svg", "Ambusher template enemy"],
+			["Boss arena", "gameplay:boss_arena", "mds_boss_arena.svg", "MDSBossArena: locks doors during boss fight"],
+			["NPC", "gameplay:npc", "mds_npc.svg", "MDSNPC: dialogue and interaction"],
+			["Dialogue trigger", "gameplay:dialogue_trigger", "mds_dialogue_trigger.svg", "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"],
+		]
+		for item in GAMEPLAY_ITEMS:
+			var icon_path: String = "res://addons/MetroidvaniaDeveloperSystem/icons/gameplay/" + str(item[2])
+			var icon: Texture2D = load(icon_path) if ResourceLoader.exists(icon_path) else null
+			effect_list.add_item(item[0], icon)
+			effect_list.set_item_metadata(effect_list.item_count - 1, item[1])
+			effect_list.set_item_tooltip(effect_list.item_count - 1, item[3])
+	else:
+		effect_list.add_item("No background (select and move)")
+		effect_list.set_item_metadata(0, "")
+		effect_list.set_item_tooltip(0, "Place nothing: click an effect in the room to select it")
+		var fallback := MDSEnvironment.icon("parallax")
+		for path in MDSParallaxImport.library():
+			var icon := MDSParallaxImport.thumbnail(path, 16 * int(maxf(1.0, MDSUi.editor_scale())))
+			effect_list.add_item(MDSParallaxImport.display_name(path), icon if icon else fallback)
+			effect_list.set_item_metadata(effect_list.item_count - 1, MDSParallaxImport.SCENE_PREFIX + path)
+			effect_list.set_item_tooltip(effect_list.item_count - 1, path + "\n" + MDSL10n.t("Drag it onto the room (it covers the room), or click it and then the room. Right-click: test it, show it in the FileSystem, or take it off this list."))
+		effect_list.add_item("Import numbered folder...", _editor_icon(&"Folder"))
+		effect_list.set_item_metadata(effect_list.item_count - 1, ACTION_IMPORT_PARALLAX)
+		effect_list.set_item_tooltip(effect_list.item_count - 1, "Make a parallax background from a folder of numbered pictures (1.png, 2.png...): one layer each, 1 the farthest")
+	effect_list.select(0)
+	if canvas:
+		canvas.effect_id = ""
+
+# --- Parallax backgrounds -----------------------------------------------------------------------
+
+## Opens the dialog that makes a parallax background from a folder of numbered pictures
+## ([param folder], or the one picked last). Once saved, the Effects list shows it under
+## Parallax backgrounds, picked to be placed.
+func open_parallax_import_dialog(folder := "") -> void:
+	if not _parallax_import_dialog:
+		_parallax_import_dialog = MDSParallaxImportDialog.new()
+		add_child(_parallax_import_dialog)
+		_parallax_import_dialog.imported.connect(_on_parallax_imported)
+	_parallax_import_dialog.open(folder, world, room_id if painter else "")
+
+func _on_parallax_imported(path: String, test: bool) -> void:
+	status_message.emit(MDSL10n.tf("Saved %s. It is under Parallax backgrounds in the Effects list: drag it onto a room.", [path]))
+	show_parallax_background(path)
+	refresh_weather()
+	if test:
+		open_parallax_tester(path)
+
+func _on_parallax_library_changed() -> void:
+	if effect_category.selected == 2:
+		_fill_effect_list(2)
+
+## Shows the Parallax backgrounds in the Effects list, with scene [param path] picked to place.
+func show_parallax_background(path: String) -> void:
+	effect_category.select(2)
+	_fill_effect_list(2)
+	for i in effect_list.item_count:
+		if str(effect_list.get_item_metadata(i)) == MDSParallaxImport.SCENE_PREFIX + path:
+			effect_list.select(i)
+			effect_list.ensure_current_is_visible()
+			if canvas:
+				canvas.effect_id = MDSParallaxImport.SCENE_PREFIX + path
+			break
+
+## Opens the Parallax tester on scene [param path]; without one, on the selected parallax
+## background in the room, else it asks for a scene.
+func open_parallax_tester(path := "") -> void:
+	if not _parallax_tester:
+		_parallax_tester = MDSParallaxTester.new()
+		add_child(_parallax_tester)
+		_parallax_tester.status_message.connect(func(t: String) -> void: status_message.emit(t))
+	if not path.is_empty():
+		_parallax_tester.open_scene(path)
+	elif canvas and canvas.selected_effect is MDSParallaxBackground:
+		_parallax_tester.open_node(canvas.selected_effect, painter)
+	else:
+		_parallax_tester.pick_scene()
+
+func _parallax_item_menu(path: String) -> void:
+	if not _parallax_menu:
+		_parallax_menu = PopupMenu.new()
+		add_child(_parallax_menu)
+		_parallax_menu.id_pressed.connect(func(id: int) -> void:
+			var p := str(_parallax_menu.get_meta(&"path", ""))
+			if id == 0:
+				open_parallax_tester(p)
+			elif id == 1 and Engine.is_editor_hint() and Engine.has_singleton(&"EditorInterface"):
+				Engine.get_singleton(&"EditorInterface").get_file_system_dock().navigate_to_path(p)
+			elif id == 2:
+				MDSParallaxImport.remove_from_library(p))
+	_parallax_menu.clear()
+	_parallax_menu.add_item("Test...", 0)
+	_parallax_menu.add_item("Show in FileSystem", 1)
+	_parallax_menu.add_item("Remove from this list", 2)
+	_parallax_menu.set_meta(&"path", path)
+	_parallax_menu.reset_size()
+	_parallax_menu.position = Vector2i(effect_list.get_screen_position() + effect_list.get_local_mouse_position())
+	_parallax_menu.popup()
+
+## An icon of the editor's theme ([param name]), or null outside the editor.
+func _editor_icon(icon_name: StringName) -> Texture2D:
+	if Engine.is_editor_hint() and Engine.has_singleton(&"EditorInterface"):
+		var theme: Theme = Engine.get_singleton(&"EditorInterface").get_editor_theme()
+		if theme and theme.has_icon(icon_name, &"EditorIcons"):
+			return theme.get_icon(icon_name, &"EditorIcons")
+	return null
 
 func open_decorate_dialog() -> void:
 	if not painter:

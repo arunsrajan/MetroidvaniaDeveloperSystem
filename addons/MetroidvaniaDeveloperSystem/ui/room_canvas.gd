@@ -2331,16 +2331,31 @@ func place_effect(id: String, p: Vector2) -> Node2D:
 	if id.begins_with("gameplay:"):
 		return place_gameplay_object(id.trim_prefix("gameplay:"), p)
 	painter.checkpoint()
-	var e := painter.add_effect(id, p)
+	var scene := id.begins_with(MDSParallaxImport.SCENE_PREFIX)
+	var e: MDSEnvironmentEffect = painter.add_parallax_scene(id.trim_prefix(MDSParallaxImport.SCENE_PREFIX), room_bounds(), p) if scene else painter.add_effect(id, p)
 	if not e:
 		return null
-	if effect_depth != MDSEnvironmentEffect.Depth.AUTO:
+	if effect_depth != MDSEnvironmentEffect.Depth.AUTO and not scene:
 		e.depth = effect_depth as MDSEnvironmentEffect.Depth
 	selected_effect = e
 	painted.emit()
 	_overlay.queue_redraw()
-	status_message.emit("%s added. Drag it to move it, drag the handles on its sides and corners to resize it (Shift keeps its shape); its settings are in the Inspector. Delete removes it. To place another, pick it again (or Ctrl+click to keep it picked)." % MDSEnvironment.display_name(id))
+	if scene:
+		status_message.emit("%s added, covering the room. Its layers are in the Inspector; Test parallax... previews it with a moving camera. Delete removes it." % MDSParallaxImport.display_name(id.trim_prefix(MDSParallaxImport.SCENE_PREFIX)))
+	else:
+		status_message.emit("%s added. Drag it to move it, drag the handles on its sides and corners to resize it (Shift keeps its shape); its settings are in the Inspector. Delete removes it. To place another, pick it again (or Ctrl+click to keep it picked)." % MDSEnvironment.display_name(id))
 	return e
+
+## The room's rectangle (scene-local): all its cells' rectangles together. Empty without a room.
+func room_bounds() -> Rect2:
+	var b := Rect2()
+	if not world or not world.has_room(room_id):
+		return b
+	var first := true
+	for r in world.get_local_rects(room_id):
+		b = r if first else b.merge(r)
+		first = false
+	return b
 
 func place_gameplay_object(gameplay_type: String, p: Vector2) -> Node2D:
 	if not painter or not painter.root:

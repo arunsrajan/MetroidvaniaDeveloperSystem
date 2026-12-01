@@ -8,6 +8,7 @@ func _run() -> void:
 	await _resources()
 	await _scenes()
 	await _nodes_in_rooms()
+	await _parallax()
 	await _guards()
 	end_server()
 
@@ -151,6 +152,36 @@ func _nodes_in_rooms() -> void:
 	await ok("mds_undo", {})
 	var back: Dictionary = await ok("mds_scene_tree", {"world": WORLD, "room": "R1", "depth": 1})
 	check(not back.nodes.any(func(n: Dictionary) -> bool: return n.node == "Save2"), "undo takes it back")
+
+## mds_parallax_import and mds_parallax_edit.
+func _parallax() -> void:
+	const Import := preload("res://tests/test_parallax_import.gd")
+	await refused("mds_parallax_import", {"folder": WORK + "/nowhere"}, "not_found")
+	DirAccess.make_dir_recursive_absolute(WORK + "/plain")
+	await refused("mds_parallax_import", {"folder": WORK + "/plain"}, "no_pictures")
+	# Pictures just written are not imported by the editor here: none loads.
+	var dir := Import.write_pictures(WORK + "/numbered")
+	await refused("mds_parallax_import", {"folder": dir}, "not_loaded")
+	await refused("mds_parallax_import", {"folder": dir, "path": WORK + "/bg.tres"}, "bad_arguments")
+	var found := MDSParallaxImport.numbered_images(dir)
+	var bg := MDSParallaxImport.build(found.files, {"numbers": found.numbers}, Import.load_picture)
+	var path := WORK + "/numbered_bg.tscn"
+	MDSParallaxImport.save(bg, path, true)
+	bg.free()
+	var r: Dictionary = await ok("mds_parallax_edit", {"path": path, "layers": "2-10", "set": {"alpha": 0.5, "blend_add": true}})
+	check(r.get("changed", 0) == 2 and r.layers.size() == 2 and r.layers[0].number == 2 and r.layers[0].blend_add, "mds_parallax_edit changes the layers named (%s)" % [r.get("layers")])
+	r = await ok("mds_parallax_edit", {"path": path, "layers": "all", "set": {"scroll_x": 2.0}, "op": "multiply"})
+	var again := (load_fresh(path) as PackedScene).instantiate() as MDSParallaxBackground
+	check(again.layers[2].alpha == 0.5 and again.layers[2].blend_add and again.layers[1].alpha == 1.0 and not again.layers[1].blend_add, "saved to the scene")
+	check(is_equal_approx(again.layers[3].scroll_scale.x, MDSParallaxImport.DEFAULTS.near * 2.0), "multiply")
+	again.free()
+	await ok("mds_parallax_edit", {"path": path, "layers": "1, 2, 10", "redistribute": {"far": 0.1, "near": 0.5, "curve": 1.0}})
+	again = (load_fresh(path) as PackedScene).instantiate() as MDSParallaxBackground
+	check(is_equal_approx(again.layers[1].scroll_scale.x, 0.1) and is_equal_approx(again.layers[3].scroll_scale.x, 0.5), "redistribute spreads them again")
+	again.free()
+	await refused("mds_parallax_edit", {"path": path, "set": {"bogus": 1}}, "bad_arguments")
+	await refused("mds_parallax_edit", {"path": path, "layers": "77"}, "no_layers")
+	await refused("mds_parallax_edit", {"path": WORK + "/missing.tscn"}, "not_found")
 
 func _guards() -> void:
 	await refused("mds_resource_create", {"path": "user://x.tres", "class": "MDSItemData"}, "bad_arguments")

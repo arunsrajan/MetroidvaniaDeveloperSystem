@@ -62,6 +62,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Trace drawing, with its colors, styles and outputs | `mds_room_trace` |
 | Place tool: tiles off the grid | `mds_room_tile_piece` |
 | Stamps, effects, enemies, scenes, Gameplay Objects list | `mds_room_place`, `mds_enemy_configure` |
+| Import parallax folder (numbered pictures to a background scene), the Parallax tester's changes to many layers at once | `mds_parallax_import`, `mds_parallax_edit` |
 | Items in the room, Delete | `mds_room_items`, `mds_room_remove_item` |
 | Objects stood on the floor | `mds_room_fit_objects` |
 | Clear hidden tiles, broken cells | `mds_room_tidy` |

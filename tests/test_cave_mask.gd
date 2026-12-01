@@ -60,7 +60,7 @@ func _effects() -> void:
 	check(shader_text.contains("env_cave(px)"), "the shaders multiply by the mask")
 	for f in DirAccess.get_files_at("res://addons/MetroidvaniaDeveloperSystem/shaders/environment"):
 		if f.ends_with(".gdshader") and not f.begins_with("machinery_"):
-			check(FileAccess.get_file_as_string("res://addons/MetroidvaniaDeveloperSystem/shaders/environment/" + f).contains("env_cave(px)"), "%s draws only in the cave" % f)
+			check(_shader_source("res://addons/MetroidvaniaDeveloperSystem/shaders/environment/" + f).contains("env_cave(px)"), "%s draws only in the cave" % f)
 	# The mask stays on the room as the effect moves.
 	var fog := MDSEnvironment.create("fog")
 	space.add_child(fog)
@@ -122,3 +122,13 @@ func _game() -> void:
 	check(m != null and m.shape.size() > 0, "from the room's Terrain")
 	game.free()
 	room.free()
+
+## A shader's text with the files it #includes put in (the parallax layer shaders share their body).
+static func _shader_source(path: String) -> String:
+	var text := FileAccess.get_file_as_string(path)
+	var out := text
+	for m in RegEx.create_from_string("#include\\s+\"([^\"]+)\"").search_all(text):
+		var inc := m.get_string(1)
+		if not inc.ends_with("mds_env.gdshaderinc"):
+			out += "\n" + _shader_source(inc)
+	return out

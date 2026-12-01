@@ -85,6 +85,12 @@ enum Kind { SKY, MOUNTAINS, HILLS, FOREST, CITY, RUINS, CAVE, DUNES, CLOUDS, FOG
 	set(v):
 		seed_value = v
 		emit_changed()
+## Adds its light to what is behind it instead of covering it: glows, light shafts, sun rays,
+## fog that brightens. Black stays see-through.
+@export var blend_add := false:
+	set(v):
+		blend_add = v
+		emit_changed()
 @export_group("Picture")
 ## Kind PICTURE: your art, its bottom edge on the horizon, repeated sideways.
 @export var picture: Texture2D:
