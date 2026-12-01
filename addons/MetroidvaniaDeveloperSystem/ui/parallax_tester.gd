@@ -5,7 +5,8 @@ extends AcceptDialog
 ## seen through a simulated camera that pans, circles or is dragged by hand, beside its layers.
 ## Select several layers (or all) and change them together: scroll, up-and-down share, horizon,
 ## picture scale, alpha, tint, haze, drift, additive... (see [method MDSParallaxImport.apply]),
-## or spread their depth again. Edits are made on a copy: Save writes them to the scene (or to
+## or spread their depth again. Each layer has a seed (the Seed column, New seeds): with picture
+## variety (Vary: flip, gap, height, size, tint) its copies are varied at random by it. Edits are made on a copy: Save writes them to the scene (or to
 ## the room's background, undoable there), Revert starts again from it, Undo takes back one.
 
 signal status_message(text: String)
@@ -14,7 +15,7 @@ enum Motion { STILL, PAN_X, PAN_Y, CIRCLE, FIGURE_8 }
 # l10n: text
 const MOTION_NAMES: PackedStringArray = ["Still", "Pan left-right", "Pan up-down", "Circle", "Figure 8"]
 # l10n: text
-const PROP_NAMES: PackedStringArray = ["Scroll sideways", "Scroll up-down", "Up-down share", "Horizon", "Picture scale", "Alpha", "Tint", "Haze", "Drift (px/s)", "Repeat sideways", "Centre picture", "Additive", "Fill below", "Hang", "Height"]
+const PROP_NAMES: PackedStringArray = ["Scroll sideways", "Scroll up-down", "Up-down share", "Horizon", "Picture scale", "Alpha", "Tint", "Haze", "Drift (px/s)", "Repeat sideways", "Centre picture", "Additive", "Fill below", "Hang", "Height", "Seed", "Vary: flip", "Vary: gap", "Vary: height (px)", "Vary: size", "Vary: tint"]
 # l10n: text
 const OP_NAMES: PackedStringArray = ["Set to", "Add", "Multiply by"]
 const COL_SHOW := 0
@@ -23,6 +24,7 @@ const COL_NAME := 2
 const COL_SCROLL := 3
 const COL_ADD := 4
 const COL_REPEAT := 5
+const COL_SEED := 6
 const MAX_UNDO := 64
 
 ## The background being tested (a copy: the source changes only on Save).
@@ -165,13 +167,13 @@ func _init() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.add_child(right)
 	_list = Tree.new()
-	_list.columns = 6
+	_list.columns = 7
 	_list.hide_root = true
 	_list.column_titles_visible = true
 	_list.select_mode = Tree.SELECT_MULTI
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.custom_minimum_size = Vector2(300, 200) * MDSUi.editor_scale()
-	for c in [[COL_SHOW, "Show", 50], [COL_NUMBER, "#", 44], [COL_NAME, "Layer", 0], [COL_SCROLL, "Scroll", 90], [COL_ADD, "Additive", 70], [COL_REPEAT, "Repeat", 64]]:
+	for c in [[COL_SHOW, "Show", 50], [COL_NUMBER, "#", 44], [COL_NAME, "Layer", 0], [COL_SCROLL, "Scroll", 90], [COL_ADD, "Additive", 70], [COL_REPEAT, "Repeat", 64], [COL_SEED, "Seed", 80]]:
 		_list.set_column_title(c[0], MDSL10n.t(c[1]))
 		if c[2] > 0:
 			_list.set_column_expand(c[0], false)
@@ -236,6 +238,9 @@ func _init() -> void:
 	var spread_btn := MDSUi.button("Spread depth", "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share")
 	spread_btn.pressed.connect(func() -> void: redistribute_selected(_far.value, _near.value, _curve.value))
 	spread.add_child(spread_btn)
+	var seeds_btn := MDSUi.button("New seeds", "Give the selected layers (all when none is selected) new random seeds: their picture variety and generated shapes change")
+	seeds_btn.pressed.connect(func() -> void: new_seeds())
+	spread.add_child(seeds_btn)
 	var undo_btn := MDSUi.button("Undo", "Take back the last change (Ctrl+Z)")
 	undo_btn.pressed.connect(func() -> void: undo())
 	spread.add_child(undo_btn)
@@ -487,6 +492,8 @@ func _rebuild_list() -> void:
 		it.set_editable(COL_SHOW, true)
 		it.set_cell_mode(COL_ADD, TreeItem.CELL_MODE_CHECK)
 		it.set_cell_mode(COL_REPEAT, TreeItem.CELL_MODE_CHECK)
+		it.set_cell_mode(COL_SEED, TreeItem.CELL_MODE_RANGE)
+		it.set_range_config(COL_SEED, 0, 99999, 1)
 		_fill_row(it, i, all[i])
 		if i in keep:
 			it.select(COL_NAME)
@@ -507,6 +514,9 @@ func _fill_row(it: TreeItem, i: int, l: MDSParallaxLayer) -> void:
 	var picture := l != null and l.kind == MDSParallaxLayer.Kind.PICTURE
 	it.set_editable(COL_REPEAT, picture)
 	it.set_checked(COL_REPEAT, picture and l.repeat_x)
+	it.set_editable(COL_SEED, l != null)
+	it.set_range(COL_SEED, l.seed_value if l else 0)
+	it.set_tooltip_text(COL_SEED, MDSL10n.t("The layer's seed: with picture variety (Vary: ...) its copies are varied at random by it; a generated layer's shapes too"))
 	it.set_tooltip_text(COL_REPEAT, MDSL10n.t("Repeats the picture sideways; off: drawn once" if picture else "Only picture layers repeat"))
 
 func _items() -> Array[TreeItem]:
@@ -592,6 +602,8 @@ func _item_edited() -> void:
 			_hidden.erase(i)
 		else:
 			_hidden[i] = true
+	elif col == COL_SEED:
+		apply_bulk("seed", "set", int(it.get_range(COL_SEED)), PackedInt32Array([i]))
 	elif col == COL_ADD or col == COL_REPEAT:
 		var on := it.is_checked(col)
 		# Ticking one of several selected layers ticks them all.
@@ -602,7 +614,7 @@ func _item_edited() -> void:
 
 func _show_value_editor() -> void:
 	var prop := MDSParallaxImport.BULK_PROPS[_prop.selected]
-	var is_bool := prop in ["repeat_x", "center_picture", "blend_add", "fill_below", "hang"]
+	var is_bool := prop in ["repeat_x", "center_picture", "blend_add", "fill_below", "hang", "vary_flip"]
 	var is_color := prop == "color"
 	_value.visible = not is_bool and not is_color
 	_value_bool.visible = is_bool
@@ -640,6 +652,23 @@ func apply_bulk(prop: String, op: String, value: Variant, indices := PackedInt32
 	var n := MDSParallaxImport.apply(all_layers(), targets, prop, op, value)
 	refresh_list()
 	return n
+
+## Gives the layers [param indices] (default: the selected ones, all when none is) a new random seed
+## each. Returns how many changed.
+func new_seeds(indices := PackedInt32Array([-1])) -> int:
+	var targets := selected_indices() if indices.size() == 1 and indices[0] == -1 else indices
+	if targets.is_empty():
+		targets = MDSParallaxImport.select(all_layers(), "all")
+	if targets.is_empty() or not is_instance_valid(preview_bg):
+		return 0
+	_checkpoint()
+	var all := all_layers()
+	for i in targets:
+		if i >= 0 and i < all.size() and all[i]:
+			all[i].seed_value = randi() % 100000
+	refresh_list()
+	status_message.emit(MDSL10n.tf("New seeds for %d layer(s). Save keeps them.", [targets.size()]))
+	return targets.size()
 
 ## Spreads the selected layers' scroll from [param far] to [param near] along [param curve].
 func redistribute_selected(far: float, near: float, curve: float) -> void:

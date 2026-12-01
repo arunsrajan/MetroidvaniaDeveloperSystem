@@ -49,6 +49,16 @@ func _folder() -> void:
 	check("bg.png" in found.skipped and "3.txt" in found.skipped, "files not named by a number are left out (%s)" % [found.skipped])
 	check(found.problems.size() == 1 and str(found.problems[0]).contains("number 1"), "two files of one number are reported (%s)" % [found.problems])
 	check(MDSParallaxImport.numbered_images(TMP + "/nowhere").files.is_empty(), "a missing folder has none")
+	var cases := {"7.png": 7, "007.webp": 7, "par_07.png": 7, "layer 12.png": 12, "band-0.png": 0, "bg.png": -1, "a1b2.png": -1, "-3.png": -1, "+3.png": -1, "v2_7.png": -1}
+	var wrong := cases.keys().filter(func(f: String) -> bool: return MDSParallaxImport.file_number(f) != cases[f])
+	check(wrong.is_empty(), "a number alone or after a name without digits (wrong: %s)" % [wrong])
+	var prefixed := TMP + "/parallax_prefixed"
+	DirAccess.make_dir_recursive_absolute(prefixed)
+	for n in ["par_00", "par_02", "par_10", "notes"]:
+		var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+		img.save_png(prefixed.path_join(n + ".png"))
+	var pf := MDSParallaxImport.numbered_images(prefixed)
+	check(Array(pf.numbers) == [0, 2, 10] and "notes.png" in pf.skipped, "par_00, par_02, par_10: numbers 0, 2, 10 (%s)" % [pf.numbers])
 	check(MDSParallaxImport.default_scene_path("res://art/Deep Forest") == "res://art/Deep Forest/deep_forest_parallax.tscn", "saved in the folder by default, named after it")
 
 func _build() -> void:
@@ -73,6 +83,8 @@ func _build() -> void:
 	check_near(p.picture_scale, MDSEnvironmentEffect.screen_height() / PICTURE_H, 0.001, "scaled to the screen's height")
 	check(Array(pics.map(func(l: MDSParallaxLayer) -> String: return l.resource_name)) == ["1", "2", "10"], "each named by its number")
 	check(not pics[0].blend_add and pics[1].blend_add and not pics[2].blend_add, "the numbers picked are additive")
+	check(Array(pics.map(func(l: MDSParallaxLayer) -> int: return l.seed_value)) == [MDSParallaxImport.new_seed(1), MDSParallaxImport.new_seed(2), MDSParallaxImport.new_seed(10)] and pics[0].seed_value != pics[1].seed_value, "a seed each, from its number (the same import, the same seeds)")
+	check(not pics.any(func(l: MDSParallaxLayer) -> bool: return l.is_varied()), "no variety until it is asked for")
 	add_child(bg)
 	await get_tree().process_frame
 	var zs := bg._layer_quads.map(func(q: Polygon2D) -> int: return q.z_index)

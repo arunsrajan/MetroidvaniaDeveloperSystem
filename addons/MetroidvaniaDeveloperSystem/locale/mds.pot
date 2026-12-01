@@ -2182,6 +2182,7 @@ msgstr ""
 #: ui/area_generate_dialog.gd
 #: ui/convert_dialog.gd
 #: ui/decorate_dialog.gd
+# and 1 more files
 msgid "Seed"
 msgstr ""
 
@@ -2960,7 +2961,7 @@ msgid "Import parallax folder"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
-msgid "Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts), and In front for layers drawn over the room and the player (leaves, rocks close to the camera)."
+msgid "Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png, or par_01.png, par_02.png...). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts), and In front for layers drawn over the room and the player (leaves, rocks close to the camera)."
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -3170,6 +3171,26 @@ msgid "Height"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Vary: flip"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: gap"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: height (px)"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: size"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: tint"
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "Set to"
 msgstr ""
 
@@ -3297,11 +3318,23 @@ msgid "Curve"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "Spread depth"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
+msgid "Give the selected layers (all when none is selected) new random seeds: their picture variety and generated shapes change"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "New seeds"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Take back the last change (Ctrl+Z)"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3309,10 +3342,6 @@ msgstr ""
 #: ui/world_canvas.gd
 # and 1 more files
 msgid "Undo"
-msgstr ""
-
-#: ui/parallax_tester.gd
-msgid "Take back the last change (Ctrl+Z)"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3332,11 +3361,15 @@ msgid "Camera: %d, %d (%+d, %+d from the middle), zoom %.2f"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Repeats the picture sideways; off: drawn once"
+msgid "The layer's seed: with picture variety (Vary: ...) its copies are varied at random by it; a generated layer's shapes too"
 msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Only picture layers repeat"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Repeats the picture sideways; off: drawn once"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3345,6 +3378,10 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "%d layer(s) changed. Save keeps it."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "New seeds for %d layer(s). Save keeps them."
 msgstr ""
 
 #: ui/parallax_tester.gd

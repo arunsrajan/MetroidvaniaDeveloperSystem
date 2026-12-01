@@ -56,7 +56,7 @@ func _init() -> void:
 	dialog_hide_on_ok = false
 	var box := VBoxContainer.new()
 	MDSUi.scroll_content(self, box)
-	box.add_child(MDSUi.hint("Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts), and In front for layers drawn over the room and the player (leaves, rocks close to the camera)."))
+	box.add_child(MDSUi.hint("Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png, or par_01.png, par_02.png...). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts), and In front for layers drawn over the room and the player (leaves, rocks close to the camera)."))
 	var top := GridContainer.new()
 	top.columns = 2
 	box.add_child(top)

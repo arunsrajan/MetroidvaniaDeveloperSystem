@@ -108,6 +108,8 @@ func _run() -> void:
 	tester.undo()
 	await get_tree().process_frame # the layers are made again on the next frame
 	check(not bg.layers[pic_row].center_picture and is_zero_approx(bg.get_materials()[pic_row].get_shader_parameter("picture_x")), "undo puts it back on x = 0 (%s)" % bg.get_materials()[pic_row].get_shader_parameter("picture_x"))
+	await _seeds(tester)
+	bg = tester.preview_bg
 	# Solo.
 	tester.set_solo(PackedInt32Array([2]))
 	tester._apply_hidden()
@@ -197,3 +199,57 @@ func _room_and_centre(tester: MDSParallaxTester) -> void:
 	await get_tree().process_frame
 	check(not tester.preview_bg.horizon_from_view and not tester._fit_height.button_pressed and tester.preview_bg.size == tester.room_size, "undo takes it back, in the same room")
 	tester.centre_camera()
+
+## A seed per layer: the Seed column, New seeds, and picture variety (vary_*) set from the controls.
+func _seeds(tester: MDSParallaxTester) -> void:
+	var bg := tester.preview_bg
+	var seeds := tester.all_layers().filter(func(l: MDSParallaxLayer) -> bool: return l.kind == MDSParallaxLayer.Kind.PICTURE).map(func(l: MDSParallaxLayer) -> int: return l.seed_value)
+	var distinct := {}
+	for v in seeds:
+		distinct[v] = true
+	check(distinct.size() == seeds.size(), "imported pictures each have a seed of their own (%s)" % [seeds])
+	var row := 1
+	check(int(tester._items()[row].get_range(MDSParallaxTester.COL_SEED)) == bg.layers[row].seed_value, "the Seed column shows it")
+	var mat: ShaderMaterial = bg.get_materials()[row]
+	check(mat.get_shader_parameter("varied") == false and float(mat.get_shader_parameter("picture_seed")) == float(bg.layers[row].seed_value), "no variety by default; the seed reaches the shader")
+	# Typing a seed in a row changes only that row.
+	tester.select_layers("all")
+	tester._items()[row].set_range(MDSParallaxTester.COL_SEED, 4321)
+	tester._list.set_selected(tester._items()[row], MDSParallaxTester.COL_SEED)
+	tester.apply_bulk("seed", "set", 4321, PackedInt32Array([row]))
+	check(bg.layers[row].seed_value == 4321 and bg.layers[row + 1].seed_value != 4321, "a seed for one layer")
+	# New seeds: every selected layer gets another one, undoable.
+	var before := tester.all_layers().map(func(l: MDSParallaxLayer) -> int: return l.seed_value)
+	check(tester.new_seeds() == tester.all_layers().size(), "New seeds for every selected layer")
+	var after := tester.all_layers().map(func(l: MDSParallaxLayer) -> int: return l.seed_value)
+	check(after != before and tester._status.text.contains("seeds"), "they change (%s)" % [after])
+	tester.undo()
+	await get_tree().process_frame
+	check(tester.all_layers().map(func(l: MDSParallaxLayer) -> int: return l.seed_value) == before, "undo gives the old seeds back")
+	bg = tester.preview_bg
+	# Variety from the bulk controls.
+	tester.select_layers("all")
+	for p in [["vary_gap", 0.5], ["vary_height", 40.0], ["vary_size", 0.3], ["vary_tint", 0.6]]:
+		tester._prop.select(MDSParallaxImport.BULK_PROPS.find(p[0]))
+		tester._show_value_editor()
+		tester._op.select(0)
+		tester._value.value = p[1]
+		tester._apply_pressed()
+	tester._prop.select(MDSParallaxImport.BULK_PROPS.find("vary_flip"))
+	tester._show_value_editor()
+	check(tester._value_bool.visible, "Vary: flip is set Off or On")
+	tester._value_bool.select(1)
+	tester._apply_pressed()
+	var pic: MDSParallaxLayer = bg.layers[row]
+	mat = bg.get_materials()[row]
+	check(pic.is_varied() and pic.vary_flip and is_equal_approx(pic.vary_gap, 0.5) and is_equal_approx(pic.vary_height, 40.0) and is_equal_approx(pic.vary_size, 0.3) and is_equal_approx(pic.vary_tint, 0.6), "every Vary setting from the controls")
+	check(mat.get_shader_parameter("varied") == true and is_equal_approx(mat.get_shader_parameter("vary_size"), 0.3) and mat.get_shader_parameter("vary_flip") == true, "drawn varied")
+	tester._prop.select(MDSParallaxImport.BULK_PROPS.find("vary_size"))
+	tester._show_value_editor()
+	tester._value.value = 5.0
+	tester._apply_pressed()
+	check(is_equal_approx(pic.vary_size, 0.9), "kept in range (%s)" % pic.vary_size)
+	for i in 6:
+		tester.undo()
+	await get_tree().process_frame
+	check(not tester.preview_bg.layers[row].is_varied(), "undone")

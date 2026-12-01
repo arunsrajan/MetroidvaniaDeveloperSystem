@@ -218,6 +218,13 @@ func _update_params() -> void:
 		m.set_shader_parameter("picture_scale", l.picture_scale)
 		m.set_shader_parameter("repeat_x", l.repeat_x)
 		m.set_shader_parameter("picture_x", picture_left(l, room if is_foreground_index(i) else r))
+		m.set_shader_parameter("varied", l.is_varied())
+		m.set_shader_parameter("picture_seed", float(l.seed_value))
+		m.set_shader_parameter("vary_flip", l.vary_flip)
+		m.set_shader_parameter("vary_gap", l.vary_gap)
+		m.set_shader_parameter("vary_height", l.vary_height)
+		m.set_shader_parameter("vary_size", l.vary_size)
+		m.set_shader_parameter("vary_tint", l.vary_tint)
 		m.set_shader_parameter("hang", l.hang)
 	if swapped:
 		_push_cave()

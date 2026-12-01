@@ -35,7 +35,7 @@ const SCENE_PREFIX := "parallax_scene:"
 ## The meta an effect placed from a background scene keeps that scene's path in.
 const SOURCE_META := &"mds_parallax_source"
 ## What [method apply] can change, as the tester and MCP name it.
-const BULK_PROPS: PackedStringArray = ["scroll_x", "scroll_y", "vertical", "horizon", "picture_scale", "alpha", "color", "haze", "autoscroll", "repeat_x", "center_picture", "blend_add", "fill_below", "hang", "height"]
+const BULK_PROPS: PackedStringArray = ["scroll_x", "scroll_y", "vertical", "horizon", "picture_scale", "alpha", "color", "haze", "autoscroll", "repeat_x", "center_picture", "blend_add", "fill_below", "hang", "height", "seed", "vary_flip", "vary_gap", "vary_height", "vary_size", "vary_tint"]
 ## How [method apply] combines a value with a layer's own.
 const OPS: PackedStringArray = ["set", "add", "multiply"]
 
@@ -56,8 +56,9 @@ static func notifier() -> Notifier:
 
 ## The numbered pictures in [param dir], lowest number first:
 ## [code]{files: PackedStringArray, numbers: PackedInt32Array, skipped: PackedStringArray,
-## problems: PackedStringArray}[/code]. Only files named by a number alone count
-## ([code]7.png[/code], [code]007.webp[/code]); others are skipped. Numbers sort as numbers (2
+## problems: PackedStringArray}[/code]. Files named by a number count ([code]7.png[/code],
+## [code]007.webp[/code]), alone or after a name without digits ([code]par_07.png[/code],
+## [code]layer 7.png[/code]: number 7); others are skipped. Numbers sort as numbers (2
 ## before 10); two files of one number ([code]1.png[/code] and [code]01.png[/code]) keep the first
 ## found and report the other.
 static func numbered_images(dir: String) -> Dictionary:
@@ -72,11 +73,10 @@ static func numbered_images(dir: String) -> Dictionary:
 		var ext := f.get_extension().to_lower()
 		if ext in ["import", "uid", "remap"]:
 			continue
-		var base := f.get_basename()
-		if not ext in IMAGE_EXTENSIONS or not base.is_valid_int() or base.begins_with("-") or base.begins_with("+"):
+		var n := file_number(f)
+		if not ext in IMAGE_EXTENSIONS or n < 0:
 			out.skipped.append(f)
 			continue
-		var n := base.to_int()
 		if found.has(n):
 			out.problems.append("%s and %s are both number %d: %s is left out" % [found[n], f, n, f])
 			continue
@@ -87,6 +87,19 @@ static func numbered_images(dir: String) -> Dictionary:
 		out.files.append(dir.path_join(found[n]))
 		out.numbers.append(n)
 	return out
+
+## A seed for layer [param number] (the same number, the same seed): spread out, so neighbouring
+## layers' variety looks unrelated.
+static func new_seed(number: int) -> int:
+	return absi(hash(number * 7919 + 17)) % 100000
+
+## The number a picture file is named by ([code]7.png[/code], [code]par_07.png[/code]: 7), or -1.
+## The number is the digits at the end of the name; what comes before has no digits.
+static func file_number(file: String) -> int:
+	var m := RegEx.create_from_string("^([^0-9]*)([0-9]+)$").search(file.get_file().get_basename())
+	if not m or m.get_string(1) in ["-", "+"]:
+		return -1
+	return m.get_string(2).to_int()
 
 ## Where an import of [param dir] is saved by default: in it, named after it.
 static func default_scene_path(dir: String) -> String:
@@ -182,6 +195,8 @@ static func build(files: PackedStringArray, options: Dictionary = {}, loader := 
 			"horizon": 1.0, "fill_below": false, "haze": 0.0, "alpha": 1.0, "autoscroll": 0.0, "repeat_x": true,
 			"picture_scale": screen_h / maxf(float(tex.get_height()), 1.0), "blend_add": nums[i] in additive})
 		l.resource_name = str(nums[i])
+		# A seed of its own, so variety (vary_*) differs from layer to layer.
+		l.seed_value = new_seed(nums[i])
 		(front_list if nums[i] in front else list).append(l)
 	var bg := MDSParallaxBackground.new()
 	bg.preset = MDSParallaxBackground.Preset.CUSTOM
@@ -338,9 +353,11 @@ static func apply(layers: Array, indices: PackedInt32Array, prop: String, op: St
 			"color":
 				var c: Color = value if value is Color else Color(str(value))
 				l.color = l.color * c if op == "multiply" else c
-			"repeat_x", "center_picture", "blend_add", "fill_below", "hang":
+			"seed":
+				l.seed_value = int(round(_combine(float(l.seed_value), op, value)))
+			"repeat_x", "center_picture", "blend_add", "fill_below", "hang", "vary_flip":
 				l.set(prop, bool(value))
-			"horizon", "picture_scale", "alpha", "haze", "autoscroll", "height":
+			"horizon", "picture_scale", "alpha", "haze", "autoscroll", "height", "vary_gap", "vary_height", "vary_size", "vary_tint":
 				var v := _combine(float(l.get(prop)), op, value)
 				match prop:
 					"alpha", "haze":
@@ -353,6 +370,14 @@ static func apply(layers: Array, indices: PackedInt32Array, prop: String, op: St
 						v = clampf(v, -400.0, 400.0)
 					"height":
 						v = clampf(v, 0.0, 4000.0)
+					"vary_gap":
+						v = clampf(v, 0.0, 4.0)
+					"vary_height":
+						v = clampf(v, 0.0, 2000.0)
+					"vary_size":
+						v = clampf(v, 0.0, 0.9)
+					"vary_tint":
+						v = clampf(v, 0.0, 1.0)
 				l.set(prop, v)
 			_:
 				continue
