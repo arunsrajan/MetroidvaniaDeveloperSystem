@@ -10,6 +10,7 @@ const PICTURE := "res://addons/MetroidvaniaDeveloperSystem/assets/environment/pa
 func _run() -> void:
 	await _presets()
 	await _layers()
+	await _blend()
 	_scrolling()
 	await _follows_camera()
 	_data()
@@ -76,6 +77,30 @@ func _layers() -> void:
 	bg.layers = list
 	await get_tree().process_frame
 	check(bg.get_materials().size() == n and not old.changed.is_connected(bg._changed), "removing a layer rebuilds and lets it go")
+	bg.free()
+
+## Additive layers (blend_add): drawn with the additive shader, switched without a rebuild.
+func _blend() -> void:
+	var bg := MDSParallaxBackground.new()
+	bg.preset = MDSParallaxBackground.Preset.RUINED_CITY
+	bg.layers[3].blend_add = true
+	add_child(bg)
+	await get_tree().process_frame
+	var mats := bg.get_materials()
+	check(mats[3].shader.resource_path.ends_with("parallax_layer_add.gdshader") and mats[2].shader.resource_path.ends_with("parallax_layer.gdshader"), "an additive layer is drawn with the additive shader, the others normally")
+	check(MDSParallaxBackground.layer_shader(bg.layers[3]).resource_path.ends_with("parallax_layer_add.gdshader"), "layer_shader says which")
+	var m: ShaderMaterial = mats[2]
+	var offset: Vector2 = m.get_shader_parameter("offset")
+	var covered: Vector2 = m.get_shader_parameter("rect_size")
+	bg.layers[2].blend_add = true
+	check(bg.get_materials().size() == mats.size() and bg.get_materials()[2] == m and m.shader.resource_path.ends_with("parallax_layer_add.gdshader"), "ticking blend_add swaps the shader of the same material")
+	check(m.get_shader_parameter("color") == bg.layers[2].color and (m.get_shader_parameter("offset") as Vector2).is_equal_approx(offset) and (m.get_shader_parameter("rect_size") as Vector2).is_equal_approx(covered), "keeping its settings")
+	bg.layers[2].blend_add = false
+	check(m.shader.resource_path.ends_with("parallax_layer.gdshader"), "and back")
+	var d := bg.to_data()
+	check((d.props.layers[3] as MDSParallaxLayer).blend_add, "snapshots keep it")
+	if DisplayServer.get_name() != "headless":
+		check(MDSParallaxBackground.shader("parallax_layer_add").get_shader_uniform_list().size() > 10, "the additive shader compiles")
 	bg.free()
 
 func _scrolling() -> void:

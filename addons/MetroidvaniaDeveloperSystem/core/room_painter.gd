@@ -440,6 +440,23 @@ func add_effect(id: String, pos: Vector2, settings: Dictionary = {}) -> MDSEnvir
 	dirty = true
 	return e
 
+## Adds a copy of the parallax background in scene [param path] (see
+## [method MDSParallaxImport.copy_of_scene]), fitted to cover [param room] (scene-local) with
+## the margin MDS gives a room's effects; with an empty [param room] it is centred on
+## [param pos]. Returns it, or null when the scene holds no parallax background.
+func add_parallax_scene(path: String, room: Rect2, pos := Vector2.ZERO) -> MDSParallaxBackground:
+	var e := MDSParallaxImport.copy_of_scene(path)
+	if not e:
+		return null
+	if room.has_area():
+		e.fit_room = true
+		e.fit_to(room.grow(MDSEnvironment.ROOM_MARGIN))
+	else:
+		e.position = pos - e.get_effect_rect().size * 0.5
+	items_root.get_node(EFFECTS_GROUP).add_child(e, true)
+	dirty = true
+	return e
+
 ## The effects and gameplay items the Room view edits.
 func effects() -> Array:
 	var list := items(EFFECTS_GROUP)

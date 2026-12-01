@@ -1,0 +1,621 @@
+@tool
+class_name MDSParallaxTester
+extends AcceptDialog
+## The Parallax tester: a parallax background ([MDSParallaxBackground], from a scene or a room)
+## seen through a simulated camera that pans, circles or is dragged by hand, beside its layers.
+## Select several layers (or all) and change them together: scroll, up-and-down share, horizon,
+## picture scale, alpha, tint, haze, drift, additive... (see [method MDSParallaxImport.apply]),
+## or spread their depth again. Edits are made on a copy: Save writes them to the scene (or to
+## the room's background, undoable there), Revert starts again from it, Undo takes back one.
+
+signal status_message(text: String)
+
+enum Motion { STILL, PAN_X, PAN_Y, CIRCLE, FIGURE_8 }
+# l10n: text
+const MOTION_NAMES: PackedStringArray = ["Still", "Pan left-right", "Pan up-down", "Circle", "Figure 8"]
+# l10n: text
+const PROP_NAMES: PackedStringArray = ["Scroll sideways", "Scroll up-down", "Up-down share", "Horizon", "Picture scale", "Alpha", "Tint", "Haze", "Drift (px/s)", "Repeat sideways", "Additive", "Fill below", "Hang", "Height"]
+# l10n: text
+const OP_NAMES: PackedStringArray = ["Set to", "Add", "Multiply by"]
+const COL_SHOW := 0
+const COL_NUMBER := 1
+const COL_NAME := 2
+const COL_SCROLL := 3
+const COL_ADD := 4
+const MAX_UNDO := 64
+
+## The background being tested (a copy: the source changes only on Save).
+var preview_bg: MDSParallaxBackground
+## Where the camera is now and where its motion is centred (in the background's coordinates).
+var camera_pos := Vector2.ZERO
+var camera_center := Vector2.ZERO
+var motion: Motion = Motion.PAN_X
+var speed := 240.0 ## px/s along its path
+var motion_range := 600.0 ## px
+var zoom := 1.0
+var playing := true
+## The scene being tested ("" when it is a room's background).
+var source_path := ""
+## The room's background being tested (null for a scene).
+var source_node: MDSParallaxBackground
+var source_painter: MDSRoomPainter
+
+var _time := 0.0
+var _undo: Array[Dictionary] = []
+var _hidden: Dictionary = {} ## layer index -> true: not shown in the preview
+var _view: SubViewport
+var _view_box: SubViewportContainer
+var _holder: Node2D
+var _list: Tree
+var _range: LineEdit
+var _prop: OptionButton
+var _op: OptionButton
+var _value: SpinBox
+var _value_bool: CheckBox
+var _value_color: ColorPickerButton
+var _far: SpinBox
+var _near: SpinBox
+var _curve: SpinBox
+var _motion_opt: OptionButton
+var _play: Button
+var _speed: SpinBox
+var _range_spin: SpinBox
+var _readout: Label
+var _dragging := false
+var _file_dialog: EditorFileDialog
+var _refreshing := false
+
+func _init() -> void:
+	title = "Parallax tester"
+	ok_button_text = "Save"
+	dialog_hide_on_ok = false
+	exclusive = false
+	unresizable = false
+	transient = true
+	add_button("Revert", false, "revert")
+	add_button("Close", true, "close")
+	custom_action.connect(func(a: StringName) -> void:
+		if a == &"revert":
+			revert()
+		elif a == &"close":
+			hide())
+	confirmed.connect(func() -> void: save())
+	var split := HSplitContainer.new()
+	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(split)
+
+	# The preview and the camera.
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.6
+	split.add_child(left)
+	_view_box = SubViewportContainer.new()
+	_view_box.stretch = true
+	_view_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_view_box.custom_minimum_size = Vector2(480, 270) * MDSUi.editor_scale()
+	_view_box.tooltip_text = "Drag to move the camera by hand; the wheel zooms"
+	_view_box.gui_input.connect(_on_view_input)
+	left.add_child(_view_box)
+	_view = SubViewport.new()
+	_view.disable_3d = true
+	_view.handle_input_locally = false
+	_view.size = Vector2i(480, 270)
+	_view_box.add_child(_view)
+	_holder = Node2D.new()
+	_view.add_child(_holder)
+	var cam_row := HBoxContainer.new()
+	left.add_child(cam_row)
+	_play = MDSUi.button("Pause", "Play or pause the camera's motion")
+	_play.pressed.connect(func() -> void: set_playing(not playing))
+	cam_row.add_child(_play)
+	_motion_opt = OptionButton.new()
+	for n in MOTION_NAMES:
+		_motion_opt.add_item(n)
+	_motion_opt.select(motion)
+	_motion_opt.tooltip_text = "How the simulated camera moves"
+	_motion_opt.item_selected.connect(func(i: int) -> void:
+		motion = i as Motion
+		set_playing(motion != Motion.STILL))
+	cam_row.add_child(_motion_opt)
+	cam_row.add_child(MDSUi.label("Speed"))
+	_speed = _spin(cam_row, 10, 3000, 10, speed, "How fast the camera moves (px/s)", func(v: float) -> void: speed = v)
+	cam_row.add_child(MDSUi.label("Range"))
+	_range_spin = _spin(cam_row, 50, 20000, 50, motion_range, "How far the camera goes from the middle (px)", func(v: float) -> void: motion_range = v)
+	var centre := MDSUi.button("Centre", "Back to the middle, zoom 1")
+	centre.pressed.connect(func() -> void:
+		_time = 0.0
+		zoom = 1.0
+		move_camera(camera_center))
+	cam_row.add_child(centre)
+	_readout = MDSUi.hint("")
+	left.add_child(_readout)
+
+	# The layers.
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(right)
+	_list = Tree.new()
+	_list.columns = 5
+	_list.hide_root = true
+	_list.column_titles_visible = true
+	_list.select_mode = Tree.SELECT_MULTI
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.custom_minimum_size = Vector2(300, 200) * MDSUi.editor_scale()
+	for c in [[COL_SHOW, "Show", 50], [COL_NUMBER, "#", 44], [COL_NAME, "Layer", 0], [COL_SCROLL, "Scroll", 90], [COL_ADD, "Additive", 70]]:
+		_list.set_column_title(c[0], MDSL10n.t(c[1]))
+		if c[2] > 0:
+			_list.set_column_expand(c[0], false)
+			_list.set_column_custom_minimum_width(c[0], int(c[2] * MDSUi.editor_scale()))
+	_list.item_edited.connect(_on_item_edited)
+	right.add_child(_list)
+	var sel_row := HBoxContainer.new()
+	right.add_child(sel_row)
+	for b in [["All", "Select every layer", "all"], ["None", "Select no layer", "none"], ["Invert", "Select the others", "invert"], ["Solo", "Show only the selected layers in the preview (again: show all)", "solo"]]:
+		var btn := MDSUi.button(b[0], b[1])
+		var what: String = b[2]
+		btn.pressed.connect(func() -> void: _select_button(what))
+		sel_row.add_child(btn)
+	_range = LineEdit.new()
+	_range.placeholder_text = "1-10, 40"
+	_range.tooltip_text = "Select layers by number: ranges like 1-10, single numbers like 40 (Enter)"
+	_range.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_range.text_submitted.connect(func(t: String) -> void: select_layers(t))
+	sel_row.add_child(_range)
+
+	right.add_child(MDSUi.title("Change the selected layers", 13))
+	var bulk := HBoxContainer.new()
+	right.add_child(bulk)
+	_prop = OptionButton.new()
+	for n in PROP_NAMES:
+		_prop.add_item(n)
+	_prop.tooltip_text = "What to change on every selected layer"
+	_prop.item_selected.connect(func(_i: int) -> void: _show_value_editor())
+	bulk.add_child(_prop)
+	_op = OptionButton.new()
+	for n in OP_NAMES:
+		_op.add_item(n)
+	_op.select(2)
+	bulk.add_child(_op)
+	_value = SpinBox.new()
+	_value.min_value = -10000
+	_value.max_value = 10000
+	_value.step = 0.001
+	_value.value = 1.1
+	_value.custom_minimum_size.x = 90 * MDSUi.editor_scale()
+	bulk.add_child(_value)
+	_value_bool = CheckBox.new()
+	_value_bool.text = "On"
+	bulk.add_child(_value_bool)
+	_value_color = ColorPickerButton.new()
+	_value_color.color = Color(0.8, 0.8, 0.85)
+	_value_color.custom_minimum_size.x = 48 * MDSUi.editor_scale()
+	bulk.add_child(_value_color)
+	var apply_btn := MDSUi.button("Apply", "Change every selected layer")
+	apply_btn.pressed.connect(_apply_pressed)
+	bulk.add_child(apply_btn)
+	var spread := HBoxContainer.new()
+	right.add_child(spread)
+	spread.add_child(MDSUi.label("Far"))
+	_far = _spin(spread, 0, 2, 0.005, MDSParallaxImport.DEFAULTS.far, "The scroll of the farthest selected layer", Callable())
+	spread.add_child(MDSUi.label("Near"))
+	_near = _spin(spread, 0, 2, 0.005, MDSParallaxImport.DEFAULTS.near, "The scroll of the nearest selected layer", Callable())
+	spread.add_child(MDSUi.label("Curve"))
+	_curve = _spin(spread, 0.2, 5, 0.05, MDSParallaxImport.DEFAULTS.curve, "1: evenly spaced; above 1 the far layers close together", Callable())
+	var spread_btn := MDSUi.button("Spread depth", "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share")
+	spread_btn.pressed.connect(func() -> void: redistribute_selected(_far.value, _near.value, _curve.value))
+	spread.add_child(spread_btn)
+	var undo_btn := MDSUi.button("Undo", "Take back the last change (Ctrl+Z)")
+	undo_btn.pressed.connect(func() -> void: undo())
+	spread.add_child(undo_btn)
+	_show_value_editor()
+
+func _spin(parent: Control, lo: float, hi: float, step: float, value: float, tip: String, on_change: Callable) -> SpinBox:
+	var s := SpinBox.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.tooltip_text = tip
+	if on_change.is_valid():
+		s.value_changed.connect(on_change)
+	parent.add_child(s)
+	return s
+
+# --- Opening ------------------------------------------------------------------------------------
+
+## Tests the background in scene [param path].
+func open_scene(path: String) -> bool:
+	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	var inst := packed.instantiate() if packed else null
+	var bg := MDSParallaxImport.background_in(inst)
+	if not bg:
+		if inst:
+			inst.free()
+		status_message.emit(MDSL10n.tf("%s holds no parallax background.", [path]))
+		return false
+	source_path = path
+	source_node = null
+	source_painter = null
+	_start(bg.to_data())
+	inst.free()
+	title = MDSL10n.tf("Parallax tester: %s", [path.get_file()])
+	_popup()
+	return true
+
+## Tests [param bg], a background placed in a room ([param painter]'s, so Save is undoable there).
+func open_node(bg: MDSParallaxBackground, painter: MDSRoomPainter = null) -> void:
+	source_path = ""
+	source_node = bg
+	source_painter = painter
+	_start(bg.to_data())
+	title = MDSL10n.tf("Parallax tester: %s", [bg.name])
+	_popup()
+
+## Asks for a scene to test.
+func pick_scene() -> void:
+	if not Engine.is_editor_hint():
+		return
+	if not _file_dialog:
+		_file_dialog = EditorFileDialog.new()
+		_file_dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
+		_file_dialog.access = EditorFileDialog.ACCESS_RESOURCES
+		_file_dialog.filters = ["*.tscn, *.scn ; Parallax background scenes"]
+		_file_dialog.file_selected.connect(func(p: String) -> void: open_scene(p))
+		add_child(_file_dialog)
+	_file_dialog.popup_file_dialog()
+
+func _popup() -> void:
+	if not is_inside_tree() or visible:
+		return
+	var lim := MDSUi.popup_limit(get_parent().get_window() if get_parent() else null)
+	popup_centered(Vector2i(mini(int(1100 * MDSUi.editor_scale()), lim.x), mini(int(640 * MDSUi.editor_scale()), lim.y)))
+
+## Starts again from [param data] (an [method MDSEnvironmentEffect.to_data] of the source).
+func _start(data: Dictionary) -> void:
+	if is_instance_valid(preview_bg):
+		preview_bg.free()
+	_undo.clear()
+	_hidden.clear()
+	preview_bg = MDSEnvironmentEffect.from_data(data) as MDSParallaxBackground
+	preview_bg.transform = Transform2D.IDENTITY
+	preview_bg.fit_room = false
+	preview_bg.follow_camera = true
+	preview_bg.cover_view = true
+	preview_bg.size = Vector2(screen_width(), MDSEnvironmentEffect.screen_height())
+	_holder.add_child(preview_bg)
+	camera_center = preview_bg.get_effect_rect().get_center()
+	_time = 0.0
+	move_camera(camera_center)
+	refresh_list()
+	# Spread over the layers the background has, unless a layer is selected.
+	var scroll := preview_bg.layers.filter(func(l: MDSParallaxLayer) -> bool: return l and l.scroll_scale.x > 0.0).map(func(l: MDSParallaxLayer) -> float: return l.scroll_scale.x)
+	if not scroll.is_empty():
+		_far.value = scroll.min()
+		_near.value = scroll.max()
+
+static func screen_width() -> float:
+	return maxf(float(ProjectSettings.get_setting("display/window/size/viewport_width", 1152)), 1.0)
+
+# --- The camera ---------------------------------------------------------------------------------
+
+func set_playing(on: bool) -> void:
+	playing = on
+	_play.text = MDSL10n.t("Pause") if on else MDSL10n.t("Play")
+
+## Where the camera is [param t] seconds into its [member motion].
+func camera_at(t: float) -> Vector2:
+	var r := maxf(motion_range, 1.0)
+	var a := t * speed / r
+	match motion:
+		Motion.PAN_X:
+			return camera_center + Vector2(sin(a) * r, 0.0)
+		Motion.PAN_Y:
+			return camera_center + Vector2(0.0, sin(a) * r * 0.5)
+		Motion.CIRCLE:
+			return camera_center + Vector2(cos(a), sin(a)) * r
+		Motion.FIGURE_8:
+			return camera_center + Vector2(sin(a) * r, sin(a * 2.0) * r * 0.35)
+	return camera_pos
+
+## Moves the simulated camera on by [param delta] seconds.
+func step(delta: float) -> void:
+	_time += delta
+	move_camera(camera_at(_time))
+
+## Puts the simulated camera at [param p] (the background's coordinates) and updates the layers.
+func move_camera(p: Vector2) -> void:
+	camera_pos = p
+	if not _view:
+		return
+	var vs := Vector2(_view.size)
+	var k := maxf(vs.y / MDSEnvironmentEffect.screen_height(), 0.01) * zoom
+	_view.canvas_transform = Transform2D(0.0, Vector2(k, k), 0.0, vs * 0.5 - camera_pos * k)
+	if is_instance_valid(preview_bg) and preview_bg.is_inside_tree():
+		preview_bg._tick(0.0)
+	if _readout:
+		_readout.text = MDSL10n.tf("Camera: %d, %d (%+d, %+d from the middle), zoom %.2f", [int(p.x), int(p.y), int(p.x - camera_center.x), int(p.y - camera_center.y), zoom])
+
+func _process(delta: float) -> void:
+	if not visible or not is_instance_valid(preview_bg):
+		return
+	if playing and motion != Motion.STILL and not _dragging:
+		step(delta)
+	else:
+		move_camera(camera_pos)
+	_apply_hidden()
+
+func _on_view_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = mb.pressed
+			if mb.pressed:
+				set_playing(false)
+		elif mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			zoom = clampf(zoom * (1.1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1), 0.1, 8.0)
+			move_camera(camera_pos)
+	elif event is InputEventMouseMotion and _dragging:
+		var k := maxf(float(_view.size.y) / MDSEnvironmentEffect.screen_height(), 0.01) * zoom
+		move_camera(camera_pos - (event as InputEventMouseMotion).relative / k)
+
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_Z and (event as InputEventKey).is_command_or_control_pressed():
+		undo()
+		set_input_as_handled()
+
+# --- The layers ---------------------------------------------------------------------------------
+
+## The layers, farthest first, then the foreground's.
+func all_layers() -> Array[MDSParallaxLayer]:
+	return preview_bg.all_layers() if is_instance_valid(preview_bg) else []
+
+## A layer's name in the list: its picture number, else its kind.
+static func layer_label(l: MDSParallaxLayer) -> String:
+	if not l:
+		return "-"
+	var kind := String(MDSParallaxLayer.Kind.keys()[l.kind]).capitalize()
+	if l.picture:
+		return "%s (%s)" % [l.picture.resource_path.get_file() if not l.picture.resource_path.is_empty() else kind, kind]
+	return kind
+
+func refresh_list() -> void:
+	_refreshing = true
+	var keep := selected_indices()
+	_list.clear()
+	var root := _list.create_item()
+	var all := all_layers()
+	for i in all.size():
+		var l := all[i]
+		var it := _list.create_item(root)
+		it.set_metadata(COL_NUMBER, i)
+		it.set_cell_mode(COL_SHOW, TreeItem.CELL_MODE_CHECK)
+		it.set_editable(COL_SHOW, true)
+		it.set_checked(COL_SHOW, not _hidden.has(i))
+		var n := MDSParallaxImport.layer_number(l)
+		it.set_text(COL_NUMBER, str(n) if n >= 0 else ("F%d" % (i - preview_bg.layers.size() + 1) if preview_bg.is_foreground_index(i) else "-"))
+		it.set_text(COL_NAME, layer_label(l))
+		if l and l.picture:
+			it.set_icon(COL_NAME, l.picture)
+			it.set_icon_max_width(COL_NAME, int(40 * MDSUi.editor_scale()))
+		it.set_text(COL_SCROLL, "%.3f, %.3f" % [l.scroll_scale.x, l.scroll_scale.y] if l else "")
+		it.set_cell_mode(COL_ADD, TreeItem.CELL_MODE_CHECK)
+		it.set_editable(COL_ADD, l != null)
+		it.set_checked(COL_ADD, l != null and l.blend_add)
+		if i in keep:
+			it.select(COL_NAME)
+	_refreshing = false
+
+func _items() -> Array[TreeItem]:
+	var out: Array[TreeItem] = []
+	var root := _list.get_root()
+	if root:
+		for it in root.get_children():
+			out.append(it)
+	return out
+
+## The selected layers' indices (in [method all_layers]).
+func selected_indices() -> PackedInt32Array:
+	var out: PackedInt32Array = []
+	for it in _items():
+		for c in [COL_NUMBER, COL_NAME, COL_SCROLL]:
+			if it.is_selected(c):
+				out.append(int(it.get_metadata(COL_NUMBER)))
+				break
+	return out
+
+## Selects the layers [param which] names ("all", "none", a list of numbers or "1-10, 40"; see
+## [method MDSParallaxImport.select]).
+func select_layers(which: Variant) -> void:
+	var want: PackedInt32Array = [] if str(which) == "none" else MDSParallaxImport.select(all_layers(), which)
+	_list.deselect_all()
+	for it in _items():
+		if int(it.get_metadata(COL_NUMBER)) in want:
+			it.select(COL_NAME)
+
+func _select_button(what: String) -> void:
+	match what:
+		"all", "none":
+			select_layers(what)
+		"invert":
+			var now := selected_indices()
+			var others: PackedInt32Array = []
+			for i in all_layers().size():
+				if not i in now:
+					others.append(i)
+			_list.deselect_all()
+			for it in _items():
+				if int(it.get_metadata(COL_NUMBER)) in others:
+					it.select(COL_NAME)
+		"solo":
+			set_solo(selected_indices())
+
+## Shows only the layers [param indices] in the preview (an empty list, or the same again: all).
+func set_solo(indices: PackedInt32Array) -> void:
+	var all := all_layers().size()
+	var already := _hidden.size() == all - indices.size() and indices.size() > 0
+	for i in indices:
+		already = already and not _hidden.has(i)
+	_hidden.clear()
+	if not already and not indices.is_empty():
+		for i in all:
+			if not i in indices:
+				_hidden[i] = true
+	refresh_list()
+
+## Whether layer [param i] is shown in the preview.
+func is_shown(i: int) -> bool:
+	return not _hidden.has(i)
+
+func _apply_hidden() -> void:
+	for i in preview_bg._layer_quads.size():
+		var q: Polygon2D = preview_bg._layer_quads[i]
+		if is_instance_valid(q):
+			q.self_modulate.a = 0.0 if _hidden.has(i) else 1.0
+
+func _on_item_edited() -> void:
+	if _refreshing:
+		return
+	var it := _list.get_edited()
+	var col := _list.get_edited_column()
+	var i := int(it.get_metadata(COL_NUMBER))
+	if col == COL_SHOW:
+		if it.is_checked(COL_SHOW):
+			_hidden.erase(i)
+		else:
+			_hidden[i] = true
+	elif col == COL_ADD:
+		var on := it.is_checked(COL_ADD)
+		# Ticking one of several selected layers ticks them all.
+		var targets := selected_indices()
+		if not i in targets:
+			targets = PackedInt32Array([i])
+		apply_bulk("blend_add", "set", on, targets)
+
+func _show_value_editor() -> void:
+	var prop := MDSParallaxImport.BULK_PROPS[_prop.selected]
+	var is_bool := prop in ["repeat_x", "blend_add", "fill_below", "hang"]
+	var is_color := prop == "color"
+	_value.visible = not is_bool and not is_color
+	_value_bool.visible = is_bool
+	_value_color.visible = is_color
+	_op.visible = not is_bool and prop != "vertical"
+	_op.set_item_disabled(1, is_color)
+
+func _apply_pressed() -> void:
+	var prop := MDSParallaxImport.BULK_PROPS[_prop.selected]
+	var value: Variant = _value.value
+	if _value_bool.visible:
+		value = _value_bool.button_pressed
+	elif _value_color.visible:
+		value = _value_color.color
+	var op: String = MDSParallaxImport.OPS[_op.selected] if _op.visible else "set"
+	if selected_indices().is_empty():
+		status_message.emit("Select layers first (All, or click, Shift+click and Ctrl+click in the list).")
+		return
+	var n := apply_bulk(prop, op, value)
+	status_message.emit(MDSL10n.tf("%d layer(s) changed.", [n]))
+
+## Changes [param prop] of the selected layers (or of [param indices]): see
+## [method MDSParallaxImport.apply]. Undoable. Returns how many changed.
+func apply_bulk(prop: String, op: String, value: Variant, indices := PackedInt32Array([-1])) -> int:
+	var targets := selected_indices() if indices.size() == 1 and indices[0] == -1 else indices
+	if targets.is_empty() or not is_instance_valid(preview_bg):
+		return 0
+	_checkpoint()
+	var n := MDSParallaxImport.apply(all_layers(), targets, prop, op, value)
+	refresh_list()
+	return n
+
+## Spreads the selected layers' scroll from [param far] to [param near] along [param curve].
+func redistribute_selected(far: float, near: float, curve: float) -> void:
+	var targets := selected_indices()
+	if targets.is_empty():
+		targets = MDSParallaxImport.select(preview_bg.layers, "all")
+		# The sky stays still.
+		targets = PackedInt32Array(Array(targets).filter(func(i: int) -> bool: return preview_bg.layers[i] and preview_bg.layers[i].kind != MDSParallaxLayer.Kind.SKY))
+	_checkpoint()
+	MDSParallaxImport.redistribute(all_layers(), targets, far, near, curve)
+	refresh_list()
+
+func _checkpoint() -> void:
+	_undo.append(preview_bg.to_data())
+	if _undo.size() > MAX_UNDO:
+		_undo.pop_front()
+
+## Takes back the last change. Returns false when there is none.
+func undo() -> bool:
+	if _undo.is_empty() or not is_instance_valid(preview_bg):
+		return false
+	MDSEnvironmentEffect.apply_data(preview_bg, _undo.pop_back())
+	preview_bg.transform = Transform2D.IDENTITY
+	preview_bg.size = Vector2(screen_width(), MDSEnvironmentEffect.screen_height())
+	refresh_list()
+	return true
+
+func can_undo() -> bool:
+	return not _undo.is_empty()
+
+# --- Saving -------------------------------------------------------------------------------------
+
+## Writes the layers to the scene (or the room's background). Returns the error.
+func save() -> Error:
+	if not is_instance_valid(preview_bg):
+		return ERR_UNCONFIGURED
+	var back := _copies(preview_bg.layers)
+	var front := _copies(preview_bg.foreground_layers)
+	if is_instance_valid(source_node):
+		if source_painter:
+			source_painter.checkpoint()
+		source_node.preset = MDSParallaxBackground.Preset.CUSTOM
+		source_node.foreground = MDSParallaxBackground.Foreground.CUSTOM
+		source_node.layers = back
+		source_node.foreground_layers = front
+		if source_painter:
+			source_painter.dirty = true
+		status_message.emit(MDSL10n.tf("%s's layers changed (save the room to keep them; Ctrl+Z in the Room view undoes it).", [source_node.name]))
+		return OK
+	if source_path.is_empty():
+		return ERR_UNCONFIGURED
+	var packed := load(source_path) as PackedScene
+	var inst := packed.instantiate() if packed else null
+	var bg := MDSParallaxImport.background_in(inst)
+	if not bg:
+		if inst:
+			inst.free()
+		return ERR_INVALID_DATA
+	bg.preset = MDSParallaxBackground.Preset.CUSTOM
+	bg.foreground = MDSParallaxBackground.Foreground.CUSTOM
+	bg.layers = back
+	bg.foreground_layers = front
+	var scene := PackedScene.new()
+	var err := scene.pack(inst)
+	if err == OK:
+		err = ResourceSaver.save(scene, source_path)
+	inst.free()
+	if err == OK:
+		if Engine.is_editor_hint() and Engine.has_singleton(&"EditorInterface"):
+			Engine.get_singleton(&"EditorInterface").get_resource_filesystem().update_file(source_path)
+		status_message.emit(MDSL10n.tf("Saved %s. Rooms that use it by its path show the change; a copy placed in a room keeps its own layers.", [source_path]))
+	else:
+		status_message.emit(MDSL10n.tf("Could not save %s (error %d).", [source_path, err]))
+	return err
+
+static func _copies(layers: Array[MDSParallaxLayer]) -> Array[MDSParallaxLayer]:
+	var out: Array[MDSParallaxLayer] = []
+	for l in layers:
+		out.append(l.duplicate() as MDSParallaxLayer if l else null)
+	return out
+
+## Starts again from the scene (or the room's background), dropping the changes.
+func revert() -> void:
+	if is_instance_valid(source_node):
+		_start(source_node.to_data())
+	elif not source_path.is_empty():
+		var packed := load(source_path) as PackedScene if ResourceLoader.exists(source_path) else null
+		var inst := packed.instantiate() if packed else null
+		var bg := MDSParallaxImport.background_in(inst)
+		if bg:
+			_start(bg.to_data())
+		if inst:
+			inst.free()

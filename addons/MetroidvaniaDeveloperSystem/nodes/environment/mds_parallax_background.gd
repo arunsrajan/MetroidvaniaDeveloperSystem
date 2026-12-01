@@ -85,6 +85,10 @@ const EDITOR_FOREGROUND_ALPHA := 0.4
 		follow_camera = v
 		_changed()
 
+## Covers the whole view, following the camera, even in the editor (where it otherwise covers
+## only its rectangle): for previews such as the Parallax tester. Not saved.
+var cover_view := false
+
 var _layer_mats: Array[ShaderMaterial] = []
 var _layer_quads: Array[Polygon2D] = []
 var _show_back := true ## see set_parts_visible
@@ -129,6 +133,11 @@ func add_picture(texture: Texture2D, scroll := Vector2(0.4, 0.2)) -> MDSParallax
 	layers = list
 	return l
 
+## The shader [param layer] is drawn with: added to what is behind it with
+## [member MDSParallaxLayer.blend_add], else over it.
+static func layer_shader(layer: MDSParallaxLayer) -> Shader:
+	return shader("parallax_layer_add" if layer and layer.blend_add else "parallax_layer")
+
 ## Every layer: the background's (farthest first), then the foreground's (nearest last).
 func all_layers() -> Array[MDSParallaxLayer]:
 	var out: Array[MDSParallaxLayer] = layers.duplicate()
@@ -151,11 +160,10 @@ func room_rect() -> Rect2:
 func _build() -> void:
 	_layer_mats.clear()
 	_layer_quads.clear()
-	var sh := shader("parallax_layer")
 	var all := all_layers()
 	for i in all.size():
 		var front := is_foreground_index(i)
-		var m := add_quad(sh, get_effect_rect(), FOREGROUND_Z + i if front else i, float(i) * 3.7, front)
+		var m := add_quad(layer_shader(all[i]), get_effect_rect(), FOREGROUND_Z + i if front else i, float(i) * 3.7, front)
 		var q := _quads[_quads.size() - 1] as Polygon2D
 		if front and Engine.is_editor_hint():
 			q.modulate.a = EDITOR_FOREGROUND_ALPHA
@@ -167,6 +175,7 @@ func _update_params() -> void:
 	var r := get_effect_rect()
 	var room := room_rect()
 	var all := all_layers()
+	var swapped := false
 	for i in mini(all.size(), _layer_mats.size()):
 		var l := all[i]
 		var m := _layer_mats[i]
@@ -174,6 +183,14 @@ func _update_params() -> void:
 			m.set_shader_parameter("alpha", 0.0)
 			continue
 		var base := room if is_foreground_index(i) else r
+		# Additive or not: the other shader, same material (its parameters are set below).
+		var sh := layer_shader(l)
+		if m.shader != sh:
+			m.shader = sh
+			m.set_shader_parameter("rect_origin", get_effect_rect().position)
+			m.set_shader_parameter("rect_size", get_effect_rect().size)
+			m.set_shader_parameter("intensity", get_strength())
+			swapped = true
 		m.set_shader_parameter("kind", int(l.kind))
 		m.set_shader_parameter("color", l.color)
 		m.set_shader_parameter("color_top", l.color_top)
@@ -192,6 +209,9 @@ func _update_params() -> void:
 		m.set_shader_parameter("picture_scale", l.picture_scale)
 		m.set_shader_parameter("repeat_x", l.repeat_x)
 		m.set_shader_parameter("hang", l.hang)
+	if swapped:
+		_push_cave()
+		_tick(0.0)
 
 ## What the camera sees, in this node's coordinates (its rectangle when there is no viewport).
 func view_rect() -> Rect2:
@@ -218,7 +238,7 @@ func _tick(_delta: float) -> void:
 	var cam := frame.get_center()
 	# In the game the layers cover the view, wherever the camera goes; in the editor only the
 	# rectangle (they would cover the whole 2D view otherwise).
-	var cover := view.grow(4.0) if follow_camera and not Engine.is_editor_hint() else get_effect_rect()
+	var cover := view.grow(4.0) if follow_camera and (cover_view or not Engine.is_editor_hint()) else get_effect_rect()
 	var poly := PackedVector2Array([cover.position, Vector2(cover.end.x, cover.position.y), cover.end, Vector2(cover.position.x, cover.end.y)])
 	var all := all_layers()
 	for i in mini(all.size(), _layer_quads.size()):

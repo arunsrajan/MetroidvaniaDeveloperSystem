@@ -6,7 +6,7 @@ A Godot editor plugin for designing and building a metroidvania's world:
 
 - **Map:** draw irregular rooms on a world map, or generate whole areas that split into rooms with doors.
 - **Rooms:** paint each room's terrain, freeform rock and decorations, or trace them from a drawing (as shapes, solid colors, tiles, or the drawing itself with collision). Place tiles anywhere at any angle, and select and move anything by pixels or by tiles.
-- **Atmosphere:** add weather, hazards and scenery in motion (shader effects), and parallax, animated, creature or machinery backgrounds (40 gothic and sci-fi machines, for Castlevania- and Metroid-style worlds), for boss rooms too.
+- **Atmosphere:** add weather, hazards and scenery in motion (shader effects), and parallax, animated, creature or machinery backgrounds (40 gothic and sci-fi machines, for Castlevania- and Metroid-style worlds), for boss rooms too. Turn a folder of numbered pictures into a parallax background in one step, then try it in the Parallax tester with a moving camera and change many layers at once.
 - **Checks:** check rooms with physics, and analyze progression and backtracking.
 - **Play:** run the world with room-to-room transitions and a camera made for irregular rooms. Rest on animated benches (`MDSBench`) to save; a restarted game continues there, with its minimap showing everything explored.
 - **Gameplay:** a Gameplay Kit with a player, abilities, combat, enemies, bosses, money, inventory, equipment and the game's UI, and thirty attack effects.

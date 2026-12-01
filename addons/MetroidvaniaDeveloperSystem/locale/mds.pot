@@ -652,6 +652,7 @@ msgid "Click: select   Double-click: open scene"
 msgstr ""
 
 #: metsys_panel.gd
+#: ui/parallax_import_dialog.gd
 #: world_panel.gd
 msgid "Browse..."
 msgstr ""
@@ -2469,8 +2470,9 @@ msgid "Add a phase, starting at half the health of the last"
 msgstr ""
 
 #: ui/fight_panel.gd
+#: ui/parallax_tester.gd
 #: ui/tile_palette.gd
-#: world_panel.gd
+# and 1 more files
 msgid "Add"
 msgstr ""
 
@@ -2708,6 +2710,7 @@ msgid "Import map image"
 msgstr ""
 
 #: ui/map_import_dialog.gd
+#: ui/parallax_import_dialog.gd
 msgid "Import"
 msgstr ""
 
@@ -2939,6 +2942,355 @@ msgstr ""
 
 #: ui/merge_rooms_dialog.gd
 msgid "Edit the merged room: Generate cave and New variation there too"
+msgstr ""
+
+#: ui/parallax_context_menu.gd
+msgid "Import as parallax background..."
+msgstr ""
+
+#: ui/parallax_context_menu.gd
+#: ui/room_view.gd
+msgid "Test parallax..."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Import parallax folder"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts)."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Folder"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick the folder"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Picture"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Scroll"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+#: ui/parallax_tester.gd
+msgid "Additive"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "The numbers of the layers drawn added to what is behind them (blend_add): ranges like 3-5, single numbers like 40"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Add a sky behind"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "A sky first, in the top and bottom colors of picture 1, so a view taller than the pictures shows no gap"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Save to"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "The scene the background is saved in"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Replace"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Replace a scene already there"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Use as Parallax of"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Nothing (just save it)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "This room"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "This room's area"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Every room (the world)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Also put it in that Parallax field (Inspect tab, Areas tab or World settings), so the game shows it"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Open the Parallax tester afterwards"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Folder of numbered pictures"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "No pictures named by a number in this folder."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Left out (not a number): %s"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Some pictures are not imported yet: importing them..."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick a folder with pictures named by numbers first."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Save to a .tscn file."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "%s is there already: tick Replace, or pick another name."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "None of the pictures could be loaded."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+#: ui/parallax_tester.gd
+msgid "Could not save %s (error %d)."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Still"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Pan left-right"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Pan up-down"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Circle"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Figure 8"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Scroll sideways"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Scroll up-down"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Up-down share"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Horizon"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Picture scale"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Alpha"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Tint"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Haze"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Drift (px/s)"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Repeat sideways"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Fill below"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Hang"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Height"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Set to"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Multiply by"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Parallax tester"
+msgstr ""
+
+#: ui/parallax_tester.gd
+#: ui/room_view.gd
+msgid "Save"
+msgstr ""
+
+#: ui/parallax_tester.gd
+#: ui/room_view.gd
+msgid "Revert"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Close"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Drag to move the camera by hand; the wheel zooms"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Play or pause the camera's motion"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Pause"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "How the simulated camera moves"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Speed"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Range"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Centre"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Back to the middle, zoom 1"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Select layers by number: ranges like 1-10, single numbers like 40 (Enter)"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Change the selected layers"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "What to change on every selected layer"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "On"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Apply"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Change every selected layer"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Far"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Near"
+msgstr ""
+
+#: ui/parallax_tester.gd
+#: ui/room_view.gd
+msgid "Curve"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Spread depth"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Take back the last change (Ctrl+Z)"
+msgstr ""
+
+#: ui/parallax_tester.gd
+#: ui/room_view.gd
+#: ui/world_canvas.gd
+# and 1 more files
+msgid "Undo"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "%s holds no parallax background."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Parallax tester: %s"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Play"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Camera: %d, %d (%+d, %+d from the middle), zoom %.2f"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Select layers first (All, or click, Shift+click and Ctrl+click in the list)."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "%d layer(s) changed."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "%s's layers changed (save the room to keep them; Ctrl+Z in the Room view undoes it)."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Saved %s. Rooms that use it by its path show the change; a copy placed in a room keeps its own layers."
 msgstr ""
 
 #: ui/room_canvas.gd
@@ -3291,20 +3643,20 @@ msgid "Place, move and turn by whole tiles, on the grid. Off: by pixels, anywher
 msgstr ""
 
 #: ui/room_view.gd
+msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "To grid"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
+msgid "Remove the selected tiles and items (Delete key; Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
 #: world_panel.gd
 msgid "Delete"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Remove the selected tiles and items (Delete key; Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3316,163 +3668,32 @@ msgid "Gameplay Objects"
 msgstr ""
 
 #: ui/room_view.gd
+#: ui/ui_util.gd
+msgid "Parallax backgrounds"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Parallax backgrounds: the ones imported from numbered folders (Import parallax folder...) and the Painted Parallax pack's, to drag onto the room"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "Drag an effect onto the room, or pick one and click in the room: it is placed, and clicks then select, move and resize effects again (the new one too). Ctrl+click keeps it picked, to place several. Click a selected effect again for the next one under it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "No effect (select and move)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Place nothing: click an effect in the room to select it, drag it to move it, drag the handles on its sides and corners to resize it"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "No object (select and move)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Place nothing: click an object in the room to select it, drag it to move it, drag the handles on its sides and corners to resize it"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Ability pickup"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSAbilityPickup: grants an ability on touch and persists"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Item pickup"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSPickup: item or collectible"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Health fragment"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSPickup: health fragment"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Breakable wall"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSBreakable: wall that breaks on attack"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Cracked floor"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSBreakable: floor that breaks on ground pound"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Switch"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSSwitch: sets a flag on hit or interact"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSHazard: spikes/thorns that hurt and respawn"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Hazard (spikes)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Checkpoint"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSCheckpoint: respawn point in hazard rooms"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Grapple point"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSGrapplePoint: anchor for the grapple hook"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Walker template enemy"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Enemy (Walker)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Flyer template enemy"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Enemy (Flyer)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Turret template enemy"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Enemy (Turret)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Charger template enemy"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Enemy (Charger)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Ambusher template enemy"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Enemy (Ambusher)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Boss arena"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSBossArena: locks doors during boss fight"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSNPC: dialogue and interaction"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "NPC"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Dialogue trigger"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "No effect: click an effect in the room to select, move or resize it."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Make a parallax background from a folder of numbered pictures (1.png, 2.png ... 44.png): one layer each, 1 the farthest, each moving a little more than the one behind it. It is saved as a scene and listed under Parallax backgrounds"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Import parallax folder..."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Preview the selected parallax background (or one you pick) with a moving camera, and change many of its layers at once"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3529,10 +3750,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Curve of the curved side: convex bulges out, concave dips in; ramps rise along the side (Flip mirrors them)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Curve"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3593,19 +3810,19 @@ msgid "Generate a cave in every room shown, with the fills and options here, eac
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate the caves of every room shown again, with another random layout"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "New variation for all"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
+msgid "Generate the caves of every room shown again, with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Generate cave"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3617,27 +3834,7 @@ msgid "New variation"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Merged walls"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Paths"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Stamps of the set and category picked for the Stamps tool along the floors, as it places them: its Size, and its Random (off: the one sprite picked there, exactly at the Size)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Paint the Background fill behind the cave"
+msgid "The Foreground fill in front: a solid color or a terrain darkens the rock deep in the walls; tiles hang from ceilings and edge floors"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3645,7 +3842,27 @@ msgid "Decorations on floors and under ceilings; most floor ones of the Decor fi
 msgstr ""
 
 #: ui/room_view.gd
-msgid "The Foreground fill in front: a solid color or a terrain darkens the rock deep in the walls; tiles hang from ceilings and edge floors"
+msgid "Paint the Background fill behind the cave"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Stamps of the set and category picked for the Stamps tool along the floors, as it places them: its Size, and its Random (off: the one sprite picked there, exactly at the Size)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Paths"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Merged walls"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3657,19 +3874,19 @@ msgid "Redo grass, plants, vines, stalactites and moss on the current terrain (u
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Fill the room's shape with the Background fill (foliage, palette tiles or a solid color)"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Fill background"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove every tile of the Background layer. A room filled from edge to edge takes many, and a hidden layer's tiles are saved in the scene all the same"
+msgid "Fill the room's shape with the Background fill (foliage, palette tiles or a solid color)"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Clear background"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Remove every tile of the Background layer. A room filled from edge to edge takes many, and a hidden layer's tiles are saved in the scene all the same"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3681,19 +3898,19 @@ msgid "Turn the room's solid tiles, static bodies and straight-edged freeform sh
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Draw the room from a picture: each color of a drawing (any image file, or drop one on the view) becomes freeform shapes of the style you pick. Black, grey and brown: terrain; red, orange and yellow: one-way platforms; green: background; blue and purple: foreground"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Trace drawing..."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Place scenery relative to the freeform rock: stamps hung under ceilings, plants along floors, background structures (columns, broken arches, garden walls, mounds, stalactites) on flat floors, and foreground leaves in free corners. Never over doorways or anything in the room; running it again replaces it"
+msgid "Draw the room from a picture: each color of a drawing (any image file, or drop one on the view) becomes freeform shapes of the style you pick. Black, grey and brown: terrain; red, orange and yellow: one-way platforms; green: background; blue and purple: foreground"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Decorate freeform..."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Place scenery relative to the freeform rock: stamps hung under ceilings, plants along floors, background structures (columns, broken arches, garden walls, mounds, stalactites) on flat floors, and foreground leaves in free corners. Never over doorways or anything in the room; running it again replaces it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3705,11 +3922,11 @@ msgid "Cover the cells of the room's box that are outside its shape on the map (
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Load the room's terrain into an off-screen physics space and check it like a player would: every gate open, platforms landed on with headroom, objects on the ground, exits up reachable by jumping (World settings > Player). Problems are marked in the view"
+msgid "Check room"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Check room"
+msgid "Load the room's terrain into an off-screen physics space and check it like a player would: every gate open, platforms landed on with headroom, objects on the ground, exits up reachable by jumping (World settings > Player). Problems are marked in the view"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3758,12 +3975,6 @@ msgid "Cleared."
 msgstr ""
 
 #: ui/room_view.gd
-#: ui/world_canvas.gd
-#: world_panel.gd
-msgid "Undo"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Undo the last stroke or shape (Ctrl+Z)"
 msgstr ""
 
@@ -3779,14 +3990,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Write the tiles into the room scene"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Save"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Revert"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3871,11 +4074,11 @@ msgid "Make rooms on the map of the outlines selected, or of every outline drawn
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear outlines"
+msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
+msgid "Clear outlines"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3887,11 +4090,11 @@ msgid "Generate map also makes a scene for each new room and a cave in it, joine
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit selected"
+msgid "Edit the rooms selected (Rooms tool) in the Room view"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit the rooms selected (Rooms tool) in the Room view"
+msgid "Edit selected"
 msgstr ""
 
 #: ui/room_view.gd
@@ -3948,6 +4151,195 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "No objects stand in or behind each other."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "No effect (select and move)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Place nothing: click an effect in the room to select it, drag it to move it, drag the handles on its sides and corners to resize it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "No object (select and move)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Place nothing: click an object in the room to select it, drag it to move it, drag the handles on its sides and corners to resize it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSAbilityPickup: grants an ability on touch and persists"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Ability pickup"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSPickup: item or collectible"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Item pickup"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSPickup: health fragment"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Health fragment"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSBreakable: wall that breaks on attack"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Breakable wall"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSBreakable: floor that breaks on ground pound"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Cracked floor"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Switch"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSSwitch: sets a flag on hit or interact"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSHazard: spikes/thorns that hurt and respawn"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Hazard (spikes)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSCheckpoint: respawn point in hazard rooms"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Checkpoint"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Grapple point"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSGrapplePoint: anchor for the grapple hook"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Walker template enemy"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Enemy (Walker)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Flyer template enemy"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Enemy (Flyer)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Turret template enemy"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Enemy (Turret)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Charger template enemy"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Enemy (Charger)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Ambusher template enemy"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Enemy (Ambusher)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSBossArena: locks doors during boss fight"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Boss arena"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSNPC: dialogue and interaction"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "NPC"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Dialogue trigger"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "No background (select and move)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Place nothing: click an effect in the room to select it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Drag it onto the room (it covers the room), or click it and then the room. Right-click: test it, show it in the FileSystem, or take it off this list."
+msgstr ""
+
+#: ui/room_view.gd
+#: ui/ui_util.gd
+msgid "Import numbered folder..."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Make a parallax background from a folder of numbered pictures (1.png, 2.png...): one layer each, 1 the farthest"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Saved %s. It is under Parallax backgrounds in the Effects list: drag it onto a room."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Test..."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Show in FileSystem"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Remove from this list"
 msgstr ""
 
 #: ui/room_view.gd
@@ -4487,11 +4879,11 @@ msgid "Sci-fi machinery (Metroid-style stations)"
 msgstr ""
 
 #: ui/ui_util.gd
-msgid "Player size"
+msgid "32x64"
 msgstr ""
 
 #: ui/ui_util.gd
-msgid "32x64"
+msgid "Player size"
 msgstr ""
 
 #: ui/ui_util.gd

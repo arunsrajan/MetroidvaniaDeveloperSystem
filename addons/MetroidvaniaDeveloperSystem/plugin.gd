@@ -26,6 +26,7 @@ var _metsys_check_timer: Timer
 var _movement_inspector: EditorInspectorPlugin
 var _mcp: MDSMcpEditor
 var _fight_debugger: MDSFightDebugger
+var _parallax_menu: MDSParallaxContextMenu
 
 func _enter_tree() -> void:
 	# Settings saved before 3.1 (interactive_dev_panel/...) move to their new names.
@@ -46,6 +47,12 @@ func _enter_tree() -> void:
 	MDSGameplaySetup.ensure_layer_names()
 	_movement_inspector = MDSMovementInspectorPlugin.new()
 	add_inspector_plugin(_movement_inspector)
+	# FileSystem dock: a folder of numbered pictures becomes a parallax background; a parallax
+	# scene opens in the Parallax tester.
+	_parallax_menu = MDSParallaxContextMenu.new()
+	_parallax_menu.room_view_getter = func() -> Variant:
+		return dock_instance.world_panel.room_view if dock_instance and dock_instance.get(&"world_panel") and is_instance_valid(dock_instance.world_panel.room_view) else null
+	add_context_menu_plugin(EditorContextMenuPlugin.CONTEXT_SLOT_FILESYSTEM, _parallax_menu)
 	# The panel's language: its own choice, whatever the editor's language is.
 	MDSL10n.setup()
 	MDSL10n.events.language_changed.connect(_on_language_changed)
@@ -308,6 +315,10 @@ func _clean_plugin() -> void:
 	if _movement_inspector:
 		remove_inspector_plugin(_movement_inspector)
 		_movement_inspector = null
+	if _parallax_menu:
+		_parallax_menu.free_dialogs()
+		remove_context_menu_plugin(_parallax_menu)
+		_parallax_menu = null
 	if _fight_debugger:
 		remove_debugger_plugin(_fight_debugger)
 		_fight_debugger = null

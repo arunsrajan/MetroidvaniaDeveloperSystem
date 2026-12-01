@@ -1,0 +1,396 @@
+@tool
+class_name MDSParallaxImport
+extends RefCounted
+## Builds an [MDSParallaxBackground] from a folder of numbered pictures ([code]1.png[/code],
+## [code]2.png[/code] ... [code]44.png[/code]): one picture layer per image, the lowest number
+## farthest, each moving a little more than the one behind it. Also edits many layers at once
+## (the Parallax tester and the MCP tools), and keeps the list of imported backgrounds the Room
+## view's Effects list offers ([method library]).
+##
+## [b]Depth.[/b] With [i]n[/i] pictures, the one at [i]i[/i] (0 the farthest) scrolls by
+## [code]far + (near - far) * t^curve[/code] sideways, [code]t = i / (n - 1)[/code], and by
+## [code]vertical[/code] times that up and down. A curve above 1 keeps the far layers close
+## together and spreads the near ones out.
+
+## Picture files a numbered folder may hold.
+const IMAGE_EXTENSIONS: PackedStringArray = ["png", "webp", "jpg", "jpeg", "svg", "tga", "bmp"]
+## The defaults of an import's options (see [method build]).
+const DEFAULTS := {"far": 0.02, "near": 0.6, "curve": 1.6, "vertical": 0.5, "sky": true, "blend_add": []}
+## The project setting listing the imported backgrounds (scene paths).
+const LIBRARY_SETTING := "metroidvania_developer_system/parallax/backgrounds"
+## Backgrounds that ship with the Painted Parallax pack, listed too when it is installed.
+const PACK_DIR := "res://asset_packs/painted_parallax/backgrounds"
+## The Effects list id of a background scene: this, then the scene's path.
+const SCENE_PREFIX := "parallax_scene:"
+## The meta an effect placed from a background scene keeps that scene's path in.
+const SOURCE_META := &"mds_parallax_source"
+## What [method apply] can change, as the tester and MCP name it.
+const BULK_PROPS: PackedStringArray = ["scroll_x", "scroll_y", "vertical", "horizon", "picture_scale", "alpha", "color", "haze", "autoscroll", "repeat_x", "blend_add", "fill_below", "hang", "height"]
+## How [method apply] combines a value with a layer's own.
+const OPS: PackedStringArray = ["set", "add", "multiply"]
+
+## Says when [method library] changes (connect to [code]notifier().changed[/code]).
+class Notifier:
+	extends RefCounted
+	signal changed
+
+static var _notifier: Notifier
+static var _thumbs: Dictionary = {} ## path -> [modified time, Texture2D]
+
+static func notifier() -> Notifier:
+	if not _notifier:
+		_notifier = Notifier.new()
+	return _notifier
+
+# --- The folder ---------------------------------------------------------------------------------
+
+## The numbered pictures in [param dir], lowest number first:
+## [code]{files: PackedStringArray, numbers: PackedInt32Array, skipped: PackedStringArray,
+## problems: PackedStringArray}[/code]. Only files named by a number alone count
+## ([code]7.png[/code], [code]007.webp[/code]); others are skipped. Numbers sort as numbers (2
+## before 10); two files of one number ([code]1.png[/code] and [code]01.png[/code]) keep the first
+## found and report the other.
+static func numbered_images(dir: String) -> Dictionary:
+	var out := {"files": PackedStringArray(), "numbers": PackedInt32Array(), "skipped": PackedStringArray(), "problems": PackedStringArray()}
+	if not DirAccess.dir_exists_absolute(dir):
+		out.problems.append("No folder %s" % dir)
+		return out
+	var found: Dictionary = {} ## number -> file
+	var names := Array(DirAccess.get_files_at(dir))
+	names.sort()
+	for f: String in names:
+		var ext := f.get_extension().to_lower()
+		if ext in ["import", "uid", "remap"]:
+			continue
+		var base := f.get_basename()
+		if not ext in IMAGE_EXTENSIONS or not base.is_valid_int() or base.begins_with("-") or base.begins_with("+"):
+			out.skipped.append(f)
+			continue
+		var n := base.to_int()
+		if found.has(n):
+			out.problems.append("%s and %s are both number %d: %s is left out" % [found[n], f, n, f])
+			continue
+		found[n] = f
+	var numbers := found.keys()
+	numbers.sort()
+	for n: int in numbers:
+		out.files.append(dir.path_join(found[n]))
+		out.numbers.append(n)
+	return out
+
+## Where an import of [param dir] is saved by default: in it, named after it.
+static func default_scene_path(dir: String) -> String:
+	var name := dir.trim_suffix("/").get_file().to_snake_case()
+	if name.is_empty():
+		name = "parallax"
+	return dir.path_join(name + "_parallax.tscn")
+
+## How much layer [param i] of [param n] scrolls (see the class description).
+static func depth_scroll(i: int, n: int, options: Dictionary = {}) -> Vector2:
+	var o := DEFAULTS.merged(options, true)
+	var t := 1.0 if n <= 1 else float(i) / float(n - 1)
+	var x := float(o.far) + (float(o.near) - float(o.far)) * pow(t, maxf(float(o.curve), 0.01))
+	return Vector2(x, x * float(o.vertical))
+
+## The background for [param files] (farthest first, as [method numbered_images] gives them),
+## not yet in a tree. [param options]: [code]far, near, curve, vertical[/code] (the depth),
+## [code]sky[/code] (a sky first in the first picture's top and bottom colors, so a view taller
+## than the art shows no gap), [code]blend_add[/code] (the numbers drawn added), [code]numbers[/code]
+## (each file's number; default 1, 2, 3...), [code]name[/code]. [param loader] loads a file
+## (default [method ResourceLoader.load]); a file that does not load is left out.
+static func build(files: PackedStringArray, options: Dictionary = {}, loader := Callable()) -> MDSParallaxBackground:
+	var o := DEFAULTS.merged(options, true)
+	var numbers: PackedInt32Array = o.get("numbers", PackedInt32Array())
+	var additive: Array = Array(o.blend_add).map(func(v: Variant) -> int: return int(v))
+	var textures: Array[Texture2D] = []
+	var nums: PackedInt32Array = []
+	for i in files.size():
+		var tex := _load(files[i], loader)
+		if tex:
+			textures.append(tex)
+			nums.append(numbers[i] if i < numbers.size() else i + 1)
+	var list: Array[MDSParallaxLayer] = []
+	if bool(o.sky) and not textures.is_empty():
+		var c := edge_colors(textures[0])
+		var sky := MDSParallaxLayer.make(MDSParallaxLayer.Kind.SKY, {"color_top": c[0], "color_bottom": c[1], "scroll_scale": Vector2.ZERO})
+		sky.resource_name = "sky"
+		list.append(sky)
+	var screen_h := MDSEnvironmentEffect.screen_height()
+	for i in textures.size():
+		var tex := textures[i]
+		var l := MDSParallaxLayer.make(MDSParallaxLayer.Kind.PICTURE, {
+			"picture": tex, "color": Color.WHITE, "scroll_scale": depth_scroll(i, textures.size(), o),
+			"horizon": 1.0, "fill_below": false, "haze": 0.0, "alpha": 1.0, "autoscroll": 0.0, "repeat_x": true,
+			"picture_scale": screen_h / maxf(float(tex.get_height()), 1.0), "blend_add": nums[i] in additive})
+		l.resource_name = str(nums[i])
+		list.append(l)
+	var bg := MDSParallaxBackground.new()
+	bg.preset = MDSParallaxBackground.Preset.CUSTOM
+	bg.layers = list
+	var name := str(o.get("name", "")).strip_edges().to_pascal_case().validate_node_name()
+	bg.name = name if not name.is_empty() else "Parallax"
+	return bg
+
+static func _load(path: String, loader: Callable) -> Texture2D:
+	if loader.is_valid():
+		return loader.call(path) as Texture2D
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+## The average color of [param tex]'s top and bottom rows (its seen pixels), for a sky behind it.
+static func edge_colors(tex: Texture2D) -> Array[Color]:
+	var img := tex.get_image() if tex else null
+	if not img or img.is_empty():
+		return [Color(0.1, 0.12, 0.2), Color(0.2, 0.22, 0.3)]
+	if img.is_compressed():
+		img = img.duplicate()
+		img.decompress()
+	return [_row_color(img, 0, Color(0.1, 0.12, 0.2)), _row_color(img, img.get_height() - 1, Color(0.2, 0.22, 0.3))]
+
+static func _row_color(img: Image, y: int, fallback: Color) -> Color:
+	var sum := Color(0, 0, 0, 0)
+	var count := 0
+	var w := img.get_width()
+	for k in 32:
+		var c := img.get_pixel(clampi(int((k + 0.5) * w / 32.0), 0, w - 1), y)
+		if c.a > 0.5:
+			sum += c
+			count += 1
+	if count == 0:
+		return fallback
+	var avg := sum / float(count)
+	return Color(avg.r, avg.g, avg.b, 1.0)
+
+## Saves [param bg] as a scene at [param path] (its folder made if needed). Refuses to replace a
+## file unless [param overwrite].
+static func save(bg: MDSParallaxBackground, path: String, overwrite := false) -> Error:
+	if FileAccess.file_exists(path) and not overwrite:
+		return ERR_ALREADY_EXISTS
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var scene := PackedScene.new()
+	var err := scene.pack(bg)
+	if err != OK:
+		return err
+	err = ResourceSaver.save(scene, path)
+	if err == OK and Engine.is_editor_hint() and path.begins_with("res://") and Engine.has_singleton(&"EditorInterface"):
+		var fs: Object = Engine.get_singleton(&"EditorInterface").get_resource_filesystem()
+		fs.update_file(path)
+	return err
+
+## The background a scene holds (its root, or the first one in it), or null.
+static func background_in(node: Node) -> MDSParallaxBackground:
+	if node is MDSParallaxBackground:
+		return node
+	for fx in MDSEnvironment.effects_in(node) if node else []:
+		if fx is MDSParallaxBackground:
+			return fx
+	return null
+
+## An [MDSParallaxBackground] like the one in scene [param path], with its own copies of the
+## layers, remembering the scene in its [constant SOURCE_META] meta. Null if it holds none.
+static func copy_of_scene(path: String) -> MDSParallaxBackground:
+	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if not packed:
+		return null
+	var inst := packed.instantiate()
+	var src := background_in(inst)
+	var out: MDSParallaxBackground = null
+	if src:
+		out = MDSEnvironmentEffect.from_data(src.to_data()) as MDSParallaxBackground
+		out.transform = Transform2D.IDENTITY
+		out.set_meta(SOURCE_META, path)
+	inst.free()
+	return out
+
+# --- Many layers at once ------------------------------------------------------------------------
+
+## A layer's number: the picture's file number it was imported from, else -1.
+static func layer_number(layer: MDSParallaxLayer) -> int:
+	return layer.resource_name.to_int() if layer and layer.resource_name.is_valid_int() else -1
+
+## The numbers in [param text]: [code]"3-5, 40"[/code] is 3, 4, 5, 40 (sorted, once each).
+static func parse_numbers(text: String) -> PackedInt32Array:
+	var found: Dictionary = {}
+	for part in text.replace(";", ",").replace(" ", ",").split(",", false):
+		var p := part.strip_edges()
+		var dash := p.find("-", 1)
+		if dash > 0 and p.substr(0, dash).is_valid_int() and p.substr(dash + 1).is_valid_int():
+			var a := p.substr(0, dash).to_int()
+			var b := p.substr(dash + 1).to_int()
+			for n in range(mini(a, b), maxi(a, b) + 1):
+				found[n] = true
+		elif p.is_valid_int():
+			found[p.to_int()] = true
+	var out := PackedInt32Array(found.keys())
+	out.sort()
+	return out
+
+## [param numbers] written short: 3, 4, 5, 40 is [code]"3-5, 40"[/code].
+static func format_numbers(numbers: PackedInt32Array) -> String:
+	var list := Array(numbers)
+	list.sort()
+	var parts: PackedStringArray = []
+	var i := 0
+	while i < list.size():
+		var j := i
+		while j + 1 < list.size() and int(list[j + 1]) == int(list[j]) + 1:
+			j += 1
+		parts.append(str(list[i]) if i == j else "%d-%d" % [list[i], list[j]])
+		i = j + 1
+	return ", ".join(parts)
+
+## The indices in [param layers] that [param which] names: "all", a list of numbers or text like
+## "3-10, 40". Numbers are the layers' picture numbers ([method layer_number]) when they have
+## them, else their places counted from 1 (farthest first).
+static func select(layers: Array, which: Variant) -> PackedInt32Array:
+	var out: PackedInt32Array = []
+	if which == null or (which is String and str(which).strip_edges().to_lower() in ["", "all"]):
+		for i in layers.size():
+			out.append(i)
+		return out
+	var wanted: PackedInt32Array = parse_numbers(str(which)) if which is String else PackedInt32Array(Array(which).map(func(v: Variant) -> int: return int(v)))
+	var numbered := layers.any(func(l: MDSParallaxLayer) -> bool: return layer_number(l) >= 0)
+	for i in layers.size():
+		var n := layer_number(layers[i]) if numbered else i + 1
+		if n >= 0 and n in wanted:
+			out.append(i)
+	return out
+
+## Changes [param prop] (one of [constant BULK_PROPS]) of the layers at [param indices]:
+## [param op] "set" gives them [param value], "add" adds it, "multiply" multiplies by it (numbers;
+## a color is multiplied too). "vertical" sets the up-and-down scroll to that share of the
+## sideways one. Returns how many changed.
+static func apply(layers: Array, indices: PackedInt32Array, prop: String, op: String, value: Variant) -> int:
+	var changed := 0
+	for i in indices:
+		if i < 0 or i >= layers.size() or not layers[i]:
+			continue
+		var l: MDSParallaxLayer = layers[i]
+		match prop:
+			"scroll_x":
+				l.scroll_scale = Vector2(_combine(l.scroll_scale.x, op, value), l.scroll_scale.y)
+			"scroll_y":
+				l.scroll_scale = Vector2(l.scroll_scale.x, _combine(l.scroll_scale.y, op, value))
+			"vertical":
+				l.scroll_scale = Vector2(l.scroll_scale.x, l.scroll_scale.x * float(value))
+			"color":
+				var c: Color = value if value is Color else Color(str(value))
+				l.color = l.color * c if op == "multiply" else c
+			"repeat_x", "blend_add", "fill_below", "hang":
+				l.set(prop, bool(value))
+			"horizon", "picture_scale", "alpha", "haze", "autoscroll", "height":
+				var v := _combine(float(l.get(prop)), op, value)
+				match prop:
+					"alpha", "haze":
+						v = clampf(v, 0.0, 1.0)
+					"picture_scale":
+						v = clampf(v, 0.05, 20.0)
+					"horizon":
+						v = clampf(v, -1.0, 2.0)
+					"autoscroll":
+						v = clampf(v, -400.0, 400.0)
+					"height":
+						v = clampf(v, 0.0, 4000.0)
+				l.set(prop, v)
+			_:
+				continue
+		changed += 1
+	return changed
+
+static func _combine(current: float, op: String, value: Variant) -> float:
+	match op:
+		"add":
+			return current + float(value)
+		"multiply":
+			return current * float(value)
+	return float(value)
+
+## Spreads the layers at [param indices] (in their order) over the depth curve again, from
+## [param far] to [param near]. [param vertical] below 0 keeps each layer's own up-and-down share.
+static func redistribute(layers: Array, indices: PackedInt32Array, far: float, near: float, curve: float, vertical := -1.0) -> void:
+	var list := Array(indices)
+	list.sort()
+	for k in list.size():
+		var l: MDSParallaxLayer = layers[list[k]]
+		if not l:
+			continue
+		var ratio := vertical
+		if ratio < 0.0:
+			ratio = l.scroll_scale.y / l.scroll_scale.x if absf(l.scroll_scale.x) > 0.0001 else 0.5
+		l.scroll_scale = depth_scroll(k, list.size(), {"far": far, "near": near, "curve": curve, "vertical": ratio})
+
+# --- The library the Room view offers -----------------------------------------------------------
+
+## The background scenes the Room view's Effects list offers: the imported ones (still there),
+## then the Painted Parallax pack's.
+static func library() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for p in ProjectSettings.get_setting(LIBRARY_SETTING, PackedStringArray()):
+		if ResourceLoader.exists(str(p)) and not out.has(str(p)):
+			out.append(str(p))
+	if DirAccess.dir_exists_absolute(PACK_DIR):
+		var files := Array(DirAccess.get_files_at(PACK_DIR)).filter(func(f: String) -> bool: return f.ends_with(".tscn"))
+		files.sort()
+		for f: String in files:
+			var p := PACK_DIR.path_join(f)
+			if not out.has(p):
+				out.append(p)
+	return out
+
+## Adds scene [param path] to [method library]. [param persist] saves the project settings.
+static func add_to_library(path: String, persist := Engine.is_editor_hint()) -> void:
+	var list := PackedStringArray(ProjectSettings.get_setting(LIBRARY_SETTING, PackedStringArray()))
+	if not list.has(path):
+		list.append(path)
+		_store(list, persist)
+	notifier().changed.emit()
+
+## Takes scene [param path] out of [method library] (the file stays).
+static func remove_from_library(path: String, persist := Engine.is_editor_hint()) -> void:
+	var list := PackedStringArray(ProjectSettings.get_setting(LIBRARY_SETTING, PackedStringArray()))
+	var i := list.find(path)
+	if i >= 0:
+		list.remove_at(i)
+		_store(list, persist)
+	notifier().changed.emit()
+
+static func _store(list: PackedStringArray, persist: bool) -> void:
+	ProjectSettings.set_setting(LIBRARY_SETTING, list)
+	if persist:
+		ProjectSettings.save()
+
+## The name the Effects list shows for scene [param path].
+static func display_name(path: String) -> String:
+	return path.get_file().get_basename().capitalize()
+
+## A small picture of scene [param path]'s nearest picture layer (null when it has none).
+static func thumbnail(path: String, px := 16) -> Texture2D:
+	var t := FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0
+	var key := "%s@%d" % [path, px]
+	if _thumbs.has(key) and int(_thumbs[key][0]) == t:
+		return _thumbs[key][1]
+	var tex: Texture2D = null
+	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
+	if packed:
+		var inst := packed.instantiate()
+		var bg := background_in(inst)
+		if bg:
+			for k in range(bg.layers.size() - 1, -1, -1):
+				var l := bg.layers[k]
+				if l and l.picture:
+					tex = small_texture(l.picture, px)
+					break
+		inst.free()
+	_thumbs[key] = [t, tex]
+	return tex
+
+## [param tex] shrunk to fit [param px] square.
+static func small_texture(tex: Texture2D, px: int) -> Texture2D:
+	var img := tex.get_image() if tex else null
+	if not img or img.is_empty():
+		return null
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	var s := float(px) / float(maxi(img.get_width(), img.get_height()))
+	img.resize(maxi(1, int(img.get_width() * s)), maxi(1, int(img.get_height() * s)), Image.INTERPOLATE_BILINEAR)
+	return ImageTexture.create_from_image(img)
