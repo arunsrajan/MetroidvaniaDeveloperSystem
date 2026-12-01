@@ -42,11 +42,11 @@ func _register() -> void:
 			"groups_add": S.array(S.text()), "groups_remove": S.array(S.text()), "meta": S.any_object(), "on_unsaved": _unsaved_schema(),
 		}), ["node"], _node_update)
 	_add("mds_node_remove", "Removes a node from a scene, with what is under it.", AUTHOR, where.merged({"node": S.text(), "on_unsaved": _unsaved_schema()}), ["node"], _node_remove, {"destructive": true})
-	_add("mds_parallax_import", "Makes a parallax background scene from a folder of pictures named by numbers (1.png ... 44.png): a layer each, 1 farthest, scroll from far to near along a curve (far + (near - far) * t^curve). blend_add: layer numbers drawn additive. foreground: numbers drawn in front of the room, scrolling faster than it (fg_far to fg_near, 1 to 4). Background scroll stays 0 to 1. Listed in the Room view's Effects. Give it to an area with mds_area_set parallax.", AUTHOR,
+	_add("mds_parallax_import", "Makes a parallax background scene from a folder of pictures named by numbers (1.png ... 44.png): a layer each, 1 farthest, scroll far to near along a curve (far + (near - far) * t^curve). blend_add: numbers drawn additive. foreground: numbers in front of the room (fg_far to fg_near, 1 to 4). copy_from: a background scene whose layer values the new layers take, layer for layer (same layer or picture count).", AUTHOR,
 		{"folder": S.text("res:// folder"), "path": S.text("Scene to write; default <folder>/<name>_parallax.tscn"), "far": S.number("Default 0.02", 0, 1), "near": S.number("Default 0.6", 0, 1),
 		"curve": S.number("Default 1.6", 0.05, 10), "vertical": S.number("Up-down scroll share, default 0.5", 0, 2), "sky": S.boolean("A sky behind, default true"),
 		"blend_add": S.array(S.integer()), "foreground": S.array(S.integer()), "fg_far": S.number("Default 1.15", 1, 4), "fg_near": S.number("Default 1.5", 1, 4),
-		"fg_curve": S.number("Default 1", 0.05, 10), "overwrite": S.boolean("Default false")}, ["folder"], _parallax_import, {"project_file": true})
+		"fg_curve": S.number("Default 1", 0.05, 10), "overwrite": S.boolean("Default false"), "copy_from": S.text("res://....tscn background to copy layer values from")}, ["folder"], _parallax_import, {"project_file": true})
 	_add("mds_parallax_edit", "Changes many layers of a parallax background scene at once. layers: all, numbers or ranges like 3-10, 40 (picture numbers). set: %s -> value. op: set, add or multiply. redistribute: {far, near, curve} spreads their scroll again." % ", ".join(MDSParallaxImport.BULK_PROPS), AUTHOR,
 		{"path": S.text("res://....tscn"), "layers": S.text("Default all"), "set": S.any_object("Property -> value; colors #rrggbb"), "op": S.choice(Array(MDSParallaxImport.OPS)),
 		"redistribute": S.any_object("{far, near, curve}")}, ["path"], _parallax_edit)
@@ -499,6 +499,18 @@ func _parallax_import(args: Dictionary, _report: Callable) -> Dictionary:
 	if bg.all_layers().is_empty():
 		bg.free()
 		return ctx.fail("not_loaded", "None of the pictures in %s could be loaded (not imported yet?)." % folder)
+	var copied := {}
+	if not str(args.get("copy_from", "")).is_empty():
+		var from := MDSMcpGuard.normalize(str(args.copy_from))
+		var src := MDSParallaxImport.copy_of_scene(from) if not from.is_empty() else null
+		if not src:
+			bg.free()
+			return ctx.fail("not_parallax", "%s holds no MDSParallaxBackground." % args.copy_from)
+		copied = MDSParallaxImport.copy_layer_values(src, bg)
+		src.free()
+		if not str(copied.error).is_empty():
+			bg.free()
+			return ctx.fail("layer_count_differs", copied.error, "Match the sky option, or pick a background with as many layers.", {"source": copied.source, "target": copied.target})
 	var err := MDSParallaxImport.save(bg, path, true)
 	var layers := _layer_summary(bg.all_layers(), PackedInt32Array(), bg.layers.size())
 	bg.free()
@@ -507,7 +519,10 @@ func _parallax_import(args: Dictionary, _report: Callable) -> Dictionary:
 	MDSWorldSceneTools.load_fresh(path)
 	ctx.host.resource_written(path)
 	MDSParallaxImport.add_to_library(path)
-	return {"path": path, "layers": layers, "skipped": found.skipped, "problems": found.problems}
+	var result := {"path": path, "layers": layers, "skipped": found.skipped, "problems": found.problems}
+	if not copied.is_empty():
+		result.copied = {"from": str(args.copy_from), "layers": copied.copied, "by": copied.by}
+	return result
 
 func _parallax_edit(args: Dictionary, _report: Callable) -> Dictionary:
 	var path := MDSMcpGuard.normalize(str(args.path))

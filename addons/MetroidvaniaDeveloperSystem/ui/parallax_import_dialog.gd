@@ -40,6 +40,12 @@ var _near: SpinBox
 var _curve: SpinBox
 var _vertical: SpinBox
 var _same_y: CheckBox
+var _copy: CheckBox
+var _copy_path: LineEdit
+var _copy_hint: Label
+var _copy_dialog: EditorFileDialog
+## The background last read for Copy from: [path, modified time, MDSParallaxBackground].
+var _copy_cache: Array = []
 var _sky: CheckBox
 var _path: LineEdit
 var _overwrite: CheckBox
@@ -153,6 +159,47 @@ func _init() -> void:
 	_sky.button_pressed = true
 	box.add_child(_sky)
 
+	box.add_child(MDSUi.title("Copy layer settings (optional)", 13))
+	var copy_row := HBoxContainer.new()
+	box.add_child(copy_row)
+	_copy = CheckBox.new()
+	_copy.text = "Copy from"
+	_copy.tooltip_text = "Give the new layers the settings of another parallax background's layers, layer for layer (scroll, horizon, picture scale, alpha, tint, haze, drift, repeat, additive, seed, variety, behind or in front), keeping these pictures. Only when both have as many layers (or as many pictures)"
+	_copy.toggled.connect(func(_on: bool) -> void: _update_copy_hint())
+	copy_row.add_child(_copy)
+	_copy_path = LineEdit.new()
+	_copy_path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_copy_path.placeholder_text = "res://....tscn (a scene holding an MDSParallaxBackground)"
+	_copy_path.text_changed.connect(func(_t: String) -> void:
+		_copy.set_pressed_no_signal(not _copy_path.text.strip_edges().is_empty())
+		_update_copy_hint())
+	copy_row.add_child(_copy_path)
+	var pick := MDSUi.button("Pick...", "Pick the background scene to copy the layer settings from")
+	pick.pressed.connect(_browse_copy)
+	copy_row.add_child(pick)
+	var library := MenuButton.new()
+	library.text = MDSL10n.t("Imported")
+	library.tooltip_text = MDSL10n.t("Pick one of the imported backgrounds")
+	library.flat = false
+	library.about_to_popup.connect(func() -> void:
+		var pop := library.get_popup()
+		pop.clear()
+		var list := MDSParallaxImport.library()
+		for i in list.size():
+			pop.add_item(MDSParallaxImport.display_name(list[i]), i)
+			pop.set_item_tooltip(i, list[i])
+		if list.is_empty():
+			pop.add_item(MDSL10n.t("(none yet)"))
+			pop.set_item_disabled(0, true))
+	library.get_popup().id_pressed.connect(func(id: int) -> void:
+		var list := MDSParallaxImport.library()
+		if id >= 0 and id < list.size():
+			set_copy_from(list[id]))
+	copy_row.add_child(library)
+	_copy_hint = MDSUi.hint("")
+	box.add_child(_copy_hint)
+	_sky.toggled.connect(func(_on: bool) -> void: _update_copy_hint())
+
 	var out := GridContainer.new()
 	out.columns = 2
 	box.add_child(out)
@@ -242,6 +289,7 @@ func set_folder(dir: String) -> void:
 	_path.text = MDSParallaxImport.default_scene_path(dir)
 	_overwrite.button_pressed = false
 	_fill_list()
+	_update_copy_hint()
 	var notes: PackedStringArray = []
 	if (_found.files as PackedStringArray).is_empty():
 		notes.append(MDSL10n.t("No pictures named by a number in this folder."))
@@ -458,6 +506,17 @@ func import_now() -> String:
 		bg.free()
 		_error.text = MDSL10n.t("None of the pictures could be loaded.")
 		return ""
+	if is_copying():
+		var src := _copy_source()
+		if not src:
+			bg.free()
+			_error.text = MDSL10n.tf("%s holds no parallax background to copy from.", [copy_from()])
+			return ""
+		var done := MDSParallaxImport.copy_layer_values(src, bg)
+		if not str(done.error).is_empty():
+			bg.free()
+			_error.text = MDSL10n.tf("Not copied: %s has %d layers and this import %d. Untick Copy from, or pick a background with as many.", [copy_from().get_file(), done.source, done.target])
+			return ""
 	var err := MDSParallaxImport.save(bg, path, true)
 	bg.free()
 	if err != OK:
@@ -492,3 +551,87 @@ func set_open_tester(on: bool) -> void:
 
 func get_error() -> String:
 	return _error.text
+
+## Whether the import copies the layer settings of another background ([method copy_from]).
+func is_copying() -> bool:
+	return _copy.button_pressed and not copy_from().is_empty()
+
+## The background scene the layer settings are copied from ("" none).
+func copy_from() -> String:
+	return _copy_path.text.strip_edges()
+
+## Copies the layer settings of the background in scene [param path] ("" or [param on] false:
+## none).
+func set_copy_from(path: String, on := true) -> void:
+	_copy_path.text = path
+	_copy.set_pressed_no_signal(on and not path.strip_edges().is_empty())
+	_update_copy_hint()
+
+func _browse_copy() -> void:
+	if not Engine.is_editor_hint():
+		return
+	if not _copy_dialog:
+		_copy_dialog = EditorFileDialog.new()
+		_copy_dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
+		_copy_dialog.access = EditorFileDialog.ACCESS_RESOURCES
+		_copy_dialog.add_filter("*.tscn, *.scn", "Scenes")
+		_copy_dialog.title = "Background to copy the layer settings from"
+		_copy_dialog.file_selected.connect(func(p: String) -> void: set_copy_from(p))
+		add_child(_copy_dialog)
+	_copy_dialog.popup_file_dialog()
+
+## The background read from [method copy_from] (kept until the file changes), or null.
+func _copy_source() -> MDSParallaxBackground:
+	var path := copy_from()
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return null
+	var stamp := FileAccess.get_modified_time(path)
+	if _copy_cache.size() == 3 and _copy_cache[0] == path and _copy_cache[1] == stamp and is_instance_valid(_copy_cache[2]):
+		return _copy_cache[2]
+	_free_copy_cache()
+	var bg := MDSParallaxImport.copy_of_scene(path)
+	if bg:
+		_copy_cache = [path, stamp, bg]
+	return bg
+
+func _free_copy_cache() -> void:
+	if _copy_cache.size() == 3 and is_instance_valid(_copy_cache[2]):
+		(_copy_cache[2] as Node).free()
+	_copy_cache = []
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_free_copy_cache()
+
+## How many layers this import makes: a picture each, and a sky when ticked.
+func layer_count() -> int:
+	var n := (_found.get("files", PackedStringArray()) as PackedStringArray).size()
+	return n + (1 if n > 0 and _sky.button_pressed and front_numbers().size() < n else 0)
+
+## Says whether Copy from fits: the source's and this import's layer counts.
+func _update_copy_hint() -> void:
+	if not _copy_hint:
+		return
+	_copy_hint.remove_theme_color_override(&"font_color")
+	if not is_copying():
+		_copy_hint.text = MDSL10n.t("Off: the layers get the settings above.") if not _copy.button_pressed else MDSL10n.t("Pick the background to copy from.")
+		return
+	var src := _copy_source()
+	if not src:
+		_copy_hint.text = MDSL10n.tf("%s holds no parallax background.", [copy_from().get_file()])
+		_copy_hint.add_theme_color_override(&"font_color", Color(1.0, 0.45, 0.4))
+		return
+	var n_src := src.all_layers().size()
+	var pics_src := 0
+	for l in src.all_layers():
+		if l and l.kind == MDSParallaxLayer.Kind.PICTURE:
+			pics_src += 1
+	var n := layer_count()
+	var pics := (_found.get("files", PackedStringArray()) as PackedStringArray).size()
+	if n == n_src:
+		_copy_hint.text = MDSL10n.tf("%s has %d layers, as this import: each layer takes its settings.", [copy_from().get_file(), n_src])
+	elif pics == pics_src and pics > 0:
+		_copy_hint.text = MDSL10n.tf("%s has %d pictures, as this import: each picture layer takes its settings (the sky keeps its own).", [copy_from().get_file(), pics_src])
+	else:
+		_copy_hint.text = MDSL10n.tf("%s has %d layers (%d pictures) and this import %d (%d pictures): they must match to copy.", [copy_from().get_file(), n_src, pics_src, n, pics])
+		_copy_hint.add_theme_color_override(&"font_color", Color(1.0, 0.45, 0.4))

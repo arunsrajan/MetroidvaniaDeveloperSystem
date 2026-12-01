@@ -279,6 +279,84 @@ static func copy_of_scene(path: String) -> MDSParallaxBackground:
 	inst.free()
 	return out
 
+# --- Copying another background's layer values -------------------------------------------------
+
+## What [method copy_layer_values] leaves alone: the picture (each import keeps its own), the kind
+## (a picture stays a picture) and the resource's own bookkeeping.
+const COPY_SKIP: PackedStringArray = ["picture", "kind", "script", "resource_name", "resource_path", "resource_local_to_scene", "resource_scene_unique_id"]
+
+## How [param source]'s layers pair with [param target]'s, for [method copy_layer_values]: by
+## index over all the layers (sky and in front too) when both have as many, else over the picture
+## layers alone when those match (a sky on one side only). Returns
+## [code]{pairs: [[source index, target index]...], by: "all" | "pictures" | "", source: n, target: n}[/code]
+## (in [method MDSParallaxBackground.all_layers] indices; no pairs when the counts differ).
+static func copy_pairs(source: MDSParallaxBackground, target: MDSParallaxBackground) -> Dictionary:
+	var src := source.all_layers() if source else []
+	var dst := target.all_layers() if target else []
+	var out := {"pairs": [], "by": "", "source": src.size(), "target": dst.size()}
+	if src.is_empty() or dst.is_empty():
+		return out
+	if src.size() == dst.size():
+		for i in src.size():
+			out.pairs.append([i, i])
+		out.by = "all"
+		return out
+	var src_pics := _picture_indices(src)
+	var dst_pics := _picture_indices(dst)
+	if not src_pics.is_empty() and src_pics.size() == dst_pics.size():
+		for k in src_pics.size():
+			out.pairs.append([src_pics[k], dst_pics[k]])
+		out.by = "pictures"
+	return out
+
+static func _picture_indices(layers: Array) -> PackedInt32Array:
+	var out: PackedInt32Array = []
+	for i in layers.size():
+		var l: MDSParallaxLayer = layers[i]
+		if l and l.kind == MDSParallaxLayer.Kind.PICTURE:
+			out.append(i)
+	return out
+
+## Gives [param target]'s layers the values of [param source]'s, layer for layer when both have as
+## many layers (see [method copy_pairs]): scroll, horizon, picture scale, alpha, tint, haze, drift,
+## repeat, additive, seed, variety and the rest, everything but the picture and the kind. A layer
+## goes behind or in front of the room as its source layer does, and the background takes the
+## source's Fit room height ([member MDSParallaxBackground.horizon_from_view]). Returns
+## [code]{copied: n, by, source, target, error}[/code]: nothing is changed when the counts differ.
+static func copy_layer_values(source: MDSParallaxBackground, target: MDSParallaxBackground) -> Dictionary:
+	var pairing := copy_pairs(source, target)
+	var out := {"copied": 0, "by": pairing.by, "source": pairing.source, "target": pairing.target, "error": ""}
+	if (pairing.pairs as Array).is_empty():
+		out.error = "The background to copy from has %d layers and this one %d: they must have as many (or as many pictures)." % [pairing.source, pairing.target]
+		return out
+	var src := source.all_layers()
+	var dst := target.all_layers()
+	var front_of := {}
+	for p: Array in pairing.pairs:
+		var from: MDSParallaxLayer = src[p[0]]
+		var to: MDSParallaxLayer = dst[p[1]]
+		if from and to:
+			for prop in from.get_property_list():
+				var pname: String = prop.name
+				if prop.usage & PROPERTY_USAGE_STORAGE and not pname in COPY_SKIP:
+					var v: Variant = from.get(pname)
+					to.set(pname, v.duplicate() if v is Resource and not v is Texture2D else v)
+			out.copied += 1
+		front_of[p[1]] = source.is_foreground_index(p[0])
+	# Behind or in front as its source layer is (unpaired layers stay where they are).
+	var back: Array[MDSParallaxLayer] = []
+	var front: Array[MDSParallaxLayer] = []
+	for i in dst.size():
+		var in_front: bool = front_of.get(i, target.is_foreground_index(i))
+		(front if in_front else back).append(dst[i])
+	target.preset = MDSParallaxBackground.Preset.CUSTOM
+	target.layers = back
+	if not front.is_empty() or target.foreground == MDSParallaxBackground.Foreground.CUSTOM:
+		target.foreground = MDSParallaxBackground.Foreground.CUSTOM
+		target.foreground_layers = front
+	target.horizon_from_view = source.horizon_from_view
+	return out
+
 # --- Many layers at once ------------------------------------------------------------------------
 
 ## A layer's number: the picture's file number it was imported from, else -1.

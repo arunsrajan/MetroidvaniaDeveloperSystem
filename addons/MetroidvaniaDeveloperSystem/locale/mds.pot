@@ -2726,6 +2726,7 @@ msgid "No picture yet"
 msgstr ""
 
 #: ui/map_import_dialog.gd
+#: ui/parallax_import_dialog.gd
 msgid "Pick..."
 msgstr ""
 
@@ -3022,6 +3023,34 @@ msgid "A sky first, in the top and bottom colors of the farthest picture behind 
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
+msgid "Copy layer settings (optional)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Copy from"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Give the new layers the settings of another parallax background's layers, layer for layer (scroll, horizon, picture scale, alpha, tint, haze, drift, repeat, additive, seed, variety, behind or in front), keeping these pictures. Only when both have as many layers (or as many pictures)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick the background scene to copy the layer settings from"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Imported"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick one of the imported backgrounds"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "(none yet)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
 msgid "Save to"
 msgstr ""
 
@@ -3098,8 +3127,45 @@ msgid "None of the pictures could be loaded."
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
+msgid "%s holds no parallax background to copy from."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Not copied: %s has %d layers and this import %d. Untick Copy from, or pick a background with as many."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
 #: ui/parallax_tester.gd
 msgid "Could not save %s (error %d)."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Background to copy the layer settings from"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Off: the layers get the settings above."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick the background to copy from."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+#: ui/parallax_tester.gd
+msgid "%s holds no parallax background."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "%s has %d layers, as this import: each layer takes its settings."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "%s has %d pictures, as this import: each picture layer takes its settings (the sky keeps its own)."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "%s has %d layers (%d pictures) and this import %d (%d pictures): they must match to copy."
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3366,10 +3432,6 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Take back the last change (Ctrl+Z)"
-msgstr ""
-
-#: ui/parallax_tester.gd
-msgid "%s holds no parallax background."
 msgstr ""
 
 #: ui/parallax_tester.gd
