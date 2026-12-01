@@ -117,6 +117,8 @@ func _run() -> void:
 	tester.set_solo(PackedInt32Array([2]))
 	check(tester.is_shown(1), "solo again shows them all")
 	await _room_and_centre(tester)
+	await _same_y(tester)
+	await _three_d(tester)
 	bg = tester.preview_bg
 	# Spread and save.
 	tester.select_layers("1, 2, 10")
@@ -253,3 +255,86 @@ func _seeds(tester: MDSParallaxTester) -> void:
 		tester.undo()
 	await get_tree().process_frame
 	check(not tester.preview_bg.layers[row].is_varied(), "undone")
+
+## Up-down = sideways: every layer's scroll y set to its x, and kept so while ticked.
+func _same_y(tester: MDSParallaxTester) -> void:
+	var row := 1
+	check(not tester.is_same_y() and not tester._same_y.button_pressed, "imported layers move less up and down than sideways, and the tick shows it")
+	tester._same_y.button_pressed = true
+	check(tester.is_same_y() and tester.can_undo() and tester._status.text.contains("up and down"), "ticked: every layer's y = x (undoable)")
+	tester.apply_bulk("scroll_x", "set", 0.4, PackedInt32Array([row]))
+	var s := tester.all_layers()[row].scroll_scale
+	check(s.is_equal_approx(Vector2(0.4, 0.4)), "changing x changes y too (%s)" % s)
+	tester.apply_bulk("scroll_y", "set", 0.3, PackedInt32Array([row]))
+	s = tester.all_layers()[row].scroll_scale
+	check(s.is_equal_approx(Vector2(0.3, 0.3)), "and the other way round (%s)" % s)
+	tester._same_y.button_pressed = false
+	tester.apply_bulk("scroll_x", "set", 0.2, PackedInt32Array([row]))
+	s = tester.all_layers()[row].scroll_scale
+	check(s.is_equal_approx(Vector2(0.2, 0.3)), "unticked: set apart (%s)" % s)
+	for i in 4:
+		tester.undo()
+	await get_tree().process_frame
+	check(not tester.is_same_y() and not tester._same_y.button_pressed, "undo takes it all back, the tick too")
+
+## The 3D view: a card per layer at the depth its scroll stands for, lining up with the 2D view from
+## the front; dragging turns it, Play swings it, hidden layers hide their cards.
+func _three_d(tester: MDSParallaxTester) -> void:
+	var bg := tester.preview_bg
+	var v := tester._view_3d
+	tester.set_3d(true)
+	check(tester.is_3d() and v.visible and not tester._view_box.visible and tester._three_d.button_pressed, "3D shows instead of the 2D view")
+	check(v.card_count() == bg.all_layers().size(), "a card for every layer (%d)" % v.card_count())
+	var play := MDSParallaxTester3D.play_distance()
+	var row := 1
+	var f := bg.all_layers()[row].scroll_scale.x
+	check(is_equal_approx(v.card(row).position.z, -play / f), "a layer scrolling %s stands at play / %s (%s)" % [f, f, v.card(row).position.z])
+	var depths_ok := true
+	for i in range(1, v.card_count() - 1):
+		var a := bg.all_layers()[i].scroll_scale.x
+		var b := bg.all_layers()[i + 1].scroll_scale.x
+		if a > 0.0 and b > a:
+			depths_ok = depths_ok and v.card(i + 1).position.z > v.card(i).position.z
+	check(depths_ok, "the more a layer scrolls, the nearer it is")
+	check(v.card(0).position.z < v.card(row).position.z, "a still sky is farthest")
+	# From the front, each card covers the view exactly: its top and bottom edges on the view's.
+	var vs := Vector2(v._world.size)
+	v.reset_view()
+	var cam := v.get_camera()
+	var quad := v.card(row).mesh as QuadMesh
+	var top_left := cam.unproject_position(v.card(row).global_position + Vector3(-quad.size.x, quad.size.y, 0.0) * 0.5)
+	var bottom_right := cam.unproject_position(v.card(row).global_position + Vector3(quad.size.x, -quad.size.y, 0.0) * 0.5)
+	check(absf(top_left.y) < 1.0 and vs.y > 0.0 and absf(bottom_right.y - vs.y) < 1.0 and absf(top_left.x + bottom_right.x - vs.x) < 1.0, "from the front it lines up with the 2D view (%s, %s)" % [top_left, bottom_right])
+	# A changed scroll moves the card.
+	tester.apply_bulk("scroll_x", "set", 0.25, PackedInt32Array([row]))
+	v.step(0.0)
+	check(is_equal_approx(v.card(row).position.z, -play / 0.25), "a changed scroll moves its card (%s)" % v.card(row).position.z)
+	# Dragging turns it.
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	v._on_input(press)
+	var move := InputEventMouseMotion.new()
+	move.relative = Vector2(100, 20)
+	v._on_input(move)
+	press.pressed = false
+	v._on_input(press)
+	check(v.yaw < -0.1 and v.pitch < 0.0 and not cam.global_basis.z.is_equal_approx(Vector3.BACK), "dragging turns the view (yaw %s, pitch %s)" % [v.yaw, v.pitch])
+	tester.centre_camera()
+	check(is_zero_approx(v.yaw) and is_zero_approx(v.pitch), "Centre turns it back to the front")
+	# Play swings it.
+	tester.set_playing(true)
+	v.step(1.0)
+	check(v.swinging and absf(v.yaw) > 0.1, "Play swings it (yaw %s)" % v.yaw)
+	tester.set_playing(false)
+	# Hidden layers hide their cards.
+	tester.set_solo(PackedInt32Array([row]))
+	tester._process(0.0)
+	check(v.card(row).visible and not v.card(row + 1).visible, "solo shows only the selected layers' cards")
+	tester.set_solo(PackedInt32Array([row]))
+	tester._process(0.0)
+	tester.undo()
+	await get_tree().process_frame
+	tester.set_3d(false)
+	check(not tester.is_3d() and tester._view_box.visible and not v.visible, "off: the 2D view again")
+	tester.centre_camera()

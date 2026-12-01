@@ -3002,6 +3002,14 @@ msgid "Behind the room (scroll 0 to 1)"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
+msgid "Same up and down"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Each layer moves as much up and down as sideways (scroll y = scroll x), as in a real 3D scene. Off: up and down by the Up-down share (many games move layers less up and down)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
 msgid "In front of the room (scroll 1 and above)"
 msgstr ""
 
@@ -3257,11 +3265,27 @@ msgid "Stop the camera on the room's floor (as low as it goes), in the middle ac
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Screen"
+msgid "See the layers in 3D, each at the depth its scroll stands for (the room at 1, a sky farthest): Play swings the view, drag turns it, the wheel goes nearer or farther. From the front they line up as the 2D view"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "3D"
 msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "A room the size of the game's screen"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Screen"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Up-down = sideways"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Each layer scrolls as much up and down as sideways (scroll y = scroll x), as in a real 3D scene. Ticking it sets every layer so (undoable); while it is ticked, changing the sideways scroll changes the up-and-down one too, and the other way round. Unticked: they are set apart"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3318,15 +3342,11 @@ msgid "Curve"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
-msgstr ""
-
-#: ui/parallax_tester.gd
 msgid "Spread depth"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Give the selected layers (all when none is selected) new random seeds: their picture variety and generated shapes change"
+msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3334,7 +3354,7 @@ msgid "New seeds"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Take back the last change (Ctrl+Z)"
+msgid "Give the selected layers (all when none is selected) new random seeds: their picture variety and generated shapes change"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3342,6 +3362,10 @@ msgstr ""
 #: ui/world_canvas.gd
 # and 1 more files
 msgid "Undo"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Take back the last change (Ctrl+Z)"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3357,6 +3381,10 @@ msgid "Play"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Every layer scrolls as much up and down as sideways now (Undo takes it back)."
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "Camera: %d, %d (%+d, %+d from the middle), zoom %.2f"
 msgstr ""
 
@@ -3365,11 +3393,11 @@ msgid "The layer's seed: with picture variety (Vary: ...) its copies are varied 
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Only picture layers repeat"
+msgid "Repeats the picture sideways; off: drawn once"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Repeats the picture sideways; off: drawn once"
+msgid "Only picture layers repeat"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3390,6 +3418,10 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Saved %s. Rooms that use it by its path show the change; a copy placed in a room keeps its own layers."
+msgstr ""
+
+#: ui/parallax_tester_3d.gd
+msgid "3D: each layer at the depth its scroll stands for. Drag to turn it round, the wheel goes nearer or farther; Play swings it"
 msgstr ""
 
 #: ui/room_canvas.gd

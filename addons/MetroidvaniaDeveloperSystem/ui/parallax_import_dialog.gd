@@ -39,6 +39,7 @@ var _far: SpinBox
 var _near: SpinBox
 var _curve: SpinBox
 var _vertical: SpinBox
+var _same_y: CheckBox
 var _sky: CheckBox
 var _path: LineEdit
 var _overwrite: CheckBox
@@ -134,6 +135,11 @@ func _init() -> void:
 	_near = _spin(depth, "Nearest scroll", "How much the nearest layer behind the room moves with the camera (1: with the room)", 0.0, 1.0, 0.005, MDSParallaxImport.DEFAULTS.near)
 	_curve = _spin(depth, "Curve", "1: evenly spaced. Above 1: the far layers close together, the near ones spread out (deeper)", 0.2, 5.0, 0.05, MDSParallaxImport.DEFAULTS.curve)
 	_vertical = _spin(depth, "Up-down share", "How much a layer moves up and down, as a share of how much it moves sideways", 0.0, 1.5, 0.05, MDSParallaxImport.DEFAULTS.vertical)
+	_same_y = CheckBox.new()
+	_same_y.text = "Same up and down"
+	_same_y.tooltip_text = "Each layer moves as much up and down as sideways (scroll y = scroll x), as in a real 3D scene. Off: up and down by the Up-down share (many games move layers less up and down)"
+	_same_y.toggled.connect(func(on: bool) -> void: set_same_y(on))
+	box.add_child(_same_y)
 	box.add_child(MDSUi.title("In front of the room (scroll 1 and above)", 13))
 	var fg_depth := GridContainer.new()
 	fg_depth.columns = 4
@@ -408,6 +414,14 @@ func set_depth(far: float, near: float, curve: float, vertical := 0.5) -> void:
 	_near.value = near
 	_curve.value = curve
 	_vertical.value = vertical
+	_update_scrolls()
+
+## Makes every layer move as much up and down as sideways ([param on]), or by the Up-down share.
+func set_same_y(on: bool) -> void:
+	_same_y.set_pressed_no_signal(on)
+	if on:
+		_vertical.value = 1.0
+	_vertical.editable = not on
 	_update_scrolls()
 
 ## Sets the depth of the layers in front of the room (for code and tests).

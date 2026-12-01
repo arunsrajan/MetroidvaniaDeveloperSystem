@@ -70,6 +70,9 @@ var _readout: Label
 var _room_w: SpinBox
 var _room_h: SpinBox
 var _fit_height: CheckBox
+var _same_y: CheckBox
+var _view_3d: MDSParallaxTester3D
+var _three_d: Button
 var _status: Label ## the last message (Apply, Save...), shown in the window itself
 var _dragging := false
 var _file_dialog: EditorFileDialog
@@ -108,6 +111,10 @@ func _init() -> void:
 	_view_box.tooltip_text = "Drag to move the camera by hand; the wheel zooms"
 	_view_box.gui_input.connect(_on_view_input)
 	left.add_child(_view_box)
+	_view_3d = MDSParallaxTester3D.new()
+	_view_3d.custom_minimum_size = _view_box.custom_minimum_size
+	_view_3d.visible = false
+	left.add_child(_view_3d)
 	_view = SubViewport.new()
 	_view.disable_3d = true
 	_view.handle_input_locally = false
@@ -139,6 +146,10 @@ func _init() -> void:
 	var floor_btn := MDSUi.button("Floor", "Stop the camera on the room's floor (as low as it goes), in the middle across: where the player usually stands")
 	floor_btn.pressed.connect(floor_camera)
 	cam_row.add_child(floor_btn)
+	_three_d = MDSUi.button("3D", "See the layers in 3D, each at the depth its scroll stands for (the room at 1, a sky farthest): Play swings the view, drag turns it, the wheel goes nearer or farther. From the front they line up as the 2D view")
+	_three_d.toggle_mode = true
+	_three_d.toggled.connect(func(on: bool) -> void: set_3d(on))
+	cam_row.add_child(_three_d)
 	var room_row := HBoxContainer.new()
 	left.add_child(room_row)
 	room_row.add_child(MDSUi.label("Room"))
@@ -151,6 +162,11 @@ func _init() -> void:
 	var screen_btn := MDSUi.button("Screen", "A room the size of the game's screen")
 	screen_btn.pressed.connect(func() -> void: set_room_size(Vector2(screen_width(), MDSEnvironmentEffect.screen_height())))
 	room_row.add_child(screen_btn)
+	_same_y = CheckBox.new()
+	_same_y.text = "Up-down = sideways"
+	_same_y.tooltip_text = "Each layer scrolls as much up and down as sideways (scroll y = scroll x), as in a real 3D scene. Ticking it sets every layer so (undoable); while it is ticked, changing the sideways scroll changes the up-and-down one too, and the other way round. Unticked: they are set apart"
+	_same_y.toggled.connect(func(on: bool) -> void: set_same_y(on))
+	room_row.add_child(_same_y)
 	_fit_height = CheckBox.new()
 	_fit_height.text = "Fit room height"
 	_fit_height.tooltip_text = "Each layer stands where it was drawn with the camera on the room's floor, however tall the room (horizon_from_view). Save keeps it"
@@ -268,6 +284,8 @@ func _spin(parent: Control, lo: float, hi: float, step: float, value: float, tip
 ## lie as drawn (none is moved by the camera).
 func centre_camera() -> void:
 	set_playing(false)
+	if _view_3d.visible:
+		_view_3d.reset_view()
 	_time = 0.0
 	zoom = 1.0
 	if not _hidden.is_empty():
@@ -302,6 +320,8 @@ func set_room_size(p_size: Vector2) -> void:
 	preview_bg.size = room_size
 	camera_center = preview_bg.get_effect_rect().get_center()
 	move_camera(camera_center)
+	if _view_3d and _view_3d.visible:
+		_view_3d.build(preview_bg, camera_center)
 
 ## Tests the background in scene [param path].
 func open_scene(path: String) -> bool:
@@ -369,8 +389,11 @@ func _start(data: Dictionary, p_size := Vector2.ZERO) -> void:
 	_holder.add_child(preview_bg)
 	set_room_size(room_size)
 	_fit_height.set_pressed_no_signal(preview_bg.horizon_from_view)
+	_same_y.set_pressed_no_signal(is_same_y())
 	_time = 0.0
 	refresh_list()
+	if _view_3d.visible:
+		_view_3d.build(preview_bg, camera_center)
 	# Spread over the layers the background has, unless a layer is selected.
 	var scroll := preview_bg.layers.filter(func(l: MDSParallaxLayer) -> bool: return l and l.scroll_scale.x > 0.0).map(func(l: MDSParallaxLayer) -> float: return l.scroll_scale.x)
 	if not scroll.is_empty():
@@ -385,6 +408,44 @@ static func screen_width() -> float:
 func set_playing(on: bool) -> void:
 	playing = on
 	_play.text = MDSL10n.t("Pause") if on else MDSL10n.t("Play")
+	if _view_3d:
+		_view_3d.swinging = on
+
+## Shows the layers in 3D ([MDSParallaxTester3D]) instead of the 2D preview.
+func set_3d(on: bool) -> void:
+	_three_d.set_pressed_no_signal(on)
+	_view_box.visible = not on
+	_view_3d.visible = on
+	if on and is_instance_valid(preview_bg):
+		_view_3d.build(preview_bg, camera_center)
+		_view_3d.swinging = playing
+		_view_3d.set_hidden(_hidden)
+
+func is_3d() -> bool:
+	return _view_3d.visible
+
+## Whether every layer scrolls as much up and down as sideways (y = x).
+func is_same_y() -> bool:
+	return is_instance_valid(preview_bg) and all_layers().all(func(l: MDSParallaxLayer) -> bool: return l == null or is_equal_approx(l.scroll_scale.y, l.scroll_scale.x))
+
+## Makes every layer scroll as much up and down as sideways ([param on]; undoable), and keeps it so
+## while ticked. Off: they are changed apart from then on.
+func set_same_y(on: bool) -> void:
+	_same_y.set_pressed_no_signal(on)
+	if on and is_instance_valid(preview_bg) and not is_same_y():
+		_checkpoint()
+		_sync_y(MDSParallaxImport.select(all_layers(), "all"))
+		refresh_list()
+		status_message.emit("Every layer scrolls as much up and down as sideways now (Undo takes it back).")
+
+## Sets the up-and-down scroll of [param targets] to their sideways one ([param from_y]: the other
+## way round).
+func _sync_y(targets: PackedInt32Array, from_y := false) -> void:
+	var all := all_layers()
+	for i in targets:
+		if i >= 0 and i < all.size() and all[i]:
+			var s := all[i].scroll_scale
+			all[i].scroll_scale = Vector2(s.y, s.y) if from_y else Vector2(s.x, s.x)
 
 ## Where the camera is [param t] seconds into its [member motion].
 func camera_at(t: float) -> Vector2:
@@ -421,6 +482,10 @@ func move_camera(p: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	if not visible or not is_instance_valid(preview_bg):
+		return
+	if _view_3d.visible:
+		_view_3d.step(delta)
+		_view_3d.set_hidden(_hidden)
 		return
 	if playing and motion != Motion.STILL and not _dragging:
 		step(delta)
@@ -467,6 +532,8 @@ static func layer_label(l: MDSParallaxLayer) -> String:
 ## in a row calls this from inside that click). Otherwise it is filled again, after the click
 ## when one is being handled.
 func refresh_list() -> void:
+	if _view_3d and _view_3d.visible:
+		_view_3d.mark_dirty()
 	var all := all_layers()
 	var rows := _items()
 	if rows.size() == all.size() and _list.get_root():
@@ -650,6 +717,9 @@ func apply_bulk(prop: String, op: String, value: Variant, indices := PackedInt32
 		return 0
 	_checkpoint()
 	var n := MDSParallaxImport.apply(all_layers(), targets, prop, op, value)
+	if _same_y.button_pressed and prop in ["scroll_x", "scroll_y", "vertical"]:
+		# Kept the same up and down: the other one follows (an up-down share means nothing then).
+		_sync_y(targets, prop == "scroll_y")
 	refresh_list()
 	return n
 
@@ -679,6 +749,8 @@ func redistribute_selected(far: float, near: float, curve: float) -> void:
 		targets = PackedInt32Array(Array(targets).filter(func(i: int) -> bool: return preview_bg.layers[i] and preview_bg.layers[i].kind != MDSParallaxLayer.Kind.SKY))
 	_checkpoint()
 	MDSParallaxImport.redistribute(all_layers(), targets, far, near, curve)
+	if _same_y.button_pressed:
+		_sync_y(targets)
 	refresh_list()
 
 func _checkpoint() -> void:
@@ -694,6 +766,7 @@ func undo() -> bool:
 	preview_bg.transform = Transform2D.IDENTITY
 	preview_bg.size = room_size
 	_fit_height.set_pressed_no_signal(preview_bg.horizon_from_view)
+	_same_y.set_pressed_no_signal(is_same_y())
 	refresh_list()
 	return true
 
