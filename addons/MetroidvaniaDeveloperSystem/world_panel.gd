@@ -2713,7 +2713,7 @@ func _play_from(id: String, world_pos: Vector2, prefer_save_point := false) -> v
 	var saves: Array = scene_database.get(p, {}).get("save_points", [])
 	if prefer_save_point and not saves.is_empty():
 		local = saves[0].position
-	_set_status(MDSPlayHere.play(p, uid, world.get_room_layer(id), local, world.get_setting("play_scene", "")))
+	_set_status(MDSPlayHere.play(p, uid, world.get_room_layer(id), local, world.get_setting("play_scene", ""), world.path))
 
 func _on_scenes_menu(item: int) -> void:
 	if not world:

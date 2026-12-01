@@ -5,7 +5,8 @@ extends AcceptDialog
 ## seen through a simulated camera that pans, circles or is dragged by hand, beside its layers.
 ## Select several layers (or all) and change them together: scroll, up-and-down share, horizon,
 ## picture scale, alpha, tint, haze, drift, additive... (see [method MDSParallaxImport.apply]),
-## or spread their depth again. Edits are made on a copy: Save writes them to the scene (or to
+## or spread their depth again. Each layer has a seed (the Seed column, New seeds): with picture
+## variety (Vary: flip, gap, height, size, tint) its copies are varied at random by it. Edits are made on a copy: Save writes them to the scene (or to
 ## the room's background, undoable there), Revert starts again from it, Undo takes back one.
 
 signal status_message(text: String)
@@ -14,7 +15,7 @@ enum Motion { STILL, PAN_X, PAN_Y, CIRCLE, FIGURE_8 }
 # l10n: text
 const MOTION_NAMES: PackedStringArray = ["Still", "Pan left-right", "Pan up-down", "Circle", "Figure 8"]
 # l10n: text
-const PROP_NAMES: PackedStringArray = ["Scroll sideways", "Scroll up-down", "Up-down share", "Horizon", "Picture scale", "Alpha", "Tint", "Haze", "Drift (px/s)", "Repeat sideways", "Additive", "Fill below", "Hang", "Height"]
+const PROP_NAMES: PackedStringArray = ["Scroll sideways", "Scroll up-down", "Up-down share", "Horizon", "Picture scale", "Alpha", "Tint", "Haze", "Drift (px/s)", "Repeat sideways", "Centre picture", "Additive", "Fill below", "Hang", "Height", "Seed", "Vary: flip", "Vary: gap", "Vary: height (px)", "Vary: size", "Vary: tint"]
 # l10n: text
 const OP_NAMES: PackedStringArray = ["Set to", "Add", "Multiply by"]
 const COL_SHOW := 0
@@ -22,6 +23,8 @@ const COL_NUMBER := 1
 const COL_NAME := 2
 const COL_SCROLL := 3
 const COL_ADD := 4
+const COL_REPEAT := 5
+const COL_SEED := 6
 const MAX_UNDO := 64
 
 ## The background being tested (a copy: the source changes only on Save).
@@ -33,6 +36,9 @@ var motion: Motion = Motion.PAN_X
 var speed := 240.0 ## px/s along its path
 var motion_range := 600.0 ## px
 var zoom := 1.0
+## The room the background is tried in (px): the screen's size, or the room's when the tester was
+## opened on a room's background. Its middle is where Centre puts the camera.
+var room_size := Vector2.ZERO
 var playing := true
 ## The scene being tested ("" when it is a room's background).
 var source_path := ""
@@ -51,7 +57,7 @@ var _range: LineEdit
 var _prop: OptionButton
 var _op: OptionButton
 var _value: SpinBox
-var _value_bool: CheckBox
+var _value_bool: OptionButton ## Off / On
 var _value_color: ColorPickerButton
 var _far: SpinBox
 var _near: SpinBox
@@ -61,9 +67,17 @@ var _play: Button
 var _speed: SpinBox
 var _range_spin: SpinBox
 var _readout: Label
+var _room_w: SpinBox
+var _room_h: SpinBox
+var _fit_height: CheckBox
+var _same_y: CheckBox
+var _view_3d: MDSParallaxTester3D
+var _three_d: Button
+var _status: Label ## the last message (Apply, Save...), shown in the window itself
 var _dragging := false
 var _file_dialog: EditorFileDialog
 var _refreshing := false
+var _in_click := false ## handling a click in the list (see refresh_list)
 
 func _init() -> void:
 	title = "Parallax tester"
@@ -97,6 +111,10 @@ func _init() -> void:
 	_view_box.tooltip_text = "Drag to move the camera by hand; the wheel zooms"
 	_view_box.gui_input.connect(_on_view_input)
 	left.add_child(_view_box)
+	_view_3d = MDSParallaxTester3D.new()
+	_view_3d.custom_minimum_size = _view_box.custom_minimum_size
+	_view_3d.visible = false
+	left.add_child(_view_3d)
 	_view = SubViewport.new()
 	_view.disable_3d = true
 	_view.handle_input_locally = false
@@ -122,12 +140,41 @@ func _init() -> void:
 	_speed = _spin(cam_row, 10, 3000, 10, speed, "How fast the camera moves (px/s)", func(v: float) -> void: speed = v)
 	cam_row.add_child(MDSUi.label("Range"))
 	_range_spin = _spin(cam_row, 50, 20000, 50, motion_range, "How far the camera goes from the middle (px)", func(v: float) -> void: motion_range = v)
-	var centre := MDSUi.button("Centre", "Back to the middle, zoom 1")
-	centre.pressed.connect(func() -> void:
-		_time = 0.0
-		zoom = 1.0
-		move_camera(camera_center))
+	var centre := MDSUi.button("Centre", "Stop the camera in the middle of the room (across and up and down), at zoom 1, with every layer shown: each layer is then where it was drawn")
+	centre.pressed.connect(centre_camera)
 	cam_row.add_child(centre)
+	var floor_btn := MDSUi.button("Floor", "Stop the camera on the room's floor (as low as it goes), in the middle across: where the player usually stands")
+	floor_btn.pressed.connect(floor_camera)
+	cam_row.add_child(floor_btn)
+	_three_d = MDSUi.button("3D", "See the layers in 3D, each at the depth its scroll stands for (the room at 1, a sky farthest): Play swings the view, drag turns it, the wheel goes nearer or farther. From the front they line up as the 2D view")
+	_three_d.toggle_mode = true
+	_three_d.toggled.connect(func(on: bool) -> void: set_3d(on))
+	cam_row.add_child(_three_d)
+	var room_row := HBoxContainer.new()
+	left.add_child(room_row)
+	room_row.add_child(MDSUi.label("Room"))
+	_room_w = _spin(room_row, 64, 100000, 16, 1152, "The room's width (px) to try the background in", Callable())
+	room_row.add_child(MDSUi.label("x"))
+	_room_h = _spin(room_row, 64, 100000, 16, 648, "The room's height (px) to try the background in", Callable())
+	var w_changed := func(_v: float) -> void: set_room_size(Vector2(_room_w.value, _room_h.value))
+	_room_w.value_changed.connect(w_changed)
+	_room_h.value_changed.connect(w_changed)
+	var screen_btn := MDSUi.button("Screen", "A room the size of the game's screen")
+	screen_btn.pressed.connect(func() -> void: set_room_size(Vector2(screen_width(), MDSEnvironmentEffect.screen_height())))
+	room_row.add_child(screen_btn)
+	_same_y = CheckBox.new()
+	_same_y.text = "Up-down = sideways"
+	_same_y.tooltip_text = "Each layer scrolls as much up and down as sideways (scroll y = scroll x), as in a real 3D scene. Ticking it sets every layer so (undoable); while it is ticked, changing the sideways scroll changes the up-and-down one too, and the other way round. Unticked: they are set apart"
+	_same_y.toggled.connect(func(on: bool) -> void: set_same_y(on))
+	room_row.add_child(_same_y)
+	_fit_height = CheckBox.new()
+	_fit_height.text = "Fit room height"
+	_fit_height.tooltip_text = "Each layer stands where it was drawn with the camera on the room's floor, however tall the room (horizon_from_view). Save keeps it"
+	_fit_height.toggled.connect(func(on: bool) -> void:
+		if is_instance_valid(preview_bg) and preview_bg.horizon_from_view != on:
+			_checkpoint()
+			preview_bg.horizon_from_view = on)
+	room_row.add_child(_fit_height)
 	_readout = MDSUi.hint("")
 	left.add_child(_readout)
 
@@ -136,13 +183,13 @@ func _init() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.add_child(right)
 	_list = Tree.new()
-	_list.columns = 5
+	_list.columns = 7
 	_list.hide_root = true
 	_list.column_titles_visible = true
 	_list.select_mode = Tree.SELECT_MULTI
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.custom_minimum_size = Vector2(300, 200) * MDSUi.editor_scale()
-	for c in [[COL_SHOW, "Show", 50], [COL_NUMBER, "#", 44], [COL_NAME, "Layer", 0], [COL_SCROLL, "Scroll", 90], [COL_ADD, "Additive", 70]]:
+	for c in [[COL_SHOW, "Show", 50], [COL_NUMBER, "#", 44], [COL_NAME, "Layer", 0], [COL_SCROLL, "Scroll", 90], [COL_ADD, "Additive", 70], [COL_REPEAT, "Repeat", 64], [COL_SEED, "Seed", 80]]:
 		_list.set_column_title(c[0], MDSL10n.t(c[1]))
 		if c[2] > 0:
 			_list.set_column_expand(c[0], false)
@@ -184,30 +231,39 @@ func _init() -> void:
 	_value.value = 1.1
 	_value.custom_minimum_size.x = 90 * MDSUi.editor_scale()
 	bulk.add_child(_value)
-	_value_bool = CheckBox.new()
-	_value_bool.text = "On"
+	_value_bool = OptionButton.new()
+	_value_bool.add_item("Off")
+	_value_bool.add_item("On")
+	_value_bool.tooltip_text = "Off turns it off on every selected layer, On turns it on"
 	bulk.add_child(_value_bool)
 	_value_color = ColorPickerButton.new()
 	_value_color.color = Color(0.8, 0.8, 0.85)
 	_value_color.custom_minimum_size.x = 48 * MDSUi.editor_scale()
 	bulk.add_child(_value_color)
-	var apply_btn := MDSUi.button("Apply", "Change every selected layer")
+	var apply_btn := MDSUi.button("Apply", "Change every selected layer (every layer when none is selected)")
 	apply_btn.pressed.connect(_apply_pressed)
 	bulk.add_child(apply_btn)
 	var spread := HBoxContainer.new()
 	right.add_child(spread)
 	spread.add_child(MDSUi.label("Far"))
-	_far = _spin(spread, 0, 2, 0.005, MDSParallaxImport.DEFAULTS.far, "The scroll of the farthest selected layer", Callable())
+	_far = _spin(spread, 0, MDSParallaxImport.FOREGROUND_MAX, 0.005, MDSParallaxImport.DEFAULTS.far, "The scroll of the farthest selected layer", Callable())
 	spread.add_child(MDSUi.label("Near"))
-	_near = _spin(spread, 0, 2, 0.005, MDSParallaxImport.DEFAULTS.near, "The scroll of the nearest selected layer", Callable())
+	_near = _spin(spread, 0, MDSParallaxImport.FOREGROUND_MAX, 0.005, MDSParallaxImport.DEFAULTS.near, "The scroll of the nearest selected layer", Callable())
 	spread.add_child(MDSUi.label("Curve"))
 	_curve = _spin(spread, 0.2, 5, 0.05, MDSParallaxImport.DEFAULTS.curve, "1: evenly spaced; above 1 the far layers close together", Callable())
 	var spread_btn := MDSUi.button("Spread depth", "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share")
 	spread_btn.pressed.connect(func() -> void: redistribute_selected(_far.value, _near.value, _curve.value))
 	spread.add_child(spread_btn)
+	var seeds_btn := MDSUi.button("New seeds", "Give the selected layers (all when none is selected) new random seeds: their picture variety and generated shapes change")
+	seeds_btn.pressed.connect(func() -> void: new_seeds())
+	spread.add_child(seeds_btn)
 	var undo_btn := MDSUi.button("Undo", "Take back the last change (Ctrl+Z)")
 	undo_btn.pressed.connect(func() -> void: undo())
 	spread.add_child(undo_btn)
+	_status = MDSUi.hint("")
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_status)
+	status_message.connect(func(t: String) -> void: _status.text = MDSL10n.t(t))
 	_show_value_editor()
 
 func _spin(parent: Control, lo: float, hi: float, step: float, value: float, tip: String, on_change: Callable) -> SpinBox:
@@ -224,6 +280,49 @@ func _spin(parent: Control, lo: float, hi: float, step: float, value: float, tip
 
 # --- Opening ------------------------------------------------------------------------------------
 
+## Stops the camera in the middle of the room, at zoom 1, every layer shown: all the layers then
+## lie as drawn (none is moved by the camera).
+func centre_camera() -> void:
+	set_playing(false)
+	if _view_3d.visible:
+		_view_3d.reset_view()
+	_time = 0.0
+	zoom = 1.0
+	if not _hidden.is_empty():
+		_hidden.clear()
+		refresh_list()
+	move_camera(camera_center)
+
+## Stops the camera on the room's floor: as low as it goes (its view's bottom on the room's
+## bottom edge), in the middle across.
+func floor_camera() -> void:
+	set_playing(false)
+	_time = 0.0
+	move_camera(floor_point())
+
+## Where the camera is on the room's floor (see [method floor_camera]).
+func floor_point() -> Vector2:
+	if not is_instance_valid(preview_bg):
+		return camera_center
+	var r := preview_bg.get_effect_rect()
+	var h := MDSEnvironmentEffect.screen_height() / maxf(zoom, 0.01)
+	return Vector2(r.get_center().x, maxf(r.get_center().y, r.end.y - h * 0.5))
+
+## Tries the background in a room [param p_size] px big: the camera's middle is its middle.
+func set_room_size(p_size: Vector2) -> void:
+	room_size = p_size.max(Vector2(64, 64))
+	if _room_w and not is_equal_approx(_room_w.value, room_size.x):
+		_room_w.set_value_no_signal(room_size.x)
+	if _room_h and not is_equal_approx(_room_h.value, room_size.y):
+		_room_h.set_value_no_signal(room_size.y)
+	if not is_instance_valid(preview_bg):
+		return
+	preview_bg.size = room_size
+	camera_center = preview_bg.get_effect_rect().get_center()
+	move_camera(camera_center)
+	if _view_3d and _view_3d.visible:
+		_view_3d.build(preview_bg, camera_center)
+
 ## Tests the background in scene [param path].
 func open_scene(path: String) -> bool:
 	var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
@@ -237,7 +336,7 @@ func open_scene(path: String) -> bool:
 	source_path = path
 	source_node = null
 	source_painter = null
-	_start(bg.to_data())
+	_start(bg.to_data(), Vector2(screen_width(), MDSEnvironmentEffect.screen_height()))
 	inst.free()
 	title = MDSL10n.tf("Parallax tester: %s", [path.get_file()])
 	_popup()
@@ -248,7 +347,7 @@ func open_node(bg: MDSParallaxBackground, painter: MDSRoomPainter = null) -> voi
 	source_path = ""
 	source_node = bg
 	source_painter = painter
-	_start(bg.to_data())
+	_start(bg.to_data(), bg.room_rect().size)
 	title = MDSL10n.tf("Parallax tester: %s", [bg.name])
 	_popup()
 
@@ -271,8 +370,9 @@ func _popup() -> void:
 	var lim := MDSUi.popup_limit(get_parent().get_window() if get_parent() else null)
 	popup_centered(Vector2i(mini(int(1100 * MDSUi.editor_scale()), lim.x), mini(int(640 * MDSUi.editor_scale()), lim.y)))
 
-## Starts again from [param data] (an [method MDSEnvironmentEffect.to_data] of the source).
-func _start(data: Dictionary) -> void:
+## Starts again from [param data] (an [method MDSEnvironmentEffect.to_data] of the source), in a
+## room [param p_size] big (none: the size it has now).
+func _start(data: Dictionary, p_size := Vector2.ZERO) -> void:
 	if is_instance_valid(preview_bg):
 		preview_bg.free()
 	_undo.clear()
@@ -282,12 +382,18 @@ func _start(data: Dictionary) -> void:
 	preview_bg.fit_room = false
 	preview_bg.follow_camera = true
 	preview_bg.cover_view = true
-	preview_bg.size = Vector2(screen_width(), MDSEnvironmentEffect.screen_height())
+	if p_size.x > 0.0 and p_size.y > 0.0:
+		room_size = p_size
+	if room_size.x <= 0.0 or room_size.y <= 0.0:
+		room_size = Vector2(screen_width(), MDSEnvironmentEffect.screen_height())
 	_holder.add_child(preview_bg)
-	camera_center = preview_bg.get_effect_rect().get_center()
+	set_room_size(room_size)
+	_fit_height.set_pressed_no_signal(preview_bg.horizon_from_view)
+	_same_y.set_pressed_no_signal(is_same_y())
 	_time = 0.0
-	move_camera(camera_center)
 	refresh_list()
+	if _view_3d.visible:
+		_view_3d.build(preview_bg, camera_center)
 	# Spread over the layers the background has, unless a layer is selected.
 	var scroll := preview_bg.layers.filter(func(l: MDSParallaxLayer) -> bool: return l and l.scroll_scale.x > 0.0).map(func(l: MDSParallaxLayer) -> float: return l.scroll_scale.x)
 	if not scroll.is_empty():
@@ -302,6 +408,44 @@ static func screen_width() -> float:
 func set_playing(on: bool) -> void:
 	playing = on
 	_play.text = MDSL10n.t("Pause") if on else MDSL10n.t("Play")
+	if _view_3d:
+		_view_3d.swinging = on
+
+## Shows the layers in 3D ([MDSParallaxTester3D]) instead of the 2D preview.
+func set_3d(on: bool) -> void:
+	_three_d.set_pressed_no_signal(on)
+	_view_box.visible = not on
+	_view_3d.visible = on
+	if on and is_instance_valid(preview_bg):
+		_view_3d.build(preview_bg, camera_center)
+		_view_3d.swinging = playing
+		_view_3d.set_hidden(_hidden)
+
+func is_3d() -> bool:
+	return _view_3d.visible
+
+## Whether every layer scrolls as much up and down as sideways (y = x).
+func is_same_y() -> bool:
+	return is_instance_valid(preview_bg) and all_layers().all(func(l: MDSParallaxLayer) -> bool: return l == null or is_equal_approx(l.scroll_scale.y, l.scroll_scale.x))
+
+## Makes every layer scroll as much up and down as sideways ([param on]; undoable), and keeps it so
+## while ticked. Off: they are changed apart from then on.
+func set_same_y(on: bool) -> void:
+	_same_y.set_pressed_no_signal(on)
+	if on and is_instance_valid(preview_bg) and not is_same_y():
+		_checkpoint()
+		_sync_y(MDSParallaxImport.select(all_layers(), "all"))
+		refresh_list()
+		status_message.emit("Every layer scrolls as much up and down as sideways now (Undo takes it back).")
+
+## Sets the up-and-down scroll of [param targets] to their sideways one ([param from_y]: the other
+## way round).
+func _sync_y(targets: PackedInt32Array, from_y := false) -> void:
+	var all := all_layers()
+	for i in targets:
+		if i >= 0 and i < all.size() and all[i]:
+			var s := all[i].scroll_scale
+			all[i].scroll_scale = Vector2(s.y, s.y) if from_y else Vector2(s.x, s.x)
 
 ## Where the camera is [param t] seconds into its [member motion].
 func camera_at(t: float) -> Vector2:
@@ -338,6 +482,10 @@ func move_camera(p: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	if not visible or not is_instance_valid(preview_bg):
+		return
+	if _view_3d.visible:
+		_view_3d.step(delta)
+		_view_3d.set_hidden(_hidden)
 		return
 	if playing and motion != Motion.STILL and not _dragging:
 		step(delta)
@@ -379,32 +527,64 @@ static func layer_label(l: MDSParallaxLayer) -> String:
 		return "%s (%s)" % [l.picture.resource_path.get_file() if not l.picture.resource_path.is_empty() else kind, kind]
 	return kind
 
+## Shows the layers in the list. With as many rows as layers, the rows are updated in place:
+## the Tree can't be cleared or given rows while it handles a click (ticking Additive or Show
+## in a row calls this from inside that click). Otherwise it is filled again, after the click
+## when one is being handled.
 func refresh_list() -> void:
+	if _view_3d and _view_3d.visible:
+		_view_3d.mark_dirty()
+	var all := all_layers()
+	var rows := _items()
+	if rows.size() == all.size() and _list.get_root():
+		_refreshing = true
+		for i in all.size():
+			_fill_row(rows[i], i, all[i])
+		_refreshing = false
+		return
+	if _in_click:
+		_rebuild_list.call_deferred()
+		return
+	_rebuild_list()
+
+func _rebuild_list() -> void:
 	_refreshing = true
 	var keep := selected_indices()
 	_list.clear()
 	var root := _list.create_item()
 	var all := all_layers()
 	for i in all.size():
-		var l := all[i]
 		var it := _list.create_item(root)
-		it.set_metadata(COL_NUMBER, i)
 		it.set_cell_mode(COL_SHOW, TreeItem.CELL_MODE_CHECK)
 		it.set_editable(COL_SHOW, true)
-		it.set_checked(COL_SHOW, not _hidden.has(i))
-		var n := MDSParallaxImport.layer_number(l)
-		it.set_text(COL_NUMBER, str(n) if n >= 0 else ("F%d" % (i - preview_bg.layers.size() + 1) if preview_bg.is_foreground_index(i) else "-"))
-		it.set_text(COL_NAME, layer_label(l))
-		if l and l.picture:
-			it.set_icon(COL_NAME, l.picture)
-			it.set_icon_max_width(COL_NAME, int(40 * MDSUi.editor_scale()))
-		it.set_text(COL_SCROLL, "%.3f, %.3f" % [l.scroll_scale.x, l.scroll_scale.y] if l else "")
 		it.set_cell_mode(COL_ADD, TreeItem.CELL_MODE_CHECK)
-		it.set_editable(COL_ADD, l != null)
-		it.set_checked(COL_ADD, l != null and l.blend_add)
+		it.set_cell_mode(COL_REPEAT, TreeItem.CELL_MODE_CHECK)
+		it.set_cell_mode(COL_SEED, TreeItem.CELL_MODE_RANGE)
+		it.set_range_config(COL_SEED, 0, 99999, 1)
+		_fill_row(it, i, all[i])
 		if i in keep:
 			it.select(COL_NAME)
 	_refreshing = false
+
+## Writes layer [param l] (at [param i] in [method all_layers]) into row [param it].
+func _fill_row(it: TreeItem, i: int, l: MDSParallaxLayer) -> void:
+	it.set_metadata(COL_NUMBER, i)
+	it.set_checked(COL_SHOW, not _hidden.has(i))
+	var n := MDSParallaxImport.layer_number(l)
+	it.set_text(COL_NUMBER, str(n) if n >= 0 else ("F%d" % (i - preview_bg.layers.size() + 1) if preview_bg.is_foreground_index(i) else "-"))
+	it.set_text(COL_NAME, layer_label(l))
+	it.set_icon(COL_NAME, l.picture if l and l.picture else null)
+	it.set_icon_max_width(COL_NAME, int(40 * MDSUi.editor_scale()))
+	it.set_text(COL_SCROLL, "%.3f, %.3f" % [l.scroll_scale.x, l.scroll_scale.y] if l else "")
+	it.set_editable(COL_ADD, l != null)
+	it.set_checked(COL_ADD, l != null and l.blend_add)
+	var picture := l != null and l.kind == MDSParallaxLayer.Kind.PICTURE
+	it.set_editable(COL_REPEAT, picture)
+	it.set_checked(COL_REPEAT, picture and l.repeat_x)
+	it.set_editable(COL_SEED, l != null)
+	it.set_range(COL_SEED, l.seed_value if l else 0)
+	it.set_tooltip_text(COL_SEED, MDSL10n.t("The layer's seed: with picture variety (Vary: ...) its copies are varied at random by it; a generated layer's shapes too"))
+	it.set_tooltip_text(COL_REPEAT, MDSL10n.t("Repeats the picture sideways; off: drawn once" if picture else "Only picture layers repeat"))
 
 func _items() -> Array[TreeItem]:
 	var out: Array[TreeItem] = []
@@ -476,6 +656,11 @@ func _apply_hidden() -> void:
 func _on_item_edited() -> void:
 	if _refreshing:
 		return
+	_in_click = true
+	_item_edited()
+	_in_click = false
+
+func _item_edited() -> void:
 	var it := _list.get_edited()
 	var col := _list.get_edited_column()
 	var i := int(it.get_metadata(COL_NUMBER))
@@ -484,17 +669,19 @@ func _on_item_edited() -> void:
 			_hidden.erase(i)
 		else:
 			_hidden[i] = true
-	elif col == COL_ADD:
-		var on := it.is_checked(COL_ADD)
+	elif col == COL_SEED:
+		apply_bulk("seed", "set", int(it.get_range(COL_SEED)), PackedInt32Array([i]))
+	elif col == COL_ADD or col == COL_REPEAT:
+		var on := it.is_checked(col)
 		# Ticking one of several selected layers ticks them all.
 		var targets := selected_indices()
 		if not i in targets:
 			targets = PackedInt32Array([i])
-		apply_bulk("blend_add", "set", on, targets)
+		apply_bulk("blend_add" if col == COL_ADD else "repeat_x", "set", on, targets)
 
 func _show_value_editor() -> void:
 	var prop := MDSParallaxImport.BULK_PROPS[_prop.selected]
-	var is_bool := prop in ["repeat_x", "blend_add", "fill_below", "hang"]
+	var is_bool := prop in ["repeat_x", "center_picture", "blend_add", "fill_below", "hang", "vary_flip"]
 	var is_color := prop == "color"
 	_value.visible = not is_bool and not is_color
 	_value_bool.visible = is_bool
@@ -506,15 +693,21 @@ func _apply_pressed() -> void:
 	var prop := MDSParallaxImport.BULK_PROPS[_prop.selected]
 	var value: Variant = _value.value
 	if _value_bool.visible:
-		value = _value_bool.button_pressed
+		value = _value_bool.selected == 1
 	elif _value_color.visible:
 		value = _value_color.color
 	var op: String = MDSParallaxImport.OPS[_op.selected] if _op.visible else "set"
-	if selected_indices().is_empty():
-		status_message.emit("Select layers first (All, or click, Shift+click and Ctrl+click in the list).")
-		return
-	var n := apply_bulk(prop, op, value)
-	status_message.emit(MDSL10n.tf("%d layer(s) changed.", [n]))
+	var indices := selected_indices()
+	var all := indices.is_empty()
+	if all:
+		# Nothing selected: every layer (and they are shown selected, so the next Apply does the same).
+		select_layers("all")
+		indices = selected_indices()
+	var n := apply_bulk(prop, op, value, indices)
+	if all:
+		status_message.emit(MDSL10n.tf("No layer was selected: all %d layers changed. Save keeps it.", [n]))
+	else:
+		status_message.emit(MDSL10n.tf("%d layer(s) changed. Save keeps it.", [n]))
 
 ## Changes [param prop] of the selected layers (or of [param indices]): see
 ## [method MDSParallaxImport.apply]. Undoable. Returns how many changed.
@@ -524,8 +717,28 @@ func apply_bulk(prop: String, op: String, value: Variant, indices := PackedInt32
 		return 0
 	_checkpoint()
 	var n := MDSParallaxImport.apply(all_layers(), targets, prop, op, value)
+	if _same_y.button_pressed and prop in ["scroll_x", "scroll_y", "vertical"]:
+		# Kept the same up and down: the other one follows (an up-down share means nothing then).
+		_sync_y(targets, prop == "scroll_y")
 	refresh_list()
 	return n
+
+## Gives the layers [param indices] (default: the selected ones, all when none is) a new random seed
+## each. Returns how many changed.
+func new_seeds(indices := PackedInt32Array([-1])) -> int:
+	var targets := selected_indices() if indices.size() == 1 and indices[0] == -1 else indices
+	if targets.is_empty():
+		targets = MDSParallaxImport.select(all_layers(), "all")
+	if targets.is_empty() or not is_instance_valid(preview_bg):
+		return 0
+	_checkpoint()
+	var all := all_layers()
+	for i in targets:
+		if i >= 0 and i < all.size() and all[i]:
+			all[i].seed_value = randi() % 100000
+	refresh_list()
+	status_message.emit(MDSL10n.tf("New seeds for %d layer(s). Save keeps them.", [targets.size()]))
+	return targets.size()
 
 ## Spreads the selected layers' scroll from [param far] to [param near] along [param curve].
 func redistribute_selected(far: float, near: float, curve: float) -> void:
@@ -536,6 +749,8 @@ func redistribute_selected(far: float, near: float, curve: float) -> void:
 		targets = PackedInt32Array(Array(targets).filter(func(i: int) -> bool: return preview_bg.layers[i] and preview_bg.layers[i].kind != MDSParallaxLayer.Kind.SKY))
 	_checkpoint()
 	MDSParallaxImport.redistribute(all_layers(), targets, far, near, curve)
+	if _same_y.button_pressed:
+		_sync_y(targets)
 	refresh_list()
 
 func _checkpoint() -> void:
@@ -549,7 +764,9 @@ func undo() -> bool:
 		return false
 	MDSEnvironmentEffect.apply_data(preview_bg, _undo.pop_back())
 	preview_bg.transform = Transform2D.IDENTITY
-	preview_bg.size = Vector2(screen_width(), MDSEnvironmentEffect.screen_height())
+	preview_bg.size = room_size
+	_fit_height.set_pressed_no_signal(preview_bg.horizon_from_view)
+	_same_y.set_pressed_no_signal(is_same_y())
 	refresh_list()
 	return true
 
@@ -569,6 +786,7 @@ func save() -> Error:
 			source_painter.checkpoint()
 		source_node.preset = MDSParallaxBackground.Preset.CUSTOM
 		source_node.foreground = MDSParallaxBackground.Foreground.CUSTOM
+		source_node.horizon_from_view = preview_bg.horizon_from_view
 		source_node.layers = back
 		source_node.foreground_layers = front
 		if source_painter:
@@ -586,6 +804,7 @@ func save() -> Error:
 		return ERR_INVALID_DATA
 	bg.preset = MDSParallaxBackground.Preset.CUSTOM
 	bg.foreground = MDSParallaxBackground.Foreground.CUSTOM
+	bg.horizon_from_view = preview_bg.horizon_from_view
 	bg.layers = back
 	bg.foreground_layers = front
 	var scene := PackedScene.new()

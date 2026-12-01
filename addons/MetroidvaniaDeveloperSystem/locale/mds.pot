@@ -630,6 +630,7 @@ msgstr ""
 
 #. A room of the game's world map (a cave, a hall): a part of the level the player walks through. Not a hotel room.
 #: metsys_panel.gd
+#: ui/parallax_tester.gd
 #: world_panel.gd
 msgid "Room"
 msgstr ""
@@ -790,7 +791,8 @@ msgstr ""
 
 #: metsys_panel.gd
 #: ui/area_generate_dialog.gd
-#: world_panel.gd
+#: ui/parallax_tester.gd
+# and 1 more files
 msgid "x"
 msgstr ""
 
@@ -2180,6 +2182,7 @@ msgstr ""
 #: ui/area_generate_dialog.gd
 #: ui/convert_dialog.gd
 #: ui/decorate_dialog.gd
+# and 1 more files
 msgid "Seed"
 msgstr ""
 
@@ -2723,6 +2726,7 @@ msgid "No picture yet"
 msgstr ""
 
 #: ui/map_import_dialog.gd
+#: ui/parallax_import_dialog.gd
 msgid "Pick..."
 msgstr ""
 
@@ -2958,7 +2962,7 @@ msgid "Import parallax folder"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
-msgid "Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts)."
+msgid "Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png, or par_01.png, par_02.png...). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts), and In front for layers drawn over the room and the player (leaves, rocks close to the camera)."
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -2983,7 +2987,31 @@ msgid "Additive"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
+msgid "In front"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
 msgid "The numbers of the layers drawn added to what is behind them (blend_add): ranges like 3-5, single numbers like 40"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "The numbers of the layers drawn in front of the room and the player, scrolling faster than the room (foreground layers): usually the last, nearest pictures"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Behind the room (scroll 0 to 1)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Same up and down"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Each layer moves as much up and down as sideways (scroll y = scroll x), as in a real 3D scene. Off: up and down by the Up-down share (many games move layers less up and down)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "In front of the room (scroll 1 and above)"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -2991,7 +3019,35 @@ msgid "Add a sky behind"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
-msgid "A sky first, in the top and bottom colors of picture 1, so a view taller than the pictures shows no gap"
+msgid "A sky first, in the top and bottom colors of the farthest picture behind the room, so a view taller than the pictures shows no gap"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Copy layer settings (optional)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Copy from"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Give the new layers the settings of another parallax background's layers, layer for layer (scroll, horizon, picture scale, alpha, tint, haze, drift, repeat, additive, seed, variety, behind or in front), keeping these pictures. Only when both have as many layers (or as many pictures)"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick the background scene to copy the layer settings from"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Imported"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick one of the imported backgrounds"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "(none yet)"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -3071,8 +3127,45 @@ msgid "None of the pictures could be loaded."
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
+msgid "%s holds no parallax background to copy from."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Not copied: %s has %d layers and this import %d. Untick Copy from, or pick a background with as many."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
 #: ui/parallax_tester.gd
 msgid "Could not save %s (error %d)."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Background to copy the layer settings from"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Off: the layers get the settings above."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick the background to copy from."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+#: ui/parallax_tester.gd
+msgid "%s holds no parallax background."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "%s has %d layers, as this import: each layer takes its settings."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "%s has %d pictures, as this import: each picture layer takes its settings (the sky keeps its own)."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "%s has %d layers (%d pictures) and this import %d (%d pictures): they must match to copy."
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3136,6 +3229,10 @@ msgid "Repeat sideways"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Centre picture"
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "Fill below"
 msgstr ""
 
@@ -3145,6 +3242,26 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Height"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: flip"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: gap"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: height (px)"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: size"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Vary: tint"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3202,7 +3319,47 @@ msgid "Centre"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Back to the middle, zoom 1"
+msgid "Stop the camera in the middle of the room (across and up and down), at zoom 1, with every layer shown: each layer is then where it was drawn"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Floor"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Stop the camera on the room's floor (as low as it goes), in the middle across: where the player usually stands"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "See the layers in 3D, each at the depth its scroll stands for (the room at 1, a sky farthest): Play swings the view, drag turns it, the wheel goes nearer or farther. From the front they line up as the 2D view"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "3D"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "A room the size of the game's screen"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Screen"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Up-down = sideways"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Each layer scrolls as much up and down as sideways (scroll y = scroll x), as in a real 3D scene. Ticking it sets every layer so (undoable); while it is ticked, changing the sideways scroll changes the up-and-down one too, and the other way round. Unticked: they are set apart"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Fit room height"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Each layer stands where it was drawn with the camera on the room's floor, however tall the room (horizon_from_view). Save keeps it"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3218,7 +3375,15 @@ msgid "What to change on every selected layer"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Off"
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "On"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Off turns it off on every selected layer, On turns it on"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3226,7 +3391,7 @@ msgid "Apply"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Change every selected layer"
+msgid "Change every selected layer (every layer when none is selected)"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3243,15 +3408,19 @@ msgid "Curve"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
-msgstr ""
-
-#: ui/parallax_tester.gd
 msgid "Spread depth"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Take back the last change (Ctrl+Z)"
+msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "New seeds"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Give the selected layers (all when none is selected) new random seeds: their picture variety and generated shapes change"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3262,7 +3431,7 @@ msgid "Undo"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "%s holds no parallax background."
+msgid "Take back the last change (Ctrl+Z)"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3274,15 +3443,35 @@ msgid "Play"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Every layer scrolls as much up and down as sideways now (Undo takes it back)."
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "Camera: %d, %d (%+d, %+d from the middle), zoom %.2f"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Select layers first (All, or click, Shift+click and Ctrl+click in the list)."
+msgid "The layer's seed: with picture variety (Vary: ...) its copies are varied at random by it; a generated layer's shapes too"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "%d layer(s) changed."
+msgid "Repeats the picture sideways; off: drawn once"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Only picture layers repeat"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "No layer was selected: all %d layers changed. Save keeps it."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "%d layer(s) changed. Save keeps it."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "New seeds for %d layer(s). Save keeps them."
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3291,6 +3480,10 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Saved %s. Rooms that use it by its path show the change; a copy placed in a room keeps its own layers."
+msgstr ""
+
+#: ui/parallax_tester_3d.gd
+msgid "3D: each layer at the depth its scroll stands for. Drag to turn it round, the wheel goes nearer or farther; Play swings it"
 msgstr ""
 
 #: ui/room_canvas.gd

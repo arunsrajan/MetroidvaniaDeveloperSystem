@@ -85,6 +85,16 @@ const EDITOR_FOREGROUND_ALPHA := 0.4
 		follow_camera = v
 		_changed()
 
+## Fits rooms of any height: each layer's [member MDSParallaxLayer.horizon] is a share of the view
+## with the camera as low as it goes in the room (on its floor), so with the player there every
+## layer, behind the room or in front, stands where it was drawn to, however tall the room. In a
+## room no taller than the screen it is the same as off. Off: a share of the rectangle (the room's,
+## for the foreground). Backgrounds imported from a numbered folder have it on.
+@export var horizon_from_view := false:
+	set(v):
+		horizon_from_view = v
+		_changed()
+
 ## Covers the whole view, following the camera, even in the editor (where it otherwise covers
 ## only its rectangle): for previews such as the Parallax tester. Not saved.
 var cover_view := false
@@ -182,7 +192,6 @@ func _update_params() -> void:
 		if not l:
 			m.set_shader_parameter("alpha", 0.0)
 			continue
-		var base := room if is_foreground_index(i) else r
 		# Additive or not: the other shader, same material (its parameters are set below).
 		var sh := layer_shader(l)
 		if m.shader != sh:
@@ -195,7 +204,7 @@ func _update_params() -> void:
 		m.set_shader_parameter("color", l.color)
 		m.set_shader_parameter("color_top", l.color_top)
 		m.set_shader_parameter("color_bottom", l.color_bottom)
-		m.set_shader_parameter("base_y", base.position.y + l.horizon * base.size.y)
+		m.set_shader_parameter("base_y", layer_base_y(l, i))
 		m.set_shader_parameter("height", l.height)
 		m.set_shader_parameter("feature_size", l.feature_size)
 		m.set_shader_parameter("roughness", l.roughness)
@@ -208,10 +217,41 @@ func _update_params() -> void:
 		m.set_shader_parameter("picture_size", Vector2(l.picture.get_size()) if l.picture else Vector2.ONE)
 		m.set_shader_parameter("picture_scale", l.picture_scale)
 		m.set_shader_parameter("repeat_x", l.repeat_x)
+		m.set_shader_parameter("picture_x", picture_left(l, room if is_foreground_index(i) else r))
+		m.set_shader_parameter("varied", l.is_varied())
+		m.set_shader_parameter("picture_seed", float(l.seed_value))
+		m.set_shader_parameter("vary_flip", l.vary_flip)
+		m.set_shader_parameter("vary_gap", l.vary_gap)
+		m.set_shader_parameter("vary_height", l.vary_height)
+		m.set_shader_parameter("vary_size", l.vary_size)
+		m.set_shader_parameter("vary_tint", l.vary_tint)
 		m.set_shader_parameter("hang", l.hang)
 	if swapped:
 		_push_cave()
 		_tick(0.0)
+
+## Where layer [param l] (at [param i] in [method all_layers]) stands: the content y of its
+## horizon (see [member horizon_from_view]).
+func layer_base_y(l: MDSParallaxLayer, i: int) -> float:
+	var room := room_rect()
+	if not horizon_from_view or not follow_camera:
+		var base := room if is_foreground_index(i) else get_effect_rect()
+		return base.position.y + l.horizon * base.size.y
+	var h := MDSEnvironmentEffect.screen_height()
+	var c := get_effect_rect().get_center().y
+	# The camera at its lowest: its view's bottom on the room's floor (in the middle, for a room
+	# no taller than the view). A layer's content moves by (cam - c) * (1 - scroll) from there.
+	var cam := maxf(c, room.end.y - h * 0.5)
+	return cam - h * 0.5 + l.horizon * h - (cam - c) * (1.0 - l.scroll_scale.y)
+
+## Where picture layer [param l]'s left edge is (content x): 0, or with
+## [member MDSParallaxLayer.center_picture] its middle on [param base]'s middle (the effect
+## rectangle by default).
+func picture_left(l: MDSParallaxLayer, base := Rect2()) -> float:
+	if not l or not l.center_picture or not l.picture:
+		return 0.0
+	var r := base if base.has_area() else get_effect_rect()
+	return r.get_center().x - l.picture.get_width() * l.picture_scale * 0.5
 
 ## What the camera sees, in this node's coordinates (its rectangle when there is no viewport).
 func view_rect() -> Rect2:

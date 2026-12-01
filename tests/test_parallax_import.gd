@@ -7,6 +7,10 @@ extends "res://tests/test_case.gd"
 const Fixture := preload("res://tests/game_fixture.gd")
 const DIR := TMP + "/parallax_numbered"
 const OUT := TMP + "/parallax_numbered_out.tscn"
+const FRONT_OUT := TMP + "/parallax_numbered_front.tscn"
+const COPY_SRC := TMP + "/parallax_numbered_copy_source.tscn"
+const COPY_SMALL := TMP + "/parallax_numbered_copy_small.tscn"
+const COPY_OUT := TMP + "/parallax_numbered_copied.tscn"
 const PICTURE_H := 90
 
 ## Writes numbered test pictures (each [constant PICTURE_H] px tall, its top row red and its
@@ -37,6 +41,7 @@ func _run() -> void:
 	await _build()
 	_bulk()
 	_numbers()
+	_copy_values()
 	await _library_and_room()
 	await _dialog()
 
@@ -48,6 +53,16 @@ func _folder() -> void:
 	check("bg.png" in found.skipped and "3.txt" in found.skipped, "files not named by a number are left out (%s)" % [found.skipped])
 	check(found.problems.size() == 1 and str(found.problems[0]).contains("number 1"), "two files of one number are reported (%s)" % [found.problems])
 	check(MDSParallaxImport.numbered_images(TMP + "/nowhere").files.is_empty(), "a missing folder has none")
+	var cases := {"7.png": 7, "007.webp": 7, "par_07.png": 7, "layer 12.png": 12, "band-0.png": 0, "bg.png": -1, "a1b2.png": -1, "-3.png": -1, "+3.png": -1, "v2_7.png": -1}
+	var wrong := cases.keys().filter(func(f: String) -> bool: return MDSParallaxImport.file_number(f) != cases[f])
+	check(wrong.is_empty(), "a number alone or after a name without digits (wrong: %s)" % [wrong])
+	var prefixed := TMP + "/parallax_prefixed"
+	DirAccess.make_dir_recursive_absolute(prefixed)
+	for n in ["par_00", "par_02", "par_10", "notes"]:
+		var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+		img.save_png(prefixed.path_join(n + ".png"))
+	var pf := MDSParallaxImport.numbered_images(prefixed)
+	check(Array(pf.numbers) == [0, 2, 10] and "notes.png" in pf.skipped, "par_00, par_02, par_10: numbers 0, 2, 10 (%s)" % [pf.numbers])
 	check(MDSParallaxImport.default_scene_path("res://art/Deep Forest") == "res://art/Deep Forest/deep_forest_parallax.tscn", "saved in the folder by default, named after it")
 
 func _build() -> void:
@@ -72,6 +87,8 @@ func _build() -> void:
 	check_near(p.picture_scale, MDSEnvironmentEffect.screen_height() / PICTURE_H, 0.001, "scaled to the screen's height")
 	check(Array(pics.map(func(l: MDSParallaxLayer) -> String: return l.resource_name)) == ["1", "2", "10"], "each named by its number")
 	check(not pics[0].blend_add and pics[1].blend_add and not pics[2].blend_add, "the numbers picked are additive")
+	check(Array(pics.map(func(l: MDSParallaxLayer) -> int: return l.seed_value)) == [MDSParallaxImport.new_seed(1), MDSParallaxImport.new_seed(2), MDSParallaxImport.new_seed(10)] and pics[0].seed_value != pics[1].seed_value, "a seed each, from its number (the same import, the same seeds)")
+	check(not pics.any(func(l: MDSParallaxLayer) -> bool: return l.is_varied()), "no variety until it is asked for")
 	add_child(bg)
 	await get_tree().process_frame
 	var zs := bg._layer_quads.map(func(q: Polygon2D) -> int: return q.z_index)
@@ -85,6 +102,7 @@ func _build() -> void:
 	check(again != null and again.layers.size() == 4 and again.layers[2].blend_add and again.layers[3].resource_name == "10" and again.layers[3].picture != null, "it loads back with its layers")
 	if again:
 		again.free()
+	await _foreground(found)
 	# Many pictures at once.
 	var many: PackedStringArray = []
 	for i in 44:
@@ -94,6 +112,39 @@ func _build() -> void:
 	await get_tree().process_frame
 	check(big.layers.size() == 44 and big.get_materials().size() == 44 and big.layers[43].resource_name == "44", "44 pictures, 44 layers (%d)" % big.get_materials().size())
 	big.free()
+
+## Pictures picked as "in front": foreground layers scrolling 1 and above, the rest 0 to 1.
+func _foreground(found: Dictionary) -> void:
+	var opts := {"numbers": found.numbers, "far": 0.1, "near": 0.8, "curve": 1.0, "vertical": 0.5,
+		"foreground": [2, 10], "fg_far": 1.2, "fg_near": 1.8, "fg_curve": 1.0}
+	var bg := MDSParallaxImport.build(found.files, opts, load_picture)
+	check(bg.layers.size() == 2 and bg.foreground_layers.size() == 2 and bg.foreground == MDSParallaxBackground.Foreground.CUSTOM, "two in front, the sky and one behind (%d, %d)" % [bg.layers.size(), bg.foreground_layers.size()])
+	var fg := bg.foreground_layers
+	check(Array(fg.map(func(l: MDSParallaxLayer) -> String: return l.resource_name)) == ["2", "10"], "in front, farthest first")
+	check_near(fg[0].scroll_scale.x, 1.2, 0.0001, "the farthest in front scrolls fg_far")
+	check_near(fg[1].scroll_scale.x, 1.8, 0.0001, "the nearest fg_near")
+	check_near(fg[1].scroll_scale.y, 1.0 + 0.8 * 0.5, 0.0001, "up and down 1 + (x - 1) * share: faster than the room that way too")
+	check_near(bg.layers[1].scroll_scale.x, 0.8, 0.0001, "one picture behind: it takes Nearest")
+	check(fg[0].kind == MDSParallaxLayer.Kind.PICTURE and fg[0].horizon == 1.0 and fg[0].picture != null, "pictures standing on the room's bottom edge")
+	var scrolls := MDSParallaxImport.scrolls_for(found.numbers, opts)
+	check(scrolls.size() == 3 and is_equal_approx(scrolls[1].x, 1.2) and is_equal_approx(scrolls[0].x, 0.8), "scrolls_for gives the same (%s)" % [scrolls])
+	add_child(bg)
+	await get_tree().process_frame
+	check(bg.is_foreground_index(2) and bg._layer_quads[2].z_index >= MDSParallaxBackground.FOREGROUND_Z, "drawn over the room")
+	remove_child(bg)
+	MDSParallaxImport.save(bg, FRONT_OUT, true)
+	bg.free()
+	var again := (load_fresh(FRONT_OUT) as PackedScene).instantiate() as MDSParallaxBackground
+	check(again.foreground_layers.size() == 2 and again.foreground == MDSParallaxBackground.Foreground.CUSTOM and is_equal_approx(again.foreground_layers[1].scroll_scale.x, 1.8), "kept in the scene")
+	again.free()
+	# Behind stays 0 to 1, in front 1 to FOREGROUND_MAX.
+	var wild := {"far": -1.0, "near": 3.0, "fg_far": 0.5, "fg_near": 9.0}
+	check(MDSParallaxImport.depth_scroll(0, 2, wild).x == 0.0 and MDSParallaxImport.depth_scroll(1, 2, wild).x == 1.0, "behind the room: 0 to 1")
+	check(MDSParallaxImport.foreground_scroll(0, 2, wild).x == 1.0 and MDSParallaxImport.foreground_scroll(1, 2, wild).x == MDSParallaxImport.FOREGROUND_MAX, "in front: 1 to %s" % MDSParallaxImport.FOREGROUND_MAX)
+	# All in front: no sky (nothing behind to take its colors from).
+	var front_only := MDSParallaxImport.build(found.files, {"numbers": found.numbers, "foreground": "1-10"}, load_picture)
+	check(front_only.layers.is_empty() and front_only.foreground_layers.size() == 3, "all in front (numbers typed as a range)")
+	front_only.free()
 
 func _bulk() -> void:
 	var layers: Array[MDSParallaxLayer] = []
@@ -164,6 +215,27 @@ func _library_and_room() -> void:
 		src.free()
 		check(placed.fit_room and Rect2(placed.position, placed.size).encloses(canvas.room_bounds()), "covering the room (%s)" % Rect2(placed.position, placed.size))
 		check(canvas.selected_effect == placed, "and selected")
+		check(placed.horizon_from_view, "an imported background fits rooms of any height")
+		# The room grows: what was dropped on it covers it again.
+		var bigger := Rect2(0, 0, 3000, 2000)
+		check(MDSEnvironment.fit_placed(painter.items_root, bigger, painter.items_root) and Rect2(placed.position, placed.size).is_equal_approx(bigger.grow(MDSEnvironment.ROOM_MARGIN)), "fit_placed covers the room as it is now (%s)" % Rect2(placed.position, placed.size))
+		check(not MDSEnvironment.fit_placed(painter.items_root, bigger, painter.items_root), "and says when nothing changed")
+		# The Room view's Parallax background and Parallax foreground layers.
+		placed.foreground = MDSParallaxBackground.Foreground.MIST
+		await get_tree().process_frame
+		var back_q: Polygon2D = placed._layer_quads[1]
+		var fore_q: Polygon2D = placed._layer_quads[placed.layers.size()]
+		canvas.set_layer_visible("parallax_fore", false)
+		check(placed.visible and back_q.visible and not fore_q.visible, "hiding Parallax foreground hides only its layers in front")
+		canvas.set_layer_visible("parallax_back", false)
+		check(not placed.visible, "and Parallax background too: all of it")
+		canvas.set_layer_visible("parallax_fore", true)
+		check(placed.visible and not back_q.visible and fore_q.visible, "Parallax foreground alone")
+		canvas.set_layer_visible("parallax_back", true)
+		check(back_q.visible and fore_q.visible, "both")
+		painter.dirty = false
+		canvas.open(world, "Garden_01", painter, true)
+		check(Rect2(placed.position, placed.size).is_equal_approx(canvas.room_bounds().grow(MDSEnvironment.ROOM_MARGIN)) and painter.dirty, "opening the room in the Room view fits it to the room (%s)" % Rect2(placed.position, placed.size))
 	painter.undo()
 	check(painter.effects().is_empty(), "undo takes it out")
 	canvas.close()
@@ -203,5 +275,127 @@ func _dialog() -> void:
 	bg.free()
 	check(str(world.get_areas()[world.get_room_area("Garden_01")].get("parallax", "")) == OUT, "and makes it the area's Parallax")
 	check(MDSParallaxImport.library().has(OUT), "listed in the Room view")
+	# In front of the room.
+	check(dialog._far.max_value == 1.0 and dialog._near.max_value == 1.0 and dialog._fg_far.min_value == 1.0 and dialog._fg_near.min_value == 1.0, "behind: 0 to 1; in front: 1 and above")
+	dialog.set_front_all("last")
+	check(Array(dialog.front_numbers()) == [10] and dialog._front.text == "10", "Last puts the nearest picture in front")
+	dialog.set_foreground_depth(1.3, 1.6)
+	check(dialog._items()[2].get_text(MDSParallaxImportDialog.COL_SCROLL) == "1.600" and dialog._items()[1].get_text(MDSParallaxImportDialog.COL_SCROLL) == "0.500", "its scroll shows, and the one behind becomes the nearest behind (%s)" % dialog._items()[1].get_text(MDSParallaxImportDialog.COL_SCROLL))
+	dialog.set_front_text("2-10")
+	check(Array(dialog.front_numbers()) == [2, 10] and dialog._items()[1].get_text(MDSParallaxImportDialog.COL_SCROLL) == "1.300", "typed ranges too")
+	dialog.set_use_for(MDSParallaxImportDialog.UseFor.NOTHING)
+	check(dialog.import_now() == OUT, "Import")
+	bg = (load_fresh(OUT) as PackedScene).instantiate() as MDSParallaxBackground
+	check(bg.layers.size() == 2 and bg.foreground_layers.size() == 2 and is_equal_approx(bg.foreground_layers[0].scroll_scale.x, 1.3) and is_equal_approx(bg.foreground_layers[1].scroll_scale.x, 1.6) and bg.foreground_layers[1].blend_add, "saves them as foreground layers, keeping Additive")
+	bg.free()
+	dialog.set_front_all("none")
+	check(dialog.front_numbers().is_empty() and dialog._front.text.is_empty(), "None")
+	# Same up and down: y = x for every layer, behind or in front.
+	check(not dialog._same_y.button_pressed and is_equal_approx(dialog.options().vertical, MDSParallaxImport.DEFAULTS.vertical), "by default layers move less up and down (the Up-down share)")
+	dialog.set_front_all("last")
+	dialog.set_same_y(true)
+	var same := MDSParallaxImport.scrolls_for(PackedInt32Array([1, 2, 10]), dialog.options())
+	check(dialog._same_y.button_pressed and not dialog._vertical.editable and Array(same).all(func(s: Vector2) -> bool: return is_equal_approx(s.y, s.x)), "Same up and down: scroll y = scroll x (%s)" % [same])
+	dialog.set_same_y(false)
+	check(dialog._vertical.editable, "off: the share can be set again")
+	dialog.set_front_all("none")
+	_copy_in_dialog(dialog)
 	MDSParallaxImport.remove_from_library(OUT, false)
+	MDSParallaxImport.remove_from_library(COPY_OUT, false)
 	dialog.queue_free()
+
+## A background whose layers were set by hand (other scroll, horizon, alpha... the nearest in front),
+## saved as COPY_SRC; and one with a picture fewer, as COPY_SMALL.
+func _copy_source() -> MDSParallaxBackground:
+	var found := MDSParallaxImport.numbered_images(DIR)
+	var src := MDSParallaxImport.build(found.files, {"numbers": found.numbers}, load_picture)
+	var all := src.all_layers()
+	for i in all.size():
+		var l := all[i]
+		l.scroll_scale = Vector2(0.1 * (i + 1), 0.1 * (i + 1))
+		l.horizon = 0.3 + 0.1 * i
+		l.alpha = 0.5
+		l.haze = 0.25
+		l.seed_value = 700 + i
+		if l.kind == MDSParallaxLayer.Kind.PICTURE:
+			l.picture_scale = 2.0
+			l.repeat_x = false
+			l.center_picture = true
+			l.vary_size = 0.4
+			l.blend_add = i == 2
+	all[3].scroll_scale = Vector2(1.4, 1.4)
+	var back: Array[MDSParallaxLayer] = [all[0], all[1], all[2]]
+	var front: Array[MDSParallaxLayer] = [all[3]]
+	src.layers = back
+	src.foreground = MDSParallaxBackground.Foreground.CUSTOM
+	src.foreground_layers = front
+	src.horizon_from_view = false
+	MDSParallaxImport.save(src, COPY_SRC, true)
+	var small := MDSParallaxImport.build(PackedStringArray([found.files[0], found.files[1]]), {}, load_picture)
+	MDSParallaxImport.save(small, COPY_SMALL, true)
+	small.free()
+	return src
+
+## Copying the layer values of another background, layer for layer.
+func _copy_values() -> void:
+	var src := _copy_source()
+	var found := MDSParallaxImport.numbered_images(DIR)
+	var dst := MDSParallaxImport.build(found.files, {"numbers": found.numbers}, load_picture)
+	var own_pictures := dst.all_layers().map(func(l: MDSParallaxLayer) -> Texture2D: return l.picture)
+	var pairs := MDSParallaxImport.copy_pairs(src, dst)
+	check(pairs.by == "all" and (pairs.pairs as Array).size() == 4, "as many layers: paired layer for layer (%s)" % [pairs])
+	var r := MDSParallaxImport.copy_layer_values(src, dst)
+	check(r.copied == 4 and str(r.error).is_empty(), "copies every layer (%s)" % [r])
+	var s_all := src.all_layers()
+	var d_all := dst.all_layers()
+	var same := true
+	for i in 4:
+		var a := s_all[i]
+		var b := d_all[i]
+		same = same and a.scroll_scale == b.scroll_scale and is_equal_approx(a.horizon, b.horizon) and is_equal_approx(a.alpha, b.alpha) and is_equal_approx(a.haze, b.haze) and a.seed_value == b.seed_value and is_equal_approx(a.picture_scale, b.picture_scale) and a.repeat_x == b.repeat_x and a.center_picture == b.center_picture and is_equal_approx(a.vary_size, b.vary_size) and a.blend_add == b.blend_add
+	check(same, "scroll, horizon, alpha, haze, seed, picture scale, repeat, centre, variety and additive are copied")
+	check(d_all.map(func(l: MDSParallaxLayer) -> Texture2D: return l.picture) == own_pictures and d_all[0].kind == MDSParallaxLayer.Kind.SKY and d_all[1].kind == MDSParallaxLayer.Kind.PICTURE, "each layer keeps its own picture and kind")
+	check(dst.layers.size() == 3 and dst.foreground_layers.size() == 1 and dst.foreground_layers[0] == d_all[3] and dst.foreground == MDSParallaxBackground.Foreground.CUSTOM, "in front as the source layer is")
+	check(not dst.horizon_from_view and d_all[1] != s_all[1], "takes Fit room height; the layers are its own")
+	dst.free()
+	# No sky on this side: the pictures pair up.
+	dst = MDSParallaxImport.build(found.files, {"numbers": found.numbers, "sky": false}, load_picture)
+	r = MDSParallaxImport.copy_layer_values(src, dst)
+	check(r.by == "pictures" and r.copied == 3 and dst.all_layers()[0].seed_value == s_all[1].seed_value and dst.foreground_layers.size() == 1, "a sky on one side only: picture for picture (%s)" % [r])
+	dst.free()
+	# Counts that differ: nothing changes.
+	var small := MDSParallaxImport.copy_of_scene(COPY_SMALL)
+	dst = MDSParallaxImport.build(found.files, {"numbers": found.numbers}, load_picture)
+	r = MDSParallaxImport.copy_layer_values(small, dst)
+	check(r.copied == 0 and not str(r.error).is_empty() and r.source == 3 and r.target == 4, "different counts: refused (%s)" % r.error)
+	check(dst.all_layers()[1].alpha == 1.0 and dst.foreground_layers.is_empty() and dst.horizon_from_view, "and nothing changed")
+	small.free()
+	dst.free()
+	src.free()
+
+## The dialog's optional Copy from.
+func _copy_in_dialog(dialog: MDSParallaxImportDialog) -> void:
+	dialog.set_copy_from("", false)
+	check(not dialog.is_copying() and dialog._copy_hint.text.begins_with("Off"), "off by default (%s)" % dialog._copy_hint.text)
+	dialog.set_folder(DIR)
+	dialog.set_use_for(MDSParallaxImportDialog.UseFor.NOTHING)
+	dialog.set_open_tester(false)
+	dialog.set_copy_from(COPY_SRC)
+	check(dialog.is_copying() and dialog.layer_count() == 4 and dialog._copy_hint.text.contains("4 layers"), "picked: the hint says the counts match (%s)" % dialog._copy_hint.text)
+	dialog.set_scene_path(COPY_OUT, true)
+	check(dialog.import_now() == COPY_OUT, "imports (%s)" % dialog.get_error())
+	var bg := (load_fresh(COPY_OUT) as PackedScene).instantiate() as MDSParallaxBackground
+	check(bg.all_layers().size() == 4 and is_equal_approx(bg.layers[1].alpha, 0.5) and is_equal_approx(bg.layers[1].picture_scale, 2.0) and bg.foreground_layers.size() == 1 and is_equal_approx(bg.foreground_layers[0].scroll_scale.x, 1.4) and bg.layers[1].picture != null, "the saved background has the copied settings and its own pictures")
+	bg.free()
+	# A background with fewer layers: refused, said why.
+	dialog.set_copy_from(COPY_SMALL)
+	check(dialog._copy_hint.text.contains("must match"), "the hint says they don't match (%s)" % dialog._copy_hint.text)
+	check(dialog.import_now().is_empty() and dialog.get_error().contains("Not copied"), "Import refuses (%s)" % dialog.get_error())
+	# Unticked: imported as the settings above say.
+	dialog.set_copy_from(COPY_SRC, false)
+	check(not dialog.is_copying(), "unticked: not copied")
+	dialog.set_scene_path(COPY_OUT, true)
+	check(dialog.import_now() == COPY_OUT, "imports")
+	bg = (load_fresh(COPY_OUT) as PackedScene).instantiate() as MDSParallaxBackground
+	check(is_equal_approx(bg.layers[1].alpha, 1.0) and bg.foreground_layers.is_empty(), "with the usual settings")
+	bg.free()

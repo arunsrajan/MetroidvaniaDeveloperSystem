@@ -57,7 +57,7 @@ func live_fights() -> Array:
 	return []
 
 ## Starts the game at a place in a room. Returns what happened, for the agent.
-func play(_scene_path: String, _uid: String, _layer: int, _local_pos: Vector2, _game_scene: String) -> String:
+func play(_scene_path: String, _uid: String, _layer: int, _local_pos: Vector2, _game_scene: String, _world_path := "") -> String:
 	return "This needs the editor."
 
 ## Runs one scene on its own, from the editor.

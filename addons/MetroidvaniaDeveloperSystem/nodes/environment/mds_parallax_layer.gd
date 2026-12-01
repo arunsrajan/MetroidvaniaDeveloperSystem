@@ -81,6 +81,8 @@ enum Kind { SKY, MOUNTAINS, HILLS, FOREST, CITY, RUINS, CAVE, DUNES, CLOUDS, FOG
 	set(v):
 		autoscroll = v
 		emit_changed()
+## Varies the layer: a generated kind's shapes, and a picture's copies when it has variety (see
+## the Picture variety group). Two layers with the same picture and other seeds look different.
 @export var seed_value := 0:
 	set(v):
 		seed_value = v
@@ -105,6 +107,45 @@ enum Kind { SKY, MOUNTAINS, HILLS, FOREST, CITY, RUINS, CAVE, DUNES, CLOUDS, FOG
 	set(v):
 		repeat_x = v
 		emit_changed()
+## The picture's middle on the background's middle (with the camera there) instead of its left
+## edge on x = 0: a picture drawn once ([member repeat_x] off) stands centred in the room.
+@export var center_picture := false:
+	set(v):
+		center_picture = v
+		emit_changed()
+@export_group("Picture variety")
+## Each copy of the picture (one per repeat, or the only one) is varied at random by
+## [member seed_value]: the same seed always gives the same copies, another seed others. All 0 (and
+## [member vary_flip] off): every copy as drawn.
+## [br]Mirrors about half the copies.
+@export var vary_flip := false:
+	set(v):
+		vary_flip = v
+		emit_changed()
+## Space between copies, up to this share of the picture's width (0: side by side).
+@export_range(0.0, 4.0) var vary_gap := 0.0:
+	set(v):
+		vary_gap = v
+		emit_changed()
+## Moves each copy up or down by up to this many pixels.
+@export_range(0.0, 2000.0) var vary_height := 0.0:
+	set(v):
+		vary_height = v
+		emit_changed()
+## Makes each copy bigger or smaller by up to this share (0.3: 70% to 130%).
+@export_range(0.0, 0.9) var vary_size := 0.0:
+	set(v):
+		vary_size = v
+		emit_changed()
+## Makes each copy lighter or darker, and a little warmer or cooler, by up to this much.
+@export_range(0.0, 1.0) var vary_tint := 0.0:
+	set(v):
+		vary_tint = v
+		emit_changed()
+
+## Whether any copy of the picture is varied.
+func is_varied() -> bool:
+	return vary_flip or vary_gap > 0.0 or vary_height > 0.0 or vary_size > 0.0 or vary_tint > 0.0
 
 ## A layer of [param p_kind] with [param settings] (property name -> value).
 static func make(p_kind: Kind, settings: Dictionary = {}) -> MDSParallaxLayer:

@@ -30,7 +30,9 @@ const MAX_AGE_SECONDS := 120
 static var active_request: Dictionary = {}
 
 ## Written by the editor panel.
-static func write_play_request(scene_path: String, room_uid: String, cell: Vector3i, position: Vector2, game_scene := "") -> Error:
+## [param world_path]: the world the room belongs to, so a game scene made for another world still
+## plays it.
+static func write_play_request(scene_path: String, room_uid: String, cell: Vector3i, position: Vector2, game_scene := "", world_path := "") -> Error:
 	var file := FileAccess.open(REQUEST_PATH, FileAccess.WRITE)
 	if not file:
 		return FileAccess.get_open_error()
@@ -40,6 +42,7 @@ static func write_play_request(scene_path: String, room_uid: String, cell: Vecto
 		"cell": [cell.x, cell.y, cell.z],
 		"position": [position.x, position.y],
 		"game_scene": game_scene,
+		"world": world_path,
 		"time": Time.get_unix_time_from_system(),
 	}))
 	return OK
@@ -72,4 +75,5 @@ static func take_play_request() -> Dictionary:
 		"layer": int(c[2]),
 		"position": Vector2(float(p[0]), float(p[1])),
 		"game_scene": parsed.get("game_scene", ""),
+		"world": parsed.get("world", ""),
 	}

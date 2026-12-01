@@ -243,11 +243,15 @@ func _ready() -> void:
 		return
 	if world_file.is_empty():
 		world_file = str(MDSLegacy.get_setting("metroidvania_developer_system/world_file", ""))
+	world_file = play_world(world_file, MDSRuntime.active_request)
 	world = MDSWorld.get_cached(world_file)
 	if world.get_room_ids().is_empty():
 		push_error("MDSWorldGame: world file '%s' has no rooms." % world_file)
 		return
 	_find_player_and_camera()
+	if map_view and map_view.world_file != world_file:
+		# Its map shows the world played (it may name none, or another).
+		map_view.world_file = world_file
 	if not room_camera:
 		for c in get_children():
 			if c is MDSRoomCamera:
@@ -673,6 +677,7 @@ func _clean_room(room: Node, path: String) -> void:
 
 ## Presentation added to a room as it loads.
 func _dress_room(room: Node2D, id: String) -> void:
+	_fit_placed(room, id)
 	_apply_backdrop(room, id)
 	if is_depth_25d_on():
 		_add_depth(room)
@@ -779,6 +784,16 @@ func _apply_weather(room: Node2D, id: String) -> void:
 	weather = MDSEnvironment.build(spec, b)
 	if weather:
 		room.add_child(weather)
+
+## Fits the backgrounds placed in the room to its size now (see [method MDSEnvironment.fit_placed]).
+func _fit_placed(room: Node2D, id: String) -> void:
+	var rects := world.get_local_rects(id)
+	if rects.is_empty():
+		return
+	var b := rects[0]
+	for r in rects:
+		b = b.merge(r)
+	MDSEnvironment.fit_placed(room, b, room)
 
 ## Adds the room's parallax background to it.
 func _apply_parallax(room: Node2D, id: String) -> void:
@@ -1830,7 +1845,21 @@ func mds_play_from(request: Dictionary) -> void:
 		return
 	_load_requested = true
 	var id := world.find_room_by_scene(request.scene_path)
+	if id.is_empty():
+		push_warning("MDSWorldGame: %s is not a room of %s; starting in its first room instead." % [request.scene_path, world_file])
 	await load_room(id, "", world.get_origin(id) + request.position)
+
+## The world to play: [param configured] (the game's world_file, else the project's), unless "Play
+## from here" ([param request]) names the room's own world: a game scene made for one world
+## still plays a room of another, rather than starting in its own first room.
+static func play_world(configured: String, request: Dictionary) -> String:
+	var wanted := str(request.get("world", ""))
+	if wanted.is_empty() or wanted == configured or not FileAccess.file_exists(wanted):
+		return configured
+	var scene := str(request.get("scene_path", ""))
+	if not configured.is_empty() and FileAccess.file_exists(configured) and not MDSWorld.get_cached(configured).find_room_by_scene(scene).is_empty():
+		return configured
+	return wanted
 
 func _fade_to(alpha: float) -> void:
 	var time := room_camera.transition_time / 2.0 if room_camera else fade_time

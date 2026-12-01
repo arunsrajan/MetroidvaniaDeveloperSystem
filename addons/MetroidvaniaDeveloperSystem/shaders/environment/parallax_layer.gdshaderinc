@@ -48,6 +48,16 @@ uniform sampler2D picture : source_color, filter_linear, repeat_enable;
 uniform vec2 picture_size = vec2(1.0);
 uniform float picture_scale = 1.0;
 uniform bool repeat_x = true;
+/// Where the picture's left edge is (content x, px): 0, or half its width left of the middle.
+uniform float picture_x = 0.0;
+/// Picture variety (MDSParallaxLayer.vary_*): each copy varied at random by picture_seed.
+uniform bool varied = false;
+uniform float picture_seed = 0.0;
+uniform bool vary_flip = false;
+uniform float vary_gap = 0.0;
+uniform float vary_height = 0.0;
+uniform float vary_size = 0.0;
+uniform float vary_tint = 0.0;
 /// Hangs from base_y instead of standing on it (mirrored; a picture's top edge on it): foliage
 /// hanging into a foreground's top edge, stalactites.
 uniform bool hang = false;
@@ -216,10 +226,37 @@ void fragment() {
 		vec2 size = picture_size * picture_scale;
 		// Standing: its bottom edge on base_y. Hanging: its top edge on it.
 		float top_y = hang ? base_y : base_y - size.y;
-		vec2 uv = vec2(c.x / max(size.x, 1.0), (c.y - top_y) / max(size.y, 1.0));
-		if ((repeat_x || (uv.x >= 0.0 && uv.x <= 1.0)) && uv.y >= 0.0 && uv.y <= 1.0) {
+		vec2 uv = vec2((c.x - picture_x) / max(size.x, 1.0), (c.y - top_y) / max(size.y, 1.0));
+		vec3 shade = vec3(1.0);
+		bool inside = (repeat_x || (uv.x >= 0.0 && uv.x <= 1.0)) && uv.y >= 0.0 && uv.y <= 1.0;
+		if (varied) {
+			// One copy per cell, wide enough for the biggest copy and its gap: its size, place in
+			// the cell, height, mirroring and shade drawn from (cell, seed).
+			float cell = size.x * (1.0 + vary_size) * (1.0 + vary_gap);
+			float x = c.x - picture_x;
+			float k = repeat_x ? floor(x / max(cell, 1.0)) : 0.0;
+			float h1 = env_hash(vec2(k * 1.7 + 0.31, picture_seed * 0.917 + 11.0));
+			float h2 = env_hash(vec2(k * 1.3 + 5.17, picture_seed * 0.731 + 23.0));
+			float h3 = env_hash(vec2(k * 2.1 + 9.73, picture_seed * 0.613 + 37.0));
+			float h4 = env_hash(vec2(k * 0.7 + 3.11, picture_seed * 0.829 + 51.0));
+			float h5 = env_hash(vec2(k * 1.9 + 7.43, picture_seed * 0.547 + 67.0));
+			float s = 1.0 + (h1 * 2.0 - 1.0) * vary_size;
+			vec2 csize = size * s;
+			float x0 = k * cell + (repeat_x ? h2 * max(cell - csize.x, 0.0) : 0.0);
+			float dy = (h3 * 2.0 - 1.0) * vary_height;
+			float ctop = (hang ? base_y : base_y - csize.y) + dy;
+			uv = vec2((x - x0) / max(csize.x, 1.0), (c.y - ctop) / max(csize.y, 1.0));
+			inside = uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0;
+			if (vary_flip && h4 > 0.5) {
+				uv.x = 1.0 - uv.x;
+			}
+			float lit = 1.0 + (h5 * 2.0 - 1.0) * 0.35 * vary_tint;
+			float warm = (fract(h5 * 7.31) * 2.0 - 1.0) * 0.12 * vary_tint;
+			shade = vec3(lit + warm, lit, lit - warm);
+		}
+		if (inside) {
 			vec4 t = texture(picture, vec2(fract(uv.x), uv.y));
-			col = t.rgb * color.rgb;
+			col = t.rgb * color.rgb * shade;
 			a = t.a;
 		} else if (fill_below && ((!hang && uv.y > 1.0) || (hang && uv.y < 0.0))) {
 			a = 1.0;
