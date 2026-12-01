@@ -77,8 +77,8 @@ func resource_written(path: String) -> void:
 func live_fights() -> Array:
 	return MDSFightDebugger.recent()
 
-func play(scene_path: String, uid: String, layer: int, local_pos: Vector2, game_scene: String) -> String:
-	return MDSPlayHere.play(scene_path, uid, layer, local_pos, game_scene)
+func play(scene_path: String, uid: String, layer: int, local_pos: Vector2, game_scene: String, world_path := "") -> String:
+	return MDSPlayHere.play(scene_path, uid, layer, local_pos, game_scene, world_path)
 
 func play_scene(scene_path: String) -> String:
 	EditorInterface.play_custom_scene(scene_path)

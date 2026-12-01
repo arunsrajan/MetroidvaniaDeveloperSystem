@@ -200,6 +200,7 @@ func _play(args: Dictionary, _report: Callable) -> Dictionary:
 	var uid := ""
 	var layer := 0
 	var game := ""
+	var world_path := ""
 	var local := Vector2(1152, 648) * 0.5
 	var size := Vector2(1152, 648)
 	if args.has("map"):
@@ -224,6 +225,7 @@ func _play(args: Dictionary, _report: Callable) -> Dictionary:
 		uid = str(world.data.rooms[args.room].get("scene", ""))
 		layer = world.get_room_layer(args.room)
 		game = str(world.get_setting("play_scene", ""))
+		world_path = world.path
 		size = world.get_default_room_size()
 		local = world.get_room_bounds(args.room).size * 0.5
 	if args.get("alone", false):
@@ -236,7 +238,7 @@ func _play(args: Dictionary, _report: Callable) -> Dictionary:
 	game = str(args.get("game_scene", game))
 	if not game.is_empty() and MDSMcpGuard.normalize(game).is_empty():
 		return ctx.fail("path_not_allowed", "%s is not a path inside res://." % game)
-	return {"status": ctx.host.play(path, uid, layer, local, game), "scene": path, "pos": local}
+	return {"status": ctx.host.play(path, uid, layer, local, game, world_path), "scene": path, "pos": local}
 
 func _stop(_args: Dictionary, _report: Callable) -> Dictionary:
 	ctx.host.stop_playing()
