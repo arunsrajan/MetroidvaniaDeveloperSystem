@@ -64,6 +64,7 @@ var _readout: Label
 var _dragging := false
 var _file_dialog: EditorFileDialog
 var _refreshing := false
+var _in_click := false ## handling a click in the list (see refresh_list)
 
 func _init() -> void:
 	title = "Parallax tester"
@@ -379,32 +380,52 @@ static func layer_label(l: MDSParallaxLayer) -> String:
 		return "%s (%s)" % [l.picture.resource_path.get_file() if not l.picture.resource_path.is_empty() else kind, kind]
 	return kind
 
+## Shows the layers in the list. With as many rows as layers, the rows are updated in place:
+## the Tree can't be cleared or given rows while it handles a click (ticking Additive or Show
+## in a row calls this from inside that click). Otherwise it is filled again, after the click
+## when one is being handled.
 func refresh_list() -> void:
+	var all := all_layers()
+	var rows := _items()
+	if rows.size() == all.size() and _list.get_root():
+		_refreshing = true
+		for i in all.size():
+			_fill_row(rows[i], i, all[i])
+		_refreshing = false
+		return
+	if _in_click:
+		_rebuild_list.call_deferred()
+		return
+	_rebuild_list()
+
+func _rebuild_list() -> void:
 	_refreshing = true
 	var keep := selected_indices()
 	_list.clear()
 	var root := _list.create_item()
 	var all := all_layers()
 	for i in all.size():
-		var l := all[i]
 		var it := _list.create_item(root)
-		it.set_metadata(COL_NUMBER, i)
 		it.set_cell_mode(COL_SHOW, TreeItem.CELL_MODE_CHECK)
 		it.set_editable(COL_SHOW, true)
-		it.set_checked(COL_SHOW, not _hidden.has(i))
-		var n := MDSParallaxImport.layer_number(l)
-		it.set_text(COL_NUMBER, str(n) if n >= 0 else ("F%d" % (i - preview_bg.layers.size() + 1) if preview_bg.is_foreground_index(i) else "-"))
-		it.set_text(COL_NAME, layer_label(l))
-		if l and l.picture:
-			it.set_icon(COL_NAME, l.picture)
-			it.set_icon_max_width(COL_NAME, int(40 * MDSUi.editor_scale()))
-		it.set_text(COL_SCROLL, "%.3f, %.3f" % [l.scroll_scale.x, l.scroll_scale.y] if l else "")
 		it.set_cell_mode(COL_ADD, TreeItem.CELL_MODE_CHECK)
-		it.set_editable(COL_ADD, l != null)
-		it.set_checked(COL_ADD, l != null and l.blend_add)
+		_fill_row(it, i, all[i])
 		if i in keep:
 			it.select(COL_NAME)
 	_refreshing = false
+
+## Writes layer [param l] (at [param i] in [method all_layers]) into row [param it].
+func _fill_row(it: TreeItem, i: int, l: MDSParallaxLayer) -> void:
+	it.set_metadata(COL_NUMBER, i)
+	it.set_checked(COL_SHOW, not _hidden.has(i))
+	var n := MDSParallaxImport.layer_number(l)
+	it.set_text(COL_NUMBER, str(n) if n >= 0 else ("F%d" % (i - preview_bg.layers.size() + 1) if preview_bg.is_foreground_index(i) else "-"))
+	it.set_text(COL_NAME, layer_label(l))
+	it.set_icon(COL_NAME, l.picture if l and l.picture else null)
+	it.set_icon_max_width(COL_NAME, int(40 * MDSUi.editor_scale()))
+	it.set_text(COL_SCROLL, "%.3f, %.3f" % [l.scroll_scale.x, l.scroll_scale.y] if l else "")
+	it.set_editable(COL_ADD, l != null)
+	it.set_checked(COL_ADD, l != null and l.blend_add)
 
 func _items() -> Array[TreeItem]:
 	var out: Array[TreeItem] = []
@@ -476,6 +497,11 @@ func _apply_hidden() -> void:
 func _on_item_edited() -> void:
 	if _refreshing:
 		return
+	_in_click = true
+	_item_edited()
+	_in_click = false
+
+func _item_edited() -> void:
 	var it := _list.get_edited()
 	var col := _list.get_edited_column()
 	var i := int(it.get_metadata(COL_NUMBER))

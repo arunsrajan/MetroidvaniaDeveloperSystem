@@ -52,6 +52,22 @@ func _run() -> void:
 	var file_bg := (load_fresh(SCENE) as PackedScene).instantiate() as MDSParallaxBackground
 	check(is_equal_approx(file_bg.layers[1].scroll_scale.x, before[1]), "the scene is untouched until Save")
 	file_bg.free()
+	# A click in the list (ticking Additive) changes the layers while the Tree handles it: the rows
+	# are updated in place, never cleared or made then (Godot refuses that).
+	var rows := tester._items()
+	tester.select_layers("2")
+	tester._in_click = true
+	tester.apply_bulk("blend_add", "set", true)
+	check(tester._items() == rows and rows[2].is_checked(MDSParallaxTester.COL_ADD) and not rows[1].is_checked(MDSParallaxTester.COL_ADD), "a change updates the rows it has, the same rows")
+	var root_before := tester._list.get_root()
+	bg.layers = bg.layers.slice(0, 3)
+	tester.refresh_list()
+	check(tester._list.get_root() == root_before and tester._items().size() == 4, "fewer layers during a click: the list is made again after it")
+	tester._in_click = false
+	await get_tree().process_frame
+	check(tester._items().size() == 3, "and then it is (%d rows)" % tester._items().size())
+	tester.undo()
+	check(tester._items().size() == 4 and not bg.layers[2].blend_add, "undo brings the layer back")
 	# Solo.
 	tester.set_solo(PackedInt32Array([2]))
 	tester._apply_hidden()
