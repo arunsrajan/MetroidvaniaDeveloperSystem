@@ -3218,7 +3218,15 @@ msgid "What to change on every selected layer"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Off"
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "On"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Off turns it off on every selected layer, On turns it on"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3226,7 +3234,7 @@ msgid "Apply"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Change every selected layer"
+msgid "Change every selected layer (every layer when none is selected)"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3243,11 +3251,11 @@ msgid "Curve"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
+msgid "Spread depth"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Spread depth"
+msgid "Spread the selected layers' scroll from Far to Near again, along the curve, each keeping its up-and-down share"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3278,11 +3286,19 @@ msgid "Camera: %d, %d (%+d, %+d from the middle), zoom %.2f"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Select layers first (All, or click, Shift+click and Ctrl+click in the list)."
+msgid "Only picture layers repeat"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "%d layer(s) changed."
+msgid "Repeats the picture sideways; off: drawn once"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "No layer was selected: all %d layers changed. Save keeps it."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "%d layer(s) changed. Save keeps it."
 msgstr ""
 
 #: ui/parallax_tester.gd

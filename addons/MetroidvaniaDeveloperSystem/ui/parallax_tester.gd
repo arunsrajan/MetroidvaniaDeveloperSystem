@@ -22,6 +22,7 @@ const COL_NUMBER := 1
 const COL_NAME := 2
 const COL_SCROLL := 3
 const COL_ADD := 4
+const COL_REPEAT := 5
 const MAX_UNDO := 64
 
 ## The background being tested (a copy: the source changes only on Save).
@@ -51,7 +52,7 @@ var _range: LineEdit
 var _prop: OptionButton
 var _op: OptionButton
 var _value: SpinBox
-var _value_bool: CheckBox
+var _value_bool: OptionButton ## Off / On
 var _value_color: ColorPickerButton
 var _far: SpinBox
 var _near: SpinBox
@@ -61,6 +62,7 @@ var _play: Button
 var _speed: SpinBox
 var _range_spin: SpinBox
 var _readout: Label
+var _status: Label ## the last message (Apply, Save...), shown in the window itself
 var _dragging := false
 var _file_dialog: EditorFileDialog
 var _refreshing := false
@@ -137,13 +139,13 @@ func _init() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.add_child(right)
 	_list = Tree.new()
-	_list.columns = 5
+	_list.columns = 6
 	_list.hide_root = true
 	_list.column_titles_visible = true
 	_list.select_mode = Tree.SELECT_MULTI
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.custom_minimum_size = Vector2(300, 200) * MDSUi.editor_scale()
-	for c in [[COL_SHOW, "Show", 50], [COL_NUMBER, "#", 44], [COL_NAME, "Layer", 0], [COL_SCROLL, "Scroll", 90], [COL_ADD, "Additive", 70]]:
+	for c in [[COL_SHOW, "Show", 50], [COL_NUMBER, "#", 44], [COL_NAME, "Layer", 0], [COL_SCROLL, "Scroll", 90], [COL_ADD, "Additive", 70], [COL_REPEAT, "Repeat", 64]]:
 		_list.set_column_title(c[0], MDSL10n.t(c[1]))
 		if c[2] > 0:
 			_list.set_column_expand(c[0], false)
@@ -185,14 +187,16 @@ func _init() -> void:
 	_value.value = 1.1
 	_value.custom_minimum_size.x = 90 * MDSUi.editor_scale()
 	bulk.add_child(_value)
-	_value_bool = CheckBox.new()
-	_value_bool.text = "On"
+	_value_bool = OptionButton.new()
+	_value_bool.add_item("Off")
+	_value_bool.add_item("On")
+	_value_bool.tooltip_text = "Off turns it off on every selected layer, On turns it on"
 	bulk.add_child(_value_bool)
 	_value_color = ColorPickerButton.new()
 	_value_color.color = Color(0.8, 0.8, 0.85)
 	_value_color.custom_minimum_size.x = 48 * MDSUi.editor_scale()
 	bulk.add_child(_value_color)
-	var apply_btn := MDSUi.button("Apply", "Change every selected layer")
+	var apply_btn := MDSUi.button("Apply", "Change every selected layer (every layer when none is selected)")
 	apply_btn.pressed.connect(_apply_pressed)
 	bulk.add_child(apply_btn)
 	var spread := HBoxContainer.new()
@@ -209,6 +213,10 @@ func _init() -> void:
 	var undo_btn := MDSUi.button("Undo", "Take back the last change (Ctrl+Z)")
 	undo_btn.pressed.connect(func() -> void: undo())
 	spread.add_child(undo_btn)
+	_status = MDSUi.hint("")
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_status)
+	status_message.connect(func(t: String) -> void: _status.text = MDSL10n.t(t))
 	_show_value_editor()
 
 func _spin(parent: Control, lo: float, hi: float, step: float, value: float, tip: String, on_change: Callable) -> SpinBox:
@@ -409,6 +417,7 @@ func _rebuild_list() -> void:
 		it.set_cell_mode(COL_SHOW, TreeItem.CELL_MODE_CHECK)
 		it.set_editable(COL_SHOW, true)
 		it.set_cell_mode(COL_ADD, TreeItem.CELL_MODE_CHECK)
+		it.set_cell_mode(COL_REPEAT, TreeItem.CELL_MODE_CHECK)
 		_fill_row(it, i, all[i])
 		if i in keep:
 			it.select(COL_NAME)
@@ -426,6 +435,10 @@ func _fill_row(it: TreeItem, i: int, l: MDSParallaxLayer) -> void:
 	it.set_text(COL_SCROLL, "%.3f, %.3f" % [l.scroll_scale.x, l.scroll_scale.y] if l else "")
 	it.set_editable(COL_ADD, l != null)
 	it.set_checked(COL_ADD, l != null and l.blend_add)
+	var picture := l != null and l.kind == MDSParallaxLayer.Kind.PICTURE
+	it.set_editable(COL_REPEAT, picture)
+	it.set_checked(COL_REPEAT, picture and l.repeat_x)
+	it.set_tooltip_text(COL_REPEAT, MDSL10n.t("Repeats the picture sideways; off: drawn once" if picture else "Only picture layers repeat"))
 
 func _items() -> Array[TreeItem]:
 	var out: Array[TreeItem] = []
@@ -510,13 +523,13 @@ func _item_edited() -> void:
 			_hidden.erase(i)
 		else:
 			_hidden[i] = true
-	elif col == COL_ADD:
-		var on := it.is_checked(COL_ADD)
+	elif col == COL_ADD or col == COL_REPEAT:
+		var on := it.is_checked(col)
 		# Ticking one of several selected layers ticks them all.
 		var targets := selected_indices()
 		if not i in targets:
 			targets = PackedInt32Array([i])
-		apply_bulk("blend_add", "set", on, targets)
+		apply_bulk("blend_add" if col == COL_ADD else "repeat_x", "set", on, targets)
 
 func _show_value_editor() -> void:
 	var prop := MDSParallaxImport.BULK_PROPS[_prop.selected]
@@ -532,15 +545,21 @@ func _apply_pressed() -> void:
 	var prop := MDSParallaxImport.BULK_PROPS[_prop.selected]
 	var value: Variant = _value.value
 	if _value_bool.visible:
-		value = _value_bool.button_pressed
+		value = _value_bool.selected == 1
 	elif _value_color.visible:
 		value = _value_color.color
 	var op: String = MDSParallaxImport.OPS[_op.selected] if _op.visible else "set"
-	if selected_indices().is_empty():
-		status_message.emit("Select layers first (All, or click, Shift+click and Ctrl+click in the list).")
-		return
-	var n := apply_bulk(prop, op, value)
-	status_message.emit(MDSL10n.tf("%d layer(s) changed.", [n]))
+	var indices := selected_indices()
+	var all := indices.is_empty()
+	if all:
+		# Nothing selected: every layer (and they are shown selected, so the next Apply does the same).
+		select_layers("all")
+		indices = selected_indices()
+	var n := apply_bulk(prop, op, value, indices)
+	if all:
+		status_message.emit(MDSL10n.tf("No layer was selected: all %d layers changed. Save keeps it.", [n]))
+	else:
+		status_message.emit(MDSL10n.tf("%d layer(s) changed. Save keeps it.", [n]))
 
 ## Changes [param prop] of the selected layers (or of [param indices]): see
 ## [method MDSParallaxImport.apply]. Undoable. Returns how many changed.
