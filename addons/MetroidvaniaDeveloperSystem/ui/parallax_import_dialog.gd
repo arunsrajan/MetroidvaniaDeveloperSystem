@@ -40,6 +40,8 @@ var _near: SpinBox
 var _curve: SpinBox
 var _vertical: SpinBox
 var _same_y: CheckBox
+var _settings: CheckBox
+var _settings_data: Dictionary = {}
 var _copy: CheckBox
 var _copy_path: LineEdit
 var _copy_hint: Label
@@ -56,11 +58,18 @@ var _error: Label
 var _found: Dictionary = {}
 var _dir_dialog: EditorFileDialog
 var _syncing := false
+var _editor: MDSParallaxTester
+var _draft_key: Array = [] ## what the draft in the editor was made from
 
 func _init() -> void:
 	title = "Import parallax folder"
 	ok_button_text = "Import"
 	dialog_hide_on_ok = false
+	var edit_btn := add_button("Edit layers...", true, "edit")
+	edit_btn.tooltip_text = "Edit every layer (all its properties, shown or hidden) with a live preview, before the background is made"
+	custom_action.connect(func(a: StringName) -> void:
+		if a == &"edit":
+			edit_layers())
 	var box := VBoxContainer.new()
 	MDSUi.scroll_content(self, box)
 	box.add_child(MDSUi.hint("Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png, or par_01.png, par_02.png...). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts), and In front for layers drawn over the room and the player (leaves, rocks close to the camera)."))
@@ -159,6 +168,11 @@ func _init() -> void:
 	_sky.button_pressed = true
 	box.add_child(_sky)
 
+	_settings = CheckBox.new()
+	_settings.text = "Use the folder's parallax.json"
+	_settings.tooltip_text = "Give each picture's layer the settings kept for its number in the folder (the Parallax tester's Save settings writes them): these come before the depth, Additive and In front set here. Layers it does not list get the settings here"
+	_settings.visible = false
+	box.add_child(_settings)
 	box.add_child(MDSUi.title("Copy layer settings (optional)", 13))
 	var copy_row := HBoxContainer.new()
 	box.add_child(copy_row)
@@ -290,7 +304,13 @@ func set_folder(dir: String) -> void:
 	_overwrite.button_pressed = false
 	_fill_list()
 	_update_copy_hint()
+	var kept := MDSParallaxImport.read_settings(dir)
+	_settings_data = kept.data
+	_settings.visible = not _settings_data.is_empty()
+	_settings.button_pressed = _settings.visible
 	var notes: PackedStringArray = []
+	if not str(kept.error).is_empty():
+		notes.append(kept.error)
 	if (_found.files as PackedStringArray).is_empty():
 		notes.append(MDSL10n.t("No pictures named by a number in this folder."))
 	if not (_found.skipped as PackedStringArray).is_empty():
@@ -489,42 +509,88 @@ func set_scene_path(path: String, overwrite := false) -> void:
 
 ## Builds and saves the background. Returns its path, or "" (the reason shown in the dialog).
 func import_now() -> String:
+	if not _path_ok():
+		return ""
+	var bg := _build()
+	if not bg:
+		return ""
+	var path := _save(bg, _test.button_pressed)
+	bg.free()
+	return path
+
+## Opens the layer editor (the Parallax tester's window) on the background this import makes, not
+## saved yet: its Create saves it here. Opened again with nothing changed here, it goes on with
+## the layers as they were left. Returns whether it opened.
+func edit_layers() -> bool:
+	var key := [_folder.text, options(), is_using_settings(), copy_from() if is_copying() else ""]
+	if _editor and _editor.is_draft() and key == _draft_key:
+		_editor.show_draft()
+		return true
+	var bg := _build()
+	if not bg:
+		return false
+	if not _editor:
+		_editor = MDSParallaxTester.new()
+		add_child(_editor)
+	_editor.open_draft(bg, _folder.text.get_file(), _create_from)
+	_draft_key = key
+	bg.free()
+	return true
+
+## Saves the background the layer editor made. Returns the error ("" when saved).
+func _create_from(bg: MDSParallaxBackground) -> String:
+	if not _path_ok() or _save(bg, false).is_empty():
+		return _error.text
+	hide.call_deferred()
+	return ""
+
+## Whether the scene path can be saved to (else says why).
+func _path_ok() -> bool:
+	_error.text = ""
+	var path := scene_path()
+	if not path.ends_with(".tscn") and not path.ends_with(".scn"):
+		_error.text = MDSL10n.t("Save to a .tscn file.")
+	elif FileAccess.file_exists(path) and not _overwrite.button_pressed:
+		_error.text = MDSL10n.tf("%s is there already: tick Replace, or pick another name.", [path.get_file()])
+	return _error.text.is_empty()
+
+## The background the dialog's settings make, or null (says why).
+func _build() -> MDSParallaxBackground:
 	_error.text = ""
 	var files: PackedStringArray = _found.get("files", PackedStringArray())
 	if files.is_empty():
 		_error.text = MDSL10n.t("Pick a folder with pictures named by numbers first.")
-		return ""
-	var path := scene_path()
-	if not path.ends_with(".tscn") and not path.ends_with(".scn"):
-		_error.text = MDSL10n.t("Save to a .tscn file.")
-		return ""
-	if FileAccess.file_exists(path) and not _overwrite.button_pressed:
-		_error.text = MDSL10n.tf("%s is there already: tick Replace, or pick another name.", [path.get_file()])
-		return ""
+		return null
 	var bg := MDSParallaxImport.build(files, options(), loader)
 	if bg.all_layers().is_empty():
 		bg.free()
 		_error.text = MDSL10n.t("None of the pictures could be loaded.")
-		return ""
+		return null
+	if is_using_settings():
+		MDSParallaxImport.apply_settings(bg, _settings_data)
 	if is_copying():
 		var src := _copy_source()
 		if not src:
 			bg.free()
 			_error.text = MDSL10n.tf("%s holds no parallax background to copy from.", [copy_from()])
-			return ""
+			return null
 		var done := MDSParallaxImport.copy_layer_values(src, bg)
 		if not str(done.error).is_empty():
 			bg.free()
 			_error.text = MDSL10n.tf("Not copied: %s has %d layers and this import %d. Untick Copy from, or pick a background with as many.", [copy_from().get_file(), done.source, done.target])
-			return ""
+			return null
+	return bg
+
+## Saves [param bg] to the scene path and puts it to use. Returns the path ("": says why).
+func _save(bg: MDSParallaxBackground, test: bool) -> String:
+	var path := scene_path()
 	var err := MDSParallaxImport.save(bg, path, true)
-	bg.free()
 	if err != OK:
 		_error.text = MDSL10n.tf("Could not save %s (error %d).", [path, err])
 		return ""
 	MDSParallaxImport.add_to_library(path)
 	_use(path)
-	imported.emit(path, _test.button_pressed)
+	imported.emit(path, test)
 	return path
 
 func _use(path: String) -> void:
@@ -551,6 +617,13 @@ func set_open_tester(on: bool) -> void:
 
 func get_error() -> String:
 	return _error.text
+
+## Whether the import takes the layer settings in the folder's parallax.json.
+func is_using_settings() -> bool:
+	return _settings.button_pressed and not _settings_data.is_empty()
+
+func set_use_settings(on: bool) -> void:
+	_settings.button_pressed = on
 
 ## Whether the import copies the layer settings of another background ([method copy_from]).
 func is_copying() -> bool:

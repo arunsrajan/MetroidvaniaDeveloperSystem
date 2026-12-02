@@ -587,8 +587,9 @@ msgstr ""
 
 #. Make a picture fit the room.
 #: metsys_panel.gd
+#: ui/parallax_tester.gd
 #: ui/trace_dialog.gd
-#: world_panel.gd
+# and 1 more files
 msgid "Fit"
 msgstr ""
 
@@ -2962,6 +2963,14 @@ msgid "Import parallax folder"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
+msgid "Edit layers..."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Edit every layer (all its properties, shown or hidden) with a live preview, before the background is made"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
 msgid "Pick a folder of pictures named by numbers (1.png, 2.png ... 44.png, or par_01.png, par_02.png...). Each becomes a layer: 1 the farthest, each one after it moving a little more as the camera moves. Tick Additive for layers whose light adds up (glows, light shafts), and In front for layers drawn over the room and the player (leaves, rocks close to the camera)."
 msgstr ""
 
@@ -3020,6 +3029,14 @@ msgstr ""
 
 #: ui/parallax_import_dialog.gd
 msgid "A sky first, in the top and bottom colors of the farthest picture behind the room, so a view taller than the pictures shows no gap"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Use the folder's parallax.json"
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Give each picture's layer the settings kept for its number in the folder (the Parallax tester's Save settings writes them): these come before the depth, Additive and In front set here. Layers it does not list get the settings here"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -3111,15 +3128,15 @@ msgid "Some pictures are not imported yet: importing them..."
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
-msgid "Pick a folder with pictures named by numbers first."
-msgstr ""
-
-#: ui/parallax_import_dialog.gd
 msgid "Save to a .tscn file."
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
 msgid "%s is there already: tick Replace, or pick another name."
+msgstr ""
+
+#: ui/parallax_import_dialog.gd
+msgid "Pick a folder with pictures named by numbers first."
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
@@ -3273,6 +3290,18 @@ msgid "Multiply by"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Selected: solid"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Selected: one-way"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Selected: off"
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "Parallax tester"
 msgstr ""
 
@@ -3291,7 +3320,7 @@ msgid "Close"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Drag to move the camera by hand; the wheel zooms"
+msgid "The wheel zooms at the mouse, the right or middle button drags the view (as in the Room view). Left drag moves the camera by hand, or draws with Draw collision on"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3319,7 +3348,11 @@ msgid "Centre"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Stop the camera in the middle of the room (across and up and down), at zoom 1, with every layer shown: each layer is then where it was drawn"
+msgid "Stop the camera in the middle of the room, every layer shown where it was drawn, with the middle of the layers (across and up and down) in the middle of the view, at zoom 1"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "See all of the layers' pictures, in the middle of the view"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3331,11 +3364,11 @@ msgid "Stop the camera on the room's floor (as low as it goes), in the middle ac
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "See the layers in 3D, each at the depth its scroll stands for (the room at 1, a sky farthest): Play swings the view, drag turns it, the wheel goes nearer or farther. From the front they line up as the 2D view"
+msgid "3D"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "3D"
+msgid "See the layers in 3D, each at the depth its scroll stands for (the room at 1, a sky farthest): Play swings the view, drag turns it, the wheel goes nearer or farther. From the front they line up as the 2D view"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3363,7 +3396,62 @@ msgid "Each layer stands where it was drawn with the camera on the room's floor,
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Draw collision"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Draw outlines on the selected layers that become the room's terrain. Click to add points; click the first one, double-click or Enter closes; Backspace takes a point back, Esc drops it. Drag a point to move it, click inside an outline to select it, Delete removes it"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Moves with the room"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Terrain does not scroll: a layer given collision gets scroll 1 and no drift, so its picture stays on its terrain. Unticked: the layer keeps its scroll, and is over its terrain only with the camera in the room's middle"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Delete shape"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Delete the selected outline"
+msgstr ""
+
+#: ui/parallax_tester.gd
+#: ui/room_view.gd
+#: ui/ui_util.gd
+msgid "Clear"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Delete the collision of the selected layers"
+msgstr ""
+
+#: ui/parallax_tester.gd
+#: ui/tile_palette.gd
+msgid "Solid on/off"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Make the selected outline solid to the player (green), or not collide at all (grey, dashed). With none selected: every outline of the selected layers"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "One-way on/off"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Make the selected outline a one-way ledge, jumped up through and stood on (orange), or solid again. With none selected: every outline of the selected layers"
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "Select layers by number: ranges like 1-10, single numbers like 40 (Enter)"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Properties of the selected layers"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3424,6 +3512,14 @@ msgid "Give the selected layers (all when none is selected) new random seeds: th
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Save settings"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Keep the layers' settings in a parallax.json beside their pictures: importing that folder again uses them"
+msgstr ""
+
+#: ui/parallax_tester.gd
 #: ui/room_view.gd
 #: ui/world_canvas.gd
 # and 1 more files
@@ -3439,6 +3535,23 @@ msgid "Parallax tester: %s"
 msgstr ""
 
 #: ui/parallax_tester.gd
+#: world_panel.gd
+msgid "Create"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Parallax layer editor: %s (not created yet)"
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Select layers to edit them, then Create makes the background."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Close the outline being drawn first (Enter), or drop it (Esc)."
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "Play"
 msgstr ""
 
@@ -3451,15 +3564,35 @@ msgid "Camera: %d, %d (%+d, %+d from the middle), zoom %.2f"
 msgstr ""
 
 #: ui/parallax_tester.gd
+msgid "Select the layers, then click points around the terrain in the preview; click the first point (or Enter) to close it."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Select the layers to draw collision on first (in the list)."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "The outline crosses itself or has too few points: Backspace takes the last one back."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Collision drawn on %d layer(s): terrain when the background is in a room."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Click inside an outline (with Draw collision on), or select layers that have collision."
+msgstr ""
+
+#: ui/parallax_tester.gd
 msgid "The layer's seed: with picture variety (Vary: ...) its copies are varied at random by it; a generated layer's shapes too"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Repeats the picture sideways; off: drawn once"
+msgid "Only picture layers repeat"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Only picture layers repeat"
+msgid "Repeats the picture sideways; off: drawn once"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -3472,6 +3605,18 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "New seeds for %d layer(s). Save keeps them."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Settings not saved: the layers have no pictures from a folder."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Settings not saved: %s is there already and is not an MDS settings file."
+msgstr ""
+
+#: ui/parallax_tester.gd
+msgid "Layer settings saved in %s: importing that folder uses them."
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -4155,11 +4300,6 @@ msgid "Show the room as MDSDepth25D draws it in the game: walls and floors extru
 msgstr ""
 
 #: ui/room_view.gd
-#: ui/ui_util.gd
-msgid "Clear"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Remove all tiles, freeform shapes and stamps"
 msgstr ""
 
@@ -4754,10 +4894,6 @@ msgstr ""
 
 #: ui/tile_palette.gd
 msgid "Mirror the picked tiles left to right (before they are turned)"
-msgstr ""
-
-#: ui/tile_palette.gd
-msgid "Solid on/off"
 msgstr ""
 
 #: ui/tile_palette.gd
@@ -5498,10 +5634,6 @@ msgstr ""
 
 #: world_panel.gd
 msgid "Create game scene"
-msgstr ""
-
-#: world_panel.gd
-msgid "Create"
 msgstr ""
 
 #: world_panel.gd

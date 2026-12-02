@@ -46,7 +46,7 @@ func _register() -> void:
 		{"folder": S.text("res:// folder"), "path": S.text("Scene to write; default <folder>/<name>_parallax.tscn"), "far": S.number("Default 0.02", 0, 1), "near": S.number("Default 0.6", 0, 1),
 		"curve": S.number("Default 1.6", 0.05, 10), "vertical": S.number("Up-down scroll share, default 0.5", 0, 2), "sky": S.boolean("A sky behind, default true"),
 		"blend_add": S.array(S.integer()), "foreground": S.array(S.integer()), "fg_far": S.number("Default 1.15", 1, 4), "fg_near": S.number("Default 1.5", 1, 4),
-		"fg_curve": S.number("Default 1", 0.05, 10), "overwrite": S.boolean("Default false"), "copy_from": S.text("res://....tscn background to copy layer values from")}, ["folder"], _parallax_import, {"project_file": true})
+		"fg_curve": S.number("Default 1", 0.05, 10), "overwrite": S.boolean("Default false"), "copy_from": S.text("res://....tscn background to copy layer values from"), "use_settings": S.boolean("Use the folder's MDS parallax.json layer settings, default true")}, ["folder"], _parallax_import, {"project_file": true})
 	_add("mds_parallax_edit", "Changes many layers of a parallax background scene at once. layers: all, numbers or ranges like 3-10, 40 (picture numbers). set: %s -> value. op: set, add or multiply. redistribute: {far, near, curve} spreads their scroll again." % ", ".join(MDSParallaxImport.BULK_PROPS), AUTHOR,
 		{"path": S.text("res://....tscn"), "layers": S.text("Default all"), "set": S.any_object("Property -> value; colors #rrggbb"), "op": S.choice(Array(MDSParallaxImport.OPS)),
 		"redistribute": S.any_object("{far, near, curve}")}, ["path"], _parallax_edit)
@@ -499,6 +499,10 @@ func _parallax_import(args: Dictionary, _report: Callable) -> Dictionary:
 	if bg.all_layers().is_empty():
 		bg.free()
 		return ctx.fail("not_loaded", "None of the pictures in %s could be loaded (not imported yet?)." % folder)
+	var settings := MDSParallaxImport.read_settings(folder)
+	var from_settings := 0
+	if args.get("use_settings", true) and not (settings.data as Dictionary).is_empty():
+		from_settings = MDSParallaxImport.apply_settings(bg, settings.data)
 	var copied := {}
 	if not str(args.get("copy_from", "")).is_empty():
 		var from := MDSMcpGuard.normalize(str(args.copy_from))
@@ -520,6 +524,8 @@ func _parallax_import(args: Dictionary, _report: Callable) -> Dictionary:
 	ctx.host.resource_written(path)
 	MDSParallaxImport.add_to_library(path)
 	var result := {"path": path, "layers": layers, "skipped": found.skipped, "problems": found.problems}
+	if settings.found:
+		result.settings = {"layers": from_settings, "problem": settings.error}
 	if not copied.is_empty():
 		result.copied = {"from": str(args.copy_from), "layers": copied.copied, "by": copied.by}
 	return result

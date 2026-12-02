@@ -6,6 +6,8 @@ extends Resource
 ## picture repeated sideways. Layers further back move less as the camera moves
 ## ([member scroll_scale]).
 
+## How a [member collision] outline collides: solid ground, a ledge jumped up through, or not at all.
+enum Collide { SOLID, ONE_WAY, OFF }
 enum Kind { SKY, MOUNTAINS, HILLS, FOREST, CITY, RUINS, CAVE, DUNES, CLOUDS, FOG, STARS, PICTURE }
 
 @export var kind: Kind = Kind.MOUNTAINS:
@@ -142,6 +144,49 @@ enum Kind { SKY, MOUNTAINS, HILLS, FOREST, CITY, RUINS, CAVE, DUNES, CLOUDS, FOG
 	set(v):
 		vary_tint = v
 		emit_changed()
+
+@export_group("Collision")
+## Closed outlines that become the room's terrain, drawn in the Parallax tester. A picture's are in
+## its own pixels (from its top-left corner), another kind's in pixels from x 0 and its horizon.
+## Terrain does not scroll: give the layer a [member scroll_scale] of 1 to stay with it. Repeated
+## along the room with [member repeat_x] (a picture without variety).
+@export var collision: Array[PackedVector2Array] = []:
+	set(v):
+		collision = v
+		emit_changed()
+## How each of the [member collision] outlines collides ([enum Collide]); one not listed is solid.
+@export var collision_modes: PackedInt32Array = []:
+	set(v):
+		collision_modes = v
+		emit_changed()
+
+## How outline [param n] of [member collision] collides.
+func collision_mode(n: int) -> Collide:
+	return clampi(collision_modes[n], 0, Collide.OFF) as Collide if n >= 0 and n < collision_modes.size() else Collide.SOLID
+
+## Makes outline [param n] collide as [param mode].
+func set_collision_mode(n: int, mode: Collide) -> void:
+	var modes: PackedInt32Array = []
+	for k in collision.size():
+		modes.append(mode if k == n else collision_mode(k))
+	collision_modes = modes
+
+## Adds outline [param points] (the layer's own coordinates).
+func add_collision(points: PackedVector2Array, mode := Collide.SOLID) -> void:
+	var shapes: Array[PackedVector2Array] = collision.duplicate()
+	shapes.append(points)
+	collision = shapes
+	set_collision_mode(shapes.size() - 1, mode)
+
+func remove_collision(n: int) -> void:
+	var modes: PackedInt32Array = []
+	for k in collision.size():
+		if k != n:
+			modes.append(collision_mode(k))
+	var shapes: Array[PackedVector2Array] = collision.duplicate()
+	shapes.remove_at(n)
+	collision = shapes
+	collision_modes = modes
 
 ## Whether any copy of the picture is varied.
 func is_varied() -> bool:

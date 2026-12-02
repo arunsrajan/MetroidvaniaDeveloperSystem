@@ -95,6 +95,16 @@ const EDITOR_FOREGROUND_ALPHA := 0.4
 		horizon_from_view = v
 		_changed()
 
+## In the game, the [member MDSParallaxLayer.collision] drawn on its layers is solid. Off in a room
+## whose terrain was made from it (see [method MDSRoomPainter.make_parallax_terrain]).
+@export var layers_solid := true:
+	set(v):
+		layers_solid = v
+		_queue_rebuild()
+
+## Where the camera is (local), instead of the middle of the view: for previews that can be zoomed
+## and panned apart from it. Not finite: the view's middle. Not saved.
+var camera_override := Vector2.INF
 ## Covers the whole view, following the camera, even in the editor (where it otherwise covers
 ## only its rectangle): for previews such as the Parallax tester. Not saved.
 var cover_view := false
@@ -180,6 +190,92 @@ func _build() -> void:
 		_layer_mats.append(m)
 		_layer_quads.append(q)
 	_tick(0.0)
+	if layers_solid and not cover_view and not Engine.is_editor_hint():
+		var pieces := collision_pieces()
+		if not pieces.is_empty():
+			var body := StaticBody2D.new()
+			body.name = "LayerCollision"
+			for piece in pieces:
+				var col := CollisionPolygon2D.new()
+				col.polygon = piece.points
+				col.one_way_collision = piece.one_way
+				col.one_way_collision_margin = 16.0
+				body.add_child(col)
+			add_part(body)
+
+## Where layer [param i]'s collision outlines are: from the layer's own coordinates
+## ([member MDSParallaxLayer.collision]) to this node's, with the camera in the middle.
+func layer_frame(i: int) -> Transform2D:
+	var l := all_layers()[i]
+	var y := layer_base_y(l, i)
+	if l.kind != MDSParallaxLayer.Kind.PICTURE or not l.picture:
+		return Transform2D(0.0, Vector2(0.0, y))
+	var s := l.picture_scale
+	var x := picture_left(l, room_rect() if is_foreground_index(i) else get_effect_rect())
+	return Transform2D(0.0, Vector2(s, s), 0.0, Vector2(x, y if l.hang else y - l.picture.get_height() * s))
+
+## How far apart the copies of layer [param l]'s collision are (0: only one).
+static func collision_step(l: MDSParallaxLayer) -> float:
+	if l.kind != MDSParallaxLayer.Kind.PICTURE or not l.picture or not l.repeat_x or l.is_varied():
+		return 0.0
+	return l.picture.get_width() * l.picture_scale
+
+## The copies (0: as drawn) of an outline over [param box] (this node's coordinates) in the room.
+func collision_copies(l: MDSParallaxLayer, box: Rect2) -> PackedInt32Array:
+	var d := collision_step(l)
+	var out: PackedInt32Array = [0]
+	if d < 1.0:
+		return out
+	var room := room_rect()
+	for k in range(ceili((room.position.x - box.end.x) / d), floori((room.end.x - box.position.x) / d) + 1):
+		if k != 0:
+			out.append(k)
+	return out
+
+## The outlines of [method collision_pieces].
+func collision_shapes() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for piece in collision_pieces():
+		out.append(piece.points)
+	return out
+
+## The collision of every layer in this node's coordinates, with the camera in the middle: closed
+## outlines, each once, without those turned off: [code]{points, one_way}[/code].
+func collision_pieces() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var all := all_layers()
+	for i in all.size():
+		if not all[i] or all[i].collision.is_empty():
+			continue
+		var frame := layer_frame(i)
+		for n in all[i].collision.size():
+			var mode := all[i].collision_mode(n)
+			if mode == MDSParallaxLayer.Collide.OFF:
+				continue
+			var one_way := mode == MDSParallaxLayer.Collide.ONE_WAY
+			var poly := MDSGeometry.transformed(frame, all[i].collision[n])
+			if poly.size() < 3 or not MDSGeometry.is_simple(poly):
+				continue
+			for k in collision_copies(all[i], MDSGeometry.bounds(poly)):
+				var copy := MDSGeometry.transformed(Transform2D(0.0, Vector2(k * collision_step(all[i]), 0.0)), poly)
+				# The same outline drawn on several layers is one piece of terrain (solid if any is).
+				var found := false
+				for o in out:
+					if _same_outline(o.points, copy):
+						o.one_way = o.one_way and one_way
+						found = true
+						break
+				if not found:
+					out.append({"points": copy, "one_way": one_way})
+	return out
+
+static func _same_outline(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		if a[i].distance_to(b[i]) > 0.5:
+			return false
+	return true
 
 func _update_params() -> void:
 	var r := get_effect_rect()
@@ -275,6 +371,8 @@ func _tick(_delta: float) -> void:
 	var view := view_rect()
 	# Not following, the layers lie still on the rectangle, as with the camera at its middle.
 	var frame := view if follow_camera else get_effect_rect()
+	if follow_camera and camera_override.is_finite():
+		frame = Rect2(camera_override - frame.size * 0.5, frame.size)
 	var cam := frame.get_center()
 	# In the game the layers cover the view, wherever the camera goes; in the editor only the
 	# rectangle (they would cover the whole 2D view otherwise).

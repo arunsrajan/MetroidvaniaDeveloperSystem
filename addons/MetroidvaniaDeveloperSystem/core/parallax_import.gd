@@ -71,7 +71,7 @@ static func numbered_images(dir: String) -> Dictionary:
 	names.sort()
 	for f: String in names:
 		var ext := f.get_extension().to_lower()
-		if ext in ["import", "uid", "remap"]:
+		if ext in ["import", "uid", "remap"] or f == SETTINGS_FILE:
 			continue
 		var n := file_number(f)
 		if not ext in IMAGE_EXTENSIONS or n < 0:
@@ -279,6 +279,171 @@ static func copy_of_scene(path: String) -> MDSParallaxBackground:
 	inst.free()
 	return out
 
+# --- Layer settings beside the pictures (parallax.json) ------------------------------------------
+
+## The file beside numbered pictures that keeps their layers' settings.
+const SETTINGS_FILE := "parallax.json"
+## What its [code]format[/code] says: a [constant SETTINGS_FILE] of anything else is not read.
+const SETTINGS_FORMAT := "mds_parallax"
+const SETTINGS_VERSION := 1
+
+## The settings of [param bg]'s numbered picture layers (and its sky), for [method write_settings]:
+## each by its number, every value but the picture and the kind, and whether it is in front.
+static func settings_data(bg: MDSParallaxBackground) -> Dictionary:
+	var list: Array = []
+	var all := bg.all_layers()
+	for i in all.size():
+		var key := _settings_key(all[i])
+		if key.is_empty():
+			continue
+		var values := {}
+		for prop in _settings_props(all[i]):
+			var v: Variant = all[i].get(prop.name)
+			match typeof(v):
+				TYPE_BOOL, TYPE_INT, TYPE_FLOAT:
+					values[prop.name] = v
+				TYPE_VECTOR2:
+					values[prop.name] = [v.x, v.y]
+				TYPE_COLOR:
+					values[prop.name] = [v.r, v.g, v.b, v.a]
+				TYPE_PACKED_INT32_ARRAY:
+					if not (v as PackedInt32Array).is_empty():
+						values[prop.name] = Array(v)
+				TYPE_ARRAY:
+					if not (v as Array).is_empty():
+						values[prop.name] = (v as Array).map(func(poly: PackedVector2Array) -> Array: return Array(poly).map(func(p: Vector2) -> Array: return [p.x, p.y]))
+		list.append({"layer": key, "front": bg.is_foreground_index(i), "values": values})
+	return {"format": SETTINGS_FORMAT, "version": SETTINGS_VERSION, "horizon_from_view": bg.horizon_from_view, "layers": list}
+
+static func _settings_key(l: MDSParallaxLayer) -> String:
+	if not l:
+		return ""
+	if l.kind == MDSParallaxLayer.Kind.SKY:
+		return "sky"
+	var n := layer_number(l)
+	return str(n) if l.kind == MDSParallaxLayer.Kind.PICTURE and n >= 0 else ""
+
+static func _settings_props(l: MDSParallaxLayer) -> Array:
+	return l.get_property_list().filter(func(p: Dictionary) -> bool:
+		return p.usage & PROPERTY_USAGE_STORAGE and p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not p.name in COPY_SKIP)
+
+## Writes [method settings_data] to [param path]. Refuses ([constant ERR_ALREADY_EXISTS]) to replace
+## a file that is not one of ours.
+static func write_settings(bg: MDSParallaxBackground, path: String) -> Error:
+	if FileAccess.file_exists(path) and (read_settings(path.get_base_dir(), path.get_file()).data as Dictionary).is_empty():
+		return ERR_ALREADY_EXISTS
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if not f:
+		return FileAccess.get_open_error()
+	f.store_string(JSON.stringify(settings_data(bg), "\t"))
+	return OK
+
+## The settings file of folder [param dir]: [code]{found, data, error}[/code]. [code]data[/code] is
+## empty when there is none or it can't be used ([code]error[/code] says why).
+static func read_settings(dir: String, file := SETTINGS_FILE) -> Dictionary:
+	var path := dir.path_join(file)
+	var out := {"found": FileAccess.file_exists(path), "data": {}, "error": ""}
+	if not out.found:
+		return out
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		out.error = "%s is not valid JSON (line %d)." % [file, json.get_error_line()]
+	elif not json.data is Dictionary or json.data.get("format") != SETTINGS_FORMAT:
+		out.error = "%s is not an MDS layer settings file: it is not used." % file
+	elif not json.data.get("version") is float or json.data.version > SETTINGS_VERSION:
+		out.error = "%s is of a newer version than this plugin reads." % file
+	elif not json.data.get("layers") is Array:
+		out.error = "%s lists no layers." % file
+	else:
+		out.data = json.data
+	return out
+
+## The entry of [param data] for each layer ("1", "2"... or "sky").
+static func _settings_entries(data: Dictionary) -> Dictionary:
+	var out := {}
+	for e: Variant in data.get("layers", []):
+		if e is Dictionary and e.get("values") is Dictionary:
+			out[str(e.get("layer", ""))] = e
+	return out
+
+## Gives [param bg]'s layers their settings in [param data] ([method read_settings]), by number, so
+## pictures may be added or taken away: a layer it does not list keeps its own. Values of the wrong
+## kind are left out, the others kept in range. Returns how many layers it set.
+static func apply_settings(bg: MDSParallaxBackground, data: Dictionary) -> int:
+	var entries := _settings_entries(data)
+	var all := bg.all_layers()
+	var back: Array[MDSParallaxLayer] = []
+	var front: Array[MDSParallaxLayer] = []
+	var count := 0
+	for i in all.size():
+		var l := all[i]
+		var in_front := bg.is_foreground_index(i)
+		var key := _settings_key(l)
+		if entries.has(key):
+			var e: Dictionary = entries[key]
+			if e.get("front") is bool:
+				in_front = e.front
+			for prop in _settings_props(l):
+				if e.values.has(prop.name):
+					var v: Variant = _settings_value(e.values[prop.name], prop)
+					if v != null:
+						l.set(prop.name, v)
+			count += 1
+		(front if in_front else back).append(l)
+	if count == 0:
+		return 0
+	bg.layers = back
+	if not front.is_empty() or not bg.foreground_layers.is_empty():
+		bg.foreground = MDSParallaxBackground.Foreground.CUSTOM
+		bg.foreground_layers = front
+	if data.get("horizon_from_view") is bool:
+		bg.horizon_from_view = data.horizon_from_view
+	return count
+
+## [param v], as JSON has it, as property [param prop] wants it; null when it is of another kind.
+static func _settings_value(v: Variant, prop: Dictionary) -> Variant:
+	match int(prop.type):
+		TYPE_BOOL:
+			return v if v is bool else null
+		TYPE_INT, TYPE_FLOAT:
+			if not v is float and not v is int:
+				return null
+			var f := float(v)
+			if prop.hint == PROPERTY_HINT_RANGE:
+				var r: PackedStringArray = str(prop.hint_string).split(",")
+				f = clampf(f, r[0].to_float(), r[1].to_float())
+			if prop.type == TYPE_INT:
+				return int(f)
+			return f
+		TYPE_VECTOR2, TYPE_COLOR:
+			var n := 2 if prop.type == TYPE_VECTOR2 else 4
+			if not v is Array or v.size() != n or not v.all(func(x: Variant) -> bool: return x is float or x is int):
+				return null
+			if n == 2:
+				return Vector2(v[0], v[1])
+			return Color(v[0], v[1], v[2], v[3])
+		TYPE_PACKED_INT32_ARRAY:
+			if not v is Array or not v.all(func(x: Variant) -> bool: return x is float or x is int):
+				return null
+			return PackedInt32Array(v)
+		TYPE_ARRAY:
+			# Collision outlines: [[[x, y], ...], ...].
+			if not v is Array:
+				return null
+			var shapes: Array[PackedVector2Array] = []
+			for poly: Variant in v:
+				var pts: PackedVector2Array = []
+				if not poly is Array:
+					return null
+				for p: Variant in poly:
+					if not p is Array or p.size() != 2 or not p.all(func(x: Variant) -> bool: return x is float or x is int):
+						return null
+					pts.append(Vector2(p[0], p[1]))
+				if pts.size() >= 3:
+					shapes.append(pts)
+			return shapes
+	return null
+
 # --- Copying another background's layer values -------------------------------------------------
 
 ## What [method copy_layer_values] leaves alone: the picture (each import keeps its own), the kind
@@ -338,7 +503,8 @@ static func copy_layer_values(source: MDSParallaxBackground, target: MDSParallax
 		if from and to:
 			for prop in from.get_property_list():
 				var pname: String = prop.name
-				if prop.usage & PROPERTY_USAGE_STORAGE and not pname in COPY_SKIP:
+				# The collision follows the picture it was drawn on, not this one.
+				if prop.usage & PROPERTY_USAGE_STORAGE and not pname in COPY_SKIP and not pname in ["collision", "collision_modes"]:
 					var v: Variant = from.get(pname)
 					to.set(pname, v.duplicate() if v is Resource and not v is Texture2D else v)
 			out.copied += 1
