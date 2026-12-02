@@ -2343,7 +2343,9 @@ func place_effect(id: String, p: Vector2) -> Node2D:
 	selected_effect = e
 	painted.emit()
 	_overlay.queue_redraw()
-	if scene:
+	if scene and not painter.parallax_terrain(e).is_empty():
+		status_message.emit("%s added, covering the room, with the collision of its layers as terrain (shapes: Freeform > Edit). Delete removes both." % MDSParallaxImport.display_name(id.trim_prefix(MDSParallaxImport.SCENE_PREFIX)))
+	elif scene:
 		status_message.emit("%s added, covering the room. Its layers are in the Inspector; Test parallax... previews it with a moving camera. Delete removes it." % MDSParallaxImport.display_name(id.trim_prefix(MDSParallaxImport.SCENE_PREFIX)))
 	else:
 		status_message.emit("%s added. Drag it to move it, drag the handles on its sides and corners to resize it (Shift keeps its shape); its settings are in the Inspector. Delete removes it. To place another, pick it again (or Ctrl+click to keep it picked)." % MDSEnvironment.display_name(id))

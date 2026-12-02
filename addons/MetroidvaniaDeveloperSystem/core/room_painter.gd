@@ -455,7 +455,41 @@ func add_parallax_scene(path: String, room: Rect2, pos := Vector2.ZERO) -> MDSPa
 		e.position = pos - e.get_effect_rect().size * 0.5
 	items_root.get_node(EFFECTS_GROUP).add_child(e, true)
 	dirty = true
+	make_parallax_terrain(e)
 	return e
+
+## The metadata of the shapes [method make_parallax_terrain] made: their background's name.
+const PARALLAX_TERRAIN := &"mds_parallax_terrain"
+
+## Makes the collision drawn on the layers of [param bg] (in the room) the room's terrain:
+## Freeform shapes that draw nothing (collision only), in place of those made from it before.
+## Returns how many. Call [method checkpoint] first.
+func make_parallax_terrain(bg: MDSParallaxBackground) -> int:
+	remove_parallax_terrain(bg)
+	# The shapes collide, not the layers (none left: all turned off or taken away).
+	bg.layers_solid = false
+	var pieces := bg.collision_pieces()
+	if pieces.is_empty():
+		return 0
+	var styles := {}
+	for piece in pieces:
+		var one_way: bool = piece.one_way
+		if not styles.has(one_way):
+			styles[one_way] = MDSDrawingTracer.collision_style(one_way)
+		var f := add_freeform(MDSGeometry.transformed(bg.transform, piece.points), styles[one_way])
+		f.smooth = false
+		f.edge_clumps = false
+		f.set_meta(PARALLAX_TERRAIN, String(bg.name))
+	dirty = true
+	return pieces.size()
+
+## The shapes made from the layers of [param bg].
+func parallax_terrain(bg: MDSParallaxBackground) -> Array:
+	return items("Freeform").filter(func(f: Node) -> bool: return str(f.get_meta(PARALLAX_TERRAIN, "")) == String(bg.name))
+
+func remove_parallax_terrain(bg: MDSParallaxBackground) -> void:
+	for f in parallax_terrain(bg):
+		remove_item(f)
 
 ## The effects and gameplay items the Room view edits.
 func effects() -> Array:
@@ -526,6 +560,8 @@ func effect_at(p: Vector2) -> Node2D:
 
 func remove_item(node: Node) -> void:
 	if node and node.get_parent():
+		if node is MDSParallaxBackground:
+			remove_parallax_terrain(node)
 		node.get_parent().remove_child(node)
 		node.queue_free()
 		dirty = true

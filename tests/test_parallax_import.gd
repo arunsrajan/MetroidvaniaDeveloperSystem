@@ -42,6 +42,8 @@ func _run() -> void:
 	_bulk()
 	_numbers()
 	_copy_values()
+	_settings_file()
+	await _layer_editor()
 	await _library_and_room()
 	await _dialog()
 
@@ -399,3 +401,150 @@ func _copy_in_dialog(dialog: MDSParallaxImportDialog) -> void:
 	bg = (load_fresh(COPY_OUT) as PackedScene).instantiate() as MDSParallaxBackground
 	check(is_equal_approx(bg.layers[1].alpha, 1.0) and bg.foreground_layers.is_empty(), "with the usual settings")
 	bg.free()
+
+## Layer settings kept in a folder's parallax.json: written, read back and used, by layer number.
+func _settings_file() -> void:
+	var dir := write_pictures(TMP + "/parallax_settings")
+	var path := dir.path_join(MDSParallaxImport.SETTINGS_FILE)
+	check(not MDSParallaxImport.read_settings(dir).found, "no settings file: nothing read")
+	var src := _copy_source()
+	check(MDSParallaxImport.write_settings(src, path) == OK, "writes the settings")
+	var read := MDSParallaxImport.read_settings(dir)
+	check(not read.data.is_empty() and str(read.error).is_empty(), "reads them back (%s)" % read.error)
+	var found := MDSParallaxImport.numbered_images(dir)
+	check(not MDSParallaxImport.SETTINGS_FILE in found.skipped, "not listed as left out")
+	var dst := MDSParallaxImport.build(found.files, {"numbers": found.numbers}, load_picture)
+	check(MDSParallaxImport.apply_settings(dst, read.data) == 4, "sets every layer")
+	var same := true
+	for i in 4:
+		for prop in MDSParallaxImport._settings_props(dst.all_layers()[i]):
+			var a: Variant = src.all_layers()[i].get(prop.name)
+			var b: Variant = dst.all_layers()[i].get(prop.name)
+			same = same and (is_equal_approx(a, b) if a is float else a.is_equal_approx(b) if a is Vector2 or a is Color else a == b)
+	check(same, "every value is the same again")
+	check(dst.foreground_layers.size() == 1 and not dst.horizon_from_view and dst.layers[1].picture != null, "in front too, and Fit room height; own pictures")
+	dst.free()
+	# By number: a picture less, and no sky.
+	dst = MDSParallaxImport.build(PackedStringArray([found.files[2]]), {"numbers": PackedInt32Array([10]), "sky": false}, load_picture)
+	check(MDSParallaxImport.apply_settings(dst, read.data) == 1 and dst.all_layers()[0].seed_value == 703, "by number, however many pictures")
+	# Values of the wrong kind are left out, others kept in range.
+	var odd := {"layers": [{"layer": "10", "front": "x", "values": {"alpha": 9.0, "scroll_scale": [1], "repeat_x": "no", "haze": null, "picture": 3}}, "junk"]}
+	MDSParallaxImport.apply_settings(dst, odd)
+	var l := dst.all_layers()[0]
+	check(is_equal_approx(l.alpha, 1.0) and is_equal_approx(l.scroll_scale.x, 1.4) and not l.repeat_x and l.picture != null, "odd values are left out or kept in range")
+	dst.free()
+	# The dialog and the tester.
+	var dialog := MDSParallaxImportDialog.new()
+	dialog.loader = load_picture
+	add_child(dialog)
+	dialog.set_folder(dir)
+	dialog.set_open_tester(false)
+	check(dialog._settings.visible and dialog.is_using_settings(), "the dialog offers it, ticked")
+	dialog.set_scene_path(COPY_OUT, true)
+	check(dialog.import_now() == COPY_OUT, "imports with it (%s)" % dialog.get_error())
+	var bg := (load_fresh(COPY_OUT) as PackedScene).instantiate() as MDSParallaxBackground
+	check(is_equal_approx(bg.layers[1].picture_scale, 2.0) and bg.foreground_layers.size() == 1, "the saved background has them")
+	bg.free()
+	dialog.set_use_settings(false)
+	dialog.import_now()
+	bg = (load_fresh(COPY_OUT) as PackedScene).instantiate() as MDSParallaxBackground
+	check(is_equal_approx(bg.layers[1].alpha, 1.0) and bg.foreground_layers.is_empty(), "unticked: the usual settings")
+	bg.free()
+	var tester := MDSParallaxTester.new()
+	add_child(tester)
+	tester.open_node(src)
+	tester.apply_bulk("alpha", "set", 0.3, PackedInt32Array([1]))
+	check(tester.save_settings(dir) == OK, "the tester writes it, replacing its own")
+	check(is_equal_approx(MDSParallaxImport.read_settings(dir).data.layers[1].values.alpha, 0.3), "with the values edited there")
+	# Another kind of parallax.json is neither read nor replaced.
+	for text in ['{"layers": []}', "not json {", '{"format": "mds_parallax", "version": 99, "layers": []}']:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+		read = MDSParallaxImport.read_settings(dir)
+		check(read.found and read.data.is_empty() and not str(read.error).is_empty(), "not used: %s" % read.error)
+		check(tester.save_settings(dir) == ERR_ALREADY_EXISTS and FileAccess.get_file_as_string(path) == text, "nor replaced")
+	dialog.set_folder(dir)
+	check(not dialog._settings.visible and not dialog.is_using_settings() and dialog._notes.text.contains("parallax.json"), "the dialog says why")
+	MDSParallaxImport.remove_from_library(COPY_OUT, false)
+	tester.queue_free()
+	dialog.queue_free()
+	src.free()
+
+## Edit layers: the import's layers edited with a preview before the background is made.
+func _layer_editor() -> void:
+	var out := TMP + "/parallax_layer_editor.tscn"
+	DirAccess.remove_absolute(out)
+	var dialog := MDSParallaxImportDialog.new()
+	dialog.loader = load_picture
+	add_child(dialog)
+	dialog.set_folder(write_pictures(TMP + "/parallax_editor"))
+	dialog.set_scene_path(out)
+	check(dialog.edit_layers(), "Edit layers opens")
+	var ed := dialog._editor
+	check(ed.is_draft() and ed.ok_button_text == "Create" and ed.all_layers().size() == 4 and not FileAccess.file_exists(out), "on layers not saved yet")
+	var panel := ed._panel
+	var missing := MDSParallaxLayerPanel.layer_properties().filter(func(p: Dictionary) -> bool: return panel.control(p.name) == null)
+	check(missing.is_empty() and MDSParallaxLayerPanel.layer_properties().size() == 25, "every layer property has a control (%d)" % MDSParallaxLayerPanel.layer_properties().size())
+	check((panel.control("alpha") as SpinBox).editable == false, "none selected: nothing to edit")
+	# The panel's controls change the selected layers and the preview.
+	ed.select_layers("1, 2")
+	(panel.control("alpha") as SpinBox).value = 0.4
+	(panel.control("alpha") as SpinBox).value = 0.6
+	(panel.control("kind") as OptionButton).item_selected.emit(MDSParallaxLayer.Kind.CLOUDS)
+	(panel.control("scroll_scale")[0] as SpinBox).value = 0.33
+	(panel.control("color_top") as ColorPickerButton).color_changed.emit(Color.RED)
+	(panel.control("hang") as CheckBox).button_pressed = true
+	(panel.control("feature_size") as SpinBox).value = 777.0
+	var l := ed.all_layers()[1]
+	check(is_equal_approx(l.alpha, 0.6) and l.kind == MDSParallaxLayer.Kind.CLOUDS and is_equal_approx(l.scroll_scale.x, 0.33) and l.color_top == Color.RED and l.hang and is_equal_approx(l.feature_size, 777.0), "the controls set the selected layers")
+	check(is_equal_approx(ed.all_layers()[2].alpha, 0.6) and is_equal_approx(ed.all_layers()[3].alpha, 1.0), "both of them, no other")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(is_equal_approx(float(ed.preview_bg.get_materials()[1].get_shader_parameter("alpha")), 0.6) and int(ed.preview_bg.get_materials()[1].get_shader_parameter("kind")) == MDSParallaxLayer.Kind.CLOUDS, "the preview shows it")
+	check(panel._labels["scroll_scale"].text.ends_with("*"), "a property they differ in is marked")
+	check((panel.control("scroll_scale")[1] as SpinBox).editable, "and can be set")
+	for i in 5:
+		ed.undo()
+	check(is_equal_approx(ed.all_layers()[1].alpha, 0.6) and ed.all_layers()[1].kind == MDSParallaxLayer.Kind.PICTURE, "each property is one undo")
+	ed.undo()
+	check(is_equal_approx(ed.all_layers()[1].alpha, 1.0) and not ed.can_undo(), "quick changes of one are taken back together")
+	# Shown and hidden.
+	ed.select_layers("2")
+	ed._show_button("hide")
+	check(not ed.is_shown(2) and ed.is_shown(1), "Hide hides the selected layers")
+	ed._show_button("select_shown")
+	check(Array(ed.selected_indices()) == [0, 1, 3], "Select shown")
+	# In front: what is hidden and selected goes along.
+	ed.select_layers("2")
+	ed.set_property("in_front", true)
+	check(ed.preview_bg.foreground_layers.size() == 1 and MDSParallaxImport.layer_number(ed.all_layers()[3]) == 2 and not ed.is_shown(3) and ed.is_shown(2) and Array(ed.selected_indices()) == [3], "In front moves it, still hidden and selected (%s)" % [ed.selected_indices()])
+	ed.undo()
+	check(ed.preview_bg.foreground_layers.is_empty() and not ed.is_shown(2) and ed.is_shown(3), "undo puts it back")
+	ed.set_property("in_front", true, PackedInt32Array([3]))
+	ed.set_property("haze", 0.7, PackedInt32Array([1]))
+	# The same draft again; Create refuses a taken path, then makes it (hidden layers too).
+	ed.hide()
+	check(dialog.edit_layers() and is_equal_approx(dialog._editor.all_layers()[1].haze, 0.7), "opened again, it goes on")
+	FileAccess.open(out, FileAccess.WRITE).close()
+	check(ed.save() != OK and ed.is_draft() and ed._status.text.contains("Replace"), "Create says when the scene is there already")
+	DirAccess.remove_absolute(out)
+	var got: Array = []
+	dialog.imported.connect(func(p: String, _t: bool) -> void: got.append(p))
+	check(ed.save() == OK and got == [out] and not ed.is_draft(), "Create makes the background")
+	var bg := (load_fresh(out) as PackedScene).instantiate() as MDSParallaxBackground
+	var plain := MDSParallaxBackground.new()
+	check(is_equal_approx(bg.layers[1].haze, 0.7) and bg.foreground_layers.size() == 1 and bg.all_layers().size() == 4 and is_equal_approx(bg.layers[2].alpha, 1.0), "with the layers as edited, hidden ones too")
+	check(bg.name == "ParallaxEditor" and bg.fit_room == plain.fit_room and bg.follow_camera == plain.follow_camera and bg.size == plain.size, "and nothing of the preview's own (%s)" % bg.name)
+	plain.free()
+	bg.free()
+	# Another folder setting makes a new draft; Revert starts it again.
+	dialog.set_depth(0.1, 0.9, 1.0)
+	dialog.edit_layers()
+	check(is_equal_approx(ed.all_layers()[1].haze, 0.0) and is_equal_approx(ed.all_layers()[3].scroll_scale.x, 0.9), "changed settings: a new draft")
+	ed.set_property("haze", 0.5, PackedInt32Array([1]))
+	ed.revert()
+	check(is_equal_approx(ed.all_layers()[1].haze, 0.0) and ed.is_draft() and ed.ok_button_text == "Create", "Revert starts it again")
+	MDSParallaxImport.remove_from_library(out, false)
+	dialog.queue_free()
+	await get_tree().process_frame
