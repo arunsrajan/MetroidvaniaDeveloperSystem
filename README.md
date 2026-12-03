@@ -1838,6 +1838,19 @@ Choose **Fight editor** in the first drop-down of the MDS panel to see a fight a
 
 Nobody has judged how it looks or feels yet: it has only been tested headless. See [docs/combat_moves_plan.md](docs/combat_moves_plan.md) for what differs from the plan.
 
+#### Character animations
+
+The player, any enemy and any boss take your own art through one resource, `animations` (`MDSCharacterAnimations`). Without it, or while it has no frames, they keep their built-in drawing.
+
+- **Set it up:** select the character and press **Set up animations...** above `animations` in the inspector, or **Animations...** in the Fight editor. Add spritesheets from the project, or copy them in with **From computer...**. Cut them by frame size or by columns and rows. Then pick a state or move and drag over its frames. Several sheets, or one for everything, both work.
+- **Fill quickly:** **Fill from rows** gives the selected states and moves a sheet's rows in order. **Match names** uses a sheet called `player_run.png` for `run`.
+- **What gets an animation:** every state by its name (`idle`, `air_dash`, `stagger`), every kind of move (`strike`, `dash`, `shoot`...), and each player attack (`attack_slash_1`, or `attack` for all). One move of a fight can have its own: give its `animation` a name.
+- **Missing ones** show the nearest there is (an air dash shows the dash, then run, then idle). `fallbacks` on the resource changes that for one character.
+- **Timing:** hits come from the move's or attack's own timers. **Fit** stretches an animation to the length of its move, attack or death, and speeds up with the phase. Otherwise it plays at its own fps.
+- **Sharing:** **Save as...** makes a `.tres` that several characters can use. The project setting `metroidvania_developer_system/gameplay/look/player_animations` gives every player one. **Clear** goes back to the built-in look.
+
+A `Visual` node of your own, an `AnimationPlayer` or a `SpriteFrames` (the resource's `frames`) still work. In the editor, enemies show their idle frame; the player shows its art when the game runs.
+
 ### Items, equipment, economy and NPCs
 
 - **Items:** `MDSItemData` (KEY, CONSUMABLE, EQUIPMENT, UPGRADE or COLLECTIBLE, with an optional `MDSItemEffect` such as `MDSHealEffect`), counted by `MDSGameplay` (`add_item()`, `remove_item()`, `use_item()`).

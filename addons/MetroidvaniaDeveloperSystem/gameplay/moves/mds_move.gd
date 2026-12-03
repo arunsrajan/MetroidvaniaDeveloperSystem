@@ -23,7 +23,8 @@ enum Anchor { PLAYER, ABOVE_PLAYER, BEHIND_PLAYER, FRONT_OF_PLAYER, SELF, HOME, 
 @export_range(0.0, 100.0, 0.1, "or_greater") var weight := 1.0
 ## Seconds before it can be picked again.
 @export_range(0.0, 60.0, 0.1, "or_greater") var cooldown := 0.0
-## Played on the enemy's AnimationPlayer when it starts, if it has that animation.
+## Played when it starts: one of the enemy's [member MDSEnemy.animations], or of its AnimationPlayer.
+## Empty: the animation of its kind ([method animation_key]), if the enemy has animations.
 @export var animation: StringName = &""
 ## Off: a reaction ([member MDSMovePhase.reactions]) waits for it to end.
 @export var interruptible := true
@@ -51,6 +52,7 @@ func begin(ctx: MDSMoveContext) -> void:
 	if not interruptible:
 		ctx.locks += 1
 	ctx.play(animation)
+	ctx.show_move(self)
 	_start(ctx)
 
 ## One frame of it.
@@ -71,8 +73,20 @@ func end(ctx: MDSMoveContext) -> void:
 	if not interruptible:
 		ctx.locks = maxi(0, ctx.locks - 1)
 	_stop(ctx)
+	ctx.hide_move(self)
 	if cooldown > 0.0:
 		ctx.cool(self, cooldown)
+
+## The animation of its kind ("strike"), for enemies with [member MDSEnemy.animations]. Empty: it has
+## none (it only holds other moves).
+func animation_key() -> StringName:
+	var script := get_script() as Script
+	var kind := String(script.get_global_name()) if script else ""
+	return StringName(kind.trim_prefix("MDSMove").to_snake_case())
+
+## Seconds it lasts, for animations stretched to it (0: not known).
+func animation_seconds() -> float:
+	return 0.0
 
 ## What this enemy keeps about this move, for this run of it.
 func mem(ctx: MDSMoveContext) -> Dictionary:

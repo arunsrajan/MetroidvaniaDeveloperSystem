@@ -138,6 +138,13 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   being loaded again, so the signal would only repeat that. Ability popups (`ability_gained`) and
   rest-defeated enemies (`room_loaded`) work as the spec says.
 
+- **Animations are clips, not baked SpriteFrames.** `MDSCharacterAnimations` builds its frames from
+  its sheets and clips when they change, so cutting a sheet again never leaves stale frames.
+- **Moves hold their last frame.** An animation that plays once stays on its last frame until its
+  move or attack ends, rather than standing idle in the middle of a dash.
+- **Moves that wait or vanish play only their own animation.** A wait run beside a dash would
+  otherwise hide the dash.
+
 ## Items, economy and death
 
 - **Equipment adds to `max_mana` too**, like `max_health` (`player_max_mana()`); mana is clamped

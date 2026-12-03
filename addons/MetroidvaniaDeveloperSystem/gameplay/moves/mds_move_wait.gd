@@ -9,6 +9,9 @@ extends MDSMove
 ## It keeps facing the player.
 @export var face_player := true
 
+func animation_seconds() -> float:
+	return seconds
+
 func _start(ctx: MDSMoveContext) -> void:
 	mem(ctx)[&"for"] = seconds + ctx.rng.randf() * extra
 

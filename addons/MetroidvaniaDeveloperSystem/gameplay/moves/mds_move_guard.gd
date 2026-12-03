@@ -10,6 +10,9 @@ extends MDSMove
 ## How it looks on guard.
 @export var tint := Color(0.75, 0.85, 1.0, 1.0)
 
+func animation_seconds() -> float:
+	return seconds
+
 func get_children_moves() -> Array[MDSMove]:
 	return [riposte] if riposte else []
 

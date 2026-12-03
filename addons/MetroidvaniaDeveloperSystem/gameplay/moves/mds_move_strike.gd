@@ -21,6 +21,9 @@ extends MDSMove
 ## How it looks while it winds up: the warning (transparent: as it is).
 @export var windup_tint := Color(1.0, 0.55, 0.45, 1.0)
 
+func animation_seconds() -> float:
+	return windup + active + recovery
+
 func _start(ctx: MDSMoveContext) -> void:
 	mem(ctx)[&"armed"] = false
 	if face_player:

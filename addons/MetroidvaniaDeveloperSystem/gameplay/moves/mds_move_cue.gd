@@ -24,6 +24,12 @@ extends MDSMove
 ## Heard when it starts.
 @export var sound: AudioStream
 
+func animation_seconds() -> float:
+	return seconds
+
+func animation_key() -> StringName:
+	return &""
+
 func _start(ctx: MDSMoveContext) -> void:
 	var e := ctx.enemy
 	if shake_pixels > 0.0:

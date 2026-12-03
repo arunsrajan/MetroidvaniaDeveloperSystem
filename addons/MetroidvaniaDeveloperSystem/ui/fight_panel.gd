@@ -132,6 +132,10 @@ func _build_side() -> void:
 	inspect.pressed.connect(func() -> void:
 		MDSFightFields.inspect(doc.entry(selected_path).get("res")))
 	MDSSidePanel.row(toolbar, [open, inspect])
+	var animate := MDSUi.button("Animations...", "Import spritesheets and give the fighter's states and moves animations")
+	animate.name = "Animations"
+	animate.pressed.connect(func() -> void: MDSCharacterAnimationInspectorPlugin.open_for(doc.target as Node))
+	toolbar.add_child(animate)
 	recipe_picker = OptionButton.new()
 	MDSL10n.raw(recipe_picker) # recipe ids: start_from_recipe() reads the item's text
 	recipe_picker.name = "RecipePicker"

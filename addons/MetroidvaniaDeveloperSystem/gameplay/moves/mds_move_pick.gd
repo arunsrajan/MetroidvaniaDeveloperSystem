@@ -12,6 +12,9 @@ enum Mode { RANDOM, FIRST_READY, IN_TURN }
 ## RANDOM: not the same one twice in a row, when there is another.
 @export var no_repeat := true
 
+func animation_key() -> StringName:
+	return &""
+
 func get_children_moves() -> Array[MDSMove]:
 	return moves
 

@@ -13,6 +13,9 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Added
 
+- **Character animations** for the player, enemies and bosses (`MDSCharacterAnimations`, in `MDSPlayer.animations` and `MDSEnemy.animations`): **Set up animations...** in the inspector and **Animations...** in the Fight editor import spritesheets and give each state, kind of move, single move and player attack an animation. A missing one shows the nearest there is. **Fit** stretches one to its move or attack. Without animations every character keeps its built-in drawing.
+- **A phase's `enter_animation` plays on an `MDSMoveBoss`** (it was ignored), and the Fight editor shows it. The fight checks warn about a move's `animation` the fighter doesn't have. `MDSAttackController.spell_cast` tells of spells.
+
 - **Drawing like MetSys on the non-linear map**: the Map tools' **Drawing** list switches the tools between **MDS (free-form)**, as before, and **MetSys (map cells)**: cells a screen each, the Room tool's left drag drawing a box of cells and its right drag erasing them, the Gate tool's click on a cell's border putting a connected passage there (a door to nowhere on an outer wall) and a click again taking it out, Paint and Erase a cell at a time, rooms moved, resized and nudged by whole cells (`MDSWorldCanvas.DrawMode`, `set_draw_mode()`). Switching leaves the rooms already drawn as they are; the choice is kept per project in the editor, not in the world.
 
 - **Room view: a Layers list**, at the top of the controls: a checkbox for each layer of the room, farthest first: Parallax background, Background effects, Background, Stamps (back), Terrain, Decor, Stamps, Foreground, Stamps (foreground), Foreground effects, Parallax foreground, Objects (the scene's other nodes) and Guides (grid, outlines, gate boxes, reachability). All and None show or hide them all (`MDSRoomLayers`).

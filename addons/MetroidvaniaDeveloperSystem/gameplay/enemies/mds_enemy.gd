@@ -24,6 +24,15 @@ enum Respawn { ON_ROOM_LOAD, ON_REST, NEVER }
 enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }
 
 @export var data: MDSEnemyData
+## Its art: an animation for each of its states and moves. Empty: the built-in drawing ([member look]).
+@export var animations: MDSCharacterAnimations:
+	set(v):
+		if animations and animations.changed.is_connected(_on_animations_changed):
+			animations.changed.disconnect(_on_animations_changed)
+		animations = v
+		if animations:
+			animations.changed.connect(_on_animations_changed)
+		_on_animations_changed()
 @export var respawn: Respawn = Respawn.ON_REST
 ## 1 facing right, -1 left.
 @export var facing := -1:
@@ -70,6 +79,8 @@ enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }
 @export_range(0.0, 4.0, 0.05, "or_greater") var particle_size := 0.0
 
 var machine: MDSStateMachine
+## Shows its [member animations] (null: it draws itself).
+var sprite: MDSCharacterSprite
 var health: MDSHealth
 var hurtbox: MDSHurtbox
 var contact: MDSHitbox
@@ -103,6 +114,7 @@ func _ready() -> void:
 	_rng.seed = hash(name) ^ int(global_position.x * 13.0)
 	health.died.connect(_on_died)
 	health.damaged.connect(_on_damaged)
+	_on_animations_changed()
 
 ## Gives its hurtbox and its touch what [member hurt_particles], [member particle_palette],
 ## [member particle_glow], [member particle_size], [member damage_type], [member attack_color] and
@@ -349,10 +361,77 @@ func drop_loot() -> void:
 # --- Look -----------------------------------------------------------------------------------------
 
 func _process(_delta: float) -> void:
-	if not Engine.is_editor_hint():
-		queue_redraw()
+	if Engine.is_editor_hint():
+		return
+	queue_redraw()
+	if sprite:
+		sprite.set_facing(facing)
+		_show_moving()
+
+## Whether it shows its [member animations] rather than the built-in drawing.
+func shows_animations() -> bool:
+	return animations != null and animations.is_usable() and (Engine.is_editor_hint() or sprite != null)
+
+## Makes, updates or removes its sprite as [member animations] asks.
+func _on_animations_changed() -> void:
+	queue_redraw()
+	if Engine.is_editor_hint() or not machine or not is_inside_tree():
+		return
+	if not animations or not animations.is_usable():
+		if sprite:
+			remove_child(sprite)
+			sprite.queue_free()
+			sprite = null
+		return
+	if not sprite:
+		# A "Visual" of its own stays.
+		if has_node(^"Visual"):
+			return
+		sprite = MDSCharacterSprite.make(animations)
+		add_child(sprite)
+		move_child(sprite, 0)
+		if not machine.state_changed.is_connected(_on_state_shown):
+			machine.state_changed.connect(_on_state_shown)
+		_on_state_shown(&"", machine.get_state())
+	elif sprite.animations != animations:
+		sprite.setup(animations)
+	sprite.set_facing(facing)
+
+func _on_state_shown(_from: StringName, to: StringName) -> void:
+	if not sprite:
+		return
+	if to in [&"Hurt", &"Stagger", &"Dead", &"Stunned"]:
+		sprite.clear_actions()
+	var key := &"idle" if machine.states.get(to) is MDSMoveState else MDSAnimationKeys.of_state(to)
+	sprite.set_base(key, dead_time if to == &"Dead" else 0.0, true)
+
+## It walks rather than stands, when it has an animation for that.
+func _show_moving() -> void:
+	if not machine.current is MDSMoveState:
+		return
+	var moving := absf(velocity.x) > 10.0 and is_on_floor()
+	sprite.set_base(&"walk" if moving and animations.has_key(&"walk") else &"idle")
+
+## The look of it in the editor, where nothing plays.
+func _draw_preview() -> void:
+	var texture := animations.get_frames().get_frame_texture(animations.resolve(&"idle"), 0)
+	if not texture:
+		return
+	var flip := (facing < 0) == animations.art_faces_right
+	var at := Vector2(animations.offset.x * facing, animations.offset.y)
+	draw_set_transform(at, 0.0, animations.scale * Vector2(-1.0 if flip else 1.0, 1.0))
+	draw_texture(texture, -texture.get_size() * 0.5)
+	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
+	if not shows_animations():
+		_draw_look()
+	elif Engine.is_editor_hint():
+		_draw_preview()
+	if stunned_left > 0.0:
+		draw_arc(Vector2(0, -body_size.y * 0.7), 10.0, 0, TAU, 12, Color(1, 1, 0.5, 0.7), 2.0)
+
+func _draw_look() -> void:
 	var w := body_size.x
 	var h := body_size.y
 	var c := body_color
@@ -390,8 +469,6 @@ func _draw() -> void:
 			if look == Look.BEETLE:
 				draw_line(Vector2(f * w * 0.3, h * 0.1), Vector2(f * w * 0.75, -h * 0.25), c.lightened(0.25), 4.0)
 			draw_circle(Vector2(f * w * 0.25, h * 0.1), 3.0, eye)
-	if stunned_left > 0.0:
-		draw_arc(Vector2(0, -h * 0.7), 10.0, 0, TAU, 12, Color(1, 1, 0.5, 0.7), 2.0)
 
 # --- Shared states ------------------------------------------------------------------------------
 

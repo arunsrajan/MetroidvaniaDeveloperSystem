@@ -27,6 +27,9 @@ enum Aim { TOWARD_PLAYER, AWAY_FROM_PLAYER, FORWARD, BACKWARD, AT_PLAYER, ANGLE 
 ## Camera shake when it stops at a wall (pixels).
 @export var wall_shake := 0.0
 
+func animation_seconds() -> float:
+	return windup + seconds
+
 func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	m[&"dir"] = Vector2.ZERO
