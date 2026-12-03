@@ -7,6 +7,9 @@ extends MDSMove
 ## 0: forever (stop it with [member MDSMove.cancel_when]).
 @export var times := 2
 
+func animation_key() -> StringName:
+	return &""
+
 func get_children_moves() -> Array[MDSMove]:
 	return [move] if move else []
 

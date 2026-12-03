@@ -180,6 +180,18 @@ func play(animation_name: StringName) -> void:
 	if anim and anim.has_animation(animation_name):
 		anim.play(animation_name)
 
+## Shows [param move] with the enemy's [member MDSEnemy.animations], if it has any.
+func show_move(move: MDSMove) -> void:
+	if not enemy.sprite:
+		return
+	var key := move.animation if move.animation != &"" and enemy.animations.has_key(move.animation) else move.animation_key()
+	if key != &"":
+		enemy.sprite.set_action(key, move, move.animation_seconds(), speed())
+
+func hide_move(move: MDSMove) -> void:
+	if enemy.sprite:
+		enemy.sprite.release(move)
+
 ## Its hit is on: [param size] at [param offset] in front of it.
 func arm(attack: MDSAttackData, size: Vector2, offset := Vector2.ZERO) -> void:
 	if not is_instance_valid(hitbox):

@@ -77,7 +77,18 @@ func _on_health_changed(current: int, maximum: int) -> void:
 	super(current, maximum)
 	if phase_index != was:
 		_after_stagger_start()
+		_show_phase_change()
 		_enter_phase()
+
+## A new phase starts: its [member MDSBossPhase.enter_animation] plays.
+func _show_phase_change() -> void:
+	var p := get_phase()
+	var key := p.enter_animation if p else &""
+	var anim := get_node_or_null(^"AnimationPlayer") as AnimationPlayer
+	if anim and key != &"" and anim.has_animation(key):
+		anim.play(key)
+	if sprite:
+		sprite.set_base(key if animations.has_key(key) else &"phase_change", phase_pause, true)
 
 func _on_staggered() -> void:
 	super()
@@ -101,6 +112,8 @@ func add_partner(partner: MDSEnemy) -> void:
 	if partner in partners:
 		return
 	partners.append(partner)
+	if animations and not partner.animations and partner.get_script() == get_script():
+		partner.animations = animations
 	var a := arena as MDSBossArena
 	if a:
 		a.add_partner(partner)

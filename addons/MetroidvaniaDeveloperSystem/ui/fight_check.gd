@@ -30,6 +30,8 @@ static func check(phases: Array, root: Object = null, fighter: Object = null) ->
 			_add(out, i, "", Level.WARNING, "No moves: it only stands there, unless its script builds them.")
 		for e in MDSMoveTree.walk(r):
 			_check_move(e, i, set_flags, out)
+			if fighter is MDSEnemy and e["res"] is MDSMove:
+				_check_animation(e["res"] as MDSMove, fighter as MDSEnemy, i, e["path"], out)
 	return out
 
 ## Whether something starts [param boss]'s fight: a wake range, or an [MDSBossArena] of its scene
@@ -110,6 +112,13 @@ static func _check_move(e: Dictionary, phase: int, set_flags: Dictionary, out: A
 					_add(out, phase, path, Level.ERROR, "%s tests a flag with no name." % name)
 				elif not set_flags.has(c.flag):
 					_add(out, phase, path, Level.WARNING, "%s tests the flag \"%s\", but no cue in this fight sets it." % [name, c.flag])
+
+static func _check_animation(move: MDSMove, fighter: MDSEnemy, phase: int, path: String, out: Array[Dictionary]) -> void:
+	if move.animation == &"" or (fighter.animations and fighter.animations.has_key(move.animation)):
+		return
+	var player := fighter.get_node_or_null(^"AnimationPlayer") as AnimationPlayer
+	if not player or not player.has_animation(move.animation):
+		_add(out, phase, path, Level.WARNING, "%s plays the animation \"%s\", which this fighter doesn't have." % [MDSFightDocument.short_name(move), move.animation])
 
 static func _check_pick(pick: MDSMovePick, phase: int, path: String, out: Array[Dictionary]) -> void:
 	if pick.moves.is_empty():

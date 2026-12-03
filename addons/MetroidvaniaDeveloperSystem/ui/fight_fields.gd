@@ -5,7 +5,9 @@ extends RefCounted
 ## own gets them without further code. Each control is named after its property ("Field_speed").
 
 const CONDITION_LISTS: Array[StringName] = [&"when", &"cancel_when"]
-const HIDDEN: Array[StringName] = [&"attack_states", &"enter_animation"]
+const HIDDEN: Array[StringName] = [&"attack_states"]
+
+const ANIMATION_FIELDS: Array[StringName] = [&"animation", &"enter_animation"]
 
 ## Adds the fields of [param obj] to [param box]. [param only]: just these properties.
 static func build(box: Container, doc: MDSFightDocument, obj: Object, only: Array[StringName] = []) -> void:
@@ -66,7 +68,7 @@ static func _field(doc: MDSFightDocument, obj: Object, p: Dictionary) -> Control
 			MDSUi.commit_line(line, func(_text: String) -> void:
 				if line.text != String(obj.get(name)):
 					doc.set_value(obj, name, StringName(line.text) if is_name else line.text))
-			return line
+			return _with_animations(doc, obj, name, line) if name in ANIMATION_FIELDS else line
 		TYPE_VECTOR2:
 			var pair := HBoxContainer.new()
 			var v := value as Vector2
@@ -93,6 +95,26 @@ static func _field(doc: MDSFightDocument, obj: Object, p: Dictionary) -> Control
 	open.disabled = not Engine.is_editor_hint()
 	open.pressed.connect(func() -> void: inspect(obj))
 	return open
+
+## [param line] with a menu of the animations the fighter has.
+static func _with_animations(doc: MDSFightDocument, obj: Object, name: StringName, line: LineEdit) -> Control:
+	var fighter := doc.target as MDSEnemy
+	if not fighter or not fighter.animations or not fighter.animations.is_usable():
+		return line
+	var row := HBoxContainer.new()
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(line)
+	var menu := MDSUi.menu_button("▾", "Pick one of its animations")
+	menu.name = "Pick"
+	MDSL10n.raw(menu)
+	var names := fighter.animations.get_frames().get_animation_names()
+	for n in names:
+		menu.get_popup().add_item(n)
+	menu.get_popup().index_pressed.connect(func(i: int) -> void:
+		line.text = names[i]
+		line.text_submitted.emit(names[i]))
+	row.add_child(menu)
+	return row
 
 static func _shown_thing(value: Variant) -> String:
 	if value is Object and is_instance_valid(value):

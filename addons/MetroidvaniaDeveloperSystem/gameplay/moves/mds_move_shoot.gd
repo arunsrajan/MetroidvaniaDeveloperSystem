@@ -39,6 +39,9 @@ enum Aim { AT_PLAYER, AT_WHERE_PLAYER_WAS, FORWARD, DOWN, UP, FAN_AT_PLAYER, ALL
 @export var burst_vertical := true
 @export var burst_size := Vector2(60, 400)
 
+func animation_seconds() -> float:
+	return windup + interval * count + recovery
+
 func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	m[&"fired"] = 0

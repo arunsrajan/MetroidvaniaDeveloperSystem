@@ -7,6 +7,9 @@ extends MDSMove
 @export var moves: Array[MDSMove] = []
 @export var until_first := false
 
+func animation_key() -> StringName:
+	return &""
+
 func get_children_moves() -> Array[MDSMove]:
 	return moves
 

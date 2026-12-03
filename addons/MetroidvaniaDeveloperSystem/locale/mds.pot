@@ -587,9 +587,9 @@ msgstr ""
 
 #. Make a picture fit the room.
 #: metsys_panel.gd
+#: ui/character_animation_dialog.gd
 #: ui/parallax_tester.gd
-#: ui/trace_dialog.gd
-# and 1 more files
+# and 2 more files
 msgid "Fit"
 msgstr ""
 
@@ -2208,6 +2208,235 @@ msgstr ""
 msgid "The box is full of rooms already: drag it over free space."
 msgstr ""
 
+#: ui/character_animation_dialog.gd
+msgid "Character animations"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/parallax_tester.gd
+msgid "Close"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "State or move"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Shows"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Pick a state or move, then drag over its frames in the spritesheet. → says what plays instead of a missing animation"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Give the selected states and moves the sheet's rows, in order: the first gets the row of the first selected frame"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Fill from rows"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Match names"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Sheets named like a state or move (player_run.png) become its animation"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "%d animations matched."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Add spritesheets of the project"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/tile_palette.gd
+msgid "+ Sheet"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Copy pictures into the project and add them"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "From computer..."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Remove this spritesheet and the animations made from it"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/fight_panel.gd
+#: ui/tile_palette.gd
+msgid "Remove"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Frame size"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/tile_palette.gd
+msgid "Margin"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/tile_palette.gd
+msgid "Separation"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Columns, rows"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Cut the picture in this many columns and rows"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Drag over the frames, in order. Shift adds to those picked, Ctrl+wheel zooms"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Frames per second"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Loop"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Plays once over the whole move, attack or death, however long that is. Hits still come when the move says"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "From SpriteFrames"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Use an animation of the resource's own SpriteFrames (its frames property)"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Show the nearest animation instead"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Clear this animation"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Only for one move of the fight"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "slash_2"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "The name of the move's own animation: it gets a row in the list. Empty: the animation of its kind"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Offset"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Scale"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Pixel art"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Art faces right"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Fit to body"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Scale the art to be as tall as the character's body"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Save as..."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Make the animations a file, to share between characters"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Use..."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Use animations saved as a file"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/parallax_tester.gd
+#: ui/room_view.gd
+# and 1 more files
+msgid "Clear"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Back to the built-in character. Undo brings the animations back"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Add a spritesheet and select states or moves in the list first."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "%s is not a picture."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Add spritesheets"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Pictures to copy into the project"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Folder of the project to copy them to"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "The pictures could not be copied."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Importing..."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Save the animations"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Could not save %s."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Use animations"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "%s holds no character animations."
+msgstr ""
+
 #: ui/convert_dialog.gd
 msgid "Convert to freeform"
 msgstr ""
@@ -2406,6 +2635,10 @@ msgid "No stamp sets (structures and leaves only)"
 msgstr ""
 
 #: ui/fight_fields.gd
+msgid "Pick one of its animations"
+msgstr ""
+
+#: ui/fight_fields.gd
 msgid "Starts only when"
 msgstr ""
 
@@ -2458,6 +2691,14 @@ msgid "Show the selected move in the editor's inspector"
 msgstr ""
 
 #: ui/fight_panel.gd
+msgid "Import spritesheets and give the fighter's states and moves animations"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Animations..."
+msgstr ""
+
+#: ui/fight_panel.gd
 msgid "Replace the boss's fight with a recipe, to change. Undo brings back what it had"
 msgstr ""
 
@@ -2485,20 +2726,15 @@ msgid "Remove this phase"
 msgstr ""
 
 #: ui/fight_panel.gd
-#: ui/tile_palette.gd
-msgid "Remove"
-msgstr ""
-
-#: ui/fight_panel.gd
 msgid "Selected move"
 msgstr ""
 
 #: ui/fight_panel.gd
-msgid "Move it before the one above it"
+msgid "Up"
 msgstr ""
 
 #: ui/fight_panel.gd
-msgid "Up"
+msgid "Move it before the one above it"
 msgstr ""
 
 #: ui/fight_panel.gd
@@ -3316,10 +3552,6 @@ msgid "Revert"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Close"
-msgstr ""
-
-#: ui/parallax_tester.gd
 msgid "The wheel zooms at the mouse, the right or middle button drags the view (as in the Room view). Left drag moves the camera by hand, or draws with Draw collision on"
 msgstr ""
 
@@ -3417,12 +3649,6 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Delete the selected outline"
-msgstr ""
-
-#: ui/parallax_tester.gd
-#: ui/room_view.gd
-#: ui/ui_util.gd
-msgid "Clear"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -4861,10 +5087,6 @@ msgid "Add a spritesheet (PNG, WebP, JPG...) to the room tileset"
 msgstr ""
 
 #: ui/tile_palette.gd
-msgid "+ Sheet"
-msgstr ""
-
-#: ui/tile_palette.gd
 msgid "Zoom in"
 msgstr ""
 
@@ -4959,14 +5181,6 @@ msgstr ""
 
 #: ui/tile_palette.gd
 msgid "Tile size"
-msgstr ""
-
-#: ui/tile_palette.gd
-msgid "Margin"
-msgstr ""
-
-#: ui/tile_palette.gd
-msgid "Separation"
 msgstr ""
 
 #: ui/tile_palette.gd

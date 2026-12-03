@@ -23,6 +23,8 @@ signal attack_ended(attack: MDSAttackData)
 ## A hit landed on [param target].
 signal hit(target: Node, info: MDSDamageInfo)
 signal parried(info: MDSDamageInfo)
+## A spell was cast.
+signal spell_cast(attack: MDSAttackData)
 
 enum Phase { NONE, STARTUP, ACTIVE, RECOVERY }
 
@@ -230,6 +232,7 @@ func cast(a: MDSAttackData) -> bool:
 	var parent: Node = p.get_parent() if p.get_parent() else p
 	var dir := Vector2(p.facing, 0)
 	MDSProjectile.fire(a.projectile, parent, p.global_position + Vector2(p.facing * 30, -6), dir, MDSHitbox.Team.PLAYER, a, p)
+	spell_cast.emit(a)
 	return true
 
 func _on_hit(target: Node, info: MDSDamageInfo) -> void:

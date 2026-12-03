@@ -8,6 +8,9 @@ extends MDSMove
 ## A move that fails or can't start is skipped.
 @export var keep_going := false
 
+func animation_key() -> StringName:
+	return &""
+
 func get_children_moves() -> Array[MDSMove]:
 	return moves
 

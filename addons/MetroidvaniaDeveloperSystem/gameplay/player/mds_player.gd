@@ -42,6 +42,13 @@ const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch",
 @export var stats: MDSCombatStats
 ## The size of the body standing (its collision rectangle; the origin is its middle).
 @export var body_size := Vector2(28, 60)
+## Its art: an animation for each of its states and attacks. Empty: the project setting
+## "look/player_animations", else the built-in drawing.
+@export var animations: MDSCharacterAnimations:
+	set(v):
+		animations = v
+		if is_node_ready():
+			_apply_animations()
 @export var input_enabled := true
 ## Abilities the player has when there is no [MDSWorldGame] (a room scene played on its own).
 @export var abilities_without_game: PackedStringArray = []
@@ -103,6 +110,7 @@ func _ready() -> void:
 		machine.state_changed.connect(_on_state_changed)
 	health.died.connect(_on_died)
 	health.damaged.connect(_on_damaged)
+	_apply_animations()
 	_refresh_config()
 	_bind_game()
 
@@ -628,7 +636,9 @@ func mds_bench_leave(_bench: Node) -> void:
 
 func _on_state_changed(from: StringName, to: StringName) -> void:
 	var s := machine.current as MDSPlayerState
-	if visual is AnimatedSprite2D and s:
+	if visual is MDSCharacterSprite:
+		_show_state(to)
+	elif visual is AnimatedSprite2D and s:
 		var frames := (visual as AnimatedSprite2D).sprite_frames
 		if frames and frames.has_animation(s.get_animation()):
 			(visual as AnimatedSprite2D).play(s.get_animation())
@@ -636,10 +646,73 @@ func _on_state_changed(from: StringName, to: StringName) -> void:
 		visual.call(&"play", s.get_animation())
 	state_changed.emit(from, to)
 
+## The animations in effect: [member animations], else the project's.
+func get_animations() -> MDSCharacterAnimations:
+	if animations:
+		return animations
+	var path := str(MDSGameplaySetup.setting("look/player_animations"))
+	return load(path) as MDSCharacterAnimations if not path.is_empty() and ResourceLoader.exists(path) else null
+
+## Shows [method get_animations] in place of the built-in drawing (a "Visual" of your own stays).
+func _apply_animations() -> void:
+	var a := get_animations()
+	var usable := a != null and a.is_usable()
+	if visual is MDSCharacterSprite:
+		if usable:
+			(visual as MDSCharacterSprite).setup(a)
+		else:
+			_replace_visual(MDSPlayerVisual.new())
+		return
+	if not usable:
+		return
+	if not visual is MDSPlayerVisual:
+		if animations:
+			push_warning("%s has a Visual of its own: its animations are not used." % name)
+		return
+	_replace_visual(MDSCharacterSprite.make(a))
+	var c := attacks as MDSAttackController
+	if c and not c.attack_started.is_connected(_show_attack):
+		c.attack_started.connect(_show_attack)
+		c.parried.connect(func(_i: MDSDamageInfo) -> void: _show_once(&"parry"))
+		c.spell_cast.connect(func(_a: MDSAttackData) -> void: _show_once(&"attack_spell"))
+	_show_state(machine.get_state())
+	_update_visual()
+
+func _replace_visual(with: Node2D) -> void:
+	var index := visual.get_index()
+	remove_child(visual)
+	visual.queue_free()
+	with.name = "Visual"
+	visual = with
+	add_child(with)
+	move_child(with, index)
+
+func _show_state(to: StringName) -> void:
+	var sprite := visual as MDSCharacterSprite
+	var s := machine.current as MDSPlayerState
+	if not sprite or not s:
+		return
+	var c := attacks as MDSAttackController
+	if c and c.blocked_states.has(String(to)):
+		sprite.clear_actions()
+	sprite.set_base(s.get_animation(), 0.0, true)
+
+func _show_attack(a: MDSAttackData) -> void:
+	if visual is MDSCharacterSprite:
+		(visual as MDSCharacterSprite).set_action(MDSAnimationKeys.of_attack(a), attacks, a.total_time())
+
+func _show_once(key: StringName) -> void:
+	if visual is MDSCharacterSprite:
+		(visual as MDSCharacterSprite).set_action(key, key, 0.0, 1.0, true)
+
 func _update_visual() -> void:
 	if not visual:
 		return
-	if visual is AnimatedSprite2D:
+	if visual is MDSCharacterSprite:
+		(visual as MDSCharacterSprite).set_facing(facing)
+		if not attacks.call(&"is_attacking"):
+			(visual as MDSCharacterSprite).release(attacks)
+	elif visual is AnimatedSprite2D:
 		(visual as AnimatedSprite2D).flip_h = facing < 0
 	elif visual.has_method(&"set_pose"):
 		visual.call(&"set_pose", machine.get_state(), facing, velocity, _height)

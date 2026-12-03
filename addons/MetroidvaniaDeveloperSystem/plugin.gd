@@ -24,6 +24,7 @@ var _window: Window
 var _placeholder: Control
 var _metsys_check_timer: Timer
 var _movement_inspector: EditorInspectorPlugin
+var _animation_inspector: EditorInspectorPlugin
 var _mcp: MDSMcpEditor
 var _fight_debugger: MDSFightDebugger
 var _parallax_menu: MDSParallaxContextMenu
@@ -47,6 +48,8 @@ func _enter_tree() -> void:
 	MDSGameplaySetup.ensure_layer_names()
 	_movement_inspector = MDSMovementInspectorPlugin.new()
 	add_inspector_plugin(_movement_inspector)
+	_animation_inspector = MDSCharacterAnimationInspectorPlugin.new()
+	add_inspector_plugin(_animation_inspector)
 	# FileSystem dock: a folder of numbered pictures becomes a parallax background; a parallax
 	# scene opens in the Parallax tester.
 	_parallax_menu = MDSParallaxContextMenu.new()
@@ -315,6 +318,10 @@ func _clean_plugin() -> void:
 	if _movement_inspector:
 		remove_inspector_plugin(_movement_inspector)
 		_movement_inspector = null
+	if _animation_inspector:
+		remove_inspector_plugin(_animation_inspector)
+		_animation_inspector = null
+		MDSCharacterAnimationInspectorPlugin.free_dialog()
 	if _parallax_menu:
 		_parallax_menu.free_dialogs()
 		remove_context_menu_plugin(_parallax_menu)
