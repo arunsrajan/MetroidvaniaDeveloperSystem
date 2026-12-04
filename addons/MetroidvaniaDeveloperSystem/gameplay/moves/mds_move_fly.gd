@@ -22,6 +22,7 @@ func _start(ctx: MDSMoveContext) -> void:
 	mem(ctx)[&"to"] = ctx.point(target, offset)
 	if hit_size != Vector2.ZERO:
 		ctx.arm(get_attack(ctx), hit_size)
+	ctx.fx(MDSFightFX.Kind.DASH, Vector2.INF, 1.0, true)
 
 func _update(ctx: MDSMoveContext, delta: float) -> Status:
 	var e := ctx.enemy

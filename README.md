@@ -1824,13 +1824,16 @@ An ordinary enemy works the same way: extend `MDSMoveEnemy` and override `_make_
 
 The recipes are starting points with placeholder looks and untuned numbers. They have been run by headless tests, not judged by playing them. To see how they map onto known fights and what isn't covered (such as grabbing the player), read [docs/combat_moves_plan.md](docs/combat_moves_plan.md).
 
+**Move library and combat styles:** 101 ready-made moves (`MDSMoveLibrary`), in ten kinds (melee, leaps and slams, charges, flying, projectiles, thrown and beams, zones, summons, tricks, combos), plus `random_one`, which does one of the moves it holds at random each time. Twenty **combat styles** (`MDSCombatStyles`) are built from them, such as `blade_dancer`, `burrowing_wyrm`, `storm_herald` and `void_sovereign`. Set `style` on an `MDSMoveEnemy` for a light version, or on an `MDSMoveBoss` for two to four phases that escalate. Eight new moves came with them: beams, floor shockwaves, returning blades, circling orbs, wind, trails, burrowing and homing shots. Each style also has its own shader effects (`MDSFightFX`, in `fight_fx`): every move it does plays them, from its swings, slams and shots to its zones, vanishes and roars, in its colors. Every move and style is listed in [docs/combat_styles.md](docs/combat_styles.md).
+
 #### The Fight editor
 
 Choose **Fight editor** in the first drop-down of the MDS panel to see a fight as a graph. It covers `MDSMoveBoss` and `MDSMoveEnemy`, and it edits the same resources you would edit in the inspector, so there is nothing extra to save or ship.
 
 - **Open a fight:** select a boss or enemy in the scene, pick one from the list of fighters in the open scene, or open a `.tres` file of a phase or move.
-- **Start one:** choose a recipe to start from. A recipe, or a boss's fight from a `@tool` script, shows read-only until you press the button in the banner above the graph, which makes it yours to edit. A script without `@tool` can't run in the editor, so its fight isn't shown.
+- **Start one:** choose a recipe to start from, or a combat style (for bosses and enemies). A recipe, a style, or a boss's fight from a `@tool` script, shows read-only until you press the button in the banner above the graph, which makes it yours to edit. A script without `@tool` can't run in the editor, so its fight isn't shown.
 - **Change it:** select a node to edit its fields and conditions in the side panel. The fields come from the move's exports, so a move class of your own gets them too. Each phase of a boss has a tab.
+- **Ready-made moves:** the **Move library** section lists the library's moves by kind, with a filter. **Add** puts the selected moves where "Add a move" says, and **Add as random** puts in one `random_one` holding them all.
 - **Rearrange it:** add moves from the side panel, drag a line to put a move under another parent, pull a line off to remove it, and drag a node up or down to change its order. Nodes lay themselves out, and their positions aren't saved.
 - **Undo:** edits go in the editor's undo history. A move saved as its own `.tres` file is written as soon as you change it, and it can be shared, so the panel says where else it is used and can make a separate copy.
 - **Check it:** problems such as an empty pick, or two phases that start at the same health, are listed under the graph.
@@ -1945,6 +1948,10 @@ Open `game.tscn` and press **F6**. `build_combat_fx_demo.gd` builds it again, an
 `examples/boss_moves_demo/` is a row of six arenas with one fight from `MDSMoveRecipes` in each: Swooper, Twins, Showman, Duelist, Possessed and Matriarch. Walking into a room starts its fight, and the gate on the right leads to the next one. Use it to judge how the recipes feel and to tune them.
 
 Open `game.tscn` and press **F6**. `build_boss_moves_demo.gd` builds it again, and `tests/test_boss_moves_demo.gd` plays it.
+
+### Combat styles demo
+
+`examples/combat_styles_demo/` starts in a gallery with the enemy version of all twenty combat styles, then leads through an arena for each style's boss. Open `game.tscn` and press **F6**. `build_combat_styles_demo.gd` builds it again, and `tests/test_combat_styles_demo.gd` plays it.
 
 ### Gameplay demo
 

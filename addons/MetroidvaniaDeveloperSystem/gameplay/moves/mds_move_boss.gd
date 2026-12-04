@@ -21,6 +21,9 @@ signal move_cue(cue: StringName)
 
 ## A fight from [MDSMoveRecipes], used when [member MDSBoss.phases] is empty.
 @export_custom(PROPERTY_HINT_ENUM_SUGGESTION, "swooper,twin_swooper,showman,duelist,possessed_duelist,hanging_matriarch") var recipe := ""
+## A fight from [MDSCombatStyles] (its boss version), used when [member MDSBoss.phases] and
+## [member recipe] are empty.
+@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, "blade_dancer,iron_juggernaut,leaping_brute,sky_hunter,hive_queen,burrowing_wyrm,spellweaver,sentinel_turret,storm_herald,thorn_matron,pinball_roller,phantom_assassin,glaive_warden,tide_colossus,ember_dervish,crawler_swarm,gunslinger,gravity_tyrant,twin_blades,void_sovereign") var style := ""
 ## It drops to the ground when staggered, and flies again after.
 @export var falls_when_staggered := false
 ## Runs the moment it dies (a [MDSMoveSummon] partner it hadn't called yet).
@@ -38,9 +41,12 @@ func _ready() -> void:
 	super()
 
 func _apply_recipe() -> void:
-	if recipe.is_empty() or not phases.is_empty():
+	if not phases.is_empty():
 		return
-	MDSMoveRecipes.setup(self, recipe)
+	if not recipe.is_empty():
+		MDSMoveRecipes.setup(self, recipe)
+	elif not style.is_empty():
+		MDSCombatStyles.setup_boss(self, style)
 
 ## Its phases, when [member MDSBoss.phases] is empty. A subclass builds its fight here.
 func _make_phases() -> Array[MDSBossPhase]:

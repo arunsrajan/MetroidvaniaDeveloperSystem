@@ -23,6 +23,8 @@ func _run() -> void:
 	await _panel()
 	await _panel_next_moves()
 	await _panel_enemy()
+	_styles()
+	await _panel_library()
 	await _panel_scenes()
 	await _live()
 
@@ -635,6 +637,89 @@ func _panel_enemy() -> void:
 	check(panel.add_new((MDSMoveWait as Script).resource_path), "and more in it")
 	check((enemy.moves as MDSMoveSequence).moves.size() == 1, "there")
 	check(panel.graph.get_connection_list().size() == 2, "joined up")
+	enemy.free()
+	panel.queue_free()
+	await get_tree().process_frame
+
+func _styles() -> void:
+	# A boss named with a style: read-only until made editable.
+	var boss := MDSMoveBoss.new()
+	boss.name = "Boss"
+	boss.style = "blade_dancer"
+	var doc := MDSFightDocument.new()
+	doc.open(boss)
+	check(doc.read_only and doc.phases().size() >= 2, "a boss style shows read-only with its phases")
+	check(boss.phases.is_empty() and doc.can_make_editable(), "without changing the boss, until made editable")
+	check(doc.make_editable() and not doc.read_only and boss.phases.size() >= 2 and boss.style.is_empty(), "then the boss has them")
+	(doc.undo as UndoRedo).undo()
+	check(boss.style == "blade_dancer" and boss.phases.is_empty() and doc.read_only, "undo puts the style back")
+	check(doc.start_from_style("sky_hunter") and not boss.phases.is_empty() and not boss.uses_gravity, "any style starts a boss's fight, with its body")
+	check(not doc.start_from_style("no_such_style"), "an unknown style does nothing")
+	boss.free()
+	# An enemy too: its light version.
+	var enemy := MDSMoveEnemy.new()
+	enemy.name = "Grub"
+	enemy.style = "gunslinger"
+	doc = MDSFightDocument.new()
+	doc.open(enemy)
+	check(doc.read_only and doc.root() != enemy and doc.entries().size() > 2, "an enemy style shows read-only")
+	check(enemy.moves == null and doc.can_make_editable(), "and can be made editable")
+	check(doc.make_editable() and enemy.moves != null and enemy.style.is_empty() and not doc.read_only, "then the enemy has its moves")
+	(doc.undo as UndoRedo).undo()
+	check(enemy.moves == null and enemy.style == "gunslinger", "undo")
+	enemy.style = ""
+	doc.open(enemy)
+	check(doc.start_from_style("crawler_swarm") and enemy.moves != null and enemy.look == MDSEnemy.Look.CRAWLER, "a plain enemy starts from a style")
+	enemy.free()
+
+func _panel_library() -> void:
+	var panel := await _make_panel()
+	var enemy := MDSMoveEnemy.new()
+	enemy.name = "Grub"
+	panel.set_target(enemy)
+	check(not panel.style_picker.disabled, "an enemy can start from a style")
+	var at := -1
+	for i in panel.style_picker.item_count:
+		if panel.style_picker.get_item_text(i) == "blade_dancer":
+			at = i
+	check(at > 0, "every style is listed")
+	panel.style_picker.item_selected.emit(at)
+	check(enemy.moves != null and enemy.look == MDSEnemy.Look.KNIGHT, "picking one gives the enemy its moves")
+	check(panel.style_picker.selected == 0, "and the picker goes back")
+	(panel.doc.undo as UndoRedo).undo()
+	check(enemy.moves == null, "undo")
+	# The library: every move, by category and by filter.
+	panel.library_category.select(0)
+	panel.library_filter.text = ""
+	panel.fill_library()
+	check(panel.library_list.item_count == MDSMoveLibrary.IDS.size(), "the library lists every move (%d)" % panel.library_list.item_count)
+	panel.library_category.select(MDSMoveLibrary.CATEGORIES.find("melee") + 1)
+	panel.fill_library()
+	check(panel.library_list.item_count == MDSMoveLibrary.ids_in("melee").size(), "or one kind")
+	panel.library_category.select(0)
+	panel.library_filter.text = "boomerang"
+	panel.fill_library()
+	check(panel.library_list.item_count >= 1 and panel.library_list.item_count < 5, "or what a filter finds (%d)" % panel.library_list.item_count)
+	panel.library_filter.text = ""
+	panel.fill_library()
+	# Added where "Add a move" says.
+	panel._refresh()
+	check(panel.add_from_library(["leap_slam"]) and enemy.moves != null and enemy.moves.title == "leap_slam", "a library move goes in")
+	check(panel.selected_path == "moves", "and is selected")
+	(panel.doc.undo as UndoRedo).undo()
+	check(enemy.moves == null, "undo")
+	check(not panel.add_random_from_library(["leap_slam"]), "a random pick needs two or more")
+	check(panel.add_random_from_library(["leap_slam", "fan_spread", "quick_slash"]), "added as one random pick")
+	var pick := enemy.moves as MDSMovePick
+	check(pick != null and pick.mode == MDSMovePick.Mode.RANDOM and pick.moves.size() == 3 and pick.title == MDSMoveLibrary.RANDOM_ONE, "holding them, picked at random")
+	(panel.doc.undo as UndoRedo).undo()
+	check(enemy.moves == null, "one undo takes it out")
+	# A read-only fight takes nothing.
+	enemy.style = "gunslinger"
+	panel.doc.open(enemy)
+	panel._refresh()
+	check(panel.doc.read_only and not panel.add_from_library(["leap_slam"]), "a read-only fight takes nothing")
+	check(panel.banner.get_node(^"MakeEditable").visible, "but offers to be made editable")
 	enemy.free()
 	panel.queue_free()
 	await get_tree().process_frame

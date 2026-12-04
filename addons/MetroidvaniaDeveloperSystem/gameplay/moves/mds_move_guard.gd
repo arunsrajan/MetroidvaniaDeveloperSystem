@@ -23,6 +23,7 @@ func _start(ctx: MDSMoveContext) -> void:
 	m[&"blocker"] = ctx.enemy.hurtbox.blocker
 	ctx.enemy.modulate = Color(tint, ctx.enemy.modulate.a)
 	ctx.enemy.face_player()
+	ctx.fx(MDSFightFX.Kind.GUARD, Vector2.INF, 1.0, true)
 	ctx.enemy.hurtbox.blocker = func(_info: MDSDamageInfo) -> bool:
 		mem(ctx)[&"parried"] = true
 		return true

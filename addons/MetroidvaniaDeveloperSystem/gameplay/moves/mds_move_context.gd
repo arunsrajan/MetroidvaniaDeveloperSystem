@@ -212,10 +212,25 @@ func disarm() -> void:
 		hitbox.active = false
 		hitbox.set_deferred(&"monitoring", false)
 
+## Plays its [member MDSEnemy.fight_fx] effect of [param kind] at [param at] (global; INF: at
+## itself), [param size] times its size, following it with [param follow]. Nothing without one.
+func fx(kind: MDSFightFX.Kind, at := Vector2.INF, size := 1.0, follow := false) -> MDSAttackFX:
+	if not is_instance_valid(enemy) or not enemy.fight_fx:
+		return null
+	var where := enemy.global_position if at == Vector2.INF else at
+	return enemy.fight_fx.play(kind, enemy, where, float(enemy.facing), size, enemy if follow else null)
+
+## [param base], a color of what it leaves (zones, shots), in its [member MDSEnemy.fight_fx]'s.
+func tint(base: Color) -> Color:
+	if not is_instance_valid(enemy) or not enemy.fight_fx:
+		return base
+	return enemy.fight_fx.tint(base)
+
 ## It is gone from the fight: under the floor, in the void. It can't be hit and doesn't hit.
 func hide_body() -> void:
 	if hidden:
 		return
+	fx(MDSFightFX.Kind.VANISH)
 	hidden = true
 	enemy.velocity = Vector2.ZERO
 	enemy.modulate.a = 0.0
@@ -228,6 +243,7 @@ func show_body() -> void:
 	if not hidden:
 		return
 	hidden = false
+	fx(MDSFightFX.Kind.VANISH)
 	enemy.modulate.a = 1.0
 	enemy.hurtbox.enabled = true
 	enemy.contact.active = true

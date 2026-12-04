@@ -28,6 +28,10 @@ enum Aim { AT_PLAYER, AT_WHERE_PLAYER_WAS, FORWARD, DOWN, UP, FAN_AT_PLAYER, ALL
 @export var passes_walls := false
 ## Shots from the ceiling: seconds of warning at the spot before they fall.
 @export_range(0.0, 10.0, 0.01, "or_greater") var marker_time := 0.0
+## Degrees a second each shot turns toward the player (0: straight).
+@export_range(0.0, 720.0, 1.0, "or_greater") var homing := 0.0
+## Seconds a shot keeps turning toward the player.
+@export_range(0.0, 30.0, 0.1, "or_greater") var homing_seconds := 1.5
 @export_group("Bombs")
 ## How many times a shot comes back off the terrain.
 @export var bounces := 0
@@ -59,7 +63,7 @@ func _update(ctx: MDSMoveContext, _delta: float) -> Status:
 func _fire(ctx: MDSMoveContext, index: int) -> void:
 	var at := _origin(ctx, index)
 	if marker_time > 0.0:
-		var mark := MDSCombatZone.marker(at, Vector2(radius * 4.0, 16.0), marker_time / ctx.speed(), Color(color, 0.7))
+		var mark := MDSCombatZone.marker(at, Vector2(radius * 4.0, 16.0), marker_time / ctx.speed(), ctx.tint(Color(color, 0.7)))
 		ctx.spawn_parent().add_child(mark)
 		mark.global_position = at
 		ctx.track(mark)
@@ -87,8 +91,12 @@ func _launch(ctx: MDSMoveContext, at: Vector2, index: int) -> void:
 	shot.burst_vertical = burst_vertical
 	shot.burst_size = burst_size
 	shot.burst_color = color
+	shot.homing = homing * ctx.speed()
+	shot.homing_seconds = homing_seconds
+	shot.target = ctx.enemy.get_player()
 	ctx.spawn_parent().add_child(shot)
 	shot.global_position = at
+	ctx.fx(MDSFightFX.Kind.CAST, at, 0.5)
 	shot.ignore_terrain = passes_walls
 	ctx.track(shot)
 

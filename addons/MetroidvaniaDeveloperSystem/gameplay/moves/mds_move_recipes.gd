@@ -36,22 +36,16 @@ static func setup(boss: MDSMoveBoss, recipe: String) -> void:
 			push_warning("MDS: no fight named %s" % recipe)
 
 static func _near(pixels: float) -> MDSMoveCondition:
-	return MDSMoveCondition.make(MDSMoveCondition.Kind.PLAYER_NEAR, pixels)
+	return MDSMoveKit.near(pixels)
 
 static func _health(share: float) -> MDSMoveCondition:
-	return MDSMoveCondition.make(MDSMoveCondition.Kind.HEALTH_BELOW, share)
+	return MDSMoveKit.health(share)
 
 static func _weighted(move: MDSMove, p_weight: float, p_cooldown := 0.0) -> MDSMove:
-	move.weight = p_weight
-	move.cooldown = p_cooldown
-	return move
+	return MDSMoveKit.weighted(move, p_weight, p_cooldown)
 
-## A hit from the wall of a dash with these numbers, and a beat to punish it.
 static func _dive(speed: float, skid: float, damage: int) -> MDSMoveDash:
-	var d := MDSMoveDash.of(MDSMoveDash.Aim.AT_PLAYER, speed, 0.7, 0.45, Vector2(70, 50), damage)
-	d.keep_gravity = false
-	d.skid = skid
-	return d
+	return MDSMoveKit.dive(speed, skid, damage)
 
 static func _swooper(boss: MDSMoveBoss, twin: bool) -> void:
 	boss.uses_gravity = false

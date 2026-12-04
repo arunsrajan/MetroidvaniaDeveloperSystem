@@ -7,11 +7,12 @@ const TEMPLATES_DIR := "res://addons/MetroidvaniaDeveloperSystem/gameplay/enemie
 const CATALOGS: Array = [
 	"cave_styles", "cave_shapes", "hazard_kinds", "attack_fx", "hit_particles", "damage_types", "effects", "enemy_templates", "gameplay_objects", "tile_palettes", "stamp_sets", "freeform_styles", "depth_styles", "backdrops",
 	"recipes", "abilities", "room_types", "statuses", "pin_kinds", "map_styles", "parallax", "parallax_foregrounds", "animated_backgrounds", "machinery", "creatures", "conditions", "game_scenes", "tileset_terrains",
+	"combat_styles", "move_library",
 ]
 
 func _register() -> void:
 	_add("mds_status", "Where the server stands: mode (editor or headless), versions, permission tier, worlds in the project, what the editor has open and unsaved.", READ, {}, [], _status)
-	_add("mds_catalog", "The valid ids of a kind, with names: cave styles and shapes, attack effects, hit particles, damage types, environment effects, enemy templates, tile palettes, stamp sets.", READ,
+	_add("mds_catalog", "The valid ids of a kind, with names: cave styles and shapes, attack effects, hit particles, damage types, environment effects, enemy templates, tile palettes, stamp sets, combat styles and the move library.", READ,
 		{"kind": S.choice(CATALOGS)}, ["kind"], _catalog)
 	_add("mds_batch", "Runs several tools in order as one undo step. By default, if one fails the files go back as they were and the rest don't run.", AUTHOR,
 		{
@@ -109,6 +110,12 @@ func _catalog(args: Dictionary, _report: Callable) -> Dictionary:
 			items = _ids(MDSCreatures.CREATURE_IDS)
 		"conditions":
 			items = _ids(PackedStringArray(MDSMoveCondition.Kind.keys()))
+		"combat_styles":
+			for id in MDSCombatStyles.STYLE_IDS:
+				items.append({"id": id, "name": MDSCombatStyles.name_of(id), "moves": MDSCombatStyles.move_ids(id), "info": MDSCombatStyles.info_of(id)})
+		"move_library":
+			for id in MDSMoveLibrary.IDS:
+				items.append({"id": id, "name": MDSMoveLibrary.name_of(id), "category": MDSMoveLibrary.category_of(id), "info": MDSMoveLibrary.info_of(id)})
 		"game_scenes":
 			for s: Dictionary in _game_scenes():
 				items.append(s)

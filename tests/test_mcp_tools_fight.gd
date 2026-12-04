@@ -6,6 +6,7 @@ func _run() -> void:
 	await _in_a_scene()
 	await _in_a_file()
 	await _in_a_boss()
+	await _styles_and_library()
 	end_server()
 
 func _in_a_scene() -> void:
@@ -79,3 +80,31 @@ func _in_a_boss() -> void:
 	check(left.phases.size() == last, "one goes: %s" % [left.phases])
 	var no_editor: Dictionary = await call_mcp("mds_fight_live", {})
 	check(no_editor.has("_error"), "seeing a running game needs the editor: %s" % no_editor)
+
+func _styles_and_library() -> void:
+	var styles: Dictionary = await ok("mds_catalog", {"kind": "combat_styles"})
+	check(styles["items"].size() == 20 and styles["items"][0].has("info") and styles["items"][0].has("moves"), "the combat styles, with what they do: %s" % [styles["items"][0]])
+	var library: Dictionary = await ok("mds_catalog", {"kind": "move_library"})
+	check(library["items"].size() == MDSMoveLibrary.IDS.size() and library["items"][0].has("category"), "the move library: %d" % library["items"].size())
+	# A style for a boss and for an enemy.
+	var boss := WORK + "/s/boss.tscn"
+	await ok("mds_scene_create", {"path": boss, "class": "MDSMoveBoss"})
+	await ok("mds_fight_edit", {"scene": boss, "op": "from_style", "style": "storm_herald"})
+	var fight: Dictionary = await ok("mds_fight_get", {"scene": boss})
+	check(fight.get("phases", []).size() == 4 and not fight.read_only, "a boss style gives its phases, to change: %s" % [fight.get("phases")])
+	var enemy := WORK + "/s/enemy.tscn"
+	await ok("mds_scene_create", {"path": enemy, "class": "MDSMoveEnemy"})
+	await refused("mds_fight_edit", {"scene": enemy, "op": "from_style", "style": "nobody"}, "bad_arguments")
+	await ok("mds_fight_edit", {"scene": enemy, "op": "from_style", "style": "gunslinger"})
+	fight = await ok("mds_fight_get", {"scene": enemy})
+	check(fight.moves.size() > 3 and not fight.read_only, "an enemy its light version: %d moves" % fight.moves.size())
+	# Library moves added by id, and a random one of several.
+	var file := WORK + "/s/seq.tres"
+	await ok("mds_resource_create", {"path": file, "class": "MDSMoveSequence"})
+	await ok("mds_fight_edit", {"file": file, "op": "add", "parent": "", "slot": "moves", "move": {"library": "leap_slam", "power": 2}})
+	await ok("mds_fight_edit", {"file": file, "op": "add", "parent": "", "slot": "moves", "move": {"random_of": ["quick_slash", "fan_spread"]}})
+	await refused("mds_fight_edit", {"file": file, "op": "add", "parent": "", "slot": "moves", "move": {"library": "no_such_move"}}, "fight_not_changed")
+	await refused("mds_fight_edit", {"file": file, "op": "add", "parent": "", "slot": "moves", "move": {"random_of": ["quick_slash"]}}, "fight_not_changed")
+	var read: MDSMoveSequence = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(read.moves.size() == 2 and read.moves[0].title == "leap_slam", "a library move goes in by its id")
+	check(read.moves[1] is MDSMovePick and (read.moves[1] as MDSMovePick).moves.size() == 2 and read.moves[1].title == MDSMoveLibrary.RANDOM_ONE, "and a random one of several")

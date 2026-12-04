@@ -4,7 +4,7 @@ extends MDSMcpToolsObjects
 ## Fights made of moves, through the same document the Fight editor edits: a boss's or an enemy's
 ## in a scene, or a phase or move in a .tres file.
 
-const OPS: PackedStringArray = ["make_editable", "from_recipe", "add", "remove", "move", "reorder", "copy", "make_unique", "set", "add_condition", "remove_condition", "add_phase", "remove_phase"]
+const OPS: PackedStringArray = ["make_editable", "from_recipe", "from_style", "add", "remove", "move", "reorder", "copy", "make_unique", "set", "add_condition", "remove_condition", "add_phase", "remove_phase"]
 const SLOT_HELP := "Which of the parent's lists or places the move goes in, such as moves or riposte. mds_fight_get says what each holds."
 
 func _register() -> void:
@@ -13,8 +13,9 @@ func _register() -> void:
 	_add("mds_fight_get", "A fight as a tree: each move's path, class, parent and values, whether it can be changed yet, and the Fight editor's checks.", READ, target, [], _fight_get)
 	_add("mds_fight_edit", "Changes a fight, as the Fight editor does. Moves are named by their paths from mds_fight_get; the phase or fighter itself is the path \"\". A recipe or a fight built in code is read-only until make_editable. op says which arguments each takes.", AUTHOR,
 		target.merged({
-			"op": S.choice(Array(OPS), "make_editable; from_recipe (recipe); add (parent, slot, index, move); remove (path); move (path, parent, slot, index); reorder (parent, slot, order); copy (path); make_unique (path); set (path, set); add_condition (path, list, condition_kind); remove_condition (path, list, index); add_phase; remove_phase (index)"), "path": S.text(), "parent": S.text(), "slot": S.text(SLOT_HELP), "index": S.integer("", 0), "order": S.array(S.integer("", 0), "The new order, as the old indexes"),
-			"recipe": S.choice(Array(MDSMoveRecipes.RECIPES)), "move": S.any_object("{class, set}, or {path} of a .tres"), "set": S.any_object(SET_HELP),
+			"op": S.choice(Array(OPS), "make_editable; from_recipe (recipe, bosses); from_style (style, bosses and enemies); add (parent, slot, index, move); remove (path); move (path, parent, slot, index); reorder (parent, slot, order); copy (path); make_unique (path); set (path, set); add_condition (path, list, condition_kind); remove_condition (path, list, index); add_phase; remove_phase (index)"), "path": S.text(), "parent": S.text(), "slot": S.text(SLOT_HELP), "index": S.integer("", 0), "order": S.array(S.integer("", 0), "The new order, as the old indexes"),
+			"recipe": S.choice(Array(MDSMoveRecipes.RECIPES)), "style": S.choice(Array(MDSCombatStyles.STYLE_IDS), "A combat style: mds_catalog combat_styles"),
+			"move": S.any_object("{class, set}, {path} of a .tres, {library: id, power} for a ready-made move (mds_catalog move_library; power 0 light, 1 normal, 2 enraged), or {random_of: [ids], power}: one of them at random each time"), "set": S.any_object(SET_HELP),
 			"list": S.choice(["when", "cancel_when"]), "condition_kind": S.choice(Array(MDSMoveCondition.Kind.keys())), "on_unsaved": _unsaved_schema(),
 		}), ["op"], _fight_edit)
 	_add("mds_fight_live", "What fighters in a game running from the editor are doing now: their running moves, phase, health, cooldowns and flags. Editor only.", READ, {}, [], _fight_live, {"editor_only": true})
@@ -140,13 +141,35 @@ func _fight_edit(args: Dictionary, _report: Callable) -> Dictionary:
 	var bad := _save_scene(opened)
 	return bad if not bad.is_empty() else out
 
+## A move from the library that [param spec] names: [code]{library: id}[/code] or
+## [code]{random_of: [ids]}[/code], each with an optional power. Null: it names none. A String: why
+## it can't be built.
+static func _library_move(spec: Variant) -> Variant:
+	if not spec is Dictionary:
+		return null
+	var power := clampi(int(spec.get("power", 1)), 0, 2)
+	if spec.has("library"):
+		var id := str(spec.library)
+		if not MDSMoveLibrary.has(id):
+			return "No move %s in the library: mds_catalog move_library lists them." % id
+		return MDSMoveLibrary.make(id, power)
+	if spec.has("random_of"):
+		var ids: Variant = spec.random_of
+		if not ids is Array or (ids as Array).size() < 2:
+			return "random_of needs two or more ids from the library."
+		for id: Variant in ids:
+			if not MDSMoveLibrary.has(str(id)) or str(id) == MDSMoveLibrary.RANDOM_ONE:
+				return "No move %s in the library: mds_catalog move_library lists them." % id
+		return MDSMoveLibrary.random_of(ids, power)
+	return null
+
 ## Does one edit. Returns why it couldn't be done, or "".
 func _apply_op(doc: MDSFightDocument, args: Dictionary) -> String:
 	var op: String = args.op
 	var path := str(args.get("path", ""))
 	var parent := str(args.get("parent", ""))
 	var slot := StringName(str(args.get("slot", "")))
-	if doc.read_only and not op in ["make_editable", "from_recipe"]:
+	if doc.read_only and not op in ["make_editable", "from_recipe", "from_style"]:
 		return doc.read_only_reason
 	if op in ["remove", "move", "copy", "make_unique"] and (path.is_empty() or doc.entry(path).is_empty()):
 		return "No move at path %s." % path
@@ -162,11 +185,21 @@ func _apply_op(doc: MDSFightDocument, args: Dictionary) -> String:
 			if not args.has("recipe"):
 				return "from_recipe needs recipe."
 			done = doc.start_from_recipe(args.recipe)
+		"from_style":
+			if not MDSCombatStyles.has(str(args.get("style", ""))):
+				return "from_style needs style, one of mds_catalog combat_styles."
+			if not (doc.target is MDSMoveBoss or doc.target is MDSMoveEnemy):
+				return "Only a boss or an enemy fights in a combat style."
+			done = doc.start_from_style(args.style)
 		"add":
-			var values := MDSMcpValues.new()
-			var move: Variant = values.decode(args.get("move"), {"name": "move", "type": TYPE_OBJECT, "hint": PROPERTY_HINT_RESOURCE_TYPE, "hint_string": "MDSMove"})
-			if not values.error.is_empty():
-				return values.error
+			var move: Variant = _library_move(args.get("move"))
+			if move is String:
+				return move
+			if move == null:
+				var values := MDSMcpValues.new()
+				move = values.decode(args.get("move"), {"name": "move", "type": TYPE_OBJECT, "hint": PROPERTY_HINT_RESOURCE_TYPE, "hint_string": "MDSMove"})
+				if not values.error.is_empty():
+					return values.error
 			if not move:
 				return "add needs move."
 			if not doc.has_room(parent, slot):

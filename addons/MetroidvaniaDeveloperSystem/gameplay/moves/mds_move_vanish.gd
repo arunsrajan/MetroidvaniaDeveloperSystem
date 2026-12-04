@@ -32,7 +32,7 @@ func _update(ctx: MDSMoveContext, _delta: float) -> Status:
 		var at := ctx.point(reappear_at, offset)
 		m[&"at"] = at
 		if marker_time > 0.0:
-			var mark := MDSCombatZone.marker(at, Vector2(ctx.enemy.body_size.x * 1.2, 24.0), marker_time / ctx.speed(), marker_color)
+			var mark := MDSCombatZone.marker(at, Vector2(ctx.enemy.body_size.x * 1.2, 24.0), marker_time / ctx.speed(), ctx.tint(marker_color))
 			ctx.spawn_parent().add_child(mark)
 			mark.global_position = at
 			ctx.track(mark)

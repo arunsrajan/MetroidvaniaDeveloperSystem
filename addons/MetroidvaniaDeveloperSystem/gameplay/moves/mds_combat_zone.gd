@@ -53,6 +53,9 @@ func _ready() -> void:
 	super()
 	top_level = true
 	monitoring = false
+	var theme := fight_fx()
+	if theme:
+		color = theme.tint(color)
 	var cs := CollisionShape2D.new()
 	cs.name = "Shape"
 	if shape == Shape.CIRCLE:
@@ -79,6 +82,12 @@ func _box_center() -> Vector2:
 		return Vector2(0, -size.y * 0.5)
 	return Vector2.ZERO
 
+## The effects of the enemy that left it ([member MDSEnemy.fight_fx]), or null.
+func fight_fx() -> MDSFightFX:
+	if is_instance_valid(source) and source is MDSEnemy:
+		return (source as MDSEnemy).fight_fx
+	return null
+
 ## The player hits it (its hurtbox hands the hit here).
 func mds_take_hit(_info: MDSDamageInfo) -> int:
 	if hits_to_break <= 0:
@@ -97,6 +106,9 @@ func _physics_process(delta: float) -> void:
 			return
 		active = true
 		monitoring = true
+		var theme := fight_fx()
+		if theme:
+			theme.play(MDSFightFX.Kind.ZONE, source as Node2D, to_global(_box_center()), 1.0, clampf(maxf(size.x, size.y) / 160.0, 0.6, 2.5))
 		if shake > 0.0 and is_instance_valid(source):
 			var game := MDSWorldGame.instance
 			if game and game.room_camera and game.room_camera.has_method(&"shake"):
