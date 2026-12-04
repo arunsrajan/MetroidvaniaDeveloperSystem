@@ -21,7 +21,7 @@ func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	m[&"shown"] = false
 	if mode != Mode.SHOW:
-		ctx.hide_body()
+		ctx.hide_body(self)
 
 func _update(ctx: MDSMoveContext, _delta: float) -> Status:
 	var m := mem(ctx)
@@ -38,7 +38,7 @@ func _update(ctx: MDSMoveContext, _delta: float) -> Status:
 			ctx.track(mark)
 	if m.has(&"at") and t >= seconds + (marker_time if mode == Mode.SHOW else 0.0):
 		ctx.enemy.global_position = m[&"at"]
-		ctx.show_body()
+		ctx.show_body(self)
 		ctx.enemy.face_player()
 		m[&"shown"] = true
 		return Status.DONE

@@ -37,7 +37,7 @@ func _start(ctx: MDSMoveContext) -> void:
 	if shake_pixels > 0.0:
 		shake(ctx, shake_pixels, shake_seconds)
 	if play_fx:
-		ctx.fx(MDSFightFX.Kind.ROAR, Vector2.INF, 1.3 if shake_pixels > 0.0 or punch > 1.0 else 0.8, true)
+		ctx.fx(MDSFightFX.Kind.ROAR, Vector2.INF, 1.3 if shake_pixels > 0.0 or punch > 1.0 else 0.8, true, self)
 	if punch > 1.0 and e is MDSBoss:
 		var d := (e as MDSBoss)._director()
 		if d:

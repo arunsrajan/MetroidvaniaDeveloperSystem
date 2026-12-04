@@ -2,7 +2,7 @@
 class_name MDSMoveSequence
 extends MDSMove
 ## Its moves one after another: a triple cut, a leap into a lunge. A move that can't start or fails
-## ends it, unless [member keep_going].
+## ends it, unless [member keep_going]. A move switched off ([member MDSMove.enabled]) is skipped.
 
 @export var moves: Array[MDSMove] = []
 ## A move that fails or can't start is skipped.
@@ -36,6 +36,9 @@ func _next(ctx: MDSMoveContext) -> Status:
 	var i: int = m[&"i"] + 1
 	while i < moves.size():
 		var move := moves[i]
+		if move and not move.enabled:
+			i += 1
+			continue
 		if move and move.can_start(ctx):
 			m[&"i"] = i
 			move.begin(ctx)

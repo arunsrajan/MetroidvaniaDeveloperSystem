@@ -56,6 +56,8 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if get_look_node():
+		return
 	if spins:
 		for i in 3:
 			var d := Vector2.RIGHT.rotated(_spin + TAU * float(i) / 3.0) * radius * 1.6

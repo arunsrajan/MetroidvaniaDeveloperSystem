@@ -74,7 +74,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | In the panel | Tool |
 |---|---|
 | The graph, each move's fields, the checks | `mds_fight_get` |
-| Add (any move, a library move by id, a random one of several), move, reorder, copy, remove, conditions, phases, recipes, combat styles, Make editable | `mds_fight_edit` |
+| Add (any move, a library move by id, a random one of several), move, reorder, copy, remove (with what it holds, or keeping it), switch moves off and all back on, move looks (set, share), conditions, phases, recipes, combat styles, Make editable | `mds_fight_edit` |
 | The running fight on the graph | `mds_fight_live` |
 
 ## Checks and exports

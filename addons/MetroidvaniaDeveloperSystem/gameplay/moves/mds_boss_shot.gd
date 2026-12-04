@@ -3,7 +3,9 @@ class_name MDSBossShot
 extends MDSProjectile
 ## A shot with more to it than [MDSProjectile]: it comes back off the walls [member bounces] times,
 ## can stop and go off after [member fuse] seconds into zones ([member burst]), and the player can
-## knock it away before then ([member knockable]). Fired by [MDSMoveShoot].
+## knock it away before then ([member knockable]). Fired by [MDSMoveShoot]. With a [member look]
+## that has a shot, it is drawn in it (a fireball, an acid bubble...), and what it goes off into in
+## the look's area.
 
 ## How many times it comes back off the terrain. After that it stops ([member fuse] > 0) or is gone.
 @export var bounces := 0
@@ -24,6 +26,10 @@ extends MDSProjectile
 @export var homing_seconds := 1.5
 ## What it turns toward (the player).
 var target: Node2D
+## How it is drawn: in its [member MDSMoveLook.shot] (null, or a look with none: a plain ball).
+var look: MDSMoveLook
+
+var _look_node: Polygon2D
 
 var _stopped := false
 var _left := 0
@@ -38,12 +44,31 @@ func _ready() -> void:
 		burst_color = theme.tint(burst_color)
 	super()
 	_left = bounces
+	if look and not look.shot.is_empty():
+		_look_node = look.make_shot(radius, color, float(get_instance_id() % 997) * 0.37)
+		add_child(_look_node)
+		_turn_look()
 	if knockable:
 		_guard = MDSHurtbox.make(MDSHurtbox.Team.NEUTRAL, Vector2(radius, radius) * 3.0)
 		_guard.name = "Guard"
 		add_child(_guard)
 
+## The node that draws it in its look (null: it is drawn plain).
+func get_look_node() -> Polygon2D:
+	return _look_node
+
+## Its look points the way it flies (it stays as it was when it stops).
+func _turn_look() -> void:
+	if _look_node and velocity.length_squared() > 1.0:
+		_look_node.rotation = velocity.angle()
+
+func _draw() -> void:
+	if _look_node:
+		return
+	super()
+
 func _physics_process(delta: float) -> void:
+	_turn_look()
 	if _stopped:
 		fuse_left -= delta
 		if fuse_left <= 0.0:
@@ -106,6 +131,7 @@ func _go_off() -> void:
 	z.telegraph = 0.0
 	z.active_time = 0.3
 	z.color = burst_color
+	z.look = look
 	z.attack = attack
 	z.source = source
 	if get_parent():

@@ -3,6 +3,7 @@ class_name MDSMoveWind
 extends MDSMove
 ## A gust that pushes the player away, or a pull that drags them in, for a few seconds. It moves the
 ## player as an environment effect's wind does: never through a wall. It does no damage of its own.
+## With a [member MDSMove.look], its streaks are a gust in the look's colors (embers, snow, sand...).
 
 ## Pixels a second it moves the player.
 @export_range(0.0, 3000.0, 10.0, "or_greater") var force := 420.0
@@ -22,11 +23,21 @@ func _start(ctx: MDSMoveContext) -> void:
 	var r := ctx.arena_rect()
 	var y := ctx.player_position().y
 	var mark := MDSCombatZone.marker(Vector2(r.get_center().x, y), Vector2(r.size.x, 60.0), (windup + seconds) / ctx.speed(), ctx.tint(color))
+	var lk := look_in(ctx)
+	if lk:
+		var gust := lk.duplicate() as MDSMoveLook
+		gust.area = "wind"
+		var way := signf(ctx.player_position().x - ctx.enemy.global_position.x)
+		if way == 0.0:
+			way = float(ctx.enemy.facing)
+		gust.flow = absf(lk.flow) * (-way if pull else way)
+		mark.look = gust
 	ctx.spawn_parent().add_child(mark)
+	MDSMoveLook.set_warning(mark.get_look_node(), false)
 	mark.global_position = Vector2(r.get_center().x, y)
 	ctx.track(mark)
 	mem(ctx)[&"mark"] = mark
-	ctx.fx(MDSFightFX.Kind.CAST, Vector2.INF, 1.2)
+	ctx.fx(MDSFightFX.Kind.CAST, Vector2.INF, 1.2, false, self)
 
 func _update(ctx: MDSMoveContext, delta: float) -> Status:
 	var t := elapsed(ctx)

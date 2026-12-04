@@ -15,6 +15,9 @@ enum Anchor { PLAYER, ABOVE_PLAYER, BEHIND_PLAYER, FRONT_OF_PLAYER, SELF, HOME, 
 
 ## A name for the editor and the debug log.
 @export var title := ""
+## Off: the fight skips it, and everything it holds, as if it weren't there (to try a fight without
+## it). A pick never picks it, a sequence goes on to the next move, and run on its own it ends at once.
+@export var enabled := true
 ## It can only be picked while all of these hold.
 @export var when: Array[MDSMoveCondition] = []
 ## It stops at once when any of these holds (a third swing cut short).
@@ -28,6 +31,10 @@ enum Anchor { PLAYER, ABOVE_PLAYER, BEHIND_PLAYER, FRONT_OF_PLAYER, SELF, HOME, 
 @export var animation: StringName = &""
 ## Off: a reaction ([member MDSMovePhase.reactions]) waits for it to end.
 @export var interruptible := true
+## How it looks: what its zones and shots are made of, its effects and colors. Empty: the look of
+## the move that holds it, else the fighter's [member MDSEnemy.fight_fx]. A container's look is
+## the look of every move in it that has none of its own.
+@export var look: MDSMoveLook
 @export_group("Its hit")
 ## Damage of its hit, without an [member attack] (0: harmless).
 @export var damage := 1
@@ -36,7 +43,7 @@ enum Anchor { PLAYER, ABOVE_PLAYER, BEHIND_PLAYER, FRONT_OF_PLAYER, SELF, HOME, 
 
 ## Whether it can start now.
 func can_start(ctx: MDSMoveContext) -> bool:
-	if ctx.cooling(self):
+	if not enabled or ctx.cooling(self):
 		return false
 	for c in when:
 		if c and not c.holds(ctx):
@@ -48,7 +55,12 @@ func begin(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	m.clear()
 	m[&"t"] = 0.0
+	if not enabled:
+		m[&"off"] = true
+		return
 	m[&"running"] = true
+	if look:
+		ctx.lend_look(self)
 	if not interruptible:
 		ctx.locks += 1
 	ctx.play(animation)
@@ -57,6 +69,8 @@ func begin(ctx: MDSMoveContext) -> void:
 
 ## One frame of it.
 func tick(ctx: MDSMoveContext, delta: float) -> Status:
+	if mem(ctx).get(&"off", false):
+		return Status.DONE
 	for c in cancel_when:
 		if c and c.holds(ctx):
 			return Status.FAILED
@@ -96,13 +110,20 @@ func mem(ctx: MDSMoveContext) -> Dictionary:
 func elapsed(ctx: MDSMoveContext) -> float:
 	return float(mem(ctx).get(&"t", 0.0))
 
-## Its hit, styled as the enemy's.
+## Its hit, styled by its look ([method look_in]), then as the enemy's.
 func get_attack(ctx: MDSMoveContext) -> MDSAttackData:
 	var a := attack
 	if not a:
 		a = MDSAttackData.make(title if not title.is_empty() else "move", damage, [])
 		a.knockback = Vector2(320, -260)
+	var lk := look_in(ctx)
+	if lk:
+		a = lk.style(a)
 	return ctx.enemy.style_attack(a)
+
+## The look it has in this fight: its own [member look], else the one of the move holding it.
+func look_in(ctx: MDSMoveContext) -> MDSMoveLook:
+	return ctx.look_of(self)
 
 ## The moves it holds (for tools).
 func get_children_moves() -> Array[MDSMove]:

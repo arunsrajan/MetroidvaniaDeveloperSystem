@@ -8,6 +8,9 @@ extends Control
 ## down among its siblings to reorder it, and edit the selected one on the right. Everything is one
 ## undo step and goes straight into the resources, so nothing in the game depends on this panel.
 ##
+## Each move has an on/off box: a move switched off is skipped, with everything in it, to try the
+## fight without it. Removing a move that holds others asks whether they go too, or take its place.
+##
 ## While the game runs, what each fighter is doing lights up, reported through the debugger.
 
 const NODE_GAP := Vector2(70, 14)
@@ -44,6 +47,12 @@ var live_picker: OptionButton
 var live_text: RichTextLabel
 ## The moves to pick from when a line is dropped on empty space.
 var next_menu: PopupMenu
+## Asks whether a move that holds others goes with them, or alone.
+var remove_dialog: ConfirmationDialog
+## Its "Remove only it" button.
+var remove_keep: Button
+## The paths [member remove_dialog] asks about.
+var _removing: Array[String] = []
 
 ## The path of the selected move ("": the root).
 var selected_path := ""
@@ -62,6 +71,8 @@ var _scene_seen := 0
 var _dialog: FileDialog
 ## Where a move picked from [member next_menu] goes: [parent path, slot, index].
 var _next_where: Array = []
+## The look "Copy look" took, given out as a copy by "Paste look".
+var look_clipboard: MDSMoveLook
 
 func _notification(what: int) -> void:
 	# The document may be held on to (by its undo history): let go of an enemy style's stand-in now.
@@ -190,9 +201,25 @@ func _build_side() -> void:
 	var unique := MDSUi.button("Make unique", "It is used in more than one place: give this place a copy of its own")
 	unique.pressed.connect(func() -> void: doc.make_unique(selected_path))
 	MDSSidePanel.row(edit, [copy, unique])
-	var cut := MDSUi.button("Remove", "Take it out, and everything in it")
-	cut.pressed.connect(func() -> void: doc.remove(selected_path))
-	edit.add_child(cut)
+	var cut_one := MDSUi.button("Remove only it", "Take it out: the moves it holds take its place")
+	cut_one.name = "RemoveOnly"
+	cut_one.pressed.connect(func() -> void: _remove_paths([selected_path] as Array[String], true))
+	var cut := MDSUi.button("Remove all", "Take it out, and everything in it")
+	cut.name = "RemoveAll"
+	cut.pressed.connect(func() -> void: _remove_paths([selected_path] as Array[String], false))
+	MDSSidePanel.row(edit, [cut_one, cut])
+	var toggle := MDSUi.button("On / off", "Switch it off to try the fight without it (and everything in it), or back on")
+	toggle.name = "Toggle"
+	toggle.pressed.connect(func() -> void:
+		var res: Object = doc.entry(selected_path).get("res")
+		if res is MDSMove:
+			doc.set_enabled([selected_path], not (res as MDSMove).enabled))
+	var all_on := MDSUi.button("All on", "Switch every move of the fight back on")
+	all_on.name = "AllOn"
+	all_on.pressed.connect(func() -> void:
+		if not doc.all_on():
+			say("Every move is on."))
+	MDSSidePanel.row(edit, [toggle, all_on])
 	add_box = side_panel.add_section("Add a move")
 	add_where = OptionButton.new()
 	add_where.name = "AddWhere"
@@ -489,6 +516,22 @@ func _make_node(e: Dictionary, index: int) -> GraphNode:
 	var slots := MDSMoveTree.slots_of(res)
 	var tint := COLOR_ROOT if e["path"].is_empty() else (COLOR_PATTERN if not slots.is_empty() else COLOR_ACTION)
 	node.self_modulate = tint
+	if res is MDSMove:
+		var move := res as MDSMove
+		var on := CheckBox.new()
+		on.name = "On"
+		on.button_pressed = move.enabled
+		on.focus_mode = Control.FOCUS_NONE
+		on.tooltip_text = "On: the fight does it. Off: the fight skips it, and everything in it, to try the fight without it"
+		on.disabled = doc.read_only
+		var path: String = e["path"]
+		on.toggled.connect(func(v: bool) -> void: doc.set_enabled.call_deferred([path], v))
+		node.get_titlebar_hbox().add_child(on)
+		if not move.enabled:
+			node.title += " (off)"
+	if doc.skipped(e["path"]):
+		node.modulate = Color(1, 1, 1, 0.45)
+		node.tooltip_text = "Skipped: it, or a move it is in, is off"
 	node.set_meta(&"tint", tint)
 	node.set_meta(&"title", node.title)
 	var head := Label.new()
@@ -624,11 +667,82 @@ func _rebuild_fields() -> void:
 		MDSFightFields.build(fields, doc, res)
 	if res is MDSMove:
 		MDSFightFields.build_conditions(fields, doc, res)
+		_build_look(res as MDSMove)
 	if doc.has_phases():
 		fields.add_child(HSeparator.new())
 		fields.add_child(MDSUi.title(MDSFightDocument.short_name(doc.target), 14))
 		MDSFightFields.build(fields, doc, doc.target, MDSFightDocument.BOSS_FIELDS)
 	_set_fields_enabled(fields, not doc.read_only)
+
+## What [param move] looks like ([member MDSMove.look]): a preset, copy and paste, giving its moves
+## its look, then the look's own fields.
+func _build_look(move: MDSMove) -> void:
+	fields.add_child(HSeparator.new())
+	var head := HBoxContainer.new()
+	head.name = "Look"
+	var label := MDSUi.label("Look")
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(label)
+	var pick := OptionButton.new()
+	pick.name = "LookPreset"
+	pick.clip_text = true
+	pick.tooltip_text = "What its zones, beams and shots are made of, and the effects it plays"
+	MDSL10n.raw(pick) # preset ids: the item's text is the preset
+	pick.add_item("(holder's)")
+	for preset in MDSMoveLook.PRESETS:
+		pick.add_item(preset)
+	if move.look and not MDSMoveLook.PRESETS.has(move.look.preset):
+		pick.add_item("(own)")
+	var at := 0
+	if move.look:
+		at = MDSMoveLook.PRESETS.find(move.look.preset) + 1 if MDSMoveLook.PRESETS.has(move.look.preset) else pick.item_count - 1
+	pick.select(at)
+	pick.item_selected.connect(func(i: int) -> void:
+		var text := pick.get_item_text(i)
+		if i == 0:
+			doc.set_look(selected_path, null)
+		elif MDSMoveLook.PRESETS.has(text):
+			doc.set_look_preset(selected_path, text))
+	head.add_child(pick)
+	var copy := MDSUi.button("Copy", "Copy its look, to paste on another move")
+	copy.name = "CopyLook"
+	copy.pressed.connect(func() -> void:
+		var lk := move.look if move.look else doc.inherited_look(selected_path)
+		if lk:
+			look_clipboard = lk.duplicate() as MDSMoveLook
+			say("Look copied."))
+	head.add_child(copy)
+	var paste := MDSUi.button("Paste", "Give it a copy of the look you copied")
+	paste.name = "PasteLook"
+	paste.pressed.connect(func() -> void:
+		if not look_clipboard:
+			say("Copy a look first.")
+		else:
+			doc.set_look(selected_path, look_clipboard.duplicate() as MDSMoveLook))
+	head.add_child(paste)
+	fields.add_child(head)
+	var below := doc.looks_below(selected_path)
+	if move.look and not below.is_empty():
+		var share := MDSUi.button("Its %d moves with their own look wear this one" % below.size(), "Takes their own looks away, so every move it holds looks like it")
+		share.name = "ShareLook"
+		share.pressed.connect(func() -> void: doc.share_look(selected_path))
+		fields.add_child(share)
+	if not move.look:
+		var from := doc.inherited_look(selected_path)
+		var note := MDSUi.label("It wears the look of the move that holds it (%s)." % from.preset if from and not from.preset.is_empty() else "It wears the look of the move that holds it." if from else "It looks as its fighter's Fight FX says, or plain.")
+		note.name = "LookNote"
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.add_theme_color_override("font_color", Color(0.7, 0.7, 0.75))
+		fields.add_child(note)
+		return
+	var props: Array[StringName] = []
+	for p: Dictionary in move.look.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and int(p["usage"]) & PROPERTY_USAGE_EDITOR and p["name"] != &"preset":
+			props.append(StringName(p["name"]))
+	var box := VBoxContainer.new()
+	box.name = "LookFields"
+	fields.add_child(box)
+	MDSFightFields.build(box, doc, move.look, props)
 
 func _set_fields_enabled(at: Node, on: bool) -> void:
 	for c in at.get_children():
@@ -672,20 +786,69 @@ func _on_connect(from_node: StringName, from_port: int, to_node: StringName, _to
 	if not doc.move_to(node_paths[to_node], parent_path, slot):
 		say("A move can't go inside itself.")
 
-## A line pulled off a move: it is taken out. Undo brings it back.
+## A line pulled off a move: it is taken out (asking first whether what it holds goes too). Undo
+## brings it back.
 func _on_disconnect(_from_node: StringName, _from_port: int, to_node: StringName, _to_port: int) -> void:
-	if node_paths.has(to_node):
-		doc.remove(node_paths[to_node])
+	if node_paths.has(to_node) and not doc.read_only:
+		ask_remove([node_paths[to_node]] as Array[String])
 
 func _on_delete(names: Array[StringName]) -> void:
 	var paths: Array[String] = []
 	for n in names:
 		if node_paths.has(n) and not String(node_paths[n]).is_empty():
 			paths.append(node_paths[n])
+	if not doc.read_only:
+		ask_remove(paths)
+
+## Removes the moves at [param paths]. When any holds other moves, asks first whether they go too,
+## or take its place.
+func ask_remove(paths: Array[String]) -> void:
+	var holding: Array[String] = paths.filter(func(p: String) -> bool: return not doc.held_moves(p).is_empty())
+	if holding.is_empty():
+		_remove_paths(paths, false)
+		return
+	_removing = paths
+	if not remove_dialog:
+		remove_dialog = ConfirmationDialog.new()
+		remove_dialog.name = "RemoveDialog"
+		remove_dialog.title = "Remove"
+		remove_dialog.ok_button_text = "Remove all"
+		remove_keep = remove_dialog.add_button("Remove only it", true, "keep")
+		remove_dialog.confirmed.connect(func() -> void: _remove_paths(_removing, false))
+		remove_dialog.custom_action.connect(func(action: StringName) -> void:
+			if action == &"keep":
+				remove_dialog.hide()
+				_remove_paths(_removing, true))
+		add_child(remove_dialog)
+	var problems: Array[String] = []
+	for p in holding:
+		var problem := doc.keep_children_problem(p)
+		if not problem.is_empty():
+			problems.append(problem)
+	var text := ""
+	if holding.size() == 1 and paths.size() == 1:
+		var e := doc.entry(holding[0])
+		text = "%s holds %d moves.\n\nRemove only it: the moves it holds take its place, linked to %s.\nRemove all: it goes, and everything in it." % [
+			MDSFightDocument.short_name(e["res"]), doc.held_moves(holding[0]).size(), MDSFightDocument.short_name(doc.entry(e["parent"]).get("res"))]
+	else:
+		text = "%d of these moves hold other moves.\n\nRemove only them: the moves they hold take their places.\nRemove all: they go, and everything in them." % holding.size()
+	if not problems.is_empty():
+		text += "\n\n" + "\n".join(problems)
+	remove_dialog.dialog_text = text
+	remove_keep.disabled = not problems.is_empty()
+	remove_dialog.popup_centered()
+
+## Removes the moves at [param paths], only them ([param keep_children]: what they hold takes their
+## places) or with everything in them. Each is one undo step.
+func _remove_paths(paths: Array[String], keep_children: bool) -> void:
+	var list := paths.filter(func(p: String) -> bool: return not p.is_empty())
 	# The last first, so the rest keep their places.
-	paths.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) > 0)
-	for p in paths:
-		doc.remove(p)
+	list.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) > 0)
+	for p: String in list:
+		if keep_children and not doc.keep_children_problem(p).is_empty():
+			say(doc.keep_children_problem(p))
+			continue
+		doc.remove(p, keep_children)
 
 ## Moves dragged: among siblings, height is their order. They then settle back into the layout.
 func _on_nodes_moved() -> void:

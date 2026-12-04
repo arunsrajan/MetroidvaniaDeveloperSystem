@@ -14,7 +14,10 @@ func animation_seconds() -> float:
 	return seconds
 
 func get_children_moves() -> Array[MDSMove]:
-	return [riposte] if riposte else []
+	var out: Array[MDSMove] = []
+	if riposte:
+		out.append(riposte)
+	return out
 
 func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
@@ -23,7 +26,7 @@ func _start(ctx: MDSMoveContext) -> void:
 	m[&"blocker"] = ctx.enemy.hurtbox.blocker
 	ctx.enemy.modulate = Color(tint, ctx.enemy.modulate.a)
 	ctx.enemy.face_player()
-	ctx.fx(MDSFightFX.Kind.GUARD, Vector2.INF, 1.0, true)
+	ctx.fx(MDSFightFX.Kind.GUARD, Vector2.INF, 1.0, true, self)
 	ctx.enemy.hurtbox.blocker = func(_info: MDSDamageInfo) -> bool:
 		mem(ctx)[&"parried"] = true
 		return true

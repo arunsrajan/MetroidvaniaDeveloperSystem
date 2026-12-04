@@ -2,17 +2,18 @@
 class_name MDSMoveLibrary
 extends RefCounted
 ## Ready-made moves, each a tuned attack to add to a fight as it is or to change: cuts, slams,
-## dives, volleys, beams, summons, burrows and finishers, 100 of them, and [code]random_one[/code],
-## which runs one move picked at random from those it holds. The Fight editor adds them from its
+## dives, volleys, beams, summons, burrows and finishers, then the specials of a fighting game
+## (acid spit, fireballs, harpoons, zig-zag slams, slide kicks, whirlwinds, geysers, combo strings),
+## 150 of them, and [code]random_one[/code], which runs one move picked at random from those it holds. The Fight editor adds them from its
 ## Move library, and [MDSCombatStyles] builds whole fights from them.
 ##
 ## [method make] builds a fresh copy each time, at a power: 0 is a light version for an ordinary
 ## enemy, 1 the normal one, 2 an enraged one ([MDSMoveKit]).
 
 ## The groups of moves, in the order of [constant IDS]: ten moves each, then [code]random[/code].
-const CATEGORIES: PackedStringArray = ["melee", "leaps", "charges", "flying", "projectiles", "thrown", "zones", "summons", "tricks", "combos", "random"]
+const CATEGORIES: PackedStringArray = ["melee", "leaps", "charges", "flying", "projectiles", "thrown", "zones", "summons", "tricks", "combos", "specials", "rushes", "storm", "elements", "strings", "random"]
 # l10n: text
-const CATEGORY_NAMES: PackedStringArray = ["Melee", "Leaps and slams", "Charges and dashes", "Flying", "Projectiles", "Thrown and beams", "Zones and hazards", "Summons", "Tricks and movement", "Combos and finishers", "Random"]
+const CATEGORY_NAMES: PackedStringArray = ["Melee", "Leaps and slams", "Charges and dashes", "Flying", "Projectiles", "Thrown and beams", "Zones and hazards", "Summons", "Tricks and movement", "Combos and finishers", "Ranged specials", "Rushes and kicks", "Wind and storm", "Earth, ice and fire", "Combo strings", "Random"]
 ## The id of the move that picks one of its moves at random.
 const RANDOM_ONE := "random_one"
 
@@ -27,6 +28,11 @@ const IDS: PackedStringArray = [
 	"call_flyers", "drop_crawlers", "spawn_turrets", "brood_burst", "call_partner", "ambush_chargers", "egg_sac", "decoy_clone", "guarded_brood", "reinforcements",
 	"burrow_ambush", "burrow_arc", "vanish_reposition", "teleport_barrage", "wind_gust", "vortex_pull", "roar", "taunt_wait", "armor_up", "enrage",
 	"fencer_flurry", "slam_and_shockwave", "dive_rain", "dash_beam", "orbit_dive", "bomb_juggle", "pillar_chase", "burrow_barrage", "whirlwind_dash", "desperation_storm",
+	"acid_spit", "fireball_toss", "double_fireball", "frost_ball", "fire_breath", "harpoon_pull", "spark_lance", "venom_fan", "bouncing_skull", "frost_ray",
+	"zig_zag_slam", "torpedo_launch", "shoulder_charge", "slide_kick", "drill_kick", "flying_knee", "wheel_kick_rush", "dive_stomp", "rising_flame_kick", "spiked_roll",
+	"wind_swirl", "twin_tornadoes", "cyclone_spin", "gale_push", "thunder_clap", "rolling_thunder", "hail_storm", "chain_lightning", "air_dash_slash", "dust_devil",
+	"spike_line", "rock_toss", "earth_wall", "quicksand", "frost_nova", "icicle_row", "lava_geyser", "fire_pillar_march", "meteor_fall", "ember_slide",
+	"jab_jab_uppercut", "sweep_and_stomp", "teleport_uppercut", "spit_and_slide", "fireball_rush", "harpoon_and_cleave", "air_juggle", "freeze_and_shatter", "whirlwind_finisher", "brutal_flurry",
 	"random_one",
 ]
 # l10n: text
@@ -41,6 +47,11 @@ const NAMES: PackedStringArray = [
 	"Call flyers", "Drop crawlers", "Spawn turrets", "Brood burst", "Call partner", "Ambush chargers", "Egg sac", "Decoy clone", "Guarded brood", "Reinforcements",
 	"Burrow ambush", "Burrow arc", "Vanish and reposition", "Teleport barrage", "Wind gust", "Vortex pull", "Roar", "Taunt", "Armour up", "Enrage",
 	"Fencer flurry", "Slam and shockwave", "Dive rain", "Dash beam", "Orbit dive", "Bomb juggle", "Pillar chase", "Burrow barrage", "Whirlwind dash", "Desperation storm",
+	"Acid spit", "Fireball toss", "Double fireball", "Frost ball", "Fire breath", "Harpoon pull", "Spark lance", "Venom fan", "Bouncing skull", "Frost ray",
+	"Zig-zag slam", "Torpedo launch", "Shoulder charge", "Slide kick", "Drill kick", "Flying knee", "Wheel kick rush", "Dive stomp", "Rising flame kick", "Spiked roll",
+	"Wind swirl", "Twin tornadoes", "Cyclone spin", "Gale push", "Thunder clap", "Rolling thunder", "Hail storm", "Chain lightning", "Air dash slash", "Dust devil",
+	"Spike line", "Rock toss", "Earth wall", "Quicksand", "Frost nova", "Icicle row", "Lava geyser", "Fire pillar march", "Meteor fall", "Ember slide",
+	"Jab, jab, uppercut", "Sweep and stomp", "Teleport uppercut", "Spit and slide", "Fireball rush", "Harpoon and cleave", "Air juggle", "Freeze and shatter", "Whirlwind finisher", "Brutal flurry",
 	"Random one",
 ]
 # l10n: text
@@ -145,6 +156,56 @@ const INFO: PackedStringArray = [
 	"It bursts out of the floor, then fires all around",
 	"A spinning rush off the walls that throws off shots",
 	"Ceiling rain, a blast and a sweeping beam at once",
+	"A glob of acid lobbed onto the player that leaves a burning pool where it lands",
+	"A fast fireball thrown straight ahead",
+	"A fireball straight ahead, then one at the player",
+	"A slow ball of frost; its hit freezes everything for a moment",
+	"A short, wide cone of flame breathed in front of it",
+	"A spear on a chain thrown at the player, then a drag in and a cut",
+	"A crackling bolt of lightning held straight out in front",
+	"Three globs of venom spat in a fan of arcs",
+	"A skull that bounces along the floor at the player",
+	"A ray of frost along the floor, the length of the room: jump it",
+	"Hops from side to side round the player, then a leap that slams down on them",
+	"It launches itself flat across the room at the player",
+	"A short charge that knocks the player far back",
+	"A low slide along the floor at the player's feet",
+	"It jumps, then drills down at an angle feet first",
+	"A short jump forward knee first",
+	"Kick after kick, stepping forward with each",
+	"It jumps high, stomps down on the player and shakes the floor",
+	"A flaming kick straight up that launches the player",
+	"It curls up and rolls off the walls, leaving spikes behind",
+	"A whirlwind runs along the floor while it pulls the player in",
+	"Two whirlwinds come in from both walls",
+	"It spins in place, cutting all round and pulling the player in",
+	"A gust that blows the player back, then a rush at them",
+	"A clap of thunder all round itself, then bolts at the player",
+	"Bolts strike in a line from one side of the room to the other",
+	"Marked hailstones fall from all over the ceiling",
+	"Bolts chase the player, then a big one",
+	"It jumps, then slashes across the air at the player",
+	"A whirl of dust sent forward that comes back to it",
+	"Spikes burst from the floor in a line running at the player",
+	"A boulder lobbed onto the player that shatters where it lands",
+	"A wall of rock rises in front of it, then bursts into shards",
+	"Sinking sand under the player that drags them in",
+	"A blast of ice all round itself that freezes on hit",
+	"Icicles drop all along the ceiling",
+	"Geysers of lava burst under the player, one after another",
+	"Pillars of fire march out along the floor both ways",
+	"A meteor falls on the player after a mark, and bursts",
+	"A slide kick that leaves burning ground behind",
+	"Two quick jabs, then an uppercut that launches",
+	"A low sweep, then a stomp",
+	"It vanishes, comes back in front of the player and uppercuts",
+	"Acid spit, then a slide kick",
+	"A fireball, and it rushes in behind it",
+	"Harpoon pull, then a heavy overhead",
+	"An uppercut, then it jumps after the player and spikes them down",
+	"A frost ball, then a heavy overhead",
+	"Wind swirl, then a cyclone spin",
+	"A flurry of blows, then a crushing one that shakes the screen",
 	"One of the moves it holds, picked at random each time, never the same twice in a row",
 ]
 
@@ -177,8 +238,10 @@ static func info_of(id: String) -> String:
 	return INFO[i] if i >= 0 else ""
 
 ## A new copy of the move [param id] at [param power] (0 light, 1 normal, 2 enraged), named by
-## its id. Null: no such move.
-static func make(id: String, power := 1) -> MDSMove:
+## its id. [param look] is the [MDSMoveLook] preset it gets ([constant MDSMoveLook.PRESETS]):
+## empty picks one from its element (fire moves look like fire), [code]"none"[/code] gives it no
+## look (plain shapes). Null: no such move.
+static func make(id: String, power := 1, look := "") -> MDSMove:
 	var p := clampi(power, 0, 2)
 	var move: MDSMove
 	match category_of(id):
@@ -202,12 +265,28 @@ static func make(id: String, power := 1) -> MDSMove:
 			move = MDSMovesTricks.make(id, p)
 		"combos":
 			move = MDSMovesCombos.make(id, p)
+		"specials":
+			move = MDSMovesSpecials.make(id, p)
+		"rushes":
+			move = MDSMovesRushes.make(id, p)
+		"storm":
+			move = MDSMovesStorm.make(id, p)
+		"elements":
+			move = MDSMovesElements.make(id, p)
+		"strings":
+			move = MDSMovesStrings.make(id, p)
 		"random":
 			move = random_of([], p)
 	if not move:
 		push_warning("MDS: no move named %s in the library" % id)
 		return null
 	move.title = id
+	if id != RANDOM_ONE:
+		# One look, at the top: the moves it is made of (a combo's parts) wear it.
+		for e in MDSMoveTree.walk(move):
+			if e["res"] is MDSMove:
+				(e["res"] as MDSMove).look = null
+		move.look = null if look == "none" else MDSMoveLook.make(look if not look.is_empty() else MDSMoveLook.preset_for(id, move))
 	return move
 
 ## [code]random_one[/code] holding the moves [param ids] at [param power]: each time it runs one of

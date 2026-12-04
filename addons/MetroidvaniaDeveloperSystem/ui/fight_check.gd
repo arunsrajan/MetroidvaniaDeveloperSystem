@@ -80,6 +80,13 @@ static func _check_move(e: Dictionary, phase: int, set_flags: Dictionary, out: A
 		return
 	var move := res as MDSMove
 	var name := MDSFightDocument.short_name(move)
+	if not move.enabled:
+		if e["parent"] == "":
+			_add(out, phase, path, Level.WARNING, "%s is off, and all of this fight with it: it only stands there. Switch it on to fight." % name)
+		else:
+			_add(out, phase, path, Level.INFO, "%s is off: the fight skips it, and everything in it." % name)
+	if move is MDSMovePick and not (move as MDSMovePick).moves.is_empty() and (move as MDSMovePick).moves.all(func(m: MDSMove) -> bool: return m and not m.enabled):
+		_add(out, phase, path, Level.WARNING, "Every move it picks from is off, so it never does anything.")
 	if move is MDSMoveSequence and (move as MDSMoveSequence).moves.is_empty():
 		_add(out, phase, path, Level.ERROR, "This sequence is empty.")
 	if move is MDSMoveParallel and (move as MDSMoveParallel).moves.is_empty():

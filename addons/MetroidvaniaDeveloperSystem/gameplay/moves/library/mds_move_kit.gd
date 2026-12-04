@@ -86,3 +86,51 @@ static func fast(power: int, base: float) -> float:
 		2:
 			return base * 1.15
 	return base
+
+## Colors of the elements, for shots, zones and beams.
+const ACID := Color(0.62, 0.95, 0.22)
+const FIRE := Color(1.0, 0.5, 0.15)
+const ICE := Color(0.62, 0.9, 1.0)
+const BOLT := Color(0.78, 0.72, 1.0)
+const WIND := Color(0.78, 0.95, 0.9)
+const EARTH := Color(0.72, 0.56, 0.36)
+const SAND := Color(0.88, 0.76, 0.46)
+
+## [param move] and every move in it that hits, hitting as [param damage_type] ("fire", "acid",
+## "ice"...): its hits take that type's effects and particles. [param hitstop_ms] (0 or more) sets
+## how long its hits freeze the game. Call it after setting their damage: it is read here.
+static func typed(move: MDSMove, damage_type: String, hitstop_ms := -1) -> MDSMove:
+	for m in _hitters(move, [], {}):
+		var a := _attack_of(m)
+		a.damage_type = damage_type
+		if hitstop_ms >= 0:
+			a.hitstop_ms = hitstop_ms
+	return move
+
+## [param move] and every move in it that hits, knocking the player [param knockback] (x away from
+## it, y up when negative).
+static func knock(move: MDSMove, knockback: Vector2) -> MDSMove:
+	for m in _hitters(move, [], {}):
+		_attack_of(m).knockback = knockback
+	return move
+
+## The moves under [param move] (itself too) whose hit is their own: not those that only hold
+## others, wait, cue, vanish or blow.
+static func _hitters(move: MDSMove, out: Array, seen: Dictionary) -> Array:
+	if not move or seen.has(move):
+		return out
+	seen[move] = true
+	for m in move.get_children_moves():
+		_hitters(m, out, seen)
+	if move.damage <= 0 or move is MDSMoveSequence or move is MDSMovePick or move is MDSMoveParallel or move is MDSMoveRepeat \
+			or move is MDSMoveWait or move is MDSMoveCue or move is MDSMoveVanish or move is MDSMoveWind or move is MDSMoveGuard:
+		return out
+	out.append(move)
+	return out
+
+## The hit of [param move], made its own from its damage when it has none.
+static func _attack_of(move: MDSMove) -> MDSAttackData:
+	if not move.attack:
+		move.attack = MDSAttackData.make(move.title if not move.title.is_empty() else "move", move.damage, [])
+		move.attack.knockback = Vector2(320, -260)
+	return move.attack

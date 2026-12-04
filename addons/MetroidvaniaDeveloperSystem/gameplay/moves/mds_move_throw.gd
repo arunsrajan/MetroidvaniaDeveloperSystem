@@ -66,9 +66,10 @@ func _throw(ctx: MDSMoveContext) -> MDSReturnShot:
 	shot.spins = spins
 	shot.radius = radius
 	shot.color = color
+	shot.look = look_in(ctx)
 	ctx.spawn_parent().add_child(shot)
 	shot.global_position = at
-	ctx.fx(MDSFightFX.Kind.CAST, at, 0.7)
+	ctx.fx(MDSFightFX.Kind.CAST, at, 0.7, false, self)
 	ctx.track(shot)
 	return shot
 
