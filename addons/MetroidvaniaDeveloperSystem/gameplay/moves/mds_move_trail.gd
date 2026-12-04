@@ -19,7 +19,10 @@ func animation_key() -> StringName:
 	return &""
 
 func get_children_moves() -> Array[MDSMove]:
-	return [move] if move else []
+	var out: Array[MDSMove] = []
+	if move:
+		out.append(move)
+	return out
 
 func _start(ctx: MDSMoveContext) -> void:
 	mem(ctx)[&"last"] = ctx.enemy.global_position
@@ -44,6 +47,7 @@ func _drop(ctx: MDSMoveContext, at: Vector2) -> void:
 	z.active_time = linger
 	z.color = color
 	z.attack = get_attack(ctx)
+	z.look = look_in(ctx)
 	z.source = ctx.enemy
 	ctx.spawn_parent().add_child(z)
 	z.global_position = at

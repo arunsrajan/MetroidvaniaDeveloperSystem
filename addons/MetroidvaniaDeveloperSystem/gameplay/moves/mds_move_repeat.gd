@@ -11,7 +11,10 @@ func animation_key() -> StringName:
 	return &""
 
 func get_children_moves() -> Array[MDSMove]:
-	return [move] if move else []
+	var out: Array[MDSMove] = []
+	if move:
+		out.append(move)
+	return out
 
 func _start(ctx: MDSMoveContext) -> void:
 	mem(ctx)[&"done"] = 0
@@ -19,7 +22,7 @@ func _start(ctx: MDSMoveContext) -> void:
 		move.begin(ctx)
 
 func _update(ctx: MDSMoveContext, delta: float) -> Status:
-	if not move:
+	if not move or not move.enabled:
 		return Status.DONE
 	var status := move.tick(ctx, delta)
 	if status == Status.RUNNING:

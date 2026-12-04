@@ -7,12 +7,12 @@ const TEMPLATES_DIR := "res://addons/MetroidvaniaDeveloperSystem/gameplay/enemie
 const CATALOGS: Array = [
 	"cave_styles", "cave_shapes", "hazard_kinds", "attack_fx", "hit_particles", "damage_types", "effects", "enemy_templates", "gameplay_objects", "tile_palettes", "stamp_sets", "freeform_styles", "depth_styles", "backdrops",
 	"recipes", "abilities", "room_types", "statuses", "pin_kinds", "map_styles", "parallax", "parallax_foregrounds", "animated_backgrounds", "machinery", "creatures", "conditions", "game_scenes", "tileset_terrains",
-	"combat_styles", "move_library",
+	"combat_styles", "move_library", "move_looks",
 ]
 
 func _register() -> void:
 	_add("mds_status", "Where the server stands: mode (editor or headless), versions, permission tier, worlds in the project, what the editor has open and unsaved.", READ, {}, [], _status)
-	_add("mds_catalog", "The valid ids of a kind, with names: cave styles and shapes, attack effects, hit particles, damage types, environment effects, enemy templates, tile palettes, stamp sets, combat styles and the move library.", READ,
+	_add("mds_catalog", "The valid ids of a kind, with names: cave styles and shapes, attack effects, hit particles, damage types, environment effects, enemy templates, tile palettes, stamp sets, combat styles, the move library and move looks (presets, with the areas, shots and warnings a look can have).", READ,
 		{"kind": S.choice(CATALOGS)}, ["kind"], _catalog)
 	_add("mds_batch", "Runs several tools in order as one undo step. By default, if one fails the files go back as they were and the rest don't run.", AUTHOR,
 		{
@@ -116,6 +116,10 @@ func _catalog(args: Dictionary, _report: Callable) -> Dictionary:
 		"move_library":
 			for id in MDSMoveLibrary.IDS:
 				items.append({"id": id, "name": MDSMoveLibrary.name_of(id), "category": MDSMoveLibrary.category_of(id), "info": MDSMoveLibrary.info_of(id)})
+		"move_looks":
+			for id in MDSMoveLook.PRESETS:
+				items.append({"id": id, "look": MDSMoveLook.make(id).spec()})
+			return {"kind": args.kind, "items": items, "areas": Array(MDSMoveLook.AREAS), "shots": Array(MDSMoveLook.SHOTS), "warnings": Array(MDSMoveLook.WARNINGS)}
 		"game_scenes":
 			for s: Dictionary in _game_scenes():
 				items.append(s)

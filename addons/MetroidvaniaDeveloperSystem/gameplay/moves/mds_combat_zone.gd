@@ -4,6 +4,8 @@ extends MDSHitbox
 ## A place that warns, then hurts: drawn faintly for [member telegraph] seconds, then its hit is on
 ## for [member active_time]. Left by [MDSMoveZones], and by a [MDSBossShot] when it goes off. With
 ## [member hits_to_break] the player can cut it down. With no [member attack] it is only a mark.
+## With a [member look] that has an area, it is drawn in it (fire, ice, lava...): its warning
+## first, then the real thing.
 
 enum Shape { CIRCLE, BOX }
 
@@ -24,10 +26,15 @@ enum Shape { CIRCLE, BOX }
 ## Shakes the camera when it goes off (pixels).
 @export var shake := 0.0
 
+## How it is drawn: in its [member MDSMoveLook.area] (null, or a look with none: plain shapes in
+## [member color]).
+var look: MDSMoveLook
+
 var _age := 0.0
 var _hits_taken := 0
 var _on := false
 var _guard: MDSHurtbox
+var _look_node: Polygon2D
 
 func _init() -> void:
 	super()
@@ -73,7 +80,22 @@ func _ready() -> void:
 		_guard.name = "Guard"
 		_guard.position = _box_center()
 		add_child(_guard)
+	if look and not look.area.is_empty():
+		_look_node = look.make_area(size, shape == Shape.CIRCLE, look_axis(), color, float(get_instance_id() % 997) * 0.37)
+		_look_node.position = Vector2.ZERO if shape == Shape.CIRCLE else _box_center()
+		add_child(_look_node)
 	queue_redraw()
+
+## Which way its look runs (see [method MDSMoveLook.make_area]): along a box that is wider than
+## tall, else up a column from the floor, or down from the ceiling when it hangs.
+func look_axis() -> int:
+	if shape == Shape.CIRCLE or size.y <= size.x * 1.5:
+		return 0
+	return 2 if anchor_top else 1
+
+## The node that draws it in its look (null: it is drawn plain).
+func get_look_node() -> Polygon2D:
+	return _look_node
 
 func _box_center() -> Vector2:
 	if anchor_top:
@@ -106,7 +128,8 @@ func _physics_process(delta: float) -> void:
 			return
 		active = true
 		monitoring = true
-		var theme := fight_fx()
+		MDSMoveLook.set_warning(_look_node, false)
+		var theme: MDSFightFX = look if look and not look.zone.is_empty() else fight_fx()
 		if theme:
 			theme.play(MDSFightFX.Kind.ZONE, source as Node2D, to_global(_box_center()), 1.0, clampf(maxf(size.x, size.y) / 160.0, 0.6, 2.5))
 		if shake > 0.0 and is_instance_valid(source):
@@ -122,6 +145,8 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	if _look_node:
+		return
 	var share := clampf(_age / maxf(0.01, telegraph), 0.0, 1.0)
 	var fill := Color(color, 0.85) if _on else Color(color, 0.08 + 0.22 * share)
 	var line := Color(color, 0.95 if _on else 0.35 + 0.5 * share)

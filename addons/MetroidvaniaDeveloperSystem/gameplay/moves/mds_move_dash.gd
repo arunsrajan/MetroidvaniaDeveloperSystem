@@ -70,7 +70,7 @@ func _update(ctx: MDSMoveContext, delta: float) -> Status:
 		return Status.RUNNING
 	if not m[&"armed"]:
 		m[&"armed"] = true
-		ctx.fx(MDSFightFX.Kind.DASH, Vector2.INF, 1.0, true)
+		ctx.fx(MDSFightFX.Kind.DASH, Vector2.INF, 1.0, true, self)
 		if hit_size != Vector2.ZERO:
 			var a := get_attack(ctx)
 			ctx.arm(a, hit_size)

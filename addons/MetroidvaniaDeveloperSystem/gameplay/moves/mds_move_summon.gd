@@ -69,7 +69,7 @@ func spawn_all(ctx: MDSMoveContext, spots: Array) -> void:
 		ctx.spawn_parent().add_child(e)
 		e.global_position = spot
 		e.home = spot
-		ctx.fx(MDSFightFX.Kind.CAST, spot)
+		ctx.fx(MDSFightFX.Kind.CAST, spot, 1.0, false, self)
 		ctx.track(e)
 		if partner:
 			e.set_meta(&"mds_stays", true)

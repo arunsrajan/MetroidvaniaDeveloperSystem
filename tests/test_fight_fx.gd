@@ -154,7 +154,7 @@ func _plays(b: MDSMoveBoss, id: String) -> bool:
 	b.velocity = Vector2.ZERO
 	await physics_frames(2)
 	_seen.clear()
-	var move := MDSMoveLibrary.make(id, 1)
+	var move := MDSMoveLibrary.make(id, 1, "none") # the fighter's effects, not a look's
 	move.when = []
 	b.fight._stop_current()
 	b.fight.pending(move)

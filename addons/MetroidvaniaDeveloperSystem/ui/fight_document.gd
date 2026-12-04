@@ -188,13 +188,26 @@ func _persist(touched: Array) -> void:
 	var files := {}
 	for o: Object in touched:
 		if o is Resource:
-			var file := (o as Resource).resource_path.get_slice("::", 0)
-			if file.ends_with(".tres") or file.ends_with(".res"):
-				files[file] = true
+			for file in _files_of(o as Resource):
+				if file.ends_with(".tres") or file.ends_with(".res"):
+					files[file] = true
 	for file: String in files:
 		var res := ResourceLoader.load(file)
 		if res:
 			ResourceSaver.save(res, file)
+
+## The files [param res] is saved in: its own, or, for a look made in the editor (no file yet), those
+## of the moves that wear it.
+func _files_of(res: Resource) -> PackedStringArray:
+	var file := res.resource_path.get_slice("::", 0)
+	if not file.is_empty() or not res is MDSMoveLook:
+		return PackedStringArray([file])
+	var out := PackedStringArray()
+	for e in _entries:
+		var move := e["res"] as MDSMove
+		if move and move.look == res:
+			out.append(move.resource_path.get_slice("::", 0))
+	return out
 
 ## Sets a property of something in the fight.
 func set_value(obj: Object, prop: StringName, value: Variant) -> bool:
@@ -229,11 +242,107 @@ func has_room(path: String, slot: StringName) -> bool:
 	var held: Variant = parent.get(slot)
 	return held is Array or not held
 
-func remove(path: String) -> bool:
+## Takes out what is at [param path], and everything in it. With [param keep_children] only it goes:
+## the moves it holds take its place, in their order ([method keep_children_problem] says when they
+## can't).
+func remove(path: String, keep_children := false) -> bool:
 	var e := entry(path)
 	if e.is_empty() or path.is_empty():
 		return false
-	return commit("Remove %s" % short_name(e["res"]), [_removal_edit(e)])
+	var held := held_moves(path)
+	if not keep_children or held.is_empty():
+		return commit("Remove %s" % short_name(e["res"]), [_removal_edit(e)])
+	if not keep_children_problem(path).is_empty():
+		return false
+	return commit("Remove %s, keeping what it holds" % short_name(e["res"]), [_splice_edit(e, held)])
+
+## The moves right under what is at [param path], in the order of its slots.
+func held_moves(path: String) -> Array[MDSMove]:
+	var out: Array[MDSMove] = []
+	var e := entry(path)
+	if e.is_empty():
+		return out
+	var res: Object = e["res"]
+	for s in MDSMoveTree.slots_of(res):
+		var held: Variant = res.get(s["name"])
+		if s["array"]:
+			for m: Variant in held:
+				if m is MDSMove:
+					out.append(m)
+		elif held is MDSMove:
+			out.append(held)
+	return out
+
+## Why what is at [param path] can't be taken out with what it holds left in its place ("": it can).
+func keep_children_problem(path: String) -> String:
+	var e := entry(path)
+	if e.is_empty() or path.is_empty():
+		return "There is nothing to remove there."
+	var count := held_moves(path).size()
+	if count <= 1 or _owner_of(e).get(e["slot"]) is Array:
+		return ""
+	return "%s holds %d moves, but %s of %s holds only one: remove it with everything in it, or take out all but one of them first." % [
+		short_name(e["res"]), count, String(e["slot"]).replace("_", " "), short_name(_owner_of(e))]
+
+## Puts [param moves] where [param e] is, in its place.
+func _splice_edit(e: Dictionary, moves: Array[MDSMove]) -> Array:
+	var parent := _owner_of(e)
+	var held: Variant = parent.get(e["slot"])
+	if held is Array:
+		var list: Array = (held as Array).duplicate()
+		var at: int = e["index"]
+		list.remove_at(at)
+		for i in moves.size():
+			list.insert(at + i, moves[i])
+		return [parent, e["slot"], list]
+	return [parent, e["slot"], moves[0] if not moves.is_empty() else null]
+
+## Switches the moves at [param paths] on or off ([member MDSMove.enabled]), as one undo step. A
+## move switched off is skipped in the fight, with everything in it.
+func set_enabled(paths: Array, on: bool) -> bool:
+	var edits := []
+	var seen := {}
+	for p: Variant in paths:
+		var res: Object = entry(String(p)).get("res")
+		if res is MDSMove and (res as MDSMove).enabled != on and not seen.has(res):
+			seen[res] = true
+			edits.append([res, &"enabled", on])
+	if edits.is_empty():
+		return false
+	var what: String = short_name(edits[0][0]) if edits.size() == 1 else "%d moves" % edits.size()
+	return commit(("Turn on %s" if on else "Turn off %s") % what, edits, false)
+
+## Every move of the fight that is switched off, in all its phases.
+func moves_off() -> Array[MDSMove]:
+	var out: Array[MDSMove] = []
+	var roots: Array = phases() if has_phases() else [root()]
+	for r: Object in roots:
+		for e in MDSMoveTree.walk(r):
+			var m: Object = e["res"]
+			if m is MDSMove and not (m as MDSMove).enabled and not m in out:
+				out.append(m)
+	return out
+
+## Switches every move of the fight back on, as one undo step.
+func all_on() -> bool:
+	var edits := []
+	for m in moves_off():
+		edits.append([m, &"enabled", true])
+	return not edits.is_empty() and commit("Turn on every move", edits, false)
+
+## Whether the fight skips what is at [param path]: it, or a move it is in, is switched off.
+func skipped(path: String) -> bool:
+	var at := path
+	for i in 256:
+		var e := entry(at)
+		if e.is_empty():
+			return false
+		if e["res"] is MDSMove and not (e["res"] as MDSMove).enabled:
+			return true
+		if at.is_empty():
+			return false
+		at = e["parent"]
+	return false
 
 func _removal_edit(e: Dictionary) -> Array:
 	var parent := _owner_of(e)
@@ -335,6 +444,52 @@ func make_unique(path: String) -> bool:
 	return commit("Make %s unique" % short_name(e["res"]), [[parent, e["slot"], copy]])
 
 ## Adds a condition to [param move]'s [param list] (when, cancel_when).
+# --- Looks ---------------------------------------------------------------------------------------
+
+## Gives the move at [param path] its own [param look] (null: it takes the look of what holds it).
+func set_look(path: String, look: MDSMoveLook) -> bool:
+	var move := entry(path).get("res") as MDSMove
+	if not move or move.look == look:
+		return false
+	return commit("Set the look of %s" % short_name(move) if look else "Clear the look of %s" % short_name(move), [[move, &"look", look]])
+
+## Gives the move at [param path] a new look from preset [param preset] ([constant
+## MDSMoveLook.PRESETS]); "" takes its own look away.
+func set_look_preset(path: String, preset: String) -> bool:
+	return set_look(path, MDSMoveLook.make(preset) if not preset.is_empty() else null)
+
+## The look the move at [param path] wears without one of its own: that of the nearest move holding
+## it that has one. Null: the fighter's [member MDSEnemy.fight_fx], or plain shapes.
+func inherited_look(path: String) -> MDSMoveLook:
+	var e := entry(path)
+	while not e.is_empty() and not String(e["path"]).is_empty():
+		e = entry(e["parent"])
+		var holder := e.get("res") as MDSMove
+		if holder and holder.look:
+			return holder.look
+	return null
+
+## The moves under the one at [param path] (not it) with a look of their own, which wear that rather
+## than its look.
+func looks_below(path: String) -> Array[MDSMove]:
+	var out: Array[MDSMove] = []
+	var e := entry(path)
+	if e.is_empty():
+		return out
+	for under in MDSMoveTree.walk(e["res"]):
+		var move := under["res"] as MDSMove
+		if move and move != e["res"] and move.look and not move in out:
+			out.append(move)
+	return out
+
+## Every move under the one at [param path] gives up its own look, so they all wear this one's. One
+## undo step.
+func share_look(path: String) -> bool:
+	var edits: Array = []
+	for move in looks_below(path):
+		edits.append([move, &"look", null])
+	return commit("Give its moves its look", edits)
+
 func add_condition(move: Object, list: StringName, kind := MDSMoveCondition.Kind.PLAYER_NEAR) -> bool:
 	var conditions: Array = (move.get(list) as Array).duplicate()
 	conditions.append(MDSMoveCondition.make(kind, 200.0 if kind == MDSMoveCondition.Kind.PLAYER_NEAR else 0.0))

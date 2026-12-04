@@ -45,12 +45,13 @@ func _start(ctx: MDSMoveContext) -> void:
 	z.active_time = active / ctx.speed()
 	z.color = color
 	z.attack = get_attack(ctx)
+	z.look = look_in(ctx)
 	z.source = ctx.enemy
 	z.shake = shake
 	ctx.spawn_parent().add_child(z)
 	ctx.track(z)
 	m[&"zone"] = z
-	ctx.fx(MDSFightFX.Kind.CAST, m[&"origin"], 0.8)
+	ctx.fx(MDSFightFX.Kind.CAST, m[&"origin"], 0.8, false, self)
 	_place(ctx, z, 0.0)
 
 func _aim_angle(ctx: MDSMoveContext, origin: Vector2) -> float:

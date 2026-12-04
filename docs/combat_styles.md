@@ -1,6 +1,6 @@
 # Move library and combat styles
 
-The Fight editor and the MCP tools come with **101 ready-made moves** (`MDSMoveLibrary`) and
+The Fight editor and the MCP tools come with **151 ready-made moves** (`MDSMoveLibrary`) and
 **20 combat styles** built from them (`MDSCombatStyles`). They are original patterns made from the
 genre's usual attacks, with placeholder looks. Like the recipes, they are starting points: they have
 been run by headless tests, not tuned by playing them.
@@ -92,6 +92,30 @@ The kit's `feel/attack_fx` setting turns them all off.
 | `twin_blades` | #fff0f6 / #ff7ab8 | `slash_arc` | `shockwave_ring` | `crescent_wave` | `wind_cut` | `parry_flash` | `impact_star` |
 | `void_sovereign` | #e8d8ff / #6a1cff | `crescent_wave` | `void_rift` | `void_rift` | `void_rift` | `void_rift` | `void_rift` |
 
+## Move looks
+
+A move can also have a look of its own ([`MDSMoveLook`](../addons/MetroidvaniaDeveloperSystem/gameplay/moves/mds_move_look.gd), in `look`): what its zones, beams, shockwaves and trails are made of, what its shots are, and which effects it plays. Each part is a shader, so any look goes on any move: a laser can be lava, a slam's zone can be ice, a spit can fire fireballs.
+
+- **Areas** (`area`, drawn by `gameplay/shaders/moves/area.gdshader`): `laser`, `fire`, `ice`, `lava`, `acid`, `lightning`, `void`, `water`, `earth_spikes`, `wind`. Zones, beams, floor waves, trails, burrows' eruptions, bomb blasts and gusts. Before an area hurts it shows its warning (`warning`: `stripes`, `pulse` or `dashed`), then burns. Tall boxes (columns, pillars) flow up or down.
+- **Shots** (`shot`, drawn by `gameplay/shaders/moves/shot.gdshader`): `orb`, `fireball`, `acid_bubble`, `ice_shard`, `rock`, `spark_orb`, `void_orb`, `blade`. They turn the way they fly.
+- **Effects:** as a kind of `MDSFightFX`, a look has the same nine effect slots and colors. What it sets wins over the fighter's `fight_fx`; what it leaves empty comes from there.
+- `flow`, `grain` and `edge` set how fast an area flows, how fine its grain is, and how ragged its edges are.
+
+**Presets** (`MDSMoveLook.make(name)`): `energy` (the fighter's own colors), `laser`, `fire`, `ice`, `lava`, `acid`, `lightning`, `void`, `water`, `earth`, `wind`.
+
+**A look is passed down.** A move with no look wears the look of the move that holds it, so a look on a sequence, a pick or a phase's top move is the look of every move in it. A move with its own look keeps it. A move with no look anywhere above it draws as before: plain shapes in its fighter's colors.
+
+**Library moves come in the look of their element:** a fire move looks like fire, an acid move like acid, a storm move like lightning; the rest are `energy`. `MDSMoveLibrary.make(id, power, look)` gives one another look, and `"none"` gives it none.
+
+```gdscript
+var spit := MDSMoveLibrary.make("acid_spit")         # acid bubbles
+spit.look = MDSMoveLook.make("ice")                  # now frost
+spit.look.shot = "fireball"                          # firing fireballs
+phase.moves.look = MDSMoveLook.make("lava")          # a whole phase at once
+```
+
+In the Fight editor, a selected move's **Look** section picks a preset, copies a look and pastes a copy on another move, and gives a move's look to every move it holds (taking theirs away). Below that are the look's own fields, the areas, shots and effects each as a menu. Through MCP, `mds_fight_edit` has `set_look` (`{preset}`, `{preset: "none"}`, or `{preset, area, shot, ...}`) and `share_look`, `set` takes `look`, a library move takes `look`, `mds_fight_get` shows each move's look, and `mds_catalog move_looks` lists the presets, areas, shots and warnings.
+
 ## The move library
 
 Pick moves in the Fight editor's **Move library** section, by kind or with the filter, and press
@@ -110,6 +134,14 @@ that comes back), `MDSMoveOrbit` (shots that circle, then fly), `MDSMoveWind` (p
 player, never through a wall), `MDSMoveTrail` (leaves hazards along the path of the move it holds)
 and `MDSMoveBurrow` (hunts under the floor, then bursts out). `MDSMoveShoot` can fire homing shots
 (`homing`, `homing_seconds`).
+
+The last fifty are the specials of a fighting game: acid spit, fireballs, frost, fire breath, a
+harpoon that drags the player in, zig-zag slams, slide and drill kicks, whirlwinds, thunder, quicksand,
+lava geysers, meteors and combo strings that end in a launcher or a crushing blow. Their hits carry a
+damage type (acid, fire, ice, lightning, wind, earth), so they land with that type's effects and
+particles, and a frost hit freezes the moment a little longer. Two small additions came with them:
+`MDSMoveZones` can place a zone on the floor under the player (`FLOOR_AT_PLAYER`), and `MDSMoveShoot`
+can lob a shot so it comes down where the player stands (`LOB_AT_PLAYER`, with `drop`).
 
 ### Melee (melee)
 
@@ -260,6 +292,81 @@ and `MDSMoveBurrow` (hunts under the floor, then bursts out). `MDSMoveShoot` can
 | `burrow_barrage` | Burrow barrage | It bursts out of the floor, then fires all around |
 | `whirlwind_dash` | Whirlwind dash | A spinning rush off the walls that throws off shots |
 | `desperation_storm` | Desperation storm | Ceiling rain, a blast and a sweeping beam at once |
+
+### Ranged specials (specials)
+
+| Id | Name | What it does |
+|---|---|---|
+| `acid_spit` | Acid spit | A glob of acid lobbed onto the player that leaves a burning pool where it lands |
+| `fireball_toss` | Fireball toss | A fast fireball thrown straight ahead |
+| `double_fireball` | Double fireball | A fireball straight ahead, then one at the player |
+| `frost_ball` | Frost ball | A slow ball of frost; its hit freezes everything for a moment |
+| `fire_breath` | Fire breath | A short, wide cone of flame breathed in front of it |
+| `harpoon_pull` | Harpoon pull | A spear on a chain thrown at the player, then a drag in and a cut |
+| `spark_lance` | Spark lance | A crackling bolt of lightning held straight out in front |
+| `venom_fan` | Venom fan | Three globs of venom spat in a fan of arcs |
+| `bouncing_skull` | Bouncing skull | A skull that bounces along the floor at the player |
+| `frost_ray` | Frost ray | A ray of frost along the floor, the length of the room: jump it |
+
+### Rushes and kicks (rushes)
+
+| Id | Name | What it does |
+|---|---|---|
+| `zig_zag_slam` | Zig-zag slam | Hops from side to side round the player, then a leap that slams down on them |
+| `torpedo_launch` | Torpedo launch | It launches itself flat across the room at the player |
+| `shoulder_charge` | Shoulder charge | A short charge that knocks the player far back |
+| `slide_kick` | Slide kick | A low slide along the floor at the player's feet |
+| `drill_kick` | Drill kick | It jumps, then drills down at an angle feet first |
+| `flying_knee` | Flying knee | A short jump forward knee first |
+| `wheel_kick_rush` | Wheel kick rush | Kick after kick, stepping forward with each |
+| `dive_stomp` | Dive stomp | It jumps high, stomps down on the player and shakes the floor |
+| `rising_flame_kick` | Rising flame kick | A flaming kick straight up that launches the player |
+| `spiked_roll` | Spiked roll | It curls up and rolls off the walls, leaving spikes behind |
+
+### Wind and storm (storm)
+
+| Id | Name | What it does |
+|---|---|---|
+| `wind_swirl` | Wind swirl | A whirlwind runs along the floor while it pulls the player in |
+| `twin_tornadoes` | Twin tornadoes | Two whirlwinds come in from both walls |
+| `cyclone_spin` | Cyclone spin | It spins in place, cutting all round and pulling the player in |
+| `gale_push` | Gale push | A gust that blows the player back, then a rush at them |
+| `thunder_clap` | Thunder clap | A clap of thunder all round itself, then bolts at the player |
+| `rolling_thunder` | Rolling thunder | Bolts strike in a line from one side of the room to the other |
+| `hail_storm` | Hail storm | Marked hailstones fall from all over the ceiling |
+| `chain_lightning` | Chain lightning | Bolts chase the player, then a big one |
+| `air_dash_slash` | Air dash slash | It jumps, then slashes across the air at the player |
+| `dust_devil` | Dust devil | A whirl of dust sent forward that comes back to it |
+
+### Earth, ice and fire (elements)
+
+| Id | Name | What it does |
+|---|---|---|
+| `spike_line` | Spike line | Spikes burst from the floor in a line running at the player |
+| `rock_toss` | Rock toss | A boulder lobbed onto the player that shatters where it lands |
+| `earth_wall` | Earth wall | A wall of rock rises in front of it, then bursts into shards |
+| `quicksand` | Quicksand | Sinking sand under the player that drags them in |
+| `frost_nova` | Frost nova | A blast of ice all round itself that freezes on hit |
+| `icicle_row` | Icicle row | Icicles drop all along the ceiling |
+| `lava_geyser` | Lava geyser | Geysers of lava burst under the player, one after another |
+| `fire_pillar_march` | Fire pillar march | Pillars of fire march out along the floor both ways |
+| `meteor_fall` | Meteor fall | A meteor falls on the player after a mark, and bursts |
+| `ember_slide` | Ember slide | A slide kick that leaves burning ground behind |
+
+### Combo strings (strings)
+
+| Id | Name | What it does |
+|---|---|---|
+| `jab_jab_uppercut` | Jab, jab, uppercut | Two quick jabs, then an uppercut that launches |
+| `sweep_and_stomp` | Sweep and stomp | A low sweep, then a stomp |
+| `teleport_uppercut` | Teleport uppercut | It vanishes, comes back in front of the player and uppercuts |
+| `spit_and_slide` | Spit and slide | Acid spit, then a slide kick |
+| `fireball_rush` | Fireball rush | A fireball, and it rushes in behind it |
+| `harpoon_and_cleave` | Harpoon and cleave | Harpoon pull, then a heavy overhead |
+| `air_juggle` | Air juggle | An uppercut, then it jumps after the player and spikes them down |
+| `freeze_and_shatter` | Freeze and shatter | A frost ball, then a heavy overhead |
+| `whirlwind_finisher` | Whirlwind finisher | Wind swirl, then a cyclone spin |
+| `brutal_flurry` | Brutal flurry | A flurry of blows, then a crushing one that shakes the screen |
 
 ### Random (random)
 

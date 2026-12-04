@@ -49,12 +49,13 @@ func _start(ctx: MDSMoveContext) -> void:
 		z.active_time = 60.0
 		z.color = color
 		z.attack = get_attack(ctx)
+		z.look = look_in(ctx)
 		z.source = e
 		z.shake = shake
 		ctx.spawn_parent().add_child(z)
 		z.global_position = ctx.floor_at(start)
 		ctx.track(z)
-		ctx.fx(MDSFightFX.Kind.HEAVY, z.global_position, clampf(size.y / 120.0, 0.7, 1.8))
+		ctx.fx(MDSFightFX.Kind.HEAVY, z.global_position, clampf(size.y / 120.0, 0.7, 1.8), false, self)
 		waves.append({"zone": z, "x": start.x, "dir": s[1], "y": start.y, "ran": 0.0})
 	m[&"waves"] = waves
 

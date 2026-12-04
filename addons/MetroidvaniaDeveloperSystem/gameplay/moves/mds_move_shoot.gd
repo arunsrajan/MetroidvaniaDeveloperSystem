@@ -5,7 +5,8 @@ extends MDSMove
 ## after a puff of dust, bombs that bounce and go off.
 
 enum From { SELF, CEILING_RANDOM, CEILING_ABOVE_PLAYER, RING_AROUND_SELF }
-enum Aim { AT_PLAYER, AT_WHERE_PLAYER_WAS, FORWARD, DOWN, UP, FAN_AT_PLAYER, ALL_AROUND }
+## LOB_AT_PLAYER: an arc that comes down where the player stands (with [member drop]).
+enum Aim { AT_PLAYER, AT_WHERE_PLAYER_WAS, FORWARD, DOWN, UP, FAN_AT_PLAYER, ALL_AROUND, LOB_AT_PLAYER }
 
 @export var from: From = From.SELF
 @export var aim: Aim = Aim.AT_PLAYER
@@ -16,7 +17,7 @@ enum Aim { AT_PLAYER, AT_WHERE_PLAYER_WAS, FORWARD, DOWN, UP, FAN_AT_PLAYER, ALL
 @export_range(0.0, 10.0, 0.01, "or_greater") var windup := 0.3
 ## Seconds before it moves on after the last shot.
 @export_range(0.0, 10.0, 0.01, "or_greater") var recovery := 0.3
-## FAN_AT_PLAYER: degrees between shots.
+## FAN_AT_PLAYER, and LOB_AT_PLAYER with more than one shot (a spray): degrees between shots.
 @export_range(0.0, 90.0, 1.0) var spread := 14.0
 @export_range(0.0, 3000.0, 10.0, "or_greater") var speed := 420.0
 ## Pull down on the shots (an arc).
@@ -80,10 +81,14 @@ func _launch(ctx: MDSMoveContext, at: Vector2, index: int) -> void:
 	shot.team = MDSHitbox.Team.ENEMY
 	shot.attack = get_attack(ctx)
 	shot.source = ctx.enemy
-	shot.velocity = _direction(ctx, at, index) * speed * ctx.speed()
+	if aim == Aim.LOB_AT_PLAYER and drop > 0.0:
+		shot.velocity = _lob(ctx, at, index)
+	else:
+		shot.velocity = _direction(ctx, at, index) * speed * ctx.speed()
 	shot.drop = drop
 	shot.radius = radius
 	shot.color = color
+	shot.look = look_in(ctx)
 	shot.lifetime = lifetime
 	shot.bounces = bounces
 	shot.fuse = fuse
@@ -96,7 +101,7 @@ func _launch(ctx: MDSMoveContext, at: Vector2, index: int) -> void:
 	shot.target = ctx.enemy.get_player()
 	ctx.spawn_parent().add_child(shot)
 	shot.global_position = at
-	ctx.fx(MDSFightFX.Kind.CAST, at, 0.5)
+	ctx.fx(MDSFightFX.Kind.CAST, at, 0.5, false, self)
 	shot.ignore_terrain = passes_walls
 	ctx.track(shot)
 
@@ -132,7 +137,20 @@ func _direction(ctx: MDSMoveContext, at: Vector2, index: int) -> Vector2:
 			return to_player.normalized().rotated(deg_to_rad(spread) * (float(index) - float(count - 1) * 0.5))
 		Aim.ALL_AROUND:
 			return Vector2.RIGHT.rotated(TAU * float(index) / float(count))
+		Aim.LOB_AT_PLAYER:
+			return to_player.normalized()
 	return Vector2(e.facing, 0)
+
+## The start of an arc from [param at] that comes down where the player stands: across at
+## [member speed], falling with [member drop]. Shot [param index] of several is turned by
+## [member spread], so they spray around the spot.
+func _lob(ctx: MDSMoveContext, at: Vector2, index := 0) -> Vector2:
+	var to := ctx.player_position() - at
+	var t := maxf(absf(to.x) / maxf(speed * ctx.speed(), 1.0), 0.35)
+	var v := Vector2(to.x / t, to.y / t - 0.5 * drop * t)
+	if count > 1:
+		v = v.rotated(deg_to_rad(spread) * (float(index) - float(count - 1) * 0.5))
+	return v
 
 ## A shot (for code).
 static func of(p_from: From, p_aim: Aim, p_count: int, p_speed := 420.0, p_interval := 0.15, p_damage := 1) -> MDSMoveShoot:

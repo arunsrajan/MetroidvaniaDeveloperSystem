@@ -3,7 +3,8 @@ extends "res://tests/move_arena.gd"
 ## editor's checks and runs on a boss without leaving the room; random_one runs one of its moves,
 ## each of them in time, never the same twice in a row.
 
-## Which half of the moves to run in a room (two scenes share the work: test_move_library_b sets 1).
+## Which third of the moves to run in a room (three scenes share the work: test_move_library_b sets
+## 1, test_move_library_c 2).
 @export var part := 0
 
 func _run() -> void:
@@ -18,7 +19,7 @@ func _run() -> void:
 
 func _lists() -> void:
 	var ids := MDSMoveLibrary.IDS
-	check(ids.size() == 101, "101 moves (%d)" % ids.size())
+	check(ids.size() == 151, "151 moves (%d)" % ids.size())
 	check(MDSMoveLibrary.NAMES.size() == ids.size() and MDSMoveLibrary.INFO.size() == ids.size(), "a name and a description for each")
 	check(MDSMoveLibrary.CATEGORY_NAMES.size() == MDSMoveLibrary.CATEGORIES.size(), "a name for each category")
 	var seen := {}
@@ -83,7 +84,7 @@ func _runs() -> void:
 	var stuck := []
 	var strays := []
 	var missed := []
-	var ids := MDSMoveLibrary.IDS.slice(0, 50) if part == 0 else MDSMoveLibrary.IDS.slice(50, 100)
+	var ids := MDSMoveLibrary.IDS.slice(part * 50, part * 50 + 50)
 	for id in ids:
 		await make_stage(Vector2(960, FLOOR_Y - 40.0))
 		var b := idle_boss()

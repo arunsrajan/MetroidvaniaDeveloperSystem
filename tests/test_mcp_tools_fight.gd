@@ -7,6 +7,7 @@ func _run() -> void:
 	await _in_a_file()
 	await _in_a_boss()
 	await _styles_and_library()
+	await _looks()
 	end_server()
 
 func _in_a_scene() -> void:
@@ -108,3 +109,42 @@ func _styles_and_library() -> void:
 	var read: MDSMoveSequence = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_REPLACE)
 	check(read.moves.size() == 2 and read.moves[0].title == "leap_slam", "a library move goes in by its id")
 	check(read.moves[1] is MDSMovePick and (read.moves[1] as MDSMovePick).moves.size() == 2 and read.moves[1].title == MDSMoveLibrary.RANDOM_ONE, "and a random one of several")
+	# A fighting-game move by its id; switched off and back on; removed keeping what it holds.
+	await ok("mds_fight_edit", {"file": file, "op": "add", "parent": "", "slot": "moves", "move": {"library": "zig_zag_slam"}})
+	await ok("mds_fight_edit", {"file": file, "op": "set", "path": "moves.0", "set": {"enabled": false}})
+	read = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(read.moves.size() == 3 and read.moves[2].title == "zig_zag_slam" and not read.moves[0].enabled, "a move switched off")
+	var got: Dictionary = await ok("mds_fight_get", {"file": file})
+	check(got.moves[1].values.get("enabled") == false, "and it says so: %s" % [got.moves[1].values])
+	await ok("mds_fight_edit", {"file": file, "op": "all_on"})
+	read = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(read.moves[0].enabled, "all on")
+	await ok("mds_fight_edit", {"file": file, "op": "remove", "path": "moves.1", "keep_children": true})
+	read = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(read.moves.size() == 4 and read.moves[1].title == "quick_slash" and read.moves[3].title == "zig_zag_slam", "removed keeping what it held: %s" % [read.moves.map(func(m: MDSMove) -> String: return m.title)])
+
+func _looks() -> void:
+	var looks: Dictionary = await ok("mds_catalog", {"kind": "move_looks"})
+	check(looks["items"].size() == MDSMoveLook.PRESETS.size() and looks["items"][2]["look"].get("area") == "fire" and looks.get("shots", []).has("acid_bubble"), "the look presets, with the areas and shots: %s" % [looks["items"][2]])
+	var file := WORK + "/s/looks.tres"
+	await ok("mds_resource_create", {"path": file, "class": "MDSMoveSequence"})
+	await ok("mds_fight_edit", {"file": file, "op": "add", "parent": "", "slot": "moves", "move": {"library": "acid_spit"}})
+	await ok("mds_fight_edit", {"file": file, "op": "add", "parent": "", "slot": "moves", "move": {"library": "quick_slash", "look": "ice"}})
+	await refused("mds_fight_edit", {"file": file, "op": "add", "parent": "", "slot": "moves", "move": {"library": "quick_slash", "look": "plaid"}}, "fight_not_changed")
+	var got: Dictionary = await ok("mds_fight_get", {"file": file})
+	var by_path := {}
+	for m: Dictionary in got.moves:
+		by_path[m.path] = m
+	check(by_path["moves.0"].get("look", {}).get("preset") == "acid" and by_path["moves.1"].get("look", {}).get("preset") == "ice", "library moves come in their looks, or the one asked for: %s" % [by_path["moves.1"].get("look")])
+	await ok("mds_fight_edit", {"file": file, "op": "set_look", "path": "", "look": {"preset": "lava", "shot": "rock", "glow": "#ff8800"}})
+	await refused("mds_fight_edit", {"file": file, "op": "set_look", "path": "", "look": {"area": "plasma"}}, "fight_not_changed")
+	await ok("mds_fight_edit", {"file": file, "op": "share_look", "path": ""})
+	var read: MDSMoveSequence = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(read.look and read.look.area == "lava" and read.look.shot == "rock", "a look set by a spec: %s" % [read.look.spec() if read.look else null])
+	check(read.moves.all(func(m: MDSMove) -> bool: return m.look == null), "and shared: its moves gave up their own")
+	await ok("mds_fight_edit", {"file": file, "op": "set", "path": "moves.0", "set": {"look": "void", "enabled": true}})
+	read = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(read.moves[0].look and read.moves[0].look.preset == "void", "set takes a look too")
+	await ok("mds_fight_edit", {"file": file, "op": "set_look", "path": "moves.0", "look": {"preset": "none"}})
+	read = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(read.moves[0].look == null, "none takes it away")

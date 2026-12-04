@@ -5,7 +5,7 @@ extends MDSMove
 ## floor, a slash at the player's spot, a trail left behind it. With [member hits_to_break] they stay
 ## as walls for the player to cut down.
 
-enum Place { RANDOM_IN_ARENA, AT_PLAYER, AROUND_PLAYER, FLOOR_RANDOM, FLOOR_EVEN, CEILING_RANDOM, CEILING_EVEN, AT_SELF }
+enum Place { RANDOM_IN_ARENA, AT_PLAYER, AROUND_PLAYER, FLOOR_RANDOM, FLOOR_EVEN, CEILING_RANDOM, CEILING_EVEN, AT_SELF, FLOOR_AT_PLAYER }
 
 @export var place: Place = Place.RANDOM_IN_ARENA
 @export_range(1, 32, 1, "or_greater") var count := 3
@@ -60,12 +60,13 @@ func _place(ctx: MDSMoveContext, index: int) -> void:
 	z.active_time = active
 	z.color = color
 	z.attack = get_attack(ctx)
+	z.look = look_in(ctx)
 	z.source = ctx.enemy
 	z.hits_to_break = hits_to_break
 	z.clear_on_stagger = clear_on_stagger
 	z.shake = shake
 	z.anchor_top = place in [Place.CEILING_RANDOM, Place.CEILING_EVEN]
-	z.anchor_bottom = place in [Place.FLOOR_RANDOM, Place.FLOOR_EVEN]
+	z.anchor_bottom = place in [Place.FLOOR_RANDOM, Place.FLOOR_EVEN, Place.FLOOR_AT_PLAYER]
 	if span_room and shape == MDSCombatZone.Shape.BOX:
 		if z.anchor_top:
 			z.size.y = ctx.floor_at(at + Vector2(0, 2)).y - at.y
@@ -97,6 +98,8 @@ func _where(ctx: MDSMoveContext, index: int) -> Vector2:
 			return ctx.ceiling_at(Vector2(random_x, in_arena))
 		Place.CEILING_EVEN:
 			return ctx.ceiling_at(Vector2(even_x, in_arena))
+		Place.FLOOR_AT_PLAYER:
+			return ctx.floor_at(ctx.player_position())
 	return ctx.enemy.global_position
 
 ## Zones (for code).

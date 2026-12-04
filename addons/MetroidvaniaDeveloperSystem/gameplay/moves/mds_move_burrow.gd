@@ -27,7 +27,7 @@ func _start(ctx: MDSMoveContext) -> void:
 	m[&"y"] = e.global_position.y - 10.0
 	m[&"out"] = false
 	m[&"erupted"] = false
-	ctx.hide_body()
+	ctx.hide_body(self)
 	var mark := MDSCombatZone.marker(Vector2.ZERO, Vector2(e.body_size.x * 1.3, 18.0), (seconds + telegraph) / ctx.speed() + 0.2, ctx.tint(Color(color, 0.8)))
 	mark.anchor_bottom = true
 	ctx.spawn_parent().add_child(mark)
@@ -64,6 +64,7 @@ func _update(ctx: MDSMoveContext, delta: float) -> Status:
 		z.active_time = erupt_active
 		z.color = color
 		z.attack = get_attack(ctx)
+		z.look = look_in(ctx)
 		z.source = ctx.enemy
 		z.shake = 6.0
 		ctx.spawn_parent().add_child(z)
@@ -81,9 +82,9 @@ func _come_out(ctx: MDSMoveContext) -> void:
 	m[&"out"] = true
 	var e := ctx.enemy
 	e.global_position = _floor(ctx) - Vector2(0, e.body_size.y * 0.5 + 2.0)
-	ctx.show_body()
+	ctx.show_body(self)
 	e.face_player()
-	ctx.fx(MDSFightFX.Kind.HEAVY, _floor(ctx), 1.2)
+	ctx.fx(MDSFightFX.Kind.HEAVY, _floor(ctx), 1.2, false, self)
 	if hop > 0.0:
 		e.velocity.y = -hop
 	var mark: Variant = m.get(&"mark")

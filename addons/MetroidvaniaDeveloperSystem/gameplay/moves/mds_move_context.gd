@@ -30,6 +30,7 @@ var _last_hit := -INF
 var _clock := 0.0
 var _spawned: Array = []
 var _mask_before := 0
+var _lent: Dictionary = {}
 
 func _init(p_enemy: MDSEnemy) -> void:
 	enemy = p_enemy
@@ -212,13 +213,42 @@ func disarm() -> void:
 		hitbox.active = false
 		hitbox.set_deferred(&"monitoring", false)
 
-## Plays its [member MDSEnemy.fight_fx] effect of [param kind] at [param at] (global; INF: at
-## itself), [param size] times its size, following it with [param follow]. Nothing without one.
-func fx(kind: MDSFightFX.Kind, at := Vector2.INF, size := 1.0, follow := false) -> MDSAttackFX:
-	if not is_instance_valid(enemy) or not enemy.fight_fx:
+## Plays the effect of [param kind] at [param at] (global; INF: at itself), [param size] times its
+## size, following it with [param follow]: the one of [param move]'s look ([method look_of]) when
+## it has one, else of its [member MDSEnemy.fight_fx]. Nothing without either.
+func fx(kind: MDSFightFX.Kind, at := Vector2.INF, size := 1.0, follow := false, move: MDSMove = null) -> MDSAttackFX:
+	if not is_instance_valid(enemy):
+		return null
+	var theme: MDSFightFX = enemy.fight_fx
+	var lk := look_of(move)
+	if lk and not lk.id_of(kind).is_empty():
+		theme = lk
+	if not theme:
 		return null
 	var where := enemy.global_position if at == Vector2.INF else at
-	return enemy.fight_fx.play(kind, enemy, where, float(enemy.facing), size, enemy if follow else null)
+	return theme.play(kind, enemy, where, float(enemy.facing), size, enemy if follow else null)
+
+## The look of [param move] here: its own [member MDSMove.look], else the one lent to it by the
+## move holding it as that one started ([method lend_look]). Null: none.
+func look_of(move: MDSMove) -> MDSMoveLook:
+	if not move:
+		return null
+	if move.look:
+		return move.look
+	return _lent.get(move) as MDSMoveLook
+
+## [param move]'s look goes to every move it holds that has none of its own (down to one that
+## has: that one lends its own as it starts).
+func lend_look(move: MDSMove) -> void:
+	for child in move.get_children_moves():
+		_lend(child, move.look, 0)
+
+func _lend(move: MDSMove, lk: MDSMoveLook, depth: int) -> void:
+	if not move or move.look or depth > 64:
+		return
+	_lent[move] = lk
+	for child in move.get_children_moves():
+		_lend(child, lk, depth + 1)
 
 ## [param base], a color of what it leaves (zones, shots), in its [member MDSEnemy.fight_fx]'s.
 func tint(base: Color) -> Color:
@@ -227,10 +257,10 @@ func tint(base: Color) -> Color:
 	return enemy.fight_fx.tint(base)
 
 ## It is gone from the fight: under the floor, in the void. It can't be hit and doesn't hit.
-func hide_body() -> void:
+func hide_body(move: MDSMove = null) -> void:
 	if hidden:
 		return
-	fx(MDSFightFX.Kind.VANISH)
+	fx(MDSFightFX.Kind.VANISH, Vector2.INF, 1.0, false, move)
 	hidden = true
 	enemy.velocity = Vector2.ZERO
 	enemy.modulate.a = 0.0
@@ -239,11 +269,11 @@ func hide_body() -> void:
 	_mask_before = enemy.collision_mask
 	enemy.collision_mask = 0
 
-func show_body() -> void:
+func show_body(move: MDSMove = null) -> void:
 	if not hidden:
 		return
 	hidden = false
-	fx(MDSFightFX.Kind.VANISH)
+	fx(MDSFightFX.Kind.VANISH, Vector2.INF, 1.0, false, move)
 	enemy.modulate.a = 1.0
 	enemy.hurtbox.enabled = true
 	enemy.contact.active = true

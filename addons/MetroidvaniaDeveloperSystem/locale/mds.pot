@@ -547,39 +547,30 @@ msgid "A final fight: lashes, burrows, orbs, beams and a storm"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
-msgid "Melee"
+#: ui/area_generate_dialog.gd
+#: ui/room_view.gd
+# and 1 more files
+msgid "Random"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
-msgid "Leaps and slams"
+msgid "Combo strings"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
-msgid "Charges and dashes"
+msgid "Earth, ice and fire"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
-msgid "Flying"
+msgid "Wind and storm"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
-msgid "Projectiles"
+msgid "Rushes and kicks"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
-msgid "Thrown and beams"
-msgstr ""
-
-#: gameplay/moves/library/mds_move_library.gd
-msgid "Zones and hazards"
-msgstr ""
-
-#: gameplay/moves/library/mds_move_library.gd
-msgid "Summons"
-msgstr ""
-
-#: gameplay/moves/library/mds_move_library.gd
-msgid "Tricks and movement"
+msgid "Ranged specials"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
@@ -587,10 +578,39 @@ msgid "Combos and finishers"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
-#: ui/area_generate_dialog.gd
-#: ui/room_view.gd
-# and 1 more files
-msgid "Random"
+msgid "Tricks and movement"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Summons"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Zones and hazards"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Thrown and beams"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Projectiles"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Flying"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Charges and dashes"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Leaps and slams"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Melee"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
@@ -991,6 +1011,206 @@ msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
 msgid "Fencer flurry"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Frost ray"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Bouncing skull"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Venom fan"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Spark lance"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Harpoon pull"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Fire breath"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Frost ball"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Double fireball"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Fireball toss"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Acid spit"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Spiked roll"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Rising flame kick"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Dive stomp"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Wheel kick rush"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Flying knee"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Drill kick"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Slide kick"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Shoulder charge"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Torpedo launch"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Zig-zag slam"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Dust devil"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Air dash slash"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Chain lightning"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Hail storm"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Rolling thunder"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Thunder clap"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Gale push"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Cyclone spin"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Twin tornadoes"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Wind swirl"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Ember slide"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Meteor fall"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Fire pillar march"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Lava geyser"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Icicle row"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Frost nova"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Quicksand"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Earth wall"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Rock toss"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Spike line"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Brutal flurry"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Whirlwind finisher"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Freeze and shatter"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Air juggle"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Harpoon and cleave"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Fireball rush"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Spit and slide"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Teleport uppercut"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Sweep and stomp"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Jab, jab, uppercut"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
@@ -1398,6 +1618,206 @@ msgid "Ceiling rain, a blast and a sweeping beam at once"
 msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
+msgid "A glob of acid lobbed onto the player that leaves a burning pool where it lands"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A fast fireball thrown straight ahead"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A fireball straight ahead, then one at the player"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A slow ball of frost; its hit freezes everything for a moment"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A short, wide cone of flame breathed in front of it"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A spear on a chain thrown at the player, then a drag in and a cut"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A crackling bolt of lightning held straight out in front"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Three globs of venom spat in a fan of arcs"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A skull that bounces along the floor at the player"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A ray of frost along the floor, the length of the room: jump it"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Hops from side to side round the player, then a leap that slams down on them"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "It launches itself flat across the room at the player"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A short charge that knocks the player far back"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A low slide along the floor at the player's feet"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "It jumps, then drills down at an angle feet first"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A short jump forward knee first"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Kick after kick, stepping forward with each"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "It jumps high, stomps down on the player and shakes the floor"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A flaming kick straight up that launches the player"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "It curls up and rolls off the walls, leaving spikes behind"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A whirlwind runs along the floor while it pulls the player in"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Two whirlwinds come in from both walls"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "It spins in place, cutting all round and pulling the player in"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A gust that blows the player back, then a rush at them"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A clap of thunder all round itself, then bolts at the player"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Bolts strike in a line from one side of the room to the other"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Marked hailstones fall from all over the ceiling"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Bolts chase the player, then a big one"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "It jumps, then slashes across the air at the player"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A whirl of dust sent forward that comes back to it"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Spikes burst from the floor in a line running at the player"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A boulder lobbed onto the player that shatters where it lands"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A wall of rock rises in front of it, then bursts into shards"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Sinking sand under the player that drags them in"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A blast of ice all round itself that freezes on hit"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Icicles drop all along the ceiling"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Geysers of lava burst under the player, one after another"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Pillars of fire march out along the floor both ways"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A meteor falls on the player after a mark, and bursts"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A slide kick that leaves burning ground behind"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Two quick jabs, then an uppercut that launches"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A low sweep, then a stomp"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "It vanishes, comes back in front of the player and uppercuts"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Acid spit, then a slide kick"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A fireball, and it rushes in behind it"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Harpoon pull, then a heavy overhead"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "An uppercut, then it jumps after the player and spikes them down"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A frost ball, then a heavy overhead"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "Wind swirl, then a cyclone spin"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
+msgid "A flurry of blows, then a crushing one that shakes the screen"
+msgstr ""
+
+#: gameplay/moves/library/mds_move_library.gd
 msgid "One of the moves it holds, picked at random each time, never the same twice in a row"
 msgstr ""
 
@@ -1752,7 +2172,8 @@ msgstr ""
 
 #: metsys_panel.gd
 #: ui/decorate_dialog.gd
-#: world_panel.gd
+#: ui/fight_fields.gd
+# and 1 more files
 msgid "(none)"
 msgstr ""
 
@@ -3700,11 +4121,11 @@ msgid "Inspect"
 msgstr ""
 
 #: ui/fight_panel.gd
-msgid "Import spritesheets and give the fighter's states and moves animations"
+msgid "Animations..."
 msgstr ""
 
 #: ui/fight_panel.gd
-msgid "Animations..."
+msgid "Import spritesheets and give the fighter's states and moves animations"
 msgstr ""
 
 #: ui/fight_panel.gd
@@ -3763,16 +4184,12 @@ msgid "Down"
 msgstr ""
 
 #: ui/fight_panel.gd
-msgid "A copy of it and everything in it, right after it"
-msgstr ""
-
-#: ui/fight_panel.gd
 #: world_panel.gd
 msgid "Duplicate"
 msgstr ""
 
 #: ui/fight_panel.gd
-msgid "It is used in more than one place: give this place a copy of its own"
+msgid "A copy of it and everything in it, right after it"
 msgstr ""
 
 #: ui/fight_panel.gd
@@ -3780,7 +4197,44 @@ msgid "Make unique"
 msgstr ""
 
 #: ui/fight_panel.gd
+msgid "It is used in more than one place: give this place a copy of its own"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Take it out: the moves it holds take its place"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Remove only it"
+msgstr ""
+
+#: ui/fight_panel.gd
 msgid "Take it out, and everything in it"
+msgstr ""
+
+#: ui/fight_panel.gd
+#: ui/room_view.gd
+msgid "Remove all"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Switch it off to try the fight without it (and everything in it), or back on"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "On / off"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Switch every move of the fight back on"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "All on"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Every move is on."
 msgstr ""
 
 #: ui/fight_panel.gd
@@ -3860,6 +4314,14 @@ msgid "Select an MDSMoveBoss or an MDSMoveEnemy in the scene, or open a .tres of
 msgstr ""
 
 #: ui/fight_panel.gd
+msgid "On: the fight does it. Off: the fight skips it, and everything in it, to try the fight without it"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Skipped: it, or a move it is in, is off"
+msgstr ""
+
+#: ui/fight_panel.gd
 msgid "then ▸"
 msgstr ""
 
@@ -3873,6 +4335,50 @@ msgstr ""
 
 #: ui/fight_panel.gd
 msgid "After this move"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Look"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "What its zones, beams and shots are made of, and the effects it plays"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "(holder's)"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "(own)"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Copy"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Copy its look, to paste on another move"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Look copied."
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Paste"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Give it a copy of the look you copied"
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Copy a look first."
+msgstr ""
+
+#: ui/fight_panel.gd
+msgid "Takes their own looks away, so every move it holds looks like it"
 msgstr ""
 
 #: ui/fight_panel.gd
@@ -5315,10 +5821,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Preview the selected parallax background (or one you pick) with a moving camera, and change many of its layers at once"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Remove all"
 msgstr ""
 
 #: ui/room_view.gd

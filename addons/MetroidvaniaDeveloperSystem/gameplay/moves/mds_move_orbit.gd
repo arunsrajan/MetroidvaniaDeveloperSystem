@@ -36,6 +36,7 @@ func _start(ctx: MDSMoveContext) -> void:
 		shot.velocity = Vector2.ZERO
 		shot.radius = radius
 		shot.color = color
+		shot.look = look_in(ctx)
 		shot.lifetime = 30.0
 		shot.pierce = 1000
 		ctx.spawn_parent().add_child(shot)
@@ -43,7 +44,7 @@ func _start(ctx: MDSMoveContext) -> void:
 		ctx.track(shot)
 		orbs.append(shot)
 	m[&"orbs"] = orbs
-	ctx.fx(MDSFightFX.Kind.CAST, Vector2.INF, 1.0, true)
+	ctx.fx(MDSFightFX.Kind.CAST, Vector2.INF, 1.0, true, self)
 	m[&"flown"] = 0
 	m[&"turn"] = 0.0
 	_circle(ctx, 0.0)

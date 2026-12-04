@@ -5,7 +5,8 @@ extends RefCounted
 ## own gets them without further code. Each control is named after its property ("Field_speed").
 
 const CONDITION_LISTS: Array[StringName] = [&"when", &"cancel_when"]
-const HIDDEN: Array[StringName] = [&"attack_states"]
+## Not shown as fields: [member MDSMove.look] has its own section ([code]fight_panel.gd[/code]).
+const HIDDEN: Array[StringName] = [&"attack_states", &"look"]
 
 const ANIMATION_FIELDS: Array[StringName] = [&"animation", &"enter_animation"]
 
@@ -62,6 +63,8 @@ static func _field(doc: MDSFightDocument, obj: Object, p: Dictionary) -> Control
 		TYPE_FLOAT:
 			return _spin(doc, obj, name, float(value), hint, hints, false)
 		TYPE_STRING, TYPE_STRING_NAME:
+			if hint == PROPERTY_HINT_ENUM or hint == PROPERTY_HINT_ENUM_SUGGESTION:
+				return _choice(doc, obj, name, hints.split(","), String(value), int(p["type"]) == TYPE_STRING_NAME)
 			var line := LineEdit.new()
 			line.text = String(value)
 			var is_name: bool = int(p["type"]) == TYPE_STRING_NAME
@@ -141,6 +144,26 @@ static func _enum(doc: MDSFightDocument, obj: Object, name: StringName, hints: S
 		next = id + 1
 	option.select(option.get_item_index(value))
 	option.item_selected.connect(func(i: int) -> void: doc.set_value(obj, name, option.get_item_id(i)))
+	return option
+
+## A menu of [param choices] for a text property: "(none)" for empty, and what it has now even when
+## that isn't one of them.
+static func _choice(doc: MDSFightDocument, obj: Object, name: StringName, choices: PackedStringArray, value: String, is_name: bool) -> OptionButton:
+	var option := OptionButton.new()
+	option.clip_text = true
+	MDSL10n.raw(option) # ids: the item's text is what is set
+	option.add_item("(none)")
+	for c in choices:
+		if not c.is_empty():
+			option.add_item(c)
+	if not value.is_empty() and not value in choices:
+		option.add_item(value)
+	for i in option.item_count:
+		if (i == 0 and value.is_empty()) or (i > 0 and option.get_item_text(i) == value):
+			option.select(i)
+	option.item_selected.connect(func(i: int) -> void:
+		var text := "" if i == 0 else option.get_item_text(i)
+		doc.set_value(obj, name, StringName(text) if is_name else text))
 	return option
 
 static func _number(value: float, low: float, high: float, step: float) -> SpinBox:
