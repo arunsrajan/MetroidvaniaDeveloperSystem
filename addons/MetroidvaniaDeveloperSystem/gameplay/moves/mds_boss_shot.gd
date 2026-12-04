@@ -18,6 +18,12 @@ extends MDSProjectile
 @export var ignore_terrain := false
 ## Seconds the player can still knock it away after it stops.
 @export var fuse_left := 0.0
+## Degrees a second it turns toward [member target] (0: it flies straight).
+@export var homing := 0.0
+## Seconds it keeps turning toward its target, then it flies straight.
+@export var homing_seconds := 1.5
+## What it turns toward (the player).
+var target: Node2D
 
 var _stopped := false
 var _left := 0
@@ -25,6 +31,11 @@ var _guard: MDSHurtbox
 
 func _ready() -> void:
 	passes_walls = true
+	# In the colors of the enemy that fired it.
+	if is_instance_valid(source) and source is MDSEnemy and (source as MDSEnemy).fight_fx:
+		var theme := (source as MDSEnemy).fight_fx
+		color = theme.tint(color)
+		burst_color = theme.tint(burst_color)
 	super()
 	_left = bounces
 	if knockable:
@@ -40,6 +51,7 @@ func _physics_process(delta: float) -> void:
 			return
 		super(delta)
 		return
+	_home(delta)
 	if ignore_terrain:
 		super(delta)
 		return
@@ -60,6 +72,14 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 	super(delta)
+
+## It turns toward its target, no faster than [member homing].
+func _home(delta: float) -> void:
+	if homing <= 0.0 or _age >= homing_seconds or not is_instance_valid(target) or velocity == Vector2.ZERO:
+		return
+	var want := (target.global_position - global_position).angle()
+	var turn := wrapf(want - velocity.angle(), -PI, PI)
+	velocity = velocity.rotated(clampf(turn, -deg_to_rad(homing) * delta, deg_to_rad(homing) * delta))
 
 func _stop_here() -> void:
 	_stopped = true

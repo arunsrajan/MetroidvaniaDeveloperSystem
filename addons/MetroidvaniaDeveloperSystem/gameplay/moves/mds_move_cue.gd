@@ -8,6 +8,8 @@ extends MDSMove
 @export_range(0.0, 10.0, 0.05, "or_greater") var seconds := 0.0
 ## Camera shake (pixels).
 @export var shake_pixels := 0.0
+## It plays its fighter's roar effect as it starts ([member MDSFightFX.roar]).
+@export var play_fx := true
 @export_range(0.0, 5.0, 0.05, "or_greater") var shake_seconds := 0.3
 ## Camera push-in (1: none).
 @export_range(1.0, 2.0, 0.01) var punch := 1.0
@@ -34,6 +36,8 @@ func _start(ctx: MDSMoveContext) -> void:
 	var e := ctx.enemy
 	if shake_pixels > 0.0:
 		shake(ctx, shake_pixels, shake_seconds)
+	if play_fx:
+		ctx.fx(MDSFightFX.Kind.ROAR, Vector2.INF, 1.3 if shake_pixels > 0.0 or punch > 1.0 else 0.8, true)
 	if punch > 1.0 and e is MDSBoss:
 		var d := (e as MDSBoss)._director()
 		if d:

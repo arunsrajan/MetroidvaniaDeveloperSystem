@@ -11,6 +11,8 @@ signal values_changed
 
 ## The properties of a boss a recipe sets.
 const RECIPE_PROPS: Array[StringName] = [&"uses_gravity", &"look", &"body_size", &"body_color", &"stagger_hits", &"stagger_time", &"falls_when_staggered", &"damage_type", &"on_death", &"phases"]
+## The properties of an enemy a combat style sets.
+const STYLE_ENEMY_PROPS: Array[StringName] = [&"uses_gravity", &"look", &"body_size", &"body_color", &"damage_type", &"fight_fx", &"moves"]
 const BOSS_FIELDS: Array[StringName] = [&"boss_name", &"stagger_hits", &"stagger_time", &"phase_pause", &"falls_when_staggered", &"rest_time", &"wake_range"]
 const ENEMY_FIELDS: Array[StringName] = [&"wait_to_see", &"uses_gravity"]
 
@@ -25,10 +27,22 @@ var read_only := false
 var read_only_reason := ""
 
 var _preview: Array[MDSBossPhase] = []
+## An enemy's combat style, shown on a stand-in that is never in the scene.
+var _preview_enemy: MDSMoveEnemy
 var _entries: Array[Dictionary] = []
 
 func _init() -> void:
 	undo = UndoRedo.new()
+
+func _notification(what: int) -> void:
+	# A RefCounted going away can't call its own methods: free the stand-in here.
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_preview_enemy):
+		_preview_enemy.free()
+
+func _drop_preview_enemy() -> void:
+	if is_instance_valid(_preview_enemy):
+		_preview_enemy.free()
+	_preview_enemy = null
 
 ## Opens [param new_target] (null: nothing).
 func open(new_target: Object) -> void:
@@ -44,6 +58,7 @@ func _reload() -> void:
 	read_only = false
 	read_only_reason = ""
 	_preview.clear()
+	_drop_preview_enemy()
 	if not is_open():
 		_entries = []
 		return
@@ -53,6 +68,9 @@ func _reload() -> void:
 			if not boss.recipe.is_empty():
 				_preview = _recipe_phases(boss.recipe)
 				read_only_reason = "This is the recipe \"%s\". Make it editable to change it." % boss.recipe
+			elif MDSCombatStyles.has(boss.style):
+				_preview = MDSCombatStyles.boss_phases(boss.style)
+				read_only_reason = "This is the combat style \"%s\". Make it editable to change it." % boss.style
 			elif _is_inherited(boss, MDSMoveBoss):
 				if (boss.get_script() as Script).is_tool():
 					_preview = boss._make_phases()
@@ -62,7 +80,12 @@ func _reload() -> void:
 			read_only = not read_only_reason.is_empty()
 	elif target is MDSMoveEnemy:
 		var enemy := target as MDSMoveEnemy
-		if not enemy.moves and _is_inherited(enemy, MDSMoveEnemy) and not (enemy.get_script() as Script).is_tool():
+		if not enemy.moves and MDSCombatStyles.has(enemy.style):
+			_preview_enemy = MDSMoveEnemy.new()
+			_preview_enemy.moves = MDSCombatStyles.enemy_moves(enemy.style)
+			read_only = true
+			read_only_reason = "This is the combat style \"%s\". Make it editable to change it." % enemy.style
+		elif not enemy.moves and _is_inherited(enemy, MDSMoveEnemy) and not (enemy.get_script() as Script).is_tool():
 			read_only = true
 			read_only_reason = "%s builds its moves in code. Add @tool to its script to see them here." % _script_name(enemy)
 	phase_index = clampi(phase_index, 0, maxi(0, phases().size() - 1))
@@ -98,6 +121,8 @@ func root() -> Object:
 	if has_phases():
 		var list := phases()
 		return list[phase_index] if phase_index < list.size() else null
+	if read_only and is_instance_valid(_preview_enemy):
+		return _preview_enemy
 	return target
 
 func entries() -> Array[Dictionary]:
@@ -345,7 +370,7 @@ func start_from_recipe(recipe: String) -> bool:
 		return false
 	var tmp := MDSMoveBoss.new()
 	MDSMoveRecipes.setup(tmp, recipe)
-	var edits: Array = [[target, &"recipe", ""]]
+	var edits: Array = [[target, &"recipe", ""], [target, &"style", ""]]
 	for prop in RECIPE_PROPS:
 		edits.append([target, prop, tmp.get(prop)])
 	tmp.free()
@@ -355,13 +380,71 @@ func start_from_recipe(recipe: String) -> bool:
 	read_only = was and not ok
 	return ok
 
-## Copies a recipe or a fight built in code onto the boss, to change.
+## Gives the boss or the enemy the fight of the combat style [param style], to change: a boss its
+## phases, an enemy its light version. One undo step brings back what it had.
+func start_from_style(style: String) -> bool:
+	if not is_open() or not MDSCombatStyles.has(style):
+		return false
+	var edits: Array = [[target, &"style", ""]]
+	if target is MDSMoveBoss:
+		var tmp := MDSMoveBoss.new()
+		MDSCombatStyles.setup_boss(tmp, style)
+		edits.append([target, &"recipe", ""])
+		for prop in RECIPE_PROPS:
+			edits.append([target, prop, tmp.get(prop)])
+		edits.append([target, &"fight_fx", tmp.fight_fx])
+		tmp.free()
+	elif target is MDSMoveEnemy:
+		var tmp := MDSMoveEnemy.new()
+		MDSCombatStyles.setup_enemy(tmp, style)
+		for prop in STYLE_ENEMY_PROPS:
+			edits.append([target, prop, tmp.get(prop)])
+		tmp.free()
+	else:
+		return false
+	var was := read_only
+	read_only = false
+	var ok := commit("Start from combat style %s" % style, edits)
+	read_only = was and not ok
+	return ok
+
+## Whether [method make_editable] has something to copy: a recipe, a combat style or phases built
+## in code.
+func can_make_editable() -> bool:
+	if not read_only or not is_open():
+		return false
+	if target is MDSMoveEnemy:
+		return is_instance_valid(_preview_enemy)
+	return has_phases() and not _preview.is_empty()
+
+## Puts a new copy of the library's move [param id] in [param slot] of what is at
+## [param parent_path], at [param index] (-1: the end).
+func add_from_library(id: String, parent_path: String, slot: StringName, index := -1, power := 1) -> bool:
+	if read_only or not MDSMoveLibrary.has(id):
+		return false
+	return add_move(MDSMoveLibrary.make(id, power), parent_path, slot, index)
+
+## Puts a [code]random_one[/code] holding the library's moves [param ids] in [param slot] of what is
+## at [param parent_path]: each time it runs one of them, at random.
+func add_random_from_library(ids: Array, parent_path: String, slot: StringName, index := -1, power := 1) -> bool:
+	if read_only:
+		return false
+	var known := ids.filter(func(id: Variant) -> bool: return MDSMoveLibrary.has(String(id)) and String(id) != MDSMoveLibrary.RANDOM_ONE)
+	if known.is_empty():
+		return false
+	return add_move(MDSMoveLibrary.random_of(known, power), parent_path, slot, index)
+
+## Copies a recipe, a combat style or a fight built in code onto the boss or the enemy, to change.
 func make_editable() -> bool:
+	if read_only and target is MDSMoveEnemy and MDSCombatStyles.has((target as MDSMoveEnemy).style):
+		return start_from_style((target as MDSMoveEnemy).style)
 	if not read_only or not has_phases() or _preview.is_empty():
 		return false
 	var boss := target as MDSMoveBoss
 	if not boss.recipe.is_empty():
 		return start_from_recipe(boss.recipe)
+	if MDSCombatStyles.has(boss.style):
+		return start_from_style(boss.style)
 	var list: Array[MDSBossPhase] = _preview.duplicate()
 	read_only = false
 	var ok := commit("Make the phases editable", [[target, &"phases", list]])

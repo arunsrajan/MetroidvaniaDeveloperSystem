@@ -11,6 +11,15 @@ signal move_cue(cue: StringName)
 @export var moves: MDSMove
 ## It waits to see the player. Off: it starts at once.
 @export var wait_to_see := true
+## A way to fight from [MDSCombatStyles] (its light version: its look and moves), used when
+## [member moves] is empty.
+@export_custom(PROPERTY_HINT_ENUM_SUGGESTION, "blade_dancer,iron_juggernaut,leaping_brute,sky_hunter,hive_queen,burrowing_wyrm,spellweaver,sentinel_turret,storm_herald,thorn_matron,pinball_roller,phantom_assassin,glaive_warden,tide_colossus,ember_dervish,crawler_swarm,gunslinger,gravity_tyrant,twin_blades,void_sovereign") var style := ""
+
+func _ready() -> void:
+	# Its style's look first: its body is built from it.
+	if not Engine.is_editor_hint() and not moves and not style.is_empty():
+		MDSCombatStyles.setup_enemy(self, style)
+	super()
 
 ## Its moves, when [member moves] is empty.
 func _make_moves() -> MDSMove:

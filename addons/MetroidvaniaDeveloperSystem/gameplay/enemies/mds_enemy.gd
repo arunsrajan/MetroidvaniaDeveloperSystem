@@ -68,6 +68,9 @@ enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }
 @export var attack_color := Color(0, 0, 0, 0)
 ## ...and the light round them.
 @export var attack_glow := Color(0, 0, 0, 0)
+## The shader effects of its moves: what a swing, a slam, a shot, a zone, a vanish... play, in which
+## colors (see [MDSFightFX]). A combat style sets one. Empty: only its hits' own.
+@export var fight_fx: MDSFightFX
 ## The particles flying off it when hurt ([constant MDSHitParticles.PARTICLES]; empty: its
 ## hurtbox's, else picked by the damage type).
 @export_custom(PROPERTY_HINT_ENUM_SUGGESTION, MDSHitParticles.KINDS) var hurt_particles := ""
@@ -132,9 +135,12 @@ func _apply_hits_and_hurts() -> void:
 	if contact and contact.attack:
 		contact.attack = style_attack(contact.attack)
 
-## [param attack] as this enemy's: of its [member damage_type], in its [member attack_color] and
-## [member attack_glow] (a copy when it changes anything).
+## [param attack] as this enemy's: with its [member fight_fx]'s effects, of its
+## [member damage_type], in its [member attack_color] and [member attack_glow] (a copy when it
+## changes anything).
 func style_attack(attack: MDSAttackData) -> MDSAttackData:
+	if fight_fx and attack:
+		attack = fight_fx.style(attack)
 	if damage_type.is_empty() and attack_color.a <= 0.0 and attack_glow.a <= 0.0:
 		return attack
 	var a := attack.duplicate() as MDSAttackData

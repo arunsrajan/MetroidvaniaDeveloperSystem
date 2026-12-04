@@ -10,7 +10,7 @@ A Godot editor plugin for designing and building a metroidvania's world:
 - **Checks:** check rooms with physics, and analyze progression and backtracking.
 - **Play:** run the world with room-to-room transitions and a camera made for irregular rooms. Rest on animated benches (`MDSBench`) to save; a restarted game continues there, with its minimap showing everything explored.
 - **Gameplay:** a Gameplay Kit with a player, abilities, combat, enemies, bosses, money, inventory, equipment and the game's UI, and thirty attack effects.
-- **Fights:** bosses and enemies whose fights are made of moves, with six recipes to start from, and a Fight editor that shows a fight as a graph, lit up while the game runs.
+- **Fights:** bosses and enemies whose fights are made of moves, with six recipes and twenty combat styles to start from, a library of 101 ready-made moves, and a Fight editor that shows a fight as a graph, lit up while the game runs.
 - **AI tools:** an MCP server, off by default, lets Claude Code and other AI tools build with the plugin.
 - **Languages:** the panel in Russian, Hindi and Tamil (beta), picked from a language menu, whatever the editor's language is; see the main README.
 

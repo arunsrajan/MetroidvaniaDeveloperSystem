@@ -1,0 +1,809 @@
+{
+	"areas": {
+		"Styles": {
+			"color": "#e0705a",
+			"parallax": "deep_cavern",
+			"subtitle": "Twenty ways to fight",
+			"title": "Combat Styles"
+		}
+	},
+	"format": "mds_world",
+	"layers": [
+		"Main"
+	],
+	"links": [],
+	"name": "Combat Styles Demo",
+	"pins": [],
+	"rooms": {
+		"BladeDancer": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "Gallery",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "IronJuggernaut",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				5184.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/blade_dancer.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/blade_dancer.tscn"
+		},
+		"BurrowingWyrm": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "HiveQueen",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "Spellweaver",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				13824.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/burrowing_wyrm.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/burrowing_wyrm.tscn"
+		},
+		"CrawlerSwarm": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "EmberDervish",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "Gunslinger",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				31104.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/crawler_swarm.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/crawler_swarm.tscn"
+		},
+		"EmberDervish": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "TideColossus",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "CrawlerSwarm",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				29376.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/ember_dervish.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/ember_dervish.tscn"
+		},
+		"Gallery": {
+			"area": "Styles",
+			"gates": {
+				"right1": {
+					"pos": [
+						5184.0,
+						704.0
+					],
+					"side": "right",
+					"to": "BladeDancer",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				0.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					5184.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/gallery.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/gallery.tscn"
+		},
+		"GlaiveWarden": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "PhantomAssassin",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "TideColossus",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				25920.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/glaive_warden.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/glaive_warden.tscn"
+		},
+		"GravityTyrant": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "Gunslinger",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "TwinBlades",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				34560.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/gravity_tyrant.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/gravity_tyrant.tscn"
+		},
+		"Gunslinger": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "CrawlerSwarm",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "GravityTyrant",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				32832.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/gunslinger.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/gunslinger.tscn"
+		},
+		"HiveQueen": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "SkyHunter",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "BurrowingWyrm",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				12096.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/hive_queen.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/hive_queen.tscn"
+		},
+		"IronJuggernaut": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "BladeDancer",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "LeapingBrute",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				6912.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/iron_juggernaut.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/iron_juggernaut.tscn"
+		},
+		"LeapingBrute": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "IronJuggernaut",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "SkyHunter",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				8640.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/leaping_brute.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/leaping_brute.tscn"
+		},
+		"PhantomAssassin": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "PinballRoller",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "GlaiveWarden",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				24192.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/phantom_assassin.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/phantom_assassin.tscn"
+		},
+		"PinballRoller": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "ThornMatron",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "PhantomAssassin",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				22464.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/pinball_roller.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/pinball_roller.tscn"
+		},
+		"SentinelTurret": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "Spellweaver",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "StormHerald",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				17280.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/sentinel_turret.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/sentinel_turret.tscn"
+		},
+		"SkyHunter": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "LeapingBrute",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "HiveQueen",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				10368.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/sky_hunter.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/sky_hunter.tscn"
+		},
+		"Spellweaver": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "BurrowingWyrm",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "SentinelTurret",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				15552.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/spellweaver.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/spellweaver.tscn"
+		},
+		"StormHerald": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "SentinelTurret",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "ThornMatron",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				19008.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/storm_herald.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/storm_herald.tscn"
+		},
+		"ThornMatron": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "StormHerald",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "PinballRoller",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				20736.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/thorn_matron.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/thorn_matron.tscn"
+		},
+		"TideColossus": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "GlaiveWarden",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "EmberDervish",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				27648.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/tide_colossus.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/tide_colossus.tscn"
+		},
+		"TwinBlades": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "GravityTyrant",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1728.0,
+						704.0
+					],
+					"side": "right",
+					"to": "VoidSovereign",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				36288.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/twin_blades.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/twin_blades.tscn"
+		},
+		"VoidSovereign": {
+			"area": "Styles",
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						704.0
+					],
+					"side": "left",
+					"to": "TwinBlades",
+					"to_gate": "right1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				38016.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					864.0
+				]
+			],
+			"scene": "res://examples/combat_styles_demo/rooms/void_sovereign.tscn",
+			"scene_path": "res://examples/combat_styles_demo/rooms/void_sovereign.tscn"
+		}
+	},
+	"settings": {
+		"default_room_size": [
+			1728.0,
+			864.0
+		],
+		"grid": 32,
+		"room_tileset": "res://examples/combat_styles_demo/tiles/cave_tileset.tres"
+	},
+	"start_room": "Gallery",
+	"version": 1
+}

@@ -33,6 +33,11 @@ var fields: VBoxContainer
 var status: Label
 var fighter_picker: OptionButton
 var recipe_picker: OptionButton
+var style_picker: OptionButton
+var library_category: OptionButton
+var library_filter: LineEdit
+## The library's moves, by id in each item's metadata. Select several to add them as one random pick.
+var library_list: ItemList
 var add_where: OptionButton
 var add_box: Container
 var live_picker: OptionButton
@@ -57,6 +62,11 @@ var _scene_seen := 0
 var _dialog: FileDialog
 ## Where a move picked from [member next_menu] goes: [parent path, slot, index].
 var _next_where: Array = []
+
+func _notification(what: int) -> void:
+	# The document may be held on to (by its undo history): let go of an enemy style's stand-in now.
+	if what == NOTIFICATION_PREDELETE and doc:
+		doc.open(null)
 
 func _ready() -> void:
 	if is_part_of_edited_scene():
@@ -149,6 +159,20 @@ func _build_side() -> void:
 			doc.start_from_recipe(recipe_picker.get_item_text(i))
 		recipe_picker.select(0))
 	toolbar.add_child(recipe_picker)
+	style_picker = OptionButton.new()
+	MDSL10n.raw(style_picker) # style ids: start_from_style() reads the item's text
+	style_picker.name = "StylePicker"
+	style_picker.clip_text = true
+	style_picker.tooltip_text = "Replace the fight with a combat style, to change: a boss gets its phases, an enemy its light version. Undo brings back what it had"
+	style_picker.add_item("Start from a combat style…")
+	for s: String in MDSCombatStyles.STYLE_IDS:
+		style_picker.add_item(s)
+		style_picker.set_item_tooltip(style_picker.item_count - 1, MDSCombatStyles.info_of(s))
+	style_picker.item_selected.connect(func(i: int) -> void:
+		if i > 0:
+			doc.start_from_style(style_picker.get_item_text(i))
+		style_picker.select(0))
+	toolbar.add_child(style_picker)
 	var phase_box := side_panel.add_section("Phases")
 	var add_phase := MDSUi.button("Add", "Add a phase, starting at half the health of the last")
 	add_phase.pressed.connect(func() -> void: doc.add_phase())
@@ -176,6 +200,7 @@ func _build_side() -> void:
 	add_where.tooltip_text = "Where a new move goes"
 	add_box.add_child(add_where)
 	_build_add_buttons()
+	_build_library()
 	var live_box := side_panel.add_section("While playing")
 	live_picker = OptionButton.new()
 	MDSL10n.raw(live_picker) # the game's own nodes
@@ -204,6 +229,119 @@ func _build_add_buttons() -> void:
 		var script_path := String(c["path"])
 		button.pressed.connect(func() -> void: add_new(script_path))
 		add_box.add_child(button)
+
+## The Move library: ready-made moves to add where "Add a move" says, one, or several as one random
+## pick.
+func _build_library() -> void:
+	var box := side_panel.add_section("Move library")
+	library_category = OptionButton.new()
+	library_category.name = "LibraryCategory"
+	library_category.clip_text = true
+	library_category.tooltip_text = "Which kind of moves to list"
+	library_category.add_item("All moves")
+	library_category.set_item_metadata(0, "")
+	for i in MDSMoveLibrary.CATEGORIES.size():
+		library_category.add_item(MDSMoveLibrary.CATEGORY_NAMES[i])
+		library_category.set_item_metadata(i + 1, MDSMoveLibrary.CATEGORIES[i])
+	library_category.item_selected.connect(func(_i: int) -> void: fill_library())
+	box.add_child(library_category)
+	library_filter = LineEdit.new()
+	library_filter.name = "LibraryFilter"
+	library_filter.placeholder_text = "Filter"
+	library_filter.clear_button_enabled = true
+	library_filter.text_changed.connect(func(_t: String) -> void: fill_library())
+	box.add_child(library_filter)
+	library_list = ItemList.new()
+	library_list.name = "LibraryList"
+	library_list.select_mode = ItemList.SELECT_MULTI
+	library_list.custom_minimum_size.y = 180.0 * MDSUi.editor_scale()
+	library_list.tooltip_text = "Ready-made moves. Select several (Ctrl or Shift) to add them as one random pick"
+	library_list.item_activated.connect(func(i: int) -> void: add_from_library([String(library_list.get_item_metadata(i))]))
+	box.add_child(library_list)
+	var add := MDSUi.button("Add", "Add the selected moves where Add a move says, one after another")
+	add.name = "LibraryAdd"
+	add.pressed.connect(func() -> void: add_from_library(selected_library_ids()))
+	var random := MDSUi.button("Add as random", "Add one move that runs one of the selected moves, picked at random each time")
+	random.name = "LibraryAddRandom"
+	random.pressed.connect(func() -> void: add_random_from_library(selected_library_ids()))
+	MDSSidePanel.row(box, [add, random])
+	fill_library()
+
+## Lists the library's moves of the chosen kind whose name or id has the filter in it.
+func fill_library() -> void:
+	if not library_list:
+		return
+	library_list.clear()
+	var category := String(library_category.get_item_metadata(library_category.selected)) if library_category.selected >= 0 else ""
+	var filter := library_filter.text.strip_edges().to_lower()
+	for id in MDSMoveLibrary.ids_in(category):
+		var shown := MDSL10n.t(MDSMoveLibrary.name_of(id))
+		if not filter.is_empty() and not shown.to_lower().contains(filter) and not id.contains(filter):
+			continue
+		library_list.add_item(shown)
+		var i := library_list.item_count - 1
+		library_list.set_item_metadata(i, id)
+		library_list.set_item_tooltip(i, MDSL10n.t(MDSMoveLibrary.info_of(id)))
+
+## The ids of the moves selected in the Move library, in list order.
+func selected_library_ids() -> Array:
+	var out := []
+	for i in library_list.get_selected_items():
+		out.append(String(library_list.get_item_metadata(i)))
+	return out
+
+## Where "Add a move" says a new move goes: [parent path, slot, index] (empty: nowhere yet).
+func _add_target() -> Array:
+	if doc.read_only or not doc.is_open():
+		return []
+	if add_where.selected < 0:
+		say("Select where it goes first: a move with room in it, or one to add after.")
+		return []
+	return add_where.get_item_metadata(add_where.selected)
+
+## Adds new copies of the library's moves [param ids] where "Add a move" says, one after another.
+## The last is selected then.
+func add_from_library(ids: Array) -> bool:
+	var where := _add_target()
+	if where.is_empty() or ids.is_empty():
+		if ids.is_empty():
+			say("Select a move in the library first.")
+		return false
+	var at: int = where[2]
+	var added := 0
+	for id: Variant in ids:
+		# A slot holding one move takes only the first.
+		if added > 0 and not doc.has_room(where[0], where[1]):
+			break
+		if not doc.add_from_library(String(id), where[0], where[1], at):
+			break
+		added += 1
+		_select_added(where[0], where[1], at)
+		if at >= 0:
+			at += 1
+	return added > 0
+
+## Adds one [code]random_one[/code] holding the library's moves [param ids] where "Add a move" says.
+func add_random_from_library(ids: Array) -> bool:
+	var where := _add_target()
+	if where.is_empty():
+		return false
+	if ids.size() < 2:
+		say("Select two or more moves to pick from at random.")
+		return false
+	if not doc.add_random_from_library(ids, where[0], where[1], where[2]):
+		return false
+	_select_added(where[0], where[1], where[2])
+	return true
+
+## Selects what was just added at [param index] (-1: the end) of [param slot] of [param parent].
+func _select_added(parent: String, slot: StringName, index: int) -> void:
+	var held: Variant = doc.entry(parent)["res"].get(slot)
+	if held is Array:
+		selected_path = MDSMoveTree.child_path(parent, slot, index if index >= 0 else (held as Array).size() - 1)
+	else:
+		selected_path = MDSMoveTree.child_path(parent, slot)
+	_refresh()
 
 ## Every kind of move, those of your own too, by name: each [code]{class, path, ...}[/code] of
 ## [method ProjectSettings.get_global_class_list]. Any of them can go in any place for a move.
@@ -299,12 +437,13 @@ func _refresh_tabs() -> void:
 
 func _refresh_banner() -> void:
 	banner.visible = doc.read_only or not doc.is_open()
-	banner.get_node(^"MakeEditable").visible = doc.read_only and not doc.phases().is_empty()
+	banner.get_node(^"MakeEditable").visible = doc.can_make_editable()
 	if not doc.is_open():
 		banner_text.text = "Select an MDSMoveBoss or an MDSMoveEnemy in the scene, or open a .tres of a phase or a move."
 	else:
 		banner_text.text = doc.read_only_reason
 	recipe_picker.disabled = not doc.has_phases()
+	style_picker.disabled = not (doc.target is MDSMoveBoss or doc.target is MDSMoveEnemy)
 
 func _rebuild_graph() -> void:
 	graph.clear_connections()

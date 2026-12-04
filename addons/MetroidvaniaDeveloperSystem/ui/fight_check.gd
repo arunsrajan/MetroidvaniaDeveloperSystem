@@ -88,6 +88,10 @@ static func _check_move(e: Dictionary, phase: int, set_flags: Dictionary, out: A
 		_add(out, phase, path, Level.ERROR, "Repeat what? It holds no move.")
 	if move is MDSMoveRepeat and (move as MDSMoveRepeat).times == 0 and (move as MDSMoveRepeat).cancel_when.is_empty():
 		_add(out, phase, path, Level.WARNING, "It repeats forever: give it a cancel condition, or a number of times.")
+	if move is MDSMoveTrail and not (move as MDSMoveTrail).move:
+		_add(out, phase, path, Level.ERROR, "A trail behind what? It holds no move.")
+	if move is MDSMoveWind and (move as MDSMoveWind).force <= 0.0:
+		_add(out, phase, path, Level.WARNING, "This wind has no force, so it does nothing.")
 	if move is MDSMovePick:
 		_check_pick(move as MDSMovePick, phase, path, out)
 	if move is MDSMoveSequence and not (move as MDSMoveSequence).keep_going:

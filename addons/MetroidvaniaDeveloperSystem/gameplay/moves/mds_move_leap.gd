@@ -57,6 +57,7 @@ func _update(ctx: MDSMoveContext, delta: float) -> Status:
 					return Status.DONE
 				ctx.arm(get_attack(ctx), slam_size, Vector2(0, e.body_size.y * 0.5 - slam_size.y * 0.5))
 				MDSMoveCue.shake(ctx, slam_shake, 0.3)
+				ctx.fx(MDSFightFX.Kind.HEAVY, e.global_position + Vector2(0, e.body_size.y * 0.5), clampf(slam_size.x / 200.0, 0.7, 2.0))
 				m[&"state"] = 2
 				m[&"land"] = t
 			elif t - float(m[&"left_at"]) > 4.0:

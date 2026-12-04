@@ -37,7 +37,7 @@ func _start(ctx: MDSMoveContext) -> void:
 		var spot := ctx.point(at, offset) + Vector2(ctx.rng.randf_range(-scatter, scatter), 0)
 		m[&"spots"].append(spot)
 		if marker_time > 0.0:
-			var mark := MDSCombatZone.marker(spot, Vector2(ctx.enemy.body_size.x, 16.0), marker_time / ctx.speed(), marker_color)
+			var mark := MDSCombatZone.marker(spot, Vector2(ctx.enemy.body_size.x, 16.0), marker_time / ctx.speed(), ctx.tint(marker_color))
 			ctx.spawn_parent().add_child(mark)
 			mark.global_position = spot
 			ctx.track(mark)
@@ -69,6 +69,7 @@ func spawn_all(ctx: MDSMoveContext, spots: Array) -> void:
 		ctx.spawn_parent().add_child(e)
 		e.global_position = spot
 		e.home = spot
+		ctx.fx(MDSFightFX.Kind.CAST, spot)
 		ctx.track(e)
 		if partner:
 			e.set_meta(&"mds_stays", true)
