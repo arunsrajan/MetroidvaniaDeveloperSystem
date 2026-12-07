@@ -30,6 +30,8 @@ extends Resource
 		if frames:
 			frames.changed.connect(emit_changed)
 		emit_changed()
+## Aseprite exports (their .json) the clips came from, to import them again.
+@export var aseprite_files := PackedStringArray()
 @export_group("Look")
 @export var scale := Vector2.ONE:
 	set(v):
@@ -94,23 +96,14 @@ func _add_clip(out: SpriteFrames, c: MDSAnimationClip) -> bool:
 	if c.animation != &"" and frames and frames.has_animation(c.animation) and frames.get_frame_count(c.animation) > 0:
 		_copy(out, c.key, c.animation, c.fps, c.loop)
 		return true
-	if not c.sheet or not c.sheet.texture:
-		return false
-	var good: Array[Texture2D] = []
-	for f in c.frames:
-		if c.sheet.has_frame(f):
-			var a := AtlasTexture.new()
-			a.atlas = c.sheet.texture
-			a.region = Rect2(c.sheet.region(f))
-			a.filter_clip = true
-			good.append(a)
+	var good := c.played()
 	if good.is_empty():
 		return false
 	out.add_animation(c.key)
 	out.set_animation_speed(c.key, c.fps)
 	out.set_animation_loop(c.key, c.loop)
-	for a in good:
-		out.add_frame(c.key, a)
+	for e: Array in good:
+		out.add_frame(c.key, e[0], e[1])
 	return true
 
 func _copy(out: SpriteFrames, to: StringName, from: StringName, fps: float, loop: bool) -> void:
