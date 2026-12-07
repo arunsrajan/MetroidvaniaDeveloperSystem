@@ -3668,15 +3668,47 @@ msgid "Fill from rows"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Match names"
-msgstr ""
-
-#: ui/character_animation_dialog.gd
 msgid "Sheets named like a state or move (player_run.png) become its animation"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
+msgid "Match names"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
 msgid "%d animations matched."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Import an Aseprite file (.aseprite, with Aseprite installed) or its sprite sheet export (.json): each tag becomes the animation its name says, frame lengths kept"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Aseprite..."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Import the Aseprite exports these animations came from again, after the art changed"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Reimport"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "%d animations imported again."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "An Aseprite export is missing."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Pictures of single frames (run_01.png, run_02.png...): those named alike make one animation, in number order, for the state or move their name says"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Picture frames..."
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3733,6 +3765,108 @@ msgid "Drag over the frames, in order. Shift adds to those picked, Ctrl+wheel zo
 msgstr ""
 
 #: ui/character_animation_dialog.gd
+msgid "Frames"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Add to the end"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Dragging over the sheet adds frames after those there are, instead of replacing them: frames of several sheets make one animation"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Add pictures of the project as frames, one each"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "+ Pictures..."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "The frames as they are stored, in order. Select one to set its length and offset; Delete removes it"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "All the frames the other way round"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Reverse"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Remove the frame"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/room_view.gd
+#: world_panel.gd
+msgid "Delete"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Show it twice"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/fight_panel.gd
+#: world_panel.gd
+msgid "Duplicate"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Later"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Earlier"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Length"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "How long the selected frame shows, in frames of the animation's fps (2: twice as long)"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/room_view.gd
+msgid "All"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Every frame of the animation gets this length"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Offset"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Moves the selected frame alone (px, facing right)"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "The frame before (pauses)"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+#: ui/parallax_tester.gd
+msgid "Pause"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Pause or play the preview"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "The next frame (pauses)"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
 msgid "Frames per second"
 msgstr ""
 
@@ -3742,6 +3876,22 @@ msgstr ""
 
 #: ui/character_animation_dialog.gd
 msgid "Plays once over the whole move, attack or death, however long that is. Hits still come when the move says"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Plays"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "The order the frames play in. Ping-pong goes to the end and back"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Ping-pong"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Forward"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3770,10 +3920,6 @@ msgstr ""
 
 #: ui/character_animation_dialog.gd
 msgid "The name of the move's own animation: it gets a row in the list. Empty: the animation of its kind"
-msgstr ""
-
-#: ui/character_animation_dialog.gd
-msgid "Offset"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3824,6 +3970,11 @@ msgid "Back to the built-in character. Undo brings the animations back"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
+#: ui/parallax_tester.gd
+msgid "Play"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
 msgid "Add a spritesheet and select states or moves in the list first."
 msgstr ""
 
@@ -3865,6 +4016,34 @@ msgstr ""
 
 #: ui/character_animation_dialog.gd
 msgid "%s holds no character animations."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Pictures to add as frames"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "No picture could be read."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Pictures of single frames"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "%d animations made from pictures."
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Aseprite file or export"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Folder of the project for the frames"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "%d animations imported: %s"
 msgstr ""
 
 #: ui/convert_dialog.gd
@@ -4181,11 +4360,6 @@ msgstr ""
 
 #: ui/fight_panel.gd
 msgid "Down"
-msgstr ""
-
-#: ui/fight_panel.gd
-#: world_panel.gd
-msgid "Duplicate"
 msgstr ""
 
 #: ui/fight_panel.gd
@@ -5123,10 +5297,6 @@ msgid "Play or pause the camera's motion"
 msgstr ""
 
 #: ui/parallax_tester.gd
-msgid "Pause"
-msgstr ""
-
-#: ui/parallax_tester.gd
 msgid "How the simulated camera moves"
 msgstr ""
 
@@ -5338,10 +5508,6 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Close the outline being drawn first (Enter), or drop it (Esc)."
-msgstr ""
-
-#: ui/parallax_tester.gd
-msgid "Play"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -5779,11 +5945,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Remove the selected tiles and items (Delete key; Ctrl+Z undoes it)"
-msgstr ""
-
-#: ui/room_view.gd
-#: world_panel.gd
-msgid "Delete"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6555,10 +6716,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Show or hide each layer of the room, or show one alone with Solo. Only the view changes: nothing is saved hidden"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "All"
 msgstr ""
 
 #: ui/room_view.gd

@@ -17,7 +17,18 @@ var fps_box: SpinBox
 var loop_box: CheckBox
 var fit_box: CheckBox
 var preview: AnimatedSprite2D
+## The frames of the selected state or move, one by one.
+var frame_list: ItemList
+var direction_picker: OptionButton
+## On: dragging over the sheet adds frames after those there are, instead of replacing them.
+var append_box: CheckBox
+var duration_box: SpinBox
+var frame_offset: Array[SpinBox] = []
+var play_button: Button
 
+var _frame_label: Label
+var _paused := false
+var _frame_buttons: Array[Button] = []
 var _sheet_boxes: Dictionary = {} ## property -> [x, y] spin boxes
 var _columns: SpinBox
 var _rows: SpinBox
@@ -39,6 +50,11 @@ var _folder_dialog: EditorFileDialog
 var _save_dialog: EditorFileDialog
 var _load_dialog: EditorFileDialog
 var _copy_from := PackedStringArray()
+var _pictures_dialog: EditorFileDialog
+var _sequence_dialog: EditorFileDialog
+var _aseprite_dialog: EditorFileDialog
+var _aseprite_folder_dialog: EditorFileDialog
+var _aseprite_from := ""
 
 func _init() -> void:
 	title = "Character animations"
@@ -98,6 +114,19 @@ func _build_rows(into: Container) -> void:
 	row.add_child(fill)
 	row.add_child(match_button)
 	box.add_child(row)
+	var aseprite := MDSUi.button("Aseprite...", "Import an Aseprite file (.aseprite, with Aseprite installed) or its sprite sheet export (.json): each tag becomes the animation its name says, frame lengths kept")
+	aseprite.pressed.connect(_pick_aseprite)
+	var again := MDSUi.button("Reimport", "Import the Aseprite exports these animations came from again, after the art changed")
+	again.pressed.connect(func() -> void:
+		var n := doc.reimport_aseprite()
+		_say(MDSL10n.t("An Aseprite export is missing.") if n < 0 else MDSL10n.tf("%d animations imported again.", [n])))
+	var sequence := MDSUi.button("Picture frames...", "Pictures of single frames (run_01.png, run_02.png...): those named alike make one animation, in number order, for the state or move their name says")
+	sequence.pressed.connect(_pick_sequence)
+	var row2 := HBoxContainer.new()
+	row2.add_child(aseprite)
+	row2.add_child(again)
+	box.add_child(row2)
+	box.add_child(sequence)
 
 func _build_sheets(into: Container) -> void:
 	var box := VBoxContainer.new()
@@ -153,8 +182,92 @@ func _build_sheets(into: Container) -> void:
 	sheet_view.tooltip_text = "Drag over the frames, in order. Shift adds to those picked, Ctrl+wheel zooms"
 	sheet_view.picked.connect(_on_picked)
 	scroll.add_child(sheet_view)
+	_build_frames(box)
 	_message = MDSUi.hint("")
 	box.add_child(_message)
+
+## The frames of the selected row one by one: their order, length and place.
+func _build_frames(box: Container) -> void:
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	head.add_child(MDSUi.label("Frames"))
+	append_box = CheckBox.new()
+	append_box.text = "Add to the end"
+	append_box.tooltip_text = "Dragging over the sheet adds frames after those there are, instead of replacing them: frames of several sheets make one animation"
+	head.add_child(append_box)
+	var pictures := MDSUi.button("+ Pictures...", "Add pictures of the project as frames, one each")
+	pictures.pressed.connect(_pick_pictures)
+	head.add_child(pictures)
+	frame_list = ItemList.new()
+	MDSL10n.raw(frame_list) # file names
+	frame_list.max_columns = 0
+	frame_list.icon_mode = ItemList.ICON_MODE_TOP
+	frame_list.same_column_width = true
+	frame_list.fixed_icon_size = Vector2i(48, 48) * MDSUi.editor_scale()
+	frame_list.custom_minimum_size.y = 96.0 * MDSUi.editor_scale()
+	frame_list.select_mode = ItemList.SELECT_SINGLE
+	frame_list.tooltip_text = "The frames as they are stored, in order. Select one to set its length and offset; Delete removes it"
+	frame_list.item_selected.connect(func(_i: int) -> void: _refresh_frame())
+	frame_list.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventKey and e.pressed and (e as InputEventKey).keycode == KEY_DELETE:
+			_frame_action(&"remove"))
+	box.add_child(frame_list)
+	var tools := HBoxContainer.new()
+	box.add_child(tools)
+	# l10n: text
+	for b: Array in [["◀", "Earlier", &"left"], ["▶", "Later", &"right"], ["Duplicate", "Show it twice", &"duplicate"], ["Delete", "Remove the frame", &"remove"], ["Reverse", "All the frames the other way round", &"reverse"]]:
+		var button := MDSUi.button(b[0], b[1])
+		button.pressed.connect(_frame_action.bind(b[2]))
+		tools.add_child(button)
+		_frame_buttons.append(button)
+	var grid := HBoxContainer.new()
+	box.add_child(grid)
+	grid.add_child(MDSUi.label("Length"))
+	duration_box = _spin(0.05, 64, 0.05)
+	duration_box.tooltip_text = "How long the selected frame shows, in frames of the animation's fps (2: twice as long)"
+	duration_box.value_changed.connect(func(v: float) -> void:
+		if not _syncing and _frame_index() >= 0:
+			doc.set_frame_value(_key, _frame_index(), &"duration", v))
+	grid.add_child(duration_box)
+	var all := MDSUi.button("All", "Every frame of the animation gets this length")
+	all.pressed.connect(func() -> void: doc.set_all_frames(_key, &"duration", duration_box.value))
+	grid.add_child(all)
+	_frame_buttons.append(all)
+	grid.add_child(MDSUi.label("Offset"))
+	for axis in 2:
+		var sp := _spin(-4096, 4096, 1)
+		sp.prefix = "xy"[axis]
+		sp.tooltip_text = "Moves the selected frame alone (px, facing right)"
+		sp.value_changed.connect(func(_v: float) -> void:
+			if not _syncing and _frame_index() >= 0:
+				doc.set_frame_value(_key, _frame_index(), &"offset", Vector2i(int(frame_offset[0].value), int(frame_offset[1].value))))
+		grid.add_child(sp)
+		frame_offset.append(sp)
+
+func _frame_index() -> int:
+	var s := frame_list.get_selected_items()
+	return s[0] if not s.is_empty() else -1
+
+func _frame_action(what: StringName) -> void:
+	var i := _frame_index()
+	var keep := i
+	match what:
+		&"left":
+			if doc.move_frame(_key, i, -1):
+				keep = i - 1
+		&"right":
+			if doc.move_frame(_key, i, 1):
+				keep = i + 1
+		&"duplicate":
+			if doc.duplicate_frame(_key, i):
+				keep = i + 1
+		&"remove":
+			doc.remove_frame(_key, i)
+		&"reverse":
+			doc.reverse_frames(_key)
+	if keep >= 0 and keep < frame_list.item_count:
+		frame_list.select(keep)
+		_refresh_frame()
 
 func _build_settings(into: Container) -> void:
 	var box := VBoxContainer.new()
@@ -168,6 +281,22 @@ func _build_settings(into: Container) -> void:
 	box.add_child(_preview_box)
 	preview = AnimatedSprite2D.new()
 	_preview_box.add_child(preview)
+	preview.frame_changed.connect(_show_frame_number)
+	var controls := HBoxContainer.new()
+	box.add_child(controls)
+	var back := MDSUi.button("|◀", "The frame before (pauses)")
+	back.pressed.connect(step_preview.bind(-1))
+	controls.add_child(back)
+	play_button = MDSUi.button("Pause", "Pause or play the preview")
+	play_button.pressed.connect(func() -> void: set_preview_playing(not preview.is_playing()))
+	controls.add_child(play_button)
+	var on := MDSUi.button("▶|", "The next frame (pauses)")
+	on.pressed.connect(step_preview.bind(1))
+	controls.add_child(on)
+	_frame_label = MDSUi.hint("")
+	_frame_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	MDSL10n.raw(_frame_label)
+	controls.add_child(_frame_label)
 	_clip_title = MDSUi.title("", 14)
 	MDSL10n.raw(_clip_title)
 	box.add_child(_clip_title)
@@ -187,6 +316,14 @@ func _build_settings(into: Container) -> void:
 	fit_box.tooltip_text = "Plays once over the whole move, attack or death, however long that is. Hits still come when the move says"
 	fit_box.toggled.connect(func(on: bool) -> void: _set_clip(&"timing", MDSAnimationClip.Timing.FIT if on else MDSAnimationClip.Timing.OWN_FPS))
 	_clip_box.add_child(fit_box)
+	_clip_box.add_child(MDSUi.label("Plays"))
+	direction_picker = OptionButton.new()
+	direction_picker.tooltip_text = "The order the frames play in. Ping-pong goes to the end and back"
+	# l10n: text
+	for t in ["Forward", "Reverse", "Ping-pong"]:
+		direction_picker.add_item(t)
+	direction_picker.item_selected.connect(func(i: int) -> void: _set_clip(&"direction", i))
+	_clip_box.add_child(direction_picker)
 	_clip_box.add_child(MDSUi.label("From SpriteFrames"))
 	_frames_picker = OptionButton.new()
 	MDSL10n.raw(_frames_picker)
@@ -380,9 +517,53 @@ func _refresh_clip() -> void:
 			if c and c.animation == StringName(n):
 				_frames_picker.select(_frames_picker.item_count - 1)
 	_frames_picker.disabled = _frames_picker.item_count < 2
-	sheet_view.selected = c.frames if c and c.sheet == _sheet() else PackedInt32Array()
+	direction_picker.disabled = c == null
+	direction_picker.select(c.direction if c else 0)
+	sheet_view.selected = _cells_shown(c)
+	_refresh_frames(c)
 	_syncing = false
 	_refresh_preview()
+
+## The cells of the sheet shown that [param c] plays, in order.
+func _cells_shown(c: MDSAnimationClip) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if not c or not _sheet():
+		return out
+	if not c.is_custom():
+		return c.frames if c.sheet == _sheet() else out
+	for f in c.custom_frames:
+		if f and f.sheet == _sheet():
+			out.append(f.index)
+	return out
+
+func _refresh_frames(c: MDSAnimationClip) -> void:
+	var was := _frame_index()
+	frame_list.clear()
+	var list := c.frame_list() if c else ([] as Array[MDSAnimationFrame])
+	for i in list.size():
+		var f := list[i]
+		var length := "" if is_equal_approx(f.duration, 1.0) else " ×%s" % String.num(f.duration, 2)
+		frame_list.add_item("%d%s" % [i + 1, length], f.make_texture())
+		frame_list.set_item_tooltip(frame_list.item_count - 1, f.describe())
+	if was >= 0 and was < frame_list.item_count:
+		frame_list.select(was)
+	for b in _frame_buttons:
+		b.disabled = list.is_empty()
+	_refresh_frame()
+
+## The length and offset of the selected frame.
+func _refresh_frame() -> void:
+	var c := _clip()
+	var i := _frame_index()
+	var f: MDSAnimationFrame = c.frame_list()[i] if c and i >= 0 and i < c.frame_list().size() else null
+	var was := _syncing
+	_syncing = true
+	duration_box.editable = f != null
+	duration_box.set_value_no_signal(f.duration if f else 1.0)
+	for axis in 2:
+		frame_offset[axis].editable = f != null
+		frame_offset[axis].set_value_no_signal(f.offset[axis] if f else 0)
+	_syncing = was
 
 func _refresh_preview() -> void:
 	var a := doc.animations()
@@ -392,8 +573,36 @@ func _refresh_preview() -> void:
 		preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if a.pixel_art else CanvasItem.TEXTURE_FILTER_LINEAR
 		preview.flip_h = not a.art_faces_right
 		var shown := a.resolve(_key)
-		preview.play(shown)
+		if not (_paused and preview.animation == shown):
+			preview.play(shown)
+			_paused = false
+			play_button.text = "Pause"
+	_show_frame_number()
 	_place_preview()
+
+func set_preview_playing(on: bool) -> void:
+	_paused = not on
+	if on:
+		preview.play()
+	else:
+		preview.pause()
+	play_button.text = "Pause" if on else "Play"
+
+## Shows the frame [param by] after the one shown, paused.
+func step_preview(by: int) -> void:
+	if not preview.sprite_frames or not preview.sprite_frames.has_animation(preview.animation):
+		return
+	set_preview_playing(false)
+	var n := preview.sprite_frames.get_frame_count(preview.animation)
+	preview.frame = posmod(preview.frame + by, maxi(1, n))
+	_show_frame_number()
+
+func _show_frame_number() -> void:
+	var f := preview.sprite_frames
+	if preview.visible and f and f.has_animation(preview.animation):
+		_frame_label.text = "%d / %d" % [preview.frame + 1, f.get_frame_count(preview.animation)]
+	else:
+		_frame_label.text = ""
 
 func _preview_zoom() -> float:
 	var body := doc.body_size()
@@ -425,8 +634,32 @@ func select_key(key: StringName) -> void:
 	refresh()
 
 func _on_picked(frames: PackedInt32Array) -> void:
-	if _key != &"" and _sheet():
+	if _key == &"" or not _sheet():
+		return
+	if append_box.button_pressed:
+		doc.add_sheet_frames(_key, _sheet(), frames)
+	elif _clip() and _clip().is_custom() and _has_own_frames(_clip()):
+		# Frames of other sheets or pictures, or with lengths of their own, are kept: only this
+		# sheet's are replaced, where the first of them was.
+		var list := _clip().frame_list()
+		var at := -1
+		for i in range(list.size() - 1, -1, -1):
+			if list[i].sheet == _sheet():
+				list.remove_at(i)
+				at = i
+		for j in frames.size():
+			if _sheet().has_frame(frames[j]):
+				list.insert((at if at >= 0 else list.size()) + (j if at >= 0 else 0), MDSAnimationFrame.of_sheet(_sheet(), frames[j]))
+		doc.set_custom_frames(_key, list)
+	else:
 		doc.set_frames(_key, _sheet(), frames)
+
+## Whether [param c] has frames that aren't plain cells of the sheet shown.
+func _has_own_frames(c: MDSAnimationClip) -> bool:
+	for f in c.custom_frames:
+		if f and (f.sheet != _sheet() or not is_equal_approx(f.duration, 1.0) or f.offset != Vector2i.ZERO):
+			return true
+	return false
 
 func _set_clip(prop: StringName, value: Variant) -> void:
 	if not _syncing:
@@ -520,15 +753,8 @@ func import_files(paths: PackedStringArray, dir: String) -> void:
 		_say(MDSL10n.t("The pictures could not be copied."))
 		return
 	_say(MDSL10n.t("Importing..."))
-	var target := doc.target
-	var files := EditorInterface.get_resource_filesystem()
-	files.scan()
-	var until := Time.get_ticks_msec() + 30000
-	while Time.get_ticks_msec() < until and not Array(copied).all(func(p: String) -> bool: return ResourceLoader.exists(p)):
-		await get_tree().create_timer(0.2).timeout
-	if not doc.is_open() or doc.target != target:
+	if not await _wait_imported(copied):
 		return
-	_say("")
 	for p in copied:
 		add_file(p)
 
@@ -561,3 +787,92 @@ func _pick_load() -> void:
 			if not doc.use(load(p) as MDSCharacterAnimations):
 				_say(MDSL10n.tf("%s holds no character animations.", [p.get_file()])))
 	_load_dialog.popup_file_dialog()
+
+# --- Frames one by one, and Aseprite --------------------------------------------------------------
+
+func _pick_pictures() -> void:
+	if _key == &"":
+		return
+	if not _pictures_dialog:
+		_pictures_dialog = _make_file_dialog(EditorFileDialog.FILE_MODE_OPEN_FILES, IMAGES, MDSL10n.t("Pictures to add as frames"))
+		_pictures_dialog.files_selected.connect(add_pictures)
+	_pictures_dialog.popup_file_dialog()
+
+## Adds the pictures at [param paths], each a frame, to the selected state or move.
+func add_pictures(paths: PackedStringArray) -> void:
+	var textures: Array[Texture2D] = []
+	var sorted := Array(paths)
+	sorted.sort_custom(func(x: String, y: String) -> bool: return x.naturalnocasecmp_to(y) < 0)
+	for p: String in sorted:
+		var t := MDSAsepriteImport.load_texture(p)
+		if t:
+			textures.append(t)
+	if not doc.add_image_frames(_key, textures):
+		_say(MDSL10n.t("No picture could be read."))
+
+func _pick_sequence() -> void:
+	if not _sequence_dialog:
+		_sequence_dialog = _make_file_dialog(EditorFileDialog.FILE_MODE_OPEN_FILES, IMAGES, MDSL10n.t("Pictures of single frames"))
+		_sequence_dialog.files_selected.connect(func(paths: PackedStringArray) -> void:
+			_say(MDSL10n.tf("%d animations made from pictures.", [doc.import_sequence(paths, _key)])))
+	_sequence_dialog.popup_file_dialog()
+
+func _pick_aseprite() -> void:
+	if not _aseprite_dialog:
+		_aseprite_dialog = _make_file_dialog(EditorFileDialog.FILE_MODE_OPEN_FILE, MDSAsepriteImport.ASEPRITE_FILES, MDSL10n.t("Aseprite file or export"))
+		_aseprite_dialog.access = EditorFileDialog.ACCESS_FILESYSTEM
+		_aseprite_dialog.file_selected.connect(_aseprite_chosen)
+		_aseprite_folder_dialog = _make_file_dialog(EditorFileDialog.FILE_MODE_OPEN_DIR, "", MDSL10n.t("Folder of the project for the frames"))
+		_aseprite_folder_dialog.dir_selected.connect(func(dir: String) -> void: import_aseprite_file(_aseprite_from, dir))
+	_aseprite_dialog.popup_file_dialog()
+
+func _aseprite_chosen(path: String) -> void:
+	var local := ProjectSettings.localize_path(path)
+	if local.begins_with("res://") and path.get_extension().to_lower() == "json":
+		import_aseprite_file(local, "")
+		return
+	if local.begins_with("res://"):
+		# A .aseprite of the project: exported beside it.
+		import_aseprite_file(path, local.get_base_dir())
+		return
+	_aseprite_from = path
+	_aseprite_folder_dialog.popup_file_dialog()
+
+## Imports [param path]: a .json export of the project ([param dir] empty), or a .json export or an
+## .aseprite file of the computer, brought into folder [param dir] of the project first.
+func import_aseprite_file(path: String, dir: String) -> void:
+	var json := path
+	if not dir.is_empty():
+		var made := MDSAsepriteImport.copy_export(path, dir) if path.get_extension().to_lower() == "json" else MDSAsepriteImport.export_file(path, dir)
+		if made.has("error"):
+			_say(made["error"])
+			return
+		json = made["json"]
+		_say(MDSL10n.t("Importing..."))
+		if not await _wait_imported(PackedStringArray([made["image"]])):
+			return
+	var target := doc.target
+	if not doc.is_open() or doc.target != target:
+		return
+	var r := doc.import_aseprite(json, _key if _key != &"" else &"idle")
+	if r.has("error"):
+		_say(r["error"])
+		return
+	_say(MDSL10n.tf("%d animations imported: %s", [r["clips"], ", ".join(PackedStringArray(r["keys"]))]))
+	if not (r["keys"] as Array).is_empty():
+		select_key(r["keys"][0])
+
+## Has Godot import [param paths], new files of the project, and waits for it (at most 30 s).
+## False when the dialog was closed or moved on meanwhile.
+func _wait_imported(paths: PackedStringArray) -> bool:
+	if not Engine.is_editor_hint():
+		return true
+	var target := doc.target
+	EditorInterface.get_resource_filesystem().scan()
+	var until := Time.get_ticks_msec() + 30000
+	while Time.get_ticks_msec() < until and not Array(paths).all(func(p: String) -> bool: return ResourceLoader.exists(p)):
+		await get_tree().create_timer(0.2).timeout
+	if not doc.is_open() or doc.target != target:
+		return false
+	_say("")
+	return true

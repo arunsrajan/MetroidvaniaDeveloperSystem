@@ -48,6 +48,7 @@ func _enter_tree() -> void:
 	MDSGameplaySetup.ensure_layer_names()
 	_movement_inspector = MDSMovementInspectorPlugin.new()
 	add_inspector_plugin(_movement_inspector)
+	MDSAsepriteImport.register_setting()
 	_animation_inspector = MDSCharacterAnimationInspectorPlugin.new()
 	add_inspector_plugin(_animation_inspector)
 	# FileSystem dock: a folder of numbered pictures becomes a parallax background; a parallax
