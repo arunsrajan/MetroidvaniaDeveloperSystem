@@ -59,7 +59,7 @@ signal room_pressed(id: String)
 ## Full view: scene files dropped at [param world_pos] (world px).
 signal scenes_dropped(files: PackedStringArray, world_pos: Vector2)
 
-enum Tool { TERRAIN, BACKGROUND, DECOR, ERASE, FOREGROUND, FREEFORM, STAMP, EFFECT, PLACE, SELECT }
+enum Tool { TERRAIN, BACKGROUND, DECOR, ERASE, FOREGROUND, FREEFORM, STAMP, EFFECT, PLACE, SELECT, ANIMATED }
 ## What the Select tool's clicks and boxes pick: everything, the tiles of one layer (on the grid
 ## and free), or only items (free tiles, stamps, pictures, freeform shapes).
 enum PickLayer { ALL, TERRAIN, BACKGROUND, DECOR, FOREGROUND, ITEMS }
@@ -76,7 +76,7 @@ const ROLE_CHOICE_NAMES: PackedStringArray = ["Style's role", "Terrain", "Platfo
 enum EraseMode { TOP, DECOR, TERRAIN, BACKGROUND, ALL, FOREGROUND }
 # l10n: text
 const ERASE_MODE_NAMES: PackedStringArray = ["Top tile (stamp, free tiles, foreground, decor, terrain, then background)", "Decor only", "Terrain only", "Background only", "All layers", "Foreground only"]
-const TOOL_COLORS: Array[Color] = [Color(0.5, 1, 0.4), Color(0.3, 0.8, 1), Color(1, 0.8, 0.3), Color(1, 0.35, 0.35), Color(0.75, 0.6, 1), Color(0.4, 1, 0.85), Color(1, 0.6, 0.85), Color(0.55, 0.85, 1), Color(1, 0.9, 0.45), Color(0.95, 0.95, 1)]
+const TOOL_COLORS: Array[Color] = [Color(0.5, 1, 0.4), Color(0.3, 0.8, 1), Color(1, 0.8, 0.3), Color(1, 0.35, 0.35), Color(0.75, 0.6, 1), Color(0.4, 1, 0.85), Color(1, 0.6, 0.85), Color(0.55, 0.85, 1), Color(1, 0.9, 0.45), Color(0.95, 0.95, 1), Color(0.6, 1, 0.6)]
 ## Image files Trace drawing reads (dropped on the view).
 const IMAGE_EXTENSIONS: PackedStringArray = ["png", "jpg", "jpeg", "webp", "bmp", "tga", "svg"]
 ## Drag data of an effect from the palette: {"type": DRAG_EFFECT, "effect": id}.
@@ -175,6 +175,16 @@ var stamp_scale := 1.0
 ## flipped half the time and tilted a little. Off: always [member stamp_pick], exactly at
 ## [member stamp_scale], upright and not flipped.
 var stamp_random := true
+## The Animated tool: the animated object a click places ([code]*.animated.tres[/code]), its
+## layer ([constant MDSRoomPainter.ANIMATED_GROUPS]), size and whether it is mirrored.
+var animated: MDSCharacterAnimations
+var animated_group := "AnimatedBack"
+var animated_scale := 1.0
+var animated_flip := false
+## How the objects placed play ([enum MDSAnimatedProp.Mode]) and who passing through them sets
+## them off ([member MDSAnimatedProp.pass_groups]).
+var animated_mode: int = MDSAnimatedProp.Mode.MIXED
+var animated_groups: PackedStringArray = MDSAnimatedProp.PASS_GROUPS
 ## The sprite Random off places: a region index of [member stamp_set] in [member stamp_category]
 ## (the category's first one while it is not in it).
 var stamp_pick := -1
@@ -1131,13 +1141,15 @@ func _draw_overlay() -> void:
 	var color: Color = TOOL_COLORS[tool]
 	if tool == Tool.FREEFORM:
 		_draw_freeform_overlay(ci, color)
-	if tool == Tool.SELECT or tool == Tool.PLACE or tool == Tool.STAMP:
+	if tool == Tool.SELECT or tool == Tool.PLACE or tool == Tool.STAMP or tool == Tool.ANIMATED:
 		_draw_select_overlay(ci, color)
 	if tool == Tool.PLACE:
 		_draw_place_overlay(ci, color)
 	if tool == Tool.STAMP and _hover and get_rect().has_point(_mouse):
 		_draw_stamp_ghost(ci, color)
 		ci.draw_arc(_mouse, 48.0 * stamp_scale * zoom, 0, TAU, 32, color, 1.5)
+	if tool == Tool.ANIMATED and _hover and get_rect().has_point(_mouse):
+		_draw_animated_ghost(ci, color)
 	if _shaping and shape >= GENERATOR_BASE:
 		var d := _generated(_shape_seed)
 		var pts := PackedVector2Array()
@@ -1151,7 +1163,7 @@ func _draw_overlay() -> void:
 		var a := painter.cell_rect("Terrain", Vector2i(mini(_shape_from.x, _shape_to.x), mini(_shape_from.y, _shape_to.y)))
 		var bb := painter.cell_rect("Terrain", Vector2i(maxi(_shape_from.x, _shape_to.x), maxi(_shape_from.y, _shape_to.y)))
 		ci.draw_rect(Rect2(local_to_screen(a.position), (bb.end - a.position) * zoom), color, false, 1.0)
-	elif _hover and get_rect().has_point(_mouse) and not tool in [Tool.STAMP, Tool.EFFECT, Tool.PLACE, Tool.SELECT] and not (tool == Tool.FREEFORM and (shape == MDSTerrainShapes.Shape.BRUSH or freeform_mode == FreeformMode.EDIT)):
+	elif _hover and get_rect().has_point(_mouse) and not tool in [Tool.STAMP, Tool.EFFECT, Tool.PLACE, Tool.SELECT, Tool.ANIMATED] and not (tool == Tool.FREEFORM and (shape == MDSTerrainShapes.Shape.BRUSH or freeform_mode == FreeformMode.EDIT)):
 		if shape == MDSTerrainShapes.Shape.BRUSH:
 			for c in _brush_cells(painter.cell_at("Terrain", screen_to_local(_mouse))):
 				var r := painter.cell_rect("Terrain", c)
@@ -2194,7 +2206,7 @@ func _resize_targets() -> Array[Node2D]:
 	if tool == Tool.FREEFORM:
 		if is_instance_valid(selected) and selected.is_inside_tree() and _draft.is_empty():
 			out.append(selected)
-	elif tool in [Tool.SELECT, Tool.PLACE, Tool.STAMP]:
+	elif tool in [Tool.SELECT, Tool.PLACE, Tool.STAMP, Tool.ANIMATED]:
 		_clean_selection()
 		out.assign(selection)
 	return out
@@ -2204,7 +2216,7 @@ func _resize_box() -> Rect2:
 	if tool == Tool.FREEFORM:
 		var t := _resize_targets()
 		return MDSGeometry.bounds(MDSRoomPainter.item_outline(t[0])) if not t.is_empty() else Rect2()
-	if tool in [Tool.SELECT, Tool.PLACE, Tool.STAMP] and has_selection():
+	if tool in [Tool.SELECT, Tool.PLACE, Tool.STAMP, Tool.ANIMATED] and has_selection():
 		return selection_bounds()
 	return Rect2()
 
@@ -2984,6 +2996,65 @@ func _stamp_motion(mm: InputEventMouseMotion) -> void:
 		place_stamp(p)
 		_last_stamp = p
 
+# --- Animated objects ---------------------------------------------------------------------------
+
+## Places [member animated] standing on [param p] (scene-local) in [member animated_group], and
+## selects it (its handles resize it). Null with no animated object picked.
+func place_animated(p: Vector2) -> MDSAnimatedProp:
+	if not animated:
+		status_message.emit("No animated object: make one with New... (the spritesheets of a tree, a bush...), or save animations as *.animated.tres.")
+		return null
+	var a := painter.add_animated(animated, p, Vector2(animated_scale, animated_scale), animated_group)
+	a.flip_h = animated_flip
+	a.mode = animated_mode as MDSAnimatedProp.Mode
+	a.pass_groups = animated_groups.duplicate()
+	_stamp_placed_at = local_to_screen(p)
+	set_selection([a])
+	painted.emit()
+	return a
+
+func _animated_input(mb: InputEventMouseButton) -> void:
+	if not mb.shift_pressed and _resize_input(mb):
+		return
+	if not mb.pressed:
+		return
+	var p := screen_to_local(mb.position)
+	if mb.shift_pressed:
+		var hit := painter.animated_at(p)
+		if not hit.is_empty():
+			painter.checkpoint()
+			painter.remove_item(hit[0])
+			set_selection([])
+			painted.emit()
+		return
+	painter.checkpoint()
+	place_animated(p)
+
+func _animated_motion(mm: InputEventMouseMotion) -> void:
+	if _scale_handle >= 0:
+		_resize_motion(mm)
+
+## What the Animated tool shows at the mouse: the first frame of [member animated]'s loop, as the
+## next click places it, half see-through.
+func _draw_animated_ghost(ci: CanvasItem, color: Color) -> void:
+	if not animated or not animated.is_usable() or _hover_shift or _panning or _scale_handle >= 0 or _mouse.distance_to(_stamp_placed_at) < 4.0:
+		return
+	var box := _resize_screen_box()
+	if box.has_area() and handle_at(box, _mouse) >= 0:
+		return
+	var key := animated.resolve(MDSAnimatedProp.IDLE)
+	var frames := animated.get_frames()
+	var t := frames.get_frame_texture(key, 0) if key != &"" and frames.get_frame_count(key) > 0 else null
+	if not t:
+		return
+	var size := t.get_size() * animated.scale.abs()
+	var r := Rect2(-Vector2(0.5, 1.0) * size + animated.offset, size)
+	var flip := Vector2(-animated_scale if animated_flip else animated_scale, animated_scale)
+	ci.draw_set_transform_matrix(Transform2D(Vector2(zoom, 0), Vector2(0, zoom), pan) * Transform2D(0.0, flip, 0.0, screen_to_local(_mouse)))
+	ci.draw_texture_rect(t, r, false, Color(1, 1, 1, 0.65))
+	ci.draw_rect(r, Color(color, 0.8), false, 1.5 / (zoom * animated_scale))
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
 func _gui_input(event: InputEvent) -> void:
 	if full and world:
 		if full_tools and full_tools.gui_input(event):
@@ -3019,6 +3090,9 @@ func _gui_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_LEFT and tool == Tool.STAMP:
 			grab_focus()
 			_stamp_input(mb)
+		elif mb.button_index == MOUSE_BUTTON_LEFT and tool == Tool.ANIMATED:
+			grab_focus()
+			_animated_input(mb)
 		elif mb.button_index == MOUSE_BUTTON_LEFT and tool == Tool.EFFECT:
 			grab_focus()
 			_effect_input(mb)
@@ -3068,6 +3142,8 @@ func _gui_input(event: InputEvent) -> void:
 			_apply_view()
 		elif tool == Tool.STAMP:
 			_stamp_motion(mm)
+		elif tool == Tool.ANIMATED:
+			_animated_motion(mm)
 		elif tool == Tool.EFFECT:
 			_effect_motion(mm)
 		elif tool == Tool.PLACE:

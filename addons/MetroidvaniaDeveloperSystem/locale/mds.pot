@@ -1828,6 +1828,7 @@ msgstr ""
 
 #. Boss enemies, or rooms with one.
 #: metsys_panel.gd
+#: ui/room_view.gd
 msgid "Bosses"
 msgstr ""
 
@@ -1846,6 +1847,7 @@ msgid "Shops"
 msgstr ""
 
 #: metsys_panel.gd
+#: ui/room_view.gd
 msgid "Enemies"
 msgstr ""
 
@@ -3648,7 +3650,15 @@ msgid "Close"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
+msgid "Animated object"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
 msgid "State or move"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Animation"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3668,11 +3678,11 @@ msgid "Fill from rows"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Sheets named like a state or move (player_run.png) become its animation"
+msgid "Match names"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Match names"
+msgid "Sheets named like a state or move (player_run.png) become its animation"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3680,15 +3690,11 @@ msgid "%d animations matched."
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Import an Aseprite file (.aseprite, with Aseprite installed) or its sprite sheet export (.json): each tag becomes the animation its name says, frame lengths kept"
-msgstr ""
-
-#: ui/character_animation_dialog.gd
 msgid "Aseprite..."
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Import the Aseprite exports these animations came from again, after the art changed"
+msgid "Import an Aseprite file (.aseprite, with Aseprite installed) or its sprite sheet export (.json): each tag becomes the animation its name says, frame lengths kept"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3696,7 +3702,7 @@ msgid "Reimport"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "%d animations imported again."
+msgid "Import the Aseprite exports these animations came from again, after the art changed"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3704,7 +3710,7 @@ msgid "An Aseprite export is missing."
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Pictures of single frames (run_01.png, run_02.png...): those named alike make one animation, in number order, for the state or move their name says"
+msgid "%d animations imported again."
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3712,7 +3718,7 @@ msgid "Picture frames..."
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Add spritesheets of the project"
+msgid "Pictures of single frames (run_01.png, run_02.png...): those named alike make one animation, in number order, for the state or move their name says"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3721,7 +3727,7 @@ msgid "+ Sheet"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Copy pictures into the project and add them"
+msgid "Add spritesheets of the project"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3729,13 +3735,17 @@ msgid "From computer..."
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "Remove this spritesheet and the animations made from it"
+msgid "Copy pictures into the project and add them"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
 #: ui/fight_panel.gd
 #: ui/tile_palette.gd
 msgid "Remove"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "Remove this spritesheet and the animations made from it"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3789,10 +3799,6 @@ msgid "The frames as they are stored, in order. Select one to set its length and
 msgstr ""
 
 #: ui/character_animation_dialog.gd
-msgid "All the frames the other way round"
-msgstr ""
-
-#: ui/character_animation_dialog.gd
 msgid "Reverse"
 msgstr ""
 
@@ -3822,6 +3828,10 @@ msgstr ""
 
 #: ui/character_animation_dialog.gd
 msgid "Earlier"
+msgstr ""
+
+#: ui/character_animation_dialog.gd
+msgid "All the frames the other way round"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -3879,6 +3889,7 @@ msgid "Plays once over the whole move, attack or death, however long that is. Hi
 msgstr ""
 
 #: ui/character_animation_dialog.gd
+#: ui/room_view.gd
 msgid "Plays"
 msgstr ""
 
@@ -4044,6 +4055,10 @@ msgstr ""
 
 #: ui/character_animation_dialog.gd
 msgid "%d animations imported: %s"
+msgstr ""
+
+#: ui/character_animation_document.gd
+msgid "Loops (modes Always and Mixed)"
 msgstr ""
 
 #: ui/convert_dialog.gd
@@ -5602,15 +5617,15 @@ msgstr ""
 msgid "Everything"
 msgstr ""
 
+#: ui/room_canvas.gd
+msgid "Style's role"
+msgstr ""
+
 #. The solid ground and walls of a room.
 #: ui/room_canvas.gd
 #: ui/room_layers.gd
 #: ui/room_view.gd
 msgid "Terrain"
-msgstr ""
-
-#: ui/room_canvas.gd
-msgid "Style's role"
 msgstr ""
 
 #: ui/room_canvas.gd
@@ -5674,6 +5689,10 @@ msgid "No stamp set: add the Mossgrove pack (or any *.stamps.tres) to the projec
 msgstr ""
 
 #: ui/room_canvas.gd
+msgid "No animated object: make one with New... (the spritesheets of a tree, a bush...), or save animations as *.animated.tres."
+msgstr ""
+
+#: ui/room_canvas.gd
 #: ui/room_view.gd
 msgid "Undone."
 msgstr ""
@@ -5695,6 +5714,10 @@ msgstr ""
 msgid "Stamps (back)"
 msgstr ""
 
+#: ui/room_layers.gd
+msgid "Animated (background)"
+msgstr ""
+
 #. Decorations on floors and under ceilings (grass, vines, stalactites).
 #: ui/room_layers.gd
 #: ui/room_view.gd
@@ -5709,6 +5732,10 @@ msgstr ""
 
 #: ui/room_layers.gd
 msgid "Stamps (foreground)"
+msgstr ""
+
+#: ui/room_layers.gd
+msgid "Animated (foreground)"
 msgstr ""
 
 #: ui/room_layers.gd
@@ -5744,6 +5771,10 @@ msgid "Stamps placed behind the terrain."
 msgstr ""
 
 #: ui/room_layers.gd
+msgid "Animated objects behind the terrain: trees, bushes, banners... made from spritesheets with the Animated tool."
+msgstr ""
+
+#: ui/room_layers.gd
 msgid "Terrain tiles, freeform shapes, and pictures and free tiles of the Terrain layer."
 msgstr ""
 
@@ -5761,6 +5792,10 @@ msgstr ""
 
 #: ui/room_layers.gd
 msgid "Stamps placed in front of everything."
+msgstr ""
+
+#: ui/room_layers.gd
+msgid "Animated objects in front of everything: leaves, branches, chains passing before the camera."
 msgstr ""
 
 #: ui/room_layers.gd
@@ -5797,6 +5832,10 @@ msgid "Select"
 msgstr ""
 
 #: ui/room_view.gd
+msgid "Animated"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "Behind terrain"
 msgstr ""
 
@@ -5805,11 +5844,32 @@ msgid "In front of terrain"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Paint the Terrain layer (solid ground: autotiled terrain, palette tiles or colors)"
+msgid "Background (behind terrain)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Paint the Background layer (foliage, palette tiles or a solid color)"
+msgid "Foreground (in front of everything)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Always"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "When passed through"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Always, and when passed through"
+msgstr ""
+
+#: ui/room_view.gd
+#: world_panel.gd
+msgid "Player"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Erase the top item under the brush: a stamp or free tiles, else foreground, decoration, terrain, then background (palette tiles and colors too). Pick one layer or all layers in the list next to it; Shift erases background only. Works with shapes too, to carve curved caves"
 msgstr ""
 
 #: ui/room_view.gd
@@ -5817,7 +5877,11 @@ msgid "Paint the Decor layer (grass, vines, stalactites, palette tiles...)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Erase the top item under the brush: a stamp or free tiles, else foreground, decoration, terrain, then background (palette tiles and colors too). Pick one layer or all layers in the list next to it; Shift erases background only. Works with shapes too, to carve curved caves"
+msgid "Paint the Background layer (foliage, palette tiles or a solid color)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Paint the Terrain layer (solid ground: autotiled terrain, palette tiles or colors)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -5842,6 +5906,10 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Select tiles, free tiles, stamps, pictures and freeform shapes: click (Shift or Ctrl adds or removes) or drag a box around them, then drag to move them by pixels (Snap to tiles: by whole tiles). Tiles moved off the grid become free tiles. R / Shift+R turn the selection, the arrows nudge it, Delete removes it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Animated objects: trees swaying, bushes, banners, lamps... made from spritesheets, picture frames or Aseprite files like the characters' animations. Pick one (New... makes one), then click to place it standing there, in the Background or Foreground animated layer; drag its corner to resize it, Shift+click removes one"
 msgstr ""
 
 #: ui/room_view.gd
@@ -5883,11 +5951,11 @@ msgid "Role"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Repair"
+msgid "Untwist the selected shape: an outline that crosses itself has no fill and no collision. The largest part stays; other parts become shapes of their own; slivers go"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Untwist the selected shape: an outline that crosses itself has no fill and no collision. The largest part stays; other parts become shapes of their own; slivers go"
+msgid "Repair"
 msgstr ""
 
 #: ui/room_view.gd
@@ -5900,6 +5968,43 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Stamp size. Random on: each stamp varies from 80% to 120% of it. Random off: every stamp is exactly this size"
+msgstr ""
+
+#. Mirror a shape or a stamp.
+#: ui/room_view.gd
+msgid "Flip"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Place the animated objects mirrored"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "How the animated objects placed (and the selected ones) play:\nAlways: their idle animation loops, whatever passes.\nWhen passed through: still on their first frame, they animate while the player, an enemy or a boss passes through them.\nAlways, and when passed through: idle loops, and their pass animation plays while something passes through, then idle again"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Passing through the animated objects (placed and selected) sets them off"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Passed by"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "New..."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Make an animated object: a file (*.animated.tres), then its animations from spritesheets, picture frames or an Aseprite file: idle loops, pass plays while the player, an enemy or a boss passes through it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Set up the animations of the animated object picked (its spritesheets and frames). The objects placed change with it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Edit..."
 msgstr ""
 
 #: ui/room_view.gd
@@ -5936,11 +6041,11 @@ msgid "Place, move and turn by whole tiles, on the grid. Off: by pixels, anywher
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
+msgid "To grid"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "To grid"
+msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -5973,11 +6078,11 @@ msgid "No effect: click an effect in the room to select, move or resize it."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Make a parallax background from a folder of numbered pictures (1.png, 2.png ... 44.png): one layer each, 1 the farthest, each moving a little more than the one behind it. It is saved as a scene and listed under Parallax backgrounds"
+msgid "Import parallax folder..."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Import parallax folder..."
+msgid "Make a parallax background from a folder of numbered pictures (1.png, 2.png ... 44.png): one layer each, 1 the farthest, each moving a little more than the one behind it. It is saved as a scene and listed under Parallax backgrounds"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6044,11 +6149,6 @@ msgstr ""
 msgid "How rough and natural the shape's edge is (0 = clean curve)"
 msgstr ""
 
-#. Mirror a shape or a stamp.
-#: ui/room_view.gd
-msgid "Flip"
-msgstr ""
-
 #: ui/room_view.gd
 msgid "Mirror the curve along the side (ramps rise the other way)"
 msgstr ""
@@ -6078,11 +6178,11 @@ msgid "The area's next room"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Caves for the area"
+msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
+msgid "Caves for the area"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6110,11 +6210,31 @@ msgid "Replace the tiles with a cave built from the room's shape on the map: wal
 msgstr ""
 
 #: ui/room_view.gd
+msgid "New variation"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "Generate again with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "New variation"
+msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Merged walls"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Paths"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Stamps of the set and category picked for the Stamps tool along the floors, as it places them: its Size, and its Random (off: the one sprite picked there, exactly at the Size)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6127,26 +6247,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Paint the Background fill behind the cave"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Stamps of the set and category picked for the Stamps tool along the floors, as it places them: its Size, and its Random (off: the one sprite picked there, exactly at the Size)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Paths"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Merged walls"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6222,11 +6322,11 @@ msgid "After Check room, draw the floors the player can reach from the gates in 
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Stand every object that stands (save points, shops, NPCs, benches, spawn points: see the mds_stands group) on the floor under it, or lift it out of the ground it is sunk in, then step it along its floor out of any platform. Ctrl+Z undoes it"
+msgid "Fit props to floor"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Fit props to floor"
+msgid "Stand every object that stands (save points, shops, NPCs, benches, spawn points: see the mds_stands group) on the floor under it, or lift it out of the ground it is sunk in, then step it along its floor out of any platform. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6276,20 +6376,20 @@ msgid "Reload the scene, dropping unsaved painting"
 msgstr ""
 
 #: ui/room_view.gd
+msgid "Open the room scene in Godot's editor (saves first)"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "Edit in 2D"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Open the room scene in Godot's editor (saves first)"
+msgid "Show the tile palette (spritesheets)"
 msgstr ""
 
 #: ui/room_view.gd
 #: ui/tile_palette.gd
 msgid "Tile palette"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Show the tile palette (spritesheets)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6353,11 +6453,11 @@ msgid "Make rooms on the map of the outlines selected, or of every outline drawn
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
+msgid "Clear outlines"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear outlines"
+msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6369,11 +6469,11 @@ msgid "Generate map also makes a scene for each new room and a cave in it, joine
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit the rooms selected (Rooms tool) in the Room view"
+msgid "Edit selected"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit selected"
+msgid "Edit the rooms selected (Rooms tool) in the Room view"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6406,6 +6506,10 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Saved the ticked layers into %s. The unticked ones are left out of the scene and kept for the Room view (%s)."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Layer of new animated objects (and of the selected ones): behind the terrain, or in front of everything"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6505,11 +6609,11 @@ msgid "Hazard (spikes)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSCheckpoint: respawn point in hazard rooms"
+msgid "Checkpoint"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Checkpoint"
+msgid "MDSCheckpoint: respawn point in hazard rooms"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6529,15 +6633,11 @@ msgid "Enemy (Walker)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Flyer template enemy"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Enemy (Flyer)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Turret template enemy"
+msgid "Flyer template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6545,7 +6645,7 @@ msgid "Enemy (Turret)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Charger template enemy"
+msgid "Turret template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6553,7 +6653,7 @@ msgid "Enemy (Charger)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Ambusher template enemy"
+msgid "Charger template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6561,7 +6661,7 @@ msgid "Enemy (Ambusher)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBossArena: locks doors during boss fight"
+msgid "Ambusher template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6569,7 +6669,7 @@ msgid "Boss arena"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSNPC: dialogue and interaction"
+msgid "MDSBossArena: locks doors during boss fight"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6577,11 +6677,15 @@ msgid "NPC"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"
+msgid "MDSNPC: dialogue and interaction"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Dialogue trigger"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6775,11 +6879,31 @@ msgid "Stamps placed by the brush. Stamp sets are *.stamps.tres files in the pro
 msgstr ""
 
 #: ui/room_view.gd
+msgid "No animated objects (New... makes one)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "The animated object a click places. Animated objects are *.animated.tres files in the project (New... makes one)"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "What Erase removes (Shift: background only)"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Pick tiles in the palette first (drag over them), or add a spritesheet with + Sheet."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "New animated object"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "%s made: add its spritesheets and pick the frames of idle (its loop) and pass (played while the player, an enemy or a boss passes through it)."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "No animated object picked: New... makes one."
 msgstr ""
 
 #: ui/side_panel.gd
@@ -8212,10 +8336,6 @@ msgstr ""
 
 #: world_panel.gd
 msgid "Nodes in these groups carry a soft light in dark rooms. Empty: MDSWorldGame's light_groups"
-msgstr ""
-
-#: world_panel.gd
-msgid "Player"
 msgstr ""
 
 #: world_panel.gd

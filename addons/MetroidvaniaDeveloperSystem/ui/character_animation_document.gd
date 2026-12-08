@@ -11,7 +11,7 @@ const ATTACKS: Array[StringName] = [&"attack_slash_1", &"attack_slash_2", &"atta
 const COMBOS: Array[StringName] = [&"ground_combo", &"air_combo"]
 const SINGLES: Array[StringName] = [&"up_attack", &"down_attack", &"charge_attack"]
 
-## An [MDSPlayer] or an [MDSEnemy].
+## An [MDSPlayer], an [MDSEnemy] or an [MDSAnimatedProp].
 var target: Node
 ## An UndoRedo, or the editor's EditorUndoRedoManager.
 var undo: Object:
@@ -29,7 +29,11 @@ func _init() -> void:
 ## Whether [param obj] is a character with animations. A player's script doesn't run in the editor,
 ## so it is told by its script alone.
 static func handles(obj: Object) -> bool:
-	return is_player(obj) or obj is MDSEnemy
+	return is_player(obj) or obj is MDSEnemy or obj is MDSAnimatedProp
+
+## Whether it is an animated object of a room, not a character.
+func is_prop() -> bool:
+	return is_open() and target is MDSAnimatedProp
 
 static func is_player(obj: Object) -> bool:
 	var s := obj.get_script() as Script if is_instance_valid(obj) else null
@@ -51,6 +55,9 @@ func animations() -> MDSCharacterAnimations:
 	return target.get(&"animations") as MDSCharacterAnimations if is_open() else null
 
 func body_size() -> Vector2:
+	if is_prop():
+		# An object has no body: its box, as tall as its art (with none yet, a placeholder's).
+		return (target as MDSAnimatedProp).get_rect().size
 	return target.get(&"body_size") if is_open() else Vector2(32, 32)
 
 # --- What it can show -----------------------------------------------------------------------------
@@ -66,6 +73,19 @@ func rows() -> Array[Dictionary]:
 		if key != &"" and not seen.has(key):
 			seen[key] = true
 			out.append({"key": key, "group": group})
+	if is_prop():
+		# l10n: text
+		add.call(MDSAnimatedProp.IDLE, "Loops (modes Always and Mixed)")
+		add.call(MDSAnimatedProp.PASS, "Plays while the player, an enemy or a boss passes through it")
+		var prop := target as MDSAnimatedProp
+		add.call(prop.animation, "Loops (modes Always and Mixed)")
+		add.call(prop.pass_animation, "Plays while the player, an enemy or a boss passes through it")
+		var own := animations()
+		if own:
+			for c in own.clips:
+				if c:
+					add.call(c.key, "Named")
+		return out
 	for k in _state_keys():
 		add.call(k, "State")
 	if is_player(target):
@@ -162,7 +182,7 @@ func moves_editable() -> bool:
 func status(key: StringName) -> String:
 	var a := animations()
 	if not a or not a.is_usable():
-		return "Built-in"
+		return "—" if is_prop() else "Built-in"
 	if a.has_key(key):
 		return "%d frames" % a.get_frames().get_frame_count(key)
 	var shown := a.resolve(key, not key in MDSAnimationKeys.EXACT)

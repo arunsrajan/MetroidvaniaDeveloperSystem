@@ -49,7 +49,7 @@ signal generate_area_requested(box: Rect2i)
 const DEFAULT_TILESET := MDSTilesetFactory.DEFAULT_PATH
 const Shape := MDSTerrainShapes.Shape
 # l10n: text
-const TOOL_LAYERS: PackedStringArray = ["Terrain", "Background", "Decor", "Erase", "Foreground", "Freeform", "Stamps", "Effects", "Place", "Select"]
+const TOOL_LAYERS: PackedStringArray = ["Terrain", "Background", "Decor", "Erase", "Foreground", "Freeform", "Stamps", "Effects", "Place", "Select", "Animated"]
 ## The tile layers the Place tool puts tiles at the depth of.
 const PLACE_LAYERS: PackedStringArray = ["Background", "Terrain", "Decor", "Foreground"]
 # l10n: text
@@ -58,6 +58,14 @@ const FREEFORM_GROUPS: PackedStringArray = ["Freeform", "FreeformBack", "Freefor
 # l10n: text
 const STAMP_LAYERS: PackedStringArray = ["Behind terrain", "In front of terrain", "Foreground"]
 const STAMP_GROUPS: PackedStringArray = ["StampsBack", "StampsFront", "StampsForeground"]
+# l10n: text
+const ANIMATED_LAYERS: PackedStringArray = ["Background (behind terrain)", "Foreground (in front of everything)"]
+## The Animated tool's Plays list, by [enum MDSAnimatedProp.Mode].
+# l10n: text
+const ANIMATED_MODES: PackedStringArray = ["Always", "When passed through", "Always, and when passed through"]
+## Its Passed by boxes: the name of each, and its group ([member MDSAnimatedProp.pass_groups]).
+# l10n: text
+const ANIMATED_WHO: Array = [["Player", "player"], ["Enemies", "enemy"], ["Bosses", "boss"]]
 ## The most paint cells a passage Generate all makes between rooms far apart may take.
 const PASSAGE_CELLS := 16
 ## The Effects list's entry that opens the parallax import dialog.
@@ -98,6 +106,18 @@ var stamp_random_check: CheckBox ## stamps: random sprite, size, flip and tilt (
 var stamp_sprites: ItemList ## stamps, Random off: the sprites of the category, pick the one to place
 var _styles: Array[MDSFreeformStyle] = []
 var _stamp_sets: Array[MDSStampSet] = []
+## The Animated tool: the project's animated objects ([code]*.animated.tres[/code]), its Flip box,
+## its New... / Edit... row, and the node its animations are edited through.
+var _animated_list: Array[MDSCharacterAnimations] = []
+var animated_flip_check: CheckBox
+## The Animated tool's Plays list and its Passed by boxes (group -> CheckBox).
+var animated_mode_opt: OptionButton
+var animated_who_checks: Dictionary = {}
+var _animated_mode_row: Control
+var _animated_who_row: Control
+var _animated_row: Control
+var _animated_target: MDSAnimatedProp
+var _animated_dialog: EditorFileDialog
 var _shape_rows: Array[Control] = []
 var _check_host: SubViewport
 var _convert_dialog: MDSConvertDialog
@@ -220,7 +240,7 @@ func _init() -> void:
 	var group := ButtonGroup.new()
 	_tool_group = group
 	# l10n: text
-	var names := ["Terrain", "Background", "Decor", "Erase", "Foreground", "Freeform", "Stamps", "Effects", "Place", "Select"]
+	var names := ["Terrain", "Background", "Decor", "Erase", "Foreground", "Freeform", "Stamps", "Effects", "Place", "Select", "Animated"]
 	# l10n: text
 	var tips := ["Paint the Terrain layer (solid ground: autotiled terrain, palette tiles or colors)", "Paint the Background layer (foliage, palette tiles or a solid color)", "Paint the Decor layer (grass, vines, stalactites, palette tiles...)", "Erase the top item under the brush: a stamp or free tiles, else foreground, decoration, terrain, then background (palette tiles and colors too). Pick one layer or all layers in the list next to it; Shift erases background only. Works with shapes too, to carve curved caves",
 		"Paint the Foreground layer, drawn in front of everything (dark silhouettes framing the room)",
@@ -228,7 +248,8 @@ func _init() -> void:
 		"Place large clumps freely (moss bubbles, leaves, ferns, hanging moss, background bubbles, foreground silhouettes). Click or drag; Shift removes",
 		"Environment effects: rain, snow, dust storms, lightning, fog, steam vents, lava, waterfalls, water, light shafts, embers, fireflies, leaves, heat haze. Drag one from the list onto the room (or pick one and click), drag to move, drag the corner to resize; the selected effect's settings are in the Inspector. Delete removes it",
 		"Place the tiles picked in the tile palette anywhere in the room, off the grid, at the angle picked there (0 to 360 degrees; R / Shift+R turn them). Click to place, drag right away to move; Shift+click removes free tiles. They draw and collide like the tiles of the layer picked below",
-		"Select tiles, free tiles, stamps, pictures and freeform shapes: click (Shift or Ctrl adds or removes) or drag a box around them, then drag to move them by pixels (Snap to tiles: by whole tiles). Tiles moved off the grid become free tiles. R / Shift+R turn the selection, the arrows nudge it, Delete removes it"]
+		"Select tiles, free tiles, stamps, pictures and freeform shapes: click (Shift or Ctrl adds or removes) or drag a box around them, then drag to move them by pixels (Snap to tiles: by whole tiles). Tiles moved off the grid become free tiles. R / Shift+R turn the selection, the arrows nudge it, Delete removes it",
+		"Animated objects: trees swaying, bushes, banners, lamps... made from spritesheets, picture frames or Aseprite files like the characters' animations. Pick one (New... makes one), then click to place it standing there, in the Background or Foreground animated layer; drag its corner to resize it, Shift+click removes one"]
 	for i in names.size():
 		var b := MDSUi.button(names[i], tips[i])
 		b.toggle_mode = true
@@ -275,9 +296,43 @@ func _init() -> void:
 	size_spin.suffix = "%"
 	size_spin.tooltip_text = "Stamp size. Random on: each stamp varies from 80% to 120% of it. Random off: every stamp is exactly this size"
 	size_spin.value_changed.connect(func(v: float) -> void:
-		canvas.stamp_scale = v / 100.0
+		if canvas.tool == MDSRoomCanvas.Tool.ANIMATED:
+			canvas.animated_scale = v / 100.0
+		else:
+			canvas.stamp_scale = v / 100.0
 		canvas._overlay.queue_redraw())
 	controls.add_child(MDSSidePanel.fill(size_spin))
+	animated_flip_check = CheckBox.new()
+	animated_flip_check.text = "Flip"
+	animated_flip_check.tooltip_text = "Place the animated objects mirrored"
+	animated_flip_check.toggled.connect(func(on: bool) -> void:
+		canvas.animated_flip = on
+		canvas._overlay.queue_redraw())
+	controls.add_child(animated_flip_check)
+	animated_mode_opt = OptionButton.new()
+	for i in ANIMATED_MODES.size():
+		animated_mode_opt.add_item(ANIMATED_MODES[i], i)
+	animated_mode_opt.select(MDSAnimatedProp.Mode.MIXED)
+	animated_mode_opt.tooltip_text = "How the animated objects placed (and the selected ones) play:\nAlways: their idle animation loops, whatever passes.\nWhen passed through: still on their first frame, they animate while the player, an enemy or a boss passes through them.\nAlways, and when passed through: idle loops, and their pass animation plays while something passes through, then idle again"
+	animated_mode_opt.item_selected.connect(func(i: int) -> void: set_animated_mode(animated_mode_opt.get_item_id(i)))
+	_animated_mode_row = MDSSidePanel.field(controls, "Plays", animated_mode_opt)
+	var who: Array = []
+	for w: Array in ANIMATED_WHO:
+		var check := CheckBox.new()
+		check.text = w[0]
+		check.button_pressed = true
+		check.tooltip_text = "Passing through the animated objects (placed and selected) sets them off"
+		check.toggled.connect(func(_on: bool) -> void: _animated_who_changed())
+		animated_who_checks[w[1]] = check
+		who.append(check)
+	_animated_who_row = MDSSidePanel.field(controls, "Passed by", who[0])
+	for c in who.slice(1):
+		_animated_who_row.add_child(c)
+	var new_animated := MDSUi.button("New...", "Make an animated object: a file (*.animated.tres), then its animations from spritesheets, picture frames or an Aseprite file: idle loops, pass plays while the player, an enemy or a boss passes through it")
+	new_animated.pressed.connect(_pick_new_animated)
+	var edit_animated := MDSUi.button("Edit...", "Set up the animations of the animated object picked (its spritesheets and frames). The objects placed change with it")
+	edit_animated.pressed.connect(edit_animated_object)
+	_animated_row = MDSSidePanel.row(controls, [new_animated, edit_animated])
 	stamp_random_check = CheckBox.new()
 	stamp_random_check.text = "Random"
 	stamp_random_check.button_pressed = true
@@ -1237,6 +1292,8 @@ func _notification(what: int) -> void:
 			full_controls.free()
 		if is_instance_valid(controls) and not controls.get_parent():
 			controls.free()
+		if is_instance_valid(_animated_target):
+			_animated_target.free()
 		if is_instance_valid(palette) and not palette.get_parent():
 			palette.free()
 
@@ -1468,19 +1525,26 @@ func _update_tool_controls() -> void:
 	var t := canvas.tool
 	var freeform := t == MDSRoomCanvas.Tool.FREEFORM
 	var stamps := t == MDSRoomCanvas.Tool.STAMP
+	var animated := t == MDSRoomCanvas.Tool.ANIMATED
 	var effects := t == MDSRoomCanvas.Tool.EFFECT
 	var place := t == MDSRoomCanvas.Tool.PLACE
 	var select := t == MDSRoomCanvas.Tool.SELECT
 	# Tools that paint the grid with brushes and shapes.
-	var brushes := not (stamps or effects or place or select)
+	var brushes := not (stamps or effects or place or select or animated)
 	fill_opt.get_parent().visible = not (effects or place or select)
 	_effect_box.visible = effects
-	layer_opt.get_parent().visible = freeform or stamps or place or select
+	layer_opt.get_parent().visible = freeform or stamps or place or select or animated
 	mode_opt.get_parent().visible = freeform
 	role_opt.get_parent().visible = freeform
 	repair_row.visible = freeform
 	_update_generator_shapes(freeform)
-	size_spin.visible = stamps
+	size_spin.visible = stamps or animated
+	size_spin.set_value_no_signal(roundf((canvas.animated_scale if animated else canvas.stamp_scale) * 100.0))
+	animated_flip_check.visible = animated
+	animated_flip_check.set_pressed_no_signal(canvas.animated_flip)
+	_animated_mode_row.visible = animated
+	_animated_who_row.visible = animated and canvas.animated_mode != MDSAnimatedProp.Mode.ALWAYS
+	_animated_row.visible = animated
 	_update_stamp_controls()
 	brush_spin.visible = brushes and not freeform
 	shape_opt.get_parent().visible = brushes
@@ -1502,6 +1566,11 @@ func _update_tool_controls() -> void:
 		for i in STAMP_LAYERS.size():
 			layer_opt.add_item(STAMP_LAYERS[i], i)
 		layer_opt.select(maxi(0, STAMP_GROUPS.find(canvas.stamp_group)))
+	elif animated:
+		for i in ANIMATED_LAYERS.size():
+			layer_opt.add_item(ANIMATED_LAYERS[i], i)
+		layer_opt.select(maxi(0, MDSRoomPainter.ANIMATED_GROUPS.find(canvas.animated_group)))
+		layer_opt.tooltip_text = "Layer of new animated objects (and of the selected ones): behind the terrain, or in front of everything"
 	elif place:
 		for i in PLACE_LAYERS.size():
 			layer_opt.add_item(PLACE_LAYERS[i], i)
@@ -1577,6 +1646,9 @@ func _on_layer_selected(idx: int) -> void:
 			painter.dirty = true
 	elif canvas.tool == MDSRoomCanvas.Tool.STAMP:
 		canvas.stamp_group = STAMP_GROUPS[idx]
+	elif canvas.tool == MDSRoomCanvas.Tool.ANIMATED:
+		canvas.animated_group = MDSRoomPainter.ANIMATED_GROUPS[idx]
+		_move_selected_animated(canvas.animated_group)
 	elif canvas.tool == MDSRoomCanvas.Tool.PLACE:
 		canvas.place_layer = PLACE_LAYERS[idx]
 	elif canvas.tool == MDSRoomCanvas.Tool.SELECT:
@@ -2353,6 +2425,9 @@ func _point_tools_at(id: String) -> void:
 	elif MDSRoomLayers.is_stamps(id):
 		canvas.stamp_group = MDSRoomLayers.STAMP_GROUPS[id]
 		set_tool(MDSRoomCanvas.Tool.STAMP)
+	elif MDSRoomLayers.is_animated(id):
+		canvas.animated_group = MDSRoomLayers.ANIMATED_GROUPS[id]
+		set_tool(MDSRoomCanvas.Tool.ANIMATED)
 	elif MDSRoomLayers.is_effects(id):
 		canvas.effect_depth = MDSEnvironmentEffect.Depth.BACKGROUND if id == "effects_back" else MDSEnvironmentEffect.Depth.FOREGROUND
 		if depth_opt:
@@ -2598,6 +2673,23 @@ func _fill_pickers(validate: bool) -> void:
 		color_button.visible = false
 		_filling = false
 		return
+	if canvas.tool == MDSRoomCanvas.Tool.ANIMATED:
+		for i in _animated_list.size():
+			var a := _animated_list[i]
+			var icon := _animated_icon(a)
+			if icon:
+				fill_opt.add_icon_item(icon, MDSAnimatedProp.display_name(a), i)
+			else:
+				fill_opt.add_item(MDSAnimatedProp.display_name(a), i)
+			if a == canvas.animated:
+				fill_opt.select(fill_opt.item_count - 1)
+		if fill_opt.item_count == 0:
+			fill_opt.add_item("No animated objects (New... makes one)")
+			fill_opt.disabled = true
+		fill_opt.tooltip_text = "The animated object a click places. Animated objects are *.animated.tres files in the project (New... makes one)"
+		color_button.visible = false
+		_filling = false
+		return
 	if erase:
 		# The list chooses what Erase removes.
 		for i in MDSRoomCanvas.ERASE_MODE_NAMES.size():
@@ -2630,6 +2722,12 @@ func _on_fill_selected(idx: int) -> void:
 		return
 	if canvas.tool == MDSRoomCanvas.Tool.FREEFORM:
 		_set_freeform_style(_styles[fill_opt.get_item_id(idx)], true)
+		return
+	if canvas.tool == MDSRoomCanvas.Tool.ANIMATED:
+		var i := fill_opt.get_item_id(idx)
+		if i >= 0 and i < _animated_list.size():
+			canvas.animated = _animated_list[i]
+			canvas._overlay.queue_redraw()
 		return
 	if canvas.tool == MDSRoomCanvas.Tool.STAMP:
 		var meta: Variant = fill_opt.get_item_metadata(idx)
@@ -2670,6 +2768,7 @@ func _load_styles() -> void:
 	_styles = MDSFreeformStyle.builtins()
 	_styles.append_array(MDSFreeformStyle.find_in_project())
 	_stamp_sets = MDSStampSet.find_in_project()
+	_load_animated()
 	var keep := _fill_style_opt.get_item_text(_fill_style_opt.selected) if _fill_style_opt.selected >= 0 else ""
 	var preset_path := str(world.get_setting("notch_fill_style", "")) if world else ""
 	var preset: MDSFreeformStyle = load(preset_path) as MDSFreeformStyle if not preset_path.is_empty() and ResourceLoader.exists(preset_path) else null
@@ -2707,7 +2806,7 @@ func _on_palette_picked() -> void:
 		canvas._overlay.queue_redraw()
 		status_message.emit("Place puts the palette's tiles (%s): click in the room." % palette.describe_fill())
 		return
-	if canvas.tool in [MDSRoomCanvas.Tool.ERASE, MDSRoomCanvas.Tool.FREEFORM, MDSRoomCanvas.Tool.STAMP, MDSRoomCanvas.Tool.EFFECT, MDSRoomCanvas.Tool.SELECT]:
+	if canvas.tool in [MDSRoomCanvas.Tool.ERASE, MDSRoomCanvas.Tool.FREEFORM, MDSRoomCanvas.Tool.STAMP, MDSRoomCanvas.Tool.EFFECT, MDSRoomCanvas.Tool.SELECT, MDSRoomCanvas.Tool.ANIMATED]:
 		set_tool(MDSRoomCanvas.Tool.TERRAIN)
 	canvas.fills[canvas.tool] = palette.get_fill()
 	_fill_pickers(false)
@@ -2727,3 +2826,123 @@ func _on_palette_turned() -> void:
 	var grid := MDSRoomPainter.quarter_turns(palette.turn_degrees) * 90
 	var note := "" if is_zero_approx(fposmod(palette.turn_degrees, 90.0)) else " (the brushes paint them on the grid at %d°, the nearest right angle)" % grid
 	status_message.emit("Palette tiles turned %d°%s: Place puts them at that angle%s." % [roundi(palette.turn_degrees), ", mirrored" if palette.mirror else "", note])
+
+# --- Animated objects ------------------------------------------------------------------------------
+
+## The project's animated objects again (after one was made or the files changed); the one picked
+## stays picked, else the first is.
+func _load_animated() -> void:
+	_animated_list = MDSAnimatedProp.find_in_project()
+	if (not canvas.animated or not canvas.animated in _animated_list) and not _animated_list.is_empty():
+		canvas.animated = _animated_list[0]
+	elif _animated_list.is_empty():
+		canvas.animated = null
+
+## The first frame of [param a]'s loop, for the list (null with no frames yet).
+static func _animated_icon(a: MDSCharacterAnimations) -> Texture2D:
+	if not a or not a.is_usable():
+		return null
+	var key := a.resolve(MDSAnimatedProp.IDLE)
+	return a.get_frames().get_frame_texture(key, 0) if key != &"" and a.get_frames().get_frame_count(key) > 0 else null
+
+## The selected animated objects.
+func _selected_animated() -> Array[MDSAnimatedProp]:
+	var out: Array[MDSAnimatedProp] = []
+	for n in canvas.selection:
+		if is_instance_valid(n) and n is MDSAnimatedProp:
+			out.append(n)
+	return out
+
+## How the animated objects placed play from now on, and the selected ones (one undo step):
+## [enum MDSAnimatedProp.Mode].
+func set_animated_mode(value: int) -> void:
+	canvas.animated_mode = value
+	animated_mode_opt.select(animated_mode_opt.get_item_index(value))
+	_animated_who_row.visible = canvas.tool == MDSRoomCanvas.Tool.ANIMATED and value != MDSAnimatedProp.Mode.ALWAYS
+	var changing := _selected_animated().filter(func(p: MDSAnimatedProp) -> bool: return p.mode != value)
+	if painter and not changing.is_empty():
+		painter.checkpoint()
+		for p: MDSAnimatedProp in changing:
+			p.mode = value as MDSAnimatedProp.Mode
+		painter.dirty = true
+		canvas.painted.emit()
+
+## Who passing through sets off the animated objects placed from now on, and the selected ones:
+## the groups ticked.
+func set_animated_groups(groups: PackedStringArray) -> void:
+	canvas.animated_groups = groups.duplicate()
+	for g: String in animated_who_checks:
+		(animated_who_checks[g] as CheckBox).set_pressed_no_signal(g in groups)
+	var changing := _selected_animated().filter(func(p: MDSAnimatedProp) -> bool: return p.pass_groups != groups)
+	if painter and not changing.is_empty():
+		painter.checkpoint()
+		for p: MDSAnimatedProp in changing:
+			p.pass_groups = groups.duplicate()
+		painter.dirty = true
+		canvas.painted.emit()
+
+func _animated_who_changed() -> void:
+	var groups := PackedStringArray()
+	for w: Array in ANIMATED_WHO:
+		if (animated_who_checks[w[1]] as CheckBox).button_pressed:
+			groups.append(w[1])
+	set_animated_groups(groups)
+
+## Moves the selected animated objects to layer [param group] (one undo step).
+func _move_selected_animated(group: String) -> void:
+	if not painter:
+		return
+	var moving: Array = canvas.selection.filter(func(n: Variant) -> bool:
+		return is_instance_valid(n) and n is MDSAnimatedProp and String((n as Node).get_parent().name) != group)
+	if moving.is_empty():
+		return
+	painter.checkpoint()
+	for n: Node in moving:
+		n.get_parent().remove_child(n)
+		painter.items_root.get_node(group).add_child(n, true)
+	painter.dirty = true
+	canvas.refresh_layers()
+	canvas.painted.emit()
+
+func _pick_new_animated() -> void:
+	if not is_instance_valid(_animated_dialog):
+		_animated_dialog = EditorFileDialog.new()
+		_animated_dialog.file_mode = EditorFileDialog.FILE_MODE_SAVE_FILE
+		_animated_dialog.access = EditorFileDialog.ACCESS_RESOURCES
+		_animated_dialog.add_filter("*" + MDSAnimatedProp.SUFFIX, "Animated objects")
+		_animated_dialog.title = MDSL10n.t("New animated object")
+		_animated_dialog.file_selected.connect(func(path: String) -> void: new_animated_object(path))
+		add_child(_animated_dialog)
+	# Beside the room's scene, else at the top of the project.
+	var dir := painter.scene_path.get_base_dir() if painter and not painter.scene_path.is_empty() else "res://"
+	_animated_dialog.current_dir = dir
+	_animated_dialog.current_file = "tree" + MDSAnimatedProp.SUFFIX
+	_animated_dialog.popup_file_dialog()
+
+## Makes the animated object [param path] ([code]*.animated.tres[/code]), picks it for the Animated
+## tool and opens its animations. Returns it (null when it can't be written).
+func new_animated_object(path: String) -> MDSCharacterAnimations:
+	var a := MDSAnimatedProp.create_file(path)
+	if not a:
+		status_message.emit("Could not write %s." % path)
+		return null
+	_load_animated()
+	if not a in _animated_list:
+		_animated_list.append(a)
+	canvas.animated = a
+	_fill_pickers(false)
+	status_message.emit(MDSL10n.tf("%s made: add its spritesheets and pick the frames of idle (its loop) and pass (played while the player, an enemy or a boss passes through it).", [a.resource_path.get_file()]))
+	edit_animated_object()
+	return a
+
+## Opens the animations of the animated object picked, as the characters' are set up.
+func edit_animated_object() -> void:
+	if not canvas.animated:
+		status_message.emit("No animated object picked: New... makes one.")
+		return
+	if not is_instance_valid(_animated_target):
+		_animated_target = MDSAnimatedProp.new()
+		_animated_target.name = "AnimatedObject"
+	_animated_target.animations = canvas.animated
+	if Engine.is_editor_hint() and is_inside_tree():
+		MDSCharacterAnimationInspectorPlugin.open_for(_animated_target)
