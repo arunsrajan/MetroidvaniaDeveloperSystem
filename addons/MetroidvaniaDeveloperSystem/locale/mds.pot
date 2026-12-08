@@ -5242,6 +5242,7 @@ msgid "Fill below"
 msgstr ""
 
 #: ui/parallax_tester.gd
+#: ui/room_view.gd
 msgid "Hang"
 msgstr ""
 
@@ -5602,10 +5603,6 @@ msgid "3D: each layer at the depth its scroll stands for. Drag to turn it round,
 msgstr ""
 
 #: ui/room_canvas.gd
-msgid "Items only (free tiles, stamps, pictures, shapes)"
-msgstr ""
-
-#: ui/room_canvas.gd
 msgid "Decor tiles"
 msgstr ""
 
@@ -5615,6 +5612,10 @@ msgstr ""
 
 #: ui/room_canvas.gd
 msgid "Everything"
+msgstr ""
+
+#: ui/room_canvas.gd
+msgid "Items only (free tiles, stamps, pictures, shapes)"
 msgstr ""
 
 #: ui/room_canvas.gd
@@ -5686,6 +5687,10 @@ msgstr ""
 
 #: ui/room_canvas.gd
 msgid "No stamp set: add the Mossgrove pack (or any *.stamps.tres) to the project."
+msgstr ""
+
+#: ui/room_canvas.gd
+msgid "The stroke is too short for a piece."
 msgstr ""
 
 #: ui/room_canvas.gd
@@ -5951,11 +5956,11 @@ msgid "Role"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Untwist the selected shape: an outline that crosses itself has no fill and no collision. The largest part stays; other parts become shapes of their own; slivers go"
+msgid "Repair"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Repair"
+msgid "Untwist the selected shape: an outline that crosses itself has no fill and no collision. The largest part stays; other parts become shapes of their own; slivers go"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6012,6 +6017,51 @@ msgid "On: each stamp is a random sprite of the category, a little bigger or sma
 msgstr ""
 
 #: ui/room_view.gd
+msgid "Along a path"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Drag a stroke: on release, the category's sprites are laid along it end to end, turned with it. Rock and ledge pieces of a terrain sheet make ground that follows a curve; on steep parts they stand upright and stack. Shift still erases"
+msgstr ""
+
+#. Rotate a shape or a stamp by an angle.
+#: ui/room_view.gd
+msgid "Turn"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Pieces lean with the path (never more than 70 degrees). Off: they stay upright"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "By slope"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Pick each piece by how steep the path is there, from the set's categories by name: flat parts and slopes ledge (or ground, floor...), turned on slopes, walls cliff (or column, pillar...). The category picked is used where the set has none of these"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "The stroke is the ground's surface: pieces hang from it, their top on it (terrain pieces). Off: they stand on it (rocks, plants)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "What the stamps placed now collide as: nothing, solid ground, or a one-way platform. The shape is traced from the sprite's opaque pixels"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "The room's stamps take their sprite again from their set: after the set's sheet was redrawn or its regions or anchors changed. Position, size and angle stay"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Refresh placed"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Collision"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "The sprite every click places (Random off): the category's sprites, the preview at the mouse shows the one picked"
 msgstr ""
 
@@ -6025,11 +6075,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Turn clockwise (R)"
-msgstr ""
-
-#. Rotate a shape or a stamp by an angle.
-#: ui/room_view.gd
-msgid "Turn"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6078,11 +6123,11 @@ msgid "No effect: click an effect in the room to select, move or resize it."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Import parallax folder..."
+msgid "Make a parallax background from a folder of numbered pictures (1.png, 2.png ... 44.png): one layer each, 1 the farthest, each moving a little more than the one behind it. It is saved as a scene and listed under Parallax backgrounds"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Make a parallax background from a folder of numbered pictures (1.png, 2.png ... 44.png): one layer each, 1 the farthest, each moving a little more than the one behind it. It is saved as a scene and listed under Parallax backgrounds"
+msgid "Import parallax folder..."
 msgstr ""
 
 #: ui/room_view.gd
@@ -6162,11 +6207,11 @@ msgid "Erase the painted tiles that point at tiles the tileset no longer has (th
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear hidden tiles"
+msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
+msgid "Clear hidden tiles"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6178,11 +6223,11 @@ msgid "The area's next room"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
+msgid "Caves for the area"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Caves for the area"
+msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6202,11 +6247,11 @@ msgid "Generate the caves of every room shown again, with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate cave"
+msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
+msgid "Generate cave"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6215,18 +6260,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Generate again with another random layout"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Merged walls"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6247,6 +6280,18 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Paint the Background fill behind the cave"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Merged walls"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6306,11 +6351,11 @@ msgid "Cover the cells of the room's box that are outside its shape on the map (
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Check room"
+msgid "Load the room's terrain into an off-screen physics space and check it like a player would: every gate open, platforms landed on with headroom, objects on the ground, exits up reachable by jumping (World settings > Player). Problems are marked in the view"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Load the room's terrain into an off-screen physics space and check it like a player would: every gate open, platforms landed on with headroom, objects on the ground, exits up reachable by jumping (World settings > Player). Problems are marked in the view"
+msgid "Check room"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6322,11 +6367,11 @@ msgid "After Check room, draw the floors the player can reach from the gates in 
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Fit props to floor"
+msgid "Stand every object that stands (save points, shops, NPCs, benches, spawn points: see the mds_stands group) on the floor under it, or lift it out of the ground it is sunk in, then step it along its floor out of any platform. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Stand every object that stands (save points, shops, NPCs, benches, spawn points: see the mds_stands group) on the floor under it, or lift it out of the ground it is sunk in, then step it along its floor out of any platform. Ctrl+Z undoes it"
+msgid "Fit props to floor"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6376,20 +6421,20 @@ msgid "Reload the scene, dropping unsaved painting"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Open the room scene in Godot's editor (saves first)"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Edit in 2D"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Show the tile palette (spritesheets)"
+msgid "Open the room scene in Godot's editor (saves first)"
 msgstr ""
 
 #: ui/room_view.gd
 #: ui/tile_palette.gd
 msgid "Tile palette"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Show the tile palette (spritesheets)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6453,11 +6498,11 @@ msgid "Make rooms on the map of the outlines selected, or of every outline drawn
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear outlines"
+msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
+msgid "Clear outlines"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6469,11 +6514,11 @@ msgid "Generate map also makes a scene for each new room and a cave in it, joine
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit selected"
+msgid "Edit the rooms selected (Rooms tool) in the Room view"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit the rooms selected (Rooms tool) in the Room view"
+msgid "Edit selected"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6553,15 +6598,11 @@ msgid "Place nothing: click an object in the room to select it, drag it to move 
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSAbilityPickup: grants an ability on touch and persists"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Ability pickup"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSPickup: item or collectible"
+msgid "MDSAbilityPickup: grants an ability on touch and persists"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6569,7 +6610,7 @@ msgid "Item pickup"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSPickup: health fragment"
+msgid "MDSPickup: item or collectible"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6577,11 +6618,15 @@ msgid "Health fragment"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBreakable: wall that breaks on attack"
+msgid "MDSPickup: health fragment"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Breakable wall"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSBreakable: wall that breaks on attack"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6593,11 +6638,11 @@ msgid "Cracked floor"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Switch"
+msgid "MDSSwitch: sets a flag on hit or interact"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSSwitch: sets a flag on hit or interact"
+msgid "Switch"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6625,15 +6670,11 @@ msgid "MDSGrapplePoint: anchor for the grapple hook"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Walker template enemy"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Enemy (Walker)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Flyer)"
+msgid "Walker template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6641,7 +6682,7 @@ msgid "Flyer template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Turret)"
+msgid "Enemy (Flyer)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6649,7 +6690,7 @@ msgid "Turret template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Charger)"
+msgid "Enemy (Turret)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6657,7 +6698,7 @@ msgid "Charger template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Ambusher)"
+msgid "Enemy (Charger)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6665,7 +6706,7 @@ msgid "Ambusher template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Boss arena"
+msgid "Enemy (Ambusher)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6673,7 +6714,7 @@ msgid "MDSBossArena: locks doors during boss fight"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "NPC"
+msgid "Boss arena"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6681,11 +6722,15 @@ msgid "MDSNPC: dialogue and interaction"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Dialogue trigger"
+msgid "NPC"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Dialogue trigger"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6851,7 +6896,7 @@ msgid "%s is drawn %s now."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "at its own depth"
+msgid "in front of the tiles"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6859,7 +6904,7 @@ msgid "behind the tiles"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "in front of the tiles"
+msgid "at its own depth"
 msgstr ""
 
 #: ui/room_view.gd

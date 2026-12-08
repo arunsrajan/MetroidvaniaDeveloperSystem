@@ -5,7 +5,7 @@ extends MDSMcpTools
 ## them, as text and as a picture drawn without the GPU.
 
 const TEMPLATES_DIR := "res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/"
-const STAMP_GROUPS: PackedStringArray = ["StampsBack", "StampsFront"]
+const STAMP_GROUPS: PackedStringArray = ["StampsBack", "StampsFront", "StampsForeground"]
 const ASCII_LIMIT := 200
 const PREVIEW_LIMIT := 2048
 ## What each layer looks like in the preview, back to front.
@@ -51,10 +51,11 @@ func _register() -> void:
 		}, ["room", "layer", "op"], _room_paint)
 	_add("mds_room_decorate", "Grass and plants on floors, stalactites, vines and moss under ceilings, inside the room's shape.", AUTHOR,
 		{"world": world, "room": S.text(), "seed": S.integer(), "clear": S.boolean("Default true: replaces the Decor layer"), "floor_fill": S.any_object("Most floor decorations are of this fill"), "on_unsaved": unsaved}, ["room"], _room_decorate)
-	_add("mds_room_place", "Puts something in a room's scene at pos (scene pixels). kind enemy: template, one of mds_catalog enemy_templates. gameplay: template, one of mds_catalog gameplay_objects (a pickup, a breakable, a switch, a checkpoint, an NPC...), stood on the floor under pos. scene: template, a scene path. stamp: template, a stamp set path, with index, scale, rotation, group. effect: template, an id of mds_catalog effects. settings sets its properties, as mds_node_update does.", AUTHOR,
+	_add("mds_room_place", "Puts something in a room's scene at pos (scene pixels). kind enemy: template, one of mds_catalog enemy_templates. gameplay: template, one of mds_catalog gameplay_objects (a pickup, a breakable, a switch, a checkpoint, an NPC...), stood on the floor under pos. scene: template, a scene path. stamp: template, a stamp set path, with index, scale, rotation, group, collision. effect: template, an id of mds_catalog effects. settings sets its properties, as mds_node_update does.", AUTHOR,
 		{
 			"world": world, "room": S.text(), "kind": S.choice(["enemy", "gameplay", "scene", "stamp", "effect"]), "template": S.text(), "pos": S.point("Scene pixels"),
-			"name": S.text(), "settings": S.any_object(), "index": S.integer("", 0), "scale": S.number("Default 1", 0), "rotation": S.number("Degrees"), "group": S.choice(Array(STAMP_GROUPS)), "on_unsaved": unsaved,
+			"name": S.text(), "settings": S.any_object(), "index": S.integer("", 0), "scale": S.number("Default 1", 0), "rotation": S.number("Degrees"), "group": S.choice(Array(STAMP_GROUPS)),
+			"collision": S.choice(Array(MDSStampCollision.MODES), "Stamps: default none"), "on_unsaved": unsaved,
 		}, ["room", "kind", "template", "pos"], _room_place)
 	_add("mds_room_fit_objects", "floor: stands the room's objects on the floor under them. declutter: spaces out those in each other's way, removing what doesn't fit.", AUTHOR,
 		{"world": world, "room": S.text(), "mode": S.choice(["floor", "declutter"]), "on_unsaved": unsaved}, ["room", "mode"], _fit_objects)
@@ -344,7 +345,16 @@ func _room_place(args: Dictionary, _report: Callable) -> Dictionary:
 		"stamp":
 			var stamps := load(path) as MDSStampSet
 			var size := float(args.get("scale", 1.0))
-			node = painter.add_stamp(stamps, int(args.get("index", 0)), pos, Vector2(size, size), deg_to_rad(float(args.get("rotation", 0.0))), str(args.get("group", "StampsFront"))) if stamps else null
+			var index := int(args.get("index", 0))
+			if stamps and (index < 0 or index >= stamps.regions.size()):
+				painter.free_instance()
+				return ctx.fail("bad_value", "%s has no sprite %d (it has %d)." % [template, index, stamps.regions.size()])
+			node = painter.add_stamp(stamps, index, pos, Vector2(size, size), deg_to_rad(float(args.get("rotation", 0.0))), str(args.get("group", "StampsFront"))) if stamps else null
+			if node:
+				if args.has("name"):
+					node.name = str(args.name)
+				if str(args.get("collision", "none")) != "none":
+					MDSStampCollision.set_mode(node, str(args.collision))
 		"effect":
 			if not template in MDSEnvironment.effect_ids():
 				painter.free_instance()

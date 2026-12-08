@@ -104,6 +104,13 @@ var repair_row: Control ## freeform Repair / Repair all
 var size_spin: SpinBox ## stamp size
 var stamp_random_check: CheckBox ## stamps: random sprite, size, flip and tilt (off: one sprite, as is)
 var stamp_sprites: ItemList ## stamps, Random off: the sprites of the category, pick the one to place
+var stamp_path_check: CheckBox ## stamps: Path mode, pieces laid along a drawn stroke
+var stamp_turn_check: CheckBox ## Path mode: pieces turned with the stroke
+var stamp_slope_check: CheckBox ## Path mode: pieces picked by steepness (ledge, ramp, cliff categories)
+var stamp_hang_check: CheckBox ## Path mode: pieces hang from the stroke (it is the ground's surface)
+var stamp_collision_opt: OptionButton ## stamps placed: none, solid, platform
+var _stamp_path_row: Control
+var _stamp_collision_row: Control
 var _styles: Array[MDSFreeformStyle] = []
 var _stamp_sets: Array[MDSStampSet] = []
 ## The Animated tool: the project's animated objects ([code]*.animated.tres[/code]), its Flip box,
@@ -342,6 +349,40 @@ func _init() -> void:
 		_update_stamp_controls()
 		canvas._overlay.queue_redraw())
 	controls.add_child(stamp_random_check)
+	stamp_path_check = CheckBox.new()
+	stamp_path_check.text = "Along a path"
+	stamp_path_check.tooltip_text = "Drag a stroke: on release, the category's sprites are laid along it end to end, turned with it. Rock and ledge pieces of a terrain sheet make ground that follows a curve; on steep parts they stand upright and stack. Shift still erases"
+	stamp_path_check.toggled.connect(func(on: bool) -> void:
+		canvas.stamp_path = on
+		_update_stamp_controls()
+		canvas._overlay.queue_redraw())
+	stamp_turn_check = CheckBox.new()
+	stamp_turn_check.text = "Turn"
+	stamp_turn_check.button_pressed = true
+	stamp_turn_check.tooltip_text = "Pieces lean with the path (never more than 70 degrees). Off: they stay upright"
+	stamp_turn_check.toggled.connect(func(on: bool) -> void: canvas.stamp_path_options.align = 1.0 if on else 0.0)
+	stamp_slope_check = CheckBox.new()
+	stamp_slope_check.text = "By slope"
+	stamp_slope_check.tooltip_text = "Pick each piece by how steep the path is there, from the set's categories by name: flat parts and slopes ledge (or ground, floor...), turned on slopes, walls cliff (or column, pillar...). The category picked is used where the set has none of these"
+	stamp_slope_check.toggled.connect(func(on: bool) -> void: canvas.stamp_path_options.by_slope = on)
+	stamp_hang_check = CheckBox.new()
+	stamp_hang_check.text = "Hang"
+	stamp_hang_check.tooltip_text = "The stroke is the ground's surface: pieces hang from it, their top on it (terrain pieces). Off: they stand on it (rocks, plants)"
+	stamp_hang_check.toggled.connect(func(on: bool) -> void: canvas.stamp_path_options.stand = "under" if on else "on")
+	var path_box := VBoxContainer.new()
+	path_box.add_child(stamp_path_check)
+	MDSSidePanel.row(path_box, [stamp_turn_check, stamp_slope_check, stamp_hang_check])
+	controls.add_child(path_box)
+	_stamp_path_row = path_box
+	stamp_collision_opt = OptionButton.new()
+	for m in ["None", "Solid", "Platform (one-way)"]:
+		stamp_collision_opt.add_item(m)
+	stamp_collision_opt.tooltip_text = "What the stamps placed now collide as: nothing, solid ground, or a one-way platform. The shape is traced from the sprite's opaque pixels"
+	stamp_collision_opt.item_selected.connect(func(i: int) -> void: canvas.stamp_collision = MDSStampCollision.MODES[i])
+	var refresh := MDSUi.button("Refresh placed", "The room's stamps take their sprite again from their set: after the set's sheet was redrawn or its regions or anchors changed. Position, size and angle stay")
+	refresh.pressed.connect(refresh_stamps)
+	_stamp_collision_row = MDSSidePanel.field(controls, "Collision", stamp_collision_opt)
+	_stamp_collision_row.add_child(refresh)
 	stamp_sprites = ItemList.new()
 	stamp_sprites.icon_mode = ItemList.ICON_MODE_TOP
 	stamp_sprites.max_columns = 0
@@ -1590,8 +1631,29 @@ func _update_stamp_controls() -> void:
 	stamp_random_check.visible = stamps
 	stamp_random_check.set_pressed_no_signal(canvas.stamp_random)
 	stamp_sprites.visible = stamps and not canvas.stamp_random
+	_stamp_path_row.visible = stamps
+	_stamp_collision_row.visible = stamps
+	stamp_path_check.set_pressed_no_signal(canvas.stamp_path)
+	for c in [stamp_turn_check, stamp_slope_check, stamp_hang_check]:
+		c.disabled = not canvas.stamp_path
+	stamp_turn_check.set_pressed_no_signal(float(canvas.stamp_path_options.get("align", 1.0)) > 0.0)
+	stamp_slope_check.set_pressed_no_signal(bool(canvas.stamp_path_options.get("by_slope", false)))
+	stamp_hang_check.set_pressed_no_signal(str(canvas.stamp_path_options.get("stand", "on")) == "under")
+	stamp_collision_opt.select(maxi(0, MDSStampCollision.MODES.find(canvas.stamp_collision)))
 	if stamps:
 		_fill_stamp_sprites()
+
+## The Stamps tool's Refresh placed: the room's stamps take their sprites again from their sets
+## (one undo step). Returns how many changed.
+func refresh_stamps() -> int:
+	if not canvas.painter:
+		return 0
+	canvas.painter.checkpoint()
+	var n := canvas.painter.refresh_stamps()
+	canvas.status_message.emit("%d stamps refreshed from their sets." % n if n > 0 else "The stamps are already as their sets have them.")
+	if n > 0:
+		canvas.painted.emit()
+	return n
 
 ## The sprite list: the thumbnails of the picked category's sprites, the one Random off places
 ## selected (the category's first when the one picked is of another).

@@ -30,6 +30,8 @@ const ITEM_GROUPS := {
 	"FreeformBack": -8, "StampsBack": -6, "AnimatedBack": -5, "Freeform": 1, "StampsFront": 6,
 	"FreeformFront": 22, "StampsForeground": 24, "AnimatedForeground": 25, "Effects": 0, "Tiles": 0, "Pictures": 0,
 }
+## The groups of stamps, back to front.
+const STAMP_GROUPS: PackedStringArray = ["StampsBack", "StampsFront", "StampsForeground"]
 ## The groups of animated objects ([MDSAnimatedProp]): behind the terrain, and in front of
 ## everything.
 const ANIMATED_GROUPS: PackedStringArray = ["AnimatedBack", "AnimatedForeground"]
@@ -396,6 +398,9 @@ static func _item_from(d: Dictionary) -> Node2D:
 			piece.set_meta(k, d.meta[k])
 		return piece
 	var s := Sprite2D.new()
+	if str(d.get("meta", {}).get(MDSStampCollision.META, "none")) != "none":
+		# A colliding stamp (its body is built when it enters the tree).
+		s.set_script(load(MDSStampCollision.SCRIPT_PATH))
 	s.texture = d.texture
 	s.region_enabled = true
 	s.region_rect = d.region
@@ -445,6 +450,52 @@ func add_stamp(stamp_set: MDSStampSet, index: int, pos: Vector2, scale_value: Ve
 	items_root.get_node(group).add_child(s, true)
 	dirty = true
 	return s
+
+## Lays pieces of [param stamp_set] along the stroke [param points] (scene-local) into
+## [param group]: see [MDSPathStamps] for [param options]. [param collision] ("none", "solid",
+## "platform") makes them collide. Returns the stamps made.
+func add_stamps_along(points: PackedVector2Array, stamp_set: MDSStampSet, options := {}, group := "StampsFront", collision := "none") -> Array[Sprite2D]:
+	var out: Array[Sprite2D] = []
+	for p in MDSPathStamps.place(points, stamp_set, options):
+		var s := add_stamp(stamp_set, p.index, p.position, p.scale, p.rotation, group)
+		if collision != "none":
+			MDSStampCollision.set_mode(s, collision)
+		out.append(s)
+	return out
+
+## Points the placed stamps back at their set after the set's file changed (its sheet redrawn,
+## regions moved or anchors changed): texture, region and anchor from the set, position, size
+## and angle kept. Only the stamps of [param stamp_set] when given; otherwise each stamp's own set
+## (by the path it was placed from), read from disk again. Returns how many changed.
+func refresh_stamps(stamp_set: MDSStampSet = null) -> int:
+	var sets := {}
+	var changed := 0
+	for g in STAMP_GROUPS:
+		for s in items(g):
+			if not is_stamp(s):
+				continue
+			var path := str(s.get_meta(MDSStampSet.SET_META, ""))
+			var own: MDSStampSet = null
+			if stamp_set:
+				var same_path: bool = not path.is_empty() and path == stamp_set.resource_path
+				var same_texture: bool = path.is_empty() and s.texture and stamp_set.texture and 					(s.texture == stamp_set.texture or (not s.texture.resource_path.is_empty() and s.texture.resource_path == stamp_set.texture.resource_path))
+				if not same_path and not same_texture:
+					continue
+				own = stamp_set
+			elif not path.is_empty():
+				if not sets.has(path):
+					sets[path] = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE) as MDSStampSet if ResourceLoader.exists(path) else null
+				own = sets[path]
+			if not own:
+				continue
+			if own.refresh_sprite(s, int(MDSLegacy.get_meta_key(s, &"mds_stamp", 0))):
+				changed += 1
+				if MDSStampCollision.mode_of(s) != "none":
+					MDSStampCollision.apply(s)
+	if changed > 0:
+		MDSStampCollision.clear_cache()
+		dirty = true
+	return changed
 
 ## Adds an animated object showing [param animations] standing on [param pos] (scene-local; its
 ## anchor, the bottom middle, there) to [param group] ([constant ANIMATED_GROUPS]).
@@ -1708,6 +1759,8 @@ static func _apply_item(node: Node2D, d: Dictionary) -> void:
 	for k in s.get_meta_list():
 		if k != &"mds_stamp" and not meta.has(k):
 			s.remove_meta(k)
+	if s.is_inside_tree() and MDSStampCollision.mode_of(s) != "none":
+		MDSStampCollision.apply(s)
 
 # --- Coordinates --------------------------------------------------------------------------
 

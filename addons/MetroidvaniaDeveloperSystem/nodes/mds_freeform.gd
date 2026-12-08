@@ -353,6 +353,25 @@ static func edge_runs(poly: PackedVector2Array, normals: PackedVector2Array, dir
 			runs[r] = run
 	return runs
 
+## The steep edges between the tops and the bottoms (cliff faces): runs whose outward normal is
+## nearer level than [param top_angle] from straight up or down. Each runs so that its left (the
+## side [method _normal_at] gives) is the outside: up the faces looking left, down those looking
+## right.
+static func wall_runs(poly: PackedVector2Array, normals: PackedVector2Array, top_angle: float) -> Array:
+	var out: Array = []
+	var cone := 90.0 - top_angle
+	if cone <= 0.0:
+		return out
+	for side in [Vector2.LEFT, Vector2.RIGHT]:
+		for run: PackedVector2Array in edge_runs(poly, normals, side, cone):
+			if run.size() < 2:
+				continue
+			var goes_up := run[run.size() - 1].y < run[0].y
+			if goes_up != (side == Vector2.LEFT):
+				run.reverse()
+			out.append(run)
+	return out
+
 # --- Building ------------------------------------------------------------------------------------
 
 func rebuild() -> void:
@@ -399,6 +418,10 @@ func rebuild() -> void:
 	if st.bottom_width > 0.0:
 		for run in bottoms:
 			_strip(run, st.bottom_inset, st.bottom_width, st.bottom_texture, st.bottom_color)
+	var walls: Array = wall_runs(outline, normals, st.top_angle) if st.wall_width > 0.0 or not st.wall_clumps.is_empty() else []
+	if st.wall_width > 0.0:
+		for run in walls:
+			_strip(run, -st.wall_inset, st.wall_width, st.wall_texture, st.wall_color)
 	if st.top_width > 0.0:
 		for run in tops:
 			_strip(run, -st.top_inset, st.top_width, st.top_texture, st.top_color)
@@ -408,6 +431,9 @@ func rebuild() -> void:
 		if not st.top_clumps.is_empty():
 			for run in tops:
 				_scatter(run, st, st.top_clumps, rng, false)
+		if not st.wall_clumps.is_empty():
+			for run in walls:
+				_scatter(run, st, st.wall_clumps, rng, false)
 		if not st.bottom_clumps.is_empty():
 			for run in bottoms:
 				_scatter(run, st, st.bottom_clumps, rng, true)
@@ -440,7 +466,7 @@ func rebuild() -> void:
 ## collision only.
 static func draws_nothing(st: MDSFreeformStyle) -> bool:
 	return not st.fill_texture and st.fill_color.a <= 0.01 and not st.fill_material and not st.edge_material \
-		and st.outline_width <= 0.0 and st.top_width <= 0.0 and st.bottom_width <= 0.0
+		and st.outline_width <= 0.0 and st.top_width <= 0.0 and st.bottom_width <= 0.0 and st.wall_width <= 0.0
 
 ## In the editor, a twisted outline is drawn red and reported once.
 func _report_validity(outline: PackedVector2Array) -> void:

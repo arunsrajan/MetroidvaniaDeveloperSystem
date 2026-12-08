@@ -28,6 +28,21 @@ func _register() -> void:
 			"points": S.array(S.array(S.number(), "", 2), "[x, y] in scene pixels"), "structure": S.choice(Array(STRUCTURES)), "box": S.rect("Scene pixels, for structure"), "style": S.any_object(STYLE_HELP), "style_path": S.text("Or the style's path"),
 			"group": S.choice(Array(FREEFORM_GROUPS), "Default Freeform"), "solid": S.boolean("Default true"), "smooth": S.boolean(), "seed": S.integer(),
 		}), ["room"], _freeform_add)
+	_add("mds_room_stamp_path", "Lays a stamp set's pieces along a stroke, as the Stamps tool's Path mode does: end to end (or every spacing px), turned with the path, picked by steepness (flat, slope, wall name categories; by_slope matches ledge, cliff... by name). On walls they stand upright and stack. stand under hangs terrain pieces from the stroke. collision solid or platform. dry_run lists what it would lay.", AUTHOR,
+		room.merged({
+			"stamp_set": S.text("res://....stamps.tres"), "points": S.array(S.array(S.number(), "", 2), "[x, y] in scene pixels, along the stroke"),
+			"category": S.text("Sprites used where flat/slope/wall name none. Default: all"), "flat": S.text("Category"), "slope": S.text("Category"), "wall": S.text("Category"),
+			"by_slope": S.boolean("Default false"), "slope_angle": S.number("Degrees, default 20", 0, 90), "wall_angle": S.number("Degrees, default 60", 0, 90),
+			"spacing": S.number("px between pieces; 0 (default): end to end", 0), "overlap": S.number("End to end: default 0.3", 0, 0.9),
+			"align": S.number("0 upright .. 1 (default) turned with the path", 0, 1), "max_tilt": S.number("Degrees, default 70", 0, 180), "upright_walls": S.boolean("Default true"),
+			"side": S.choice(["auto", "left", "right"], "Which side of the stroke is up, default auto"), "stand": S.choice(["on", "under"], "Default on"),
+			"scale": S.number("Default 1", 0.01), "scale_jitter": S.number("Default 0.12", 0, 1), "flip": S.choice(["random", "none", "outward"]), "sink": S.number("px, default 8"),
+			"smooth": S.boolean("Default true"), "random": S.boolean("Default true; false: one sprite, pick, unflipped at scale"), "pick": S.integer("random false: the sprite's index in the set. Default: each category's first", 0), "seed": S.integer(),
+			"group": S.choice(Array(MDSMcpToolsRoom.STAMP_GROUPS), "Default StampsFront"), "collision": S.choice(Array(MDSStampCollision.MODES), "Default none"),
+			"dry_run": S.boolean("Default false"),
+		}), ["room", "stamp_set", "points"], _stamp_path)
+	_add("mds_room_stamps_refresh", "Points a room's placed stamps back at their stamp set after the set's file changed (its sheet redrawn, regions or anchors moved): texture, region and anchor from the set, position, size and angle kept. All stamps, or only those of stamp_set.", AUTHOR,
+		room.merged({"stamp_set": S.text("res://....stamps.tres")}), ["room"], _stamps_refresh)
 	_add("mds_room_freeform_repair", "Untwists freeform shapes whose outlines cross themselves: all of the room's, or node.", AUTHOR, room.merged({"node": S.text()}), ["room"], _freeform_repair)
 	_add("mds_room_convert", "Convert to freeform: a room blocked out with tiles, collision or straight shapes becomes organic terrain with the same floors and doorways. Report says what it made and any warnings.", AUTHOR,
 		room.merged({
@@ -141,6 +156,67 @@ func _freeform_add(args: Dictionary, _report: Callable) -> Dictionary:
 	var at := MDSMcpToolsRoom._path_of(shape, painter)
 	var bad := _save_room(painter)
 	return bad if not bad.is_empty() else {"room": args.room, "node": at, "points": points.size()}
+
+## The options of [MDSPathStamps] given in [param args].
+static func _path_options(args: Dictionary) -> Dictionary:
+	var o := {}
+	for k in MDSPathStamps.DEFAULTS:
+		if args.has(k):
+			o[k] = args[k]
+	return o
+
+func _stamp_path(args: Dictionary, _report: Callable) -> Dictionary:
+	var points := PackedVector2Array()
+	for p: Array in args.get("points", []):
+		if p.size() == 2:
+			points.append(Vector2(p[0], p[1]))
+	if points.size() < 2:
+		return ctx.fail("bad_arguments", "A path needs two points or more.")
+	var stamps := _resource(args.stamp_set, "MDSStampSet", "stamp_set") as MDSStampSet
+	if not stamps:
+		return ctx.error if not ctx.error.is_empty() else ctx.fail("not_found", "%s isn't a stamp set." % args.stamp_set, "mds_catalog lists stamp_sets.")
+	var options := _path_options(args)
+	for k in ["category", "flat", "slope", "wall"]:
+		var c := str(options.get(k, ""))
+		if not c.is_empty() and not c in stamps.get_categories():
+			return ctx.fail("bad_value", "%s has no category %s (it has %s)." % [args.stamp_set, c, ", ".join(stamps.get_categories())])
+	if args.get("dry_run", false):
+		var placed := MDSPathStamps.place(points, stamps, options)
+		var plan: Array = []
+		for p in placed:
+			plan.append({"index": p.index, "category": stamps.categories[p.index] if p.index < stamps.categories.size() else "",
+				"pos": [snappedf(p.position.x, 0.1), snappedf(p.position.y, 0.1)], "rotation": snappedf(rad_to_deg(p.rotation), 0.1), "scale": snappedf(absf(p.scale.x), 0.01), "kind": p.kind})
+		return {"room": args.room, "dry_run": true, "count": placed.size(), "kinds": MDSPathStamps.describe(placed), "stamps": plan}
+	var painter := _begin_room(args)
+	if not painter:
+		return ctx.error
+	var made := painter.add_stamps_along(points, stamps, options, str(args.get("group", "StampsFront")), str(args.get("collision", "none")))
+	if made.is_empty():
+		painter.free_instance()
+		return ctx.fail("nothing_placed", "No piece fits on that path: it is too short, or the set has no sprites.")
+	var nodes: Array = []
+	for s in made:
+		nodes.append(MDSMcpToolsRoom._path_of(s, painter))
+	# The same placement again (it is seeded): what kinds of piece went where.
+	var kinds := MDSPathStamps.describe(MDSPathStamps.place(points, stamps, options))
+	var bad := _save_room(painter)
+	return bad if not bad.is_empty() else {"room": args.room, "count": made.size(), "kinds": kinds, "nodes": nodes}
+
+func _stamps_refresh(args: Dictionary, _report: Callable) -> Dictionary:
+	var stamps: MDSStampSet = null
+	if args.has("stamp_set"):
+		stamps = _resource(args.stamp_set, "MDSStampSet", "stamp_set") as MDSStampSet
+		if not stamps:
+			return ctx.error if not ctx.error.is_empty() else ctx.fail("not_found", "%s isn't a stamp set." % args.stamp_set)
+	var painter := _begin_room(args)
+	if not painter:
+		return ctx.error
+	var changed := painter.refresh_stamps(stamps)
+	if changed == 0:
+		painter.free_instance()
+		return {"room": args.room, "refreshed": 0}
+	var bad := _save_room(painter)
+	return bad if not bad.is_empty() else {"room": args.room, "refreshed": changed}
 
 func _freeform_repair(args: Dictionary, _report: Callable) -> Dictionary:
 	var painter := _begin_room(args)

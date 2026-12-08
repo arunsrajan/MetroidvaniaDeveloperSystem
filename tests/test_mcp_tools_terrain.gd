@@ -22,6 +22,7 @@ func _run() -> void:
 	await _pieces()
 	await _tidy()
 	await _tileset()
+	await _stamp_paths()
 	end_server()
 
 func _make_styles() -> void:
@@ -177,3 +178,35 @@ func _tileset() -> void:
 	await ok("mds_tileset_edit", {"tileset": tiles, "op": "remove_sheet", "source": added.source})
 	var gone := ResourceLoader.load(tiles, "", ResourceLoader.CACHE_MODE_REPLACE) as TileSet
 	check(not gone.has_source(added.source), "and it can go")
+
+## mds_room_stamp_path, mds_room_stamps_refresh, and mds_room_place's stamp name and collision.
+func _stamp_paths() -> void:
+	const STAMPS := "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+	var set_ := load(STAMPS) as MDSStampSet
+	var category: String = set_.get_categories()[0]
+	var path := [[100, 400], [400, 380], [700, 300], [900, 300]]
+	var dry: Dictionary = await ok("mds_room_stamp_path", {"world": WORLD, "room": "R2", "stamp_set": STAMPS, "points": path, "category": category, "dry_run": true})
+	check(dry.dry_run and dry.count > 0 and dry.stamps.size() == dry.count, "a dry run says what it would lay: %d" % dry.get("count", 0))
+	var empty := _painter("R2")
+	check(empty.items("StampsFront").is_empty(), "and lays nothing")
+	empty.free_instance()
+	var laid: Dictionary = await ok("mds_room_stamp_path", {"world": WORLD, "room": "R2", "stamp_set": STAMPS, "points": path, "category": category, "group": "StampsBack", "collision": "platform"})
+	check(laid.count == dry.count and laid.nodes.size() == laid.count, "laid as the dry run said: %d" % laid.get("count", 0))
+	var painter := _painter("R2")
+	var back := painter.items("StampsBack")
+	check(back.size() == laid.count and back.all(func(s: Node) -> bool: return MDSStampCollision.mode_of(s) == "platform"), "in the group asked, one-way platforms")
+	painter.free_instance()
+	await refused("mds_room_stamp_path", {"world": WORLD, "room": "R2", "stamp_set": STAMPS, "points": [[1, 1]]}, "bad_arguments")
+	await refused("mds_room_stamp_path", {"world": WORLD, "room": "R2", "stamp_set": STAMPS, "points": path, "flat": "no such"}, "bad_value")
+	await refused("mds_room_stamp_path", {"world": WORLD, "room": "R2", "stamp_set": WORK + "/none.stamps.tres", "points": path}, "bad_value")
+	var named: Dictionary = await ok("mds_room_place", {"world": WORLD, "room": "R2", "kind": "stamp", "template": STAMPS, "pos": {"x": 300, "y": 200}, "name": "BigRock", "collision": "solid"})
+	check(str(named.node).ends_with("BigRock"), "a stamp placed keeps the name given: %s" % named.node)
+	painter = _painter("R2")
+	var rock := painter.root.get_node_or_null("StampsFront/BigRock")
+	check(rock is MDSSolidStamp and MDSStampCollision.mode_of(rock) == "solid", "solid, in the scene")
+	painter.free_instance()
+	await refused("mds_room_place", {"world": WORLD, "room": "R2", "kind": "stamp", "template": STAMPS, "pos": {"x": 300, "y": 200}, "index": 9999}, "bad_value")
+	var fresh: Dictionary = await ok("mds_room_stamps_refresh", {"world": WORLD, "room": "R2"})
+	check(fresh.refreshed == 0, "stamps as their set has them: none refreshed")
+	var only: Dictionary = await ok("mds_room_stamps_refresh", {"world": WORLD, "room": "R2", "stamp_set": STAMPS})
+	check(only.refreshed == 0, "of one set: none either")
