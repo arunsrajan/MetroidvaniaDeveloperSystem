@@ -23,12 +23,16 @@ extends RefCounted
 
 const LAYER_Z := {"Background": -10, "Terrain": 0, "Decor": 5, "Foreground": 20}
 const LAYER_ORDER: PackedStringArray = ["Background", "Terrain", "Decor", "Foreground"]
-## Groups of freeform shapes, stamps, effects, free tile pieces and pictures (nodes of that name
-## in the scene) and their z. Effects, pieces and pictures draw at their own z_index.
+## Groups of freeform shapes, stamps, animated objects, effects, free tile pieces and pictures
+## (nodes of that name in the scene) and their z. Effects, pieces and pictures draw at their own
+## z_index.
 const ITEM_GROUPS := {
-	"FreeformBack": -8, "StampsBack": -6, "Freeform": 1, "StampsFront": 6,
-	"FreeformFront": 22, "StampsForeground": 24, "Effects": 0, "Tiles": 0, "Pictures": 0,
+	"FreeformBack": -8, "StampsBack": -6, "AnimatedBack": -5, "Freeform": 1, "StampsFront": 6,
+	"FreeformFront": 22, "StampsForeground": 24, "AnimatedForeground": 25, "Effects": 0, "Tiles": 0, "Pictures": 0,
 }
+## The groups of animated objects ([MDSAnimatedProp]): behind the terrain, and in front of
+## everything.
+const ANIMATED_GROUPS: PackedStringArray = ["AnimatedBack", "AnimatedForeground"]
 ## The group environment effects are kept in. Effects elsewhere in the scene are left alone.
 const EFFECTS_GROUP := "Effects"
 ## The group of free tile pieces. Each draws at the z of its layer ([constant LAYER_Z]).
@@ -178,6 +182,8 @@ static func open_packed(packed: PackedScene, path: String, default_tile_set: Til
 			group = TILES_GROUP
 		elif node is MDSDrawing:
 			group = PICTURES_GROUP
+		elif node is MDSAnimatedProp and not group in ANIMATED_GROUPS:
+			group = ANIMATED_GROUPS[0]
 		var copy: Node2D = node.duplicate()
 		copy.transform = _local_transform(node, p.root)
 		if copy is TileMapLayer and not copy.tile_set:
@@ -196,9 +202,18 @@ static func is_tile_piece(node: Node) -> bool:
 	return node is TileMapLayer and node.has_meta(PIECE_META)
 
 ## Something the Room view keeps as an item of the room: a freeform shape, stamp, effect, free
-## tile piece or picture.
+## tile piece, picture, or an animated object of an animated layer (one elsewhere in the scene
+## is one of its objects).
 static func is_item(node: Node, scene_root: Node) -> bool:
-	return node is MDSFreeform or is_stamp(node) or is_room_effect(node, scene_root) or is_tile_piece(node) or node is MDSDrawing
+	return node is MDSFreeform or is_stamp(node) or is_room_effect(node, scene_root) or is_tile_piece(node) or node is MDSDrawing or is_animated_item(node, scene_root)
+
+## An animated object the Room view edits: one in the scene's "AnimatedBack" or
+## "AnimatedForeground" node (a child of [param scene_root]).
+static func is_animated_item(node: Node, scene_root: Node) -> bool:
+	if not node is MDSAnimatedProp:
+		return false
+	var parent := node.get_parent()
+	return parent != null and String(parent.name) in ANIMATED_GROUPS and parent.get_parent() == scene_root
 
 ## Whether [param cell] of [param layer] holds a tile its tileset can draw. A painted cell can
 ## point at a tile that is gone: its sheet was removed, or the sheet's tile size was made bigger
@@ -241,8 +256,10 @@ static func is_room_effect(node: Node, scene_root: Node) -> bool:
 	var parent := node.get_parent()
 	return parent != null and String(parent.name) == EFFECTS_GROUP and parent.get_parent() == scene_root
 
-## "freeform", "stamp", "effect", "tiles" (a free tile piece) or "drawing".
+## "freeform", "stamp", "effect", "tiles" (a free tile piece), "drawing" or "animated".
 static func item_kind(node: Node) -> String:
+	if node is MDSAnimatedProp:
+		return "animated"
 	if node is MDSFreeform:
 		return "freeform"
 	if node is MDSEnvironmentEffect:
@@ -339,7 +356,7 @@ func _restore(snap: Dictionary) -> void:
 	dirty = true
 
 static func _item_data(node: Node) -> Dictionary:
-	if node is MDSFreeform or node is MDSEnvironmentEffect or node is MDSDrawing:
+	if node is MDSFreeform or node is MDSEnvironmentEffect or node is MDSDrawing or node is MDSAnimatedProp:
 		var d: Dictionary = node.to_data()
 		d.kind = item_kind(node)
 		return d
@@ -365,6 +382,8 @@ static func _item_from(d: Dictionary) -> Node2D:
 		return MDSEnvironmentEffect.from_data(d)
 	if d.kind == "drawing":
 		return MDSDrawing.from_data(d)
+	if d.kind == "animated":
+		return MDSAnimatedProp.from_data(d)
 	if d.kind == "tiles":
 		var piece := TileMapLayer.new()
 		piece.tile_set = d.tile_set
@@ -426,6 +445,33 @@ func add_stamp(stamp_set: MDSStampSet, index: int, pos: Vector2, scale_value: Ve
 	items_root.get_node(group).add_child(s, true)
 	dirty = true
 	return s
+
+## Adds an animated object showing [param animations] standing on [param pos] (scene-local; its
+## anchor, the bottom middle, there) to [param group] ([constant ANIMATED_GROUPS]).
+func add_animated(animations: MDSCharacterAnimations, pos: Vector2, scale_value := Vector2.ONE, group := "AnimatedBack") -> MDSAnimatedProp:
+	var p := MDSAnimatedProp.new()
+	p.animations = animations
+	var base := MDSAnimatedProp.display_name(animations).to_pascal_case()
+	var container := items_root.get_node(group)
+	var n := container.get_child_count() + 1
+	while container.has_node("%s%d" % [base, n]):
+		n += 1
+	p.name = "%s%d" % [base, n]
+	p.position = pos
+	p.scale = scale_value
+	container.add_child(p, true)
+	dirty = true
+	return p
+
+## The animated objects whose box holds [param p] (scene-local), top-most first.
+func animated_at(p: Vector2) -> Array:
+	var out: Array = []
+	for i in range(ANIMATED_GROUPS.size() - 1, -1, -1):
+		var list := items(ANIMATED_GROUPS[i])
+		for j in range(list.size() - 1, -1, -1):
+			if not is_view_hidden(list[j]) and (list[j] as MDSAnimatedProp).has_point(p):
+				out.append(list[j])
+	return out
 
 ## Adds an environment effect ([method MDSEnvironment.create]) centred on [param pos]
 ## (scene-local; one that stands on its position, like a steam vent, stands on it). Returns
@@ -721,6 +767,8 @@ static func item_contains(node: Node, p: Vector2) -> bool:
 		return (node as MDSFreeform).has_point(p)
 	if node is MDSDrawing:
 		return (node as MDSDrawing).has_point(p)
+	if node is MDSAnimatedProp:
+		return (node as MDSAnimatedProp).has_point(p)
 	if is_tile_piece(node):
 		var piece := node as TileMapLayer
 		return piece.get_cell_source_id(piece.local_to_map(piece.transform.affine_inverse() * p)) != -1
@@ -738,6 +786,8 @@ static func item_outline(node: Node) -> PackedVector2Array:
 	var r := Rect2()
 	if node is MDSDrawing:
 		r = (node as MDSDrawing).get_rect()
+	elif node is MDSAnimatedProp:
+		r = (node as MDSAnimatedProp).get_rect()
 	elif is_tile_piece(node):
 		var piece := node as TileMapLayer
 		var used := piece.get_used_rect()
@@ -1604,6 +1654,9 @@ static func _apply_item(node: Node2D, d: Dictionary) -> void:
 		return
 	if node is MDSDrawing:
 		MDSDrawing.apply_data(node, d)
+		return
+	if node is MDSAnimatedProp:
+		MDSAnimatedProp.apply_data(node, d)
 		return
 	if is_tile_piece(node):
 		var piece := node as TileMapLayer

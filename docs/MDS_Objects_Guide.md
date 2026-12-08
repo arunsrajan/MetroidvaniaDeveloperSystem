@@ -1554,6 +1554,33 @@ Save sets as `*.stamps.tres`: the Room view lists every such file.
 | `categories` | PackedStringArray | `[]` | _(not documented)_ |
 | `anchors` | PackedVector2Array | `[]` | Per region, 0..1 inside the region (0.5, 1 = bottom center). |
 
+### 54b. `MDSAnimatedProp`
+
+**Is a:** `MDSAnimatedProp` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_animated_prop.gd`
+
+An animated object of a room: a tree swaying, a bush, a lamp flickering, a banner. Its art is an `MDSCharacterAnimations` made from spritesheets, picture frames or an Aseprite file, as the player's and the enemies' are. It plays in one of three modes: `ALWAYS` loops `animation` (`idle`) whatever passes; `ON_PASS` rests on its first frame and plays `pass_animation` (`pass`) while a body of `pass_groups` (the player, an enemy, a boss) is in its box; `MIXED` loops `animation` and plays `pass_animation` while something passes through. A body sets it off only while it moves (faster than `min_speed`) or acts in it: its `Attacks` attacks, its `Visual` shows a move, or its own `mds_is_acting()` says so. A looping pass animation repeats while one does, and ends its round when none does. It draws itself, in the editor too. Save its animations as `*.animated.tres`: the Room view's Animated tool lists them.
+
+**Add it in Godot:** Room view > **Animated** tool > **New...** (or pick one) and click in the room: it goes in the **Animated (background)** or **Animated (foreground)** layer. Or Scene dock > **Add Child Node** > search `MDSAnimatedProp`, then **Set up animations...** in the Inspector.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `animations` | MDSCharacterAnimations |  | Its art: spritesheets and an animation for each of its keys (`idle`, `pass`). |
+| `mode` | Mode | `Mode.MIXED` | How it plays: all the time (`ALWAYS`), only while something passes through it (`ON_PASS`), or both (`MIXED`). |
+| `animation` | StringName | `&"idle"` | The animation it loops (it plays the nearest one it has when it has no such animation). |
+| `pass_animation` | StringName | `&"pass"` | Played while a body of `pass_groups` passes through it. `ON_PASS` plays `animation` instead when it has no such animation; `MIXED` goes on looping. |
+| `pass_groups` | PackedStringArray | `["player", "enemy", "boss"]` | The groups of the bodies that pass through it ("enemy" is every enemy, bosses too). |
+| `min_speed` | float (range) | `20.0` | How fast (px/s) a body must move in it to set it off; one acting sets it off however fast it goes. 0: being in it is enough, even standing still. |
+| `speed` | float (range) | `1.0` | How fast it plays (1: at the animation's own fps). |
+| `random_start` | bool | `true` | Starts on a frame of its own, so a row of them doesn't move in step. |
+| `flip_h` | bool | `false` | Drawn mirrored. |
+| `anchor` | Vector2 | `Vector2(0.5, 1.0)` | The point of the picture on the node's position, 0..1 (0.5, 1: the bottom middle, it stands there). |
+| **Editor** | | | |
+| `preview_in_editor` | bool | `true` | Animate it in the editor (off: it shows its first frame there). |
+
+**Signals** (Node dock > Signals, to connect): `body_passed_in(body: Node2D)`, `body_passed_out(body: Node2D)`
+
 ### 55. `MDSDrawing`
 
 **Is a:** `MDSDrawing` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_drawing.gd`

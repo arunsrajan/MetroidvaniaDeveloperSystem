@@ -221,7 +221,7 @@ func _room_view() -> void:
 	canvas._apply_view()
 	var messages: Array = []
 	view.status_message.connect(func(t: String) -> void: messages.append(t))
-	check(view.tool_buttons.size() == 10 and view.tool_buttons[MDSRoomCanvas.Tool.PLACE].text == "Place" and view.tool_buttons[MDSRoomCanvas.Tool.SELECT].text == "Select", "the Place and Select tools have buttons")
+	check(view.tool_buttons.size() == MDSRoomCanvas.Tool.size() and view.tool_buttons[MDSRoomCanvas.Tool.PLACE].text == "Place" and view.tool_buttons[MDSRoomCanvas.Tool.SELECT].text == "Select", "the Place and Select tools have buttons")
 	# The palette: tiles picked and turned.
 	var palette := view.palette
 	palette.select_region(Rect2i(0, 0, 2, 1))

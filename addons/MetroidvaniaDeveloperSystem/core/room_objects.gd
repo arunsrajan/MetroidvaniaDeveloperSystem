@@ -18,7 +18,7 @@ const STAND_GROUPS: PackedStringArray = ["save_point", "savepoint", "save", "che
 const BIG_GROUPS: PackedStringArray = ["boss", "bosses", "mini_boss"]
 ## Item groups of the Room view (shapes, stamps, free tiles and pictures), and other containers
 ## of scenery.
-const SCENERY_NAMES: PackedStringArray = ["FreeformBack", "StampsBack", "Freeform", "StampsFront", "FreeformFront", "StampsForeground", "Tiles", "Pictures", "MapBounds", "Gates", "MDSItems"]
+const SCENERY_NAMES: PackedStringArray = ["FreeformBack", "StampsBack", "AnimatedBack", "Freeform", "StampsFront", "FreeformFront", "StampsForeground", "AnimatedForeground", "Tiles", "Pictures", "MapBounds", "Gates", "MDSItems"]
 ## Footprint of an object with nothing visible (a spawn marker, an empty Node2D): above its
 ## origin, as if it stood there.
 const DEFAULT_SIZE := Vector2(64, 96)
@@ -149,6 +149,8 @@ static func _visual(node: Node, root: Node, acc: Array) -> void:
 				var size := tex.get_size()
 				var pos := a.offset - (size / 2.0 if a.centered else Vector2.ZERO)
 				_add(xform * Rect2(pos, size), acc)
+	elif node is MDSAnimatedProp and (node as MDSAnimatedProp).is_usable():
+		_add(xform * (node as MDSAnimatedProp).get_rect(), acc)
 	elif node is Polygon2D and (node as Polygon2D).polygon.size() >= 3:
 		_add(xform * MDSGeometry.bounds((node as Polygon2D).polygon), acc)
 	elif node is Control and node != root:

@@ -374,7 +374,7 @@ The map is one view of a room; the **Room view** is the other. It shows the room
 
 ![Map view and Room view](docs/map_and_room_view.png)
 
-- **Layers:** the list at the top of the controls shows or hides each layer of the room, farthest first: **Parallax background**, **Background effects**, **Background**, **Stamps (back)**, **Terrain**, **Decor**, **Stamps**, **Foreground**, **Stamps (foreground)**, **Foreground effects**, **Parallax foreground**, **Objects** (the scene's other nodes) and **Guides** (grid, outlines, gate boxes, reachability). **All** and **None** set them all.
+- **Layers:** the list at the top of the controls shows or hides each layer of the room, farthest first: **Parallax background**, **Background effects**, **Background**, **Stamps (back)**, **Animated (background)**, **Terrain**, **Decor**, **Stamps**, **Foreground**, **Stamps (foreground)**, **Animated (foreground)**, **Foreground effects**, **Parallax foreground**, **Objects** (the scene's other nodes) and **Guides** (grid, outlines, gate boxes, reachability). **All** and **None** set them all.
   - **Solo** shows one layer alone and points the tools at it (that layer's brush, the Stamps or Effects tool at that depth); click it again for the layers as they were.
   - Hidden things can't be picked, and nothing is saved hidden. The list is remembered per project. In code: `MDSRoomView.set_layer_visible()`, `set_solo()` and `MDSRoomCanvas.set_layers()`.
   - **Save writes only the ticked layers.** The room scene gets only the layers ticked, so the game, Play from here and Godot's 2D editor show only those. The unticked layers are left out of the scene and kept beside it in `<room>.mds_hidden.tres`; the Room view puts them back when it opens the room, even after Godot restarts, and a Save with them ticked writes them into the scene and deletes that file. Objects are always saved. Unticked **Background effects**, **Foreground effects**, **Parallax background** or **Parallax foreground** also turn the room's weather (effects of that depth), parallax and animated background off in the world for this room; the Room view still previews them, and ticking them and saving again brings the room's own values back (kept in the room's `layers_off` value). In code: `MDSRoomPainter.save_layers(skip)` and `MDSRoomLayers.apply_to_world(world, id, skip)`.
@@ -496,6 +496,12 @@ Tiles are great for straight platforms, but organic caves need smooth curves, ro
   - The stamp placed last is selected: drag its handles to resize it.
   - Pick the category in the fill list, a **Size**, and a layer: behind the terrain, in front of it, or foreground.
   - Stamp sets are `*.stamps.tres` files (`MDSStampSet`).
+- **Animated** places animated objects (`MDSAnimatedProp`): trees swaying, bushes, banners, lamps, waterwheels.
+  - Their art is made like a character's: **New...** asks for a file (`*.animated.tres`) and opens **Set up animations...**, where you add spritesheets (or picture frames, or an Aseprite file) and pick the frames of **idle**, its loop, and **pass**, which plays while something passes through the object (a bush rustling). **Edit...** opens the picked object's animations again; every object placed from it changes with it.
+  - **Plays** says when it animates: **Always** (idle loops, whatever passes); **When passed through** (still on its first frame, it plays pass while the player, an enemy or a boss is in it, and rests again once the last one has left and the round is over; with no pass animation it plays idle then); **Always, and when passed through** (idle loops, pass plays while something passes through, then idle again). A pass animation set to Loop plays over and over while something is in it; without Loop it plays once each time something comes in. **Passed by** ticks who sets it off: **Player**, **Enemies**, **Bosses**. They set it off only while they move in it or act there (attack, or do a move); one standing still in it doesn't (the object's `min_speed`, 20 px/s, says how fast is moving; 0: being in it is enough). Both apply to the next objects placed and to the selected ones (one undo step).
+  - Pick the object in the fill list (it shows its first frame), a **Size**, **Flip**, and a layer: **Background (behind terrain)** or **Foreground (in front of everything)**. The object the next click places follows the mouse; a click places it standing on that spot. It is selected: drag its handles to resize it. Shift+click removes one. With objects selected, another layer moves them there.
+  - They are in the scene's `AnimatedBack` and `AnimatedForeground` nodes, the **Animated (background)** and **Animated (foreground)** layers of the Layers list. They animate in the Room view and in Godot's 2D editor. Each starts on a frame of its own, so a row of bushes doesn't move in step.
+  - Placed with the Scene dock anywhere else in a room, an `MDSAnimatedProp` is one of the room's objects (dressing tools stand it on the floor).
 - **Foreground** paints a tile layer drawn in front of everything, typically dark silhouettes framing the screen.
 - **Erase** removes the top item: a stamp first, then foreground, decoration, terrain, background.
 
@@ -2265,6 +2271,7 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── mds_depth_25d.gd   # MDSDepth25D: 2.5D (extruded terrain, receding floors, light, shadows)
 │   ├── mds_depth_style.gd # MDSDepthStyle: how MDSDepth25D looks
 │   ├── mds_stamp_set.gd   # MDSStampSet: sprites placed freely by the Stamps tool (*.stamps.tres)
+│   ├── mds_animated_prop.gd # MDSAnimatedProp: an animated tree, bush... placed by the Animated tool (*.animated.tres)
 │   ├── mds_backdrop.gd    # MDSBackdrop: sky and distance planes (*.backdrop.tres)
 │   ├── mds_backdrop_layer.gd # MDSBackdropLayer: one plane of a backdrop
 │   ├── mds_backdrop_view.gd # MDSBackdropView: draws a backdrop off screen behind the room

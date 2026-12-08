@@ -55,6 +55,8 @@ var _sequence_dialog: EditorFileDialog
 var _aseprite_dialog: EditorFileDialog
 var _aseprite_folder_dialog: EditorFileDialog
 var _aseprite_from := ""
+## What only characters have (hidden for an animated object): Fit to body, Art faces right, Clear.
+var _character_only: Array[Control] = []
 
 func _init() -> void:
 	title = "Character animations"
@@ -74,7 +76,7 @@ func _init() -> void:
 	_build_settings(right)
 	doc.changed.connect(refresh)
 
-## Opens it for [param node], an [MDSPlayer] or an [MDSEnemy].
+## Opens it for [param node], an [MDSPlayer], an [MDSEnemy] or an [MDSAnimatedProp].
 func open(node: Node, undo: Object = null) -> void:
 	if undo:
 		doc.undo = undo
@@ -82,6 +84,13 @@ func open(node: Node, undo: Object = null) -> void:
 	_sheet_index = 0
 	_say("")
 	doc.open(node)
+	var prop := doc.is_prop()
+	title = MDSL10n.t("Animated object") if prop else MDSL10n.t("Character animations")
+	if prop and doc.animations() and doc.is_own_file():
+		title += " - " + doc.animations().resource_path.get_file()
+	rows_tree.set_column_title(0, MDSL10n.t("Animation") if prop else MDSL10n.t("State or move"))
+	for c in _character_only:
+		c.visible = not prop
 	MDSUi.popup_fitted(self, 1180)
 
 # --- Building -------------------------------------------------------------------------------------
@@ -384,9 +393,12 @@ func _build_look(box: Container) -> void:
 				doc.set_value(f[1], on))
 		box.add_child(check)
 		_look[f[1]] = check
+		if f[1] == &"art_faces_right":
+			_character_only.append(check)
 	var fit := MDSUi.button("Fit to body", "Scale the art to be as tall as the character's body")
 	fit.pressed.connect(func() -> void: doc.fit_to_body())
 	box.add_child(fit)
+	_character_only.append(fit)
 	_path_label = MDSUi.hint("")
 	MDSL10n.raw(_path_label)
 	_path_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -402,6 +414,7 @@ func _build_look(box: Container) -> void:
 	var clear := MDSUi.button("Clear", "Back to the built-in character. Undo brings the animations back")
 	clear.pressed.connect(func() -> void: doc.clear())
 	row.add_child(clear)
+	_character_only.append(clear)
 
 func _spin(low: float, high: float, step: float) -> SpinBox:
 	var s := SpinBox.new()
@@ -620,7 +633,7 @@ func _place_preview() -> void:
 ## The character's body, to line the art up with.
 func _draw_body() -> void:
 	_preview_box.draw_rect(Rect2(Vector2.ZERO, _preview_box.size), Color(0.11, 0.12, 0.14))
-	if doc.is_open():
+	if doc.is_open() and not doc.is_prop():
 		var s := doc.body_size() * _preview_zoom()
 		_preview_box.draw_rect(Rect2(_preview_box.size * 0.5 - s * 0.5, s), Color(0.3, 0.8, 1.0, 0.5), false)
 
