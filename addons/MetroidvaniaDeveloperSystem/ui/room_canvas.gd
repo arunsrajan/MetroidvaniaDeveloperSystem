@@ -2986,8 +2986,10 @@ func path_options() -> Dictionary:
 	o.scale = stamp_scale
 	o.random = stamp_random
 	if not stamp_random:
+		# The sprite picked in the list, exactly at the Size and not flipped, as a click places.
 		o.scale_jitter = 0.0
 		o.flip = "none"
+		o.pick = stamp_pick
 	o.seed = _rng.randi()
 	return o
 

@@ -5,9 +5,12 @@ extends "res://tests/test_case.gd"
 ##   turned with it on a slope, never more than max_tilt, upright with align 0;
 ## - by_slope picks ledge pieces on the flat and (turned) on slopes, cliffs on walls, where pieces
 ##   stand upright, mirrored to face out, stacked by their height; ramps only when named;
-## - a stroke drawn either way makes the same ground; the same seed the same pieces;
+## - a stroke drawn either way makes the same ground; the same seed the same pieces; random off:
+##   only the sprite picked (each category's first when none is), unflipped, at the scale;
 ## - a solid stamp has a body traced from its pixels, a platform one is one-way, and both survive
-##   undo and saving; none takes it away;
+##   undo and saving; none takes it away; thin wisps (leaves, roots) are left out of the shape, every
+##   part of a real sheet's sprites makes shapes Godot can use, and a body dropped on stamps laid
+##   along a path and saved lands on them;
 ## - placed stamps take their sprite again from their set's file after it changed;
 ## - freeform styles draw a strip on walls (cliff faces), running with the outside on their left;
 ## - the Room view: a drag in Path mode lays the pieces on release, one undo step.
@@ -16,6 +19,7 @@ const SET_PATH := TMP + "/path_pieces.stamps.tres"
 const TILES := TMP + "/path_tiles.tres"
 const ROOM := TMP + "/path_room.tscn"
 ## ledge 100 x 40, ramp 80 x 40, cliff 40 x 120: all of each region opaque.
+const MOSSGROVE := "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
 const SIZES := {"ledge": Vector2(100, 40), "ramp": Vector2(80, 40), "cliff": Vector2(40, 120)}
 
 var pieces: MDSStampSet
@@ -27,7 +31,10 @@ func _run() -> void:
 	_wall()
 	_sides_and_seeds()
 	_hanging()
+	_picked()
 	_collision()
+	_clean_outlines()
+	await _landing()
 	_refresh()
 	_walls_of_freeform()
 	await _path_mode()
@@ -116,6 +123,33 @@ func _hanging() -> void:
 	# Anchor at the bottom: its top is 40 px above the position.
 	check_near(placed[0].position.y - 40.0, 92.0, 0.5, "stand under: the piece's top on the stroke, sink px above it")
 
+## The Mossgrove category with the most sprites, and its sprites.
+func _big_category(st: MDSStampSet) -> Array:
+	var best := ""
+	for c in st.get_categories():
+		if st.indices(c).size() > st.indices(best).size() or best.is_empty():
+			best = c
+	return [best, st.indices(best)]
+
+func _picked() -> void:
+	var moss: MDSStampSet = load(MOSSGROVE)
+	var big := _big_category(moss)
+	var picks: Array[int] = big[1]
+	check(picks.size() >= 3, "a category of several sprites (%s: %d)" % [big[0], picks.size()])
+	var stroke := PackedVector2Array([Vector2(0, 0), Vector2(600, -100), Vector2(1200, 0)])
+	var one := MDSPathStamps.place(stroke, moss, {"category": big[0], "random": false, "pick": picks[2], "scale": 0.8})
+	check(one.size() > 3 and one.all(func(p: Dictionary) -> bool: return p.index == picks[2]), "random off: only the sprite picked (%d pieces)" % one.size())
+	check(one.all(func(p: Dictionary) -> bool: return p.scale == Vector2(0.8, 0.8)), "unflipped, at the scale")
+	var first := MDSPathStamps.place(stroke, moss, {"category": big[0], "random": false})
+	check(first.all(func(p: Dictionary) -> bool: return p.index == picks[0]), "no sprite picked: the category's first")
+	var other := MDSPathStamps.place(stroke, moss, {"category": big[0], "random": false, "pick": 99999})
+	check(other.all(func(p: Dictionary) -> bool: return p.index == picks[0]), "a pick not in the category: its first")
+	var mixed := MDSPathStamps.place(stroke, moss, {"category": big[0], "seed": 1})
+	var kinds := {}
+	for p in mixed:
+		kinds[p.index] = true
+	check(kinds.size() > 1, "random on: several sprites (%d)" % kinds.size())
+
 func _painter() -> MDSRoomPainter:
 	var root := Node2D.new()
 	root.name = "PathRoom"
@@ -175,6 +209,69 @@ func _collision() -> void:
 	check(not again is MDSSolidStamp and not again.has_meta(MDSStampCollision.META) and MDSStampCollision.body_of(again) == null, "none: a plain stamp again")
 	check(again.get_meta(&"mds_stamp", -1) == 0 and again.region_rect == pieces.regions[0], "the same sprite")
 	painter.free_instance()
+
+func _clean_outlines() -> void:
+	# A block with a hair and a leaf on a stalk on top: only the block collides.
+	var img := Image.create(120, 100, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	img.fill_rect(Rect2i(10, 50, 100, 40), Color.WHITE)
+	img.fill_rect(Rect2i(30, 10, 2, 40), Color.WHITE)
+	img.fill_rect(Rect2i(80, 20, 3, 30), Color.WHITE)
+	img.fill_rect(Rect2i(72, 12, 18, 10), Color.WHITE)
+	var tex := ImageTexture.create_from_image(img)
+	var polys := MDSStampCollision.polygons(tex, Rect2(0, 0, 120, 100))
+	var top := INF
+	for poly in polys:
+		for p in poly:
+			top = minf(top, p.y)
+	check(polys.size() == 1 and top >= 46.0, "wisps and what hangs on them are left out: %d parts, top %.0f" % [polys.size(), top])
+	# A real sheet: every sprite's parts are simple and split into convex shapes.
+	var moss: MDSStampSet = load(MOSSGROVE)
+	var bad: Array = []
+	for i in moss.regions.size():
+		for poly in MDSStampCollision.polygons(moss.texture, moss.regions[i]):
+			if not MDSGeometry.is_simple(poly) or Geometry2D.decompose_polygon_in_convex(poly).is_empty():
+				bad.append(i)
+	check(bad.is_empty(), "every Mossgrove sprite's outline is usable for physics (bad: %s)" % [bad])
+
+## Solid stamps laid along a path, saved and loaded as the game does: a body dropped on each lands.
+func _landing() -> void:
+	var moss: MDSStampSet = load(MOSSGROVE)
+	var painter := _painter()
+	var big := _big_category(moss)
+	# Random off, one sprite, up a slope; and random sprites (flipped, sized) on the level.
+	painter.add_stamps_along(PackedVector2Array([Vector2(100, 400), Vector2(1000, 300)]), moss, {"category": big[0], "random": false, "pick": big[1][1]}, "StampsFront", "solid")
+	painter.add_stamps_along(PackedVector2Array([Vector2(100, 700), Vector2(1000, 700)]), moss, {"category": big[0], "seed": 2}, "StampsFront", "solid")
+	check(painter.save() == OK, "the room saves")
+	painter.free_instance()
+	var scene := (load_fresh(ROOM) as PackedScene).instantiate()
+	add_child(scene)
+	await get_tree().physics_frame
+	var missed: Array = []
+	for s: Sprite2D in scene.get_node("StampsFront").get_children():
+		var b := CharacterBody2D.new()
+		var col := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(16, 32)
+		col.shape = box
+		b.add_child(col)
+		b.collision_layer = 0
+		b.collision_mask = MDSStampCollision.MASK
+		b.position = s.global_position + Vector2(0, -260)
+		scene.add_child(b)
+		var landed := false
+		for f in 120:
+			await get_tree().physics_frame
+			b.velocity = Vector2(0, 900)
+			b.move_and_slide()
+			if b.is_on_floor():
+				landed = true
+				break
+		if not landed or b.position.y > s.global_position.y + 4.0:
+			missed.append("%s (flipped %s)" % [s.name, s.transform.determinant() < 0.0])
+		b.free()
+	check(missed.is_empty(), "a body dropped on each solid stamp lands on it (missed: %s)" % [missed])
+	scene.free()
 
 func _refresh() -> void:
 	var painter := _painter()
@@ -274,6 +371,26 @@ func _path_mode() -> void:
 	_mouse(canvas, Vector2(100, 400), true)
 	_mouse(canvas, Vector2(101, 400), false)
 	check(canvas.painter.items("StampsFront").size() == before, "a click alone lays nothing")
+	# Random off: the sprite picked in the list, every piece.
+	var moss: MDSStampSet = load(MOSSGROVE)
+	var big := _big_category(moss)
+	var picks: Array[int] = big[1]
+	canvas.stamp_set = moss
+	canvas.stamp_category = big[0]
+	view.stamp_random_check.button_pressed = false
+	view.stamp_collision_opt.select(0)
+	view.stamp_collision_opt.item_selected.emit(0)
+	canvas.stamp_pick = picks[2]
+	before = canvas.painter.items("StampsFront").size()
+	_mouse(canvas, Vector2(100, 400), true)
+	for x in range(120, 1000, 20):
+		_drag(canvas, Vector2(x, 400 - x * 0.15))
+	_mouse(canvas, Vector2(1000, 250), false)
+	var laid: Array = canvas.painter.items("StampsFront").slice(before)
+	check(laid.size() > 3, "Random off: a stroke lays pieces (%d)" % laid.size())
+	check(laid.all(func(s: Sprite2D) -> bool: return s.get_meta(&"mds_stamp") == picks[2] and s.region_rect == moss.regions[picks[2]]), "all of them the sprite picked in the list")
+	check(laid.all(func(s: Sprite2D) -> bool: return s.scale.is_equal_approx(Vector2(canvas.stamp_scale, canvas.stamp_scale))), "unflipped, at the Size")
+	view.stamp_random_check.button_pressed = true
 	view.stamp_path_check.button_pressed = false
 	view.queue_free()
 	await get_tree().process_frame

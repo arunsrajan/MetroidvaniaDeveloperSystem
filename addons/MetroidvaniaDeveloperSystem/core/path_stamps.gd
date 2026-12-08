@@ -42,7 +42,8 @@ const DEFAULTS := {
 	"stand": "on", ## on: pieces stand on the path (plants, rocks); under: they hang from it, their top on the path (terrain pieces)
 	"sink": 8.0, ## on: px pieces sit into the path; under: px their top rises above it
 	"smooth": true, ## round the stroke through its points
-	"random": true, ## random pieces of the category; off: them in turn
+	"random": true, ## random pieces of the category, sizes and flips; off: one sprite (pick), as it is
+	"pick": -1, ## random off: the sprite (index in the set) laid where its category is used; elsewhere, and when -1, each category's first
 	"seed": 0,
 }
 ## The category names [code]by_slope[/code] looks for, in order, for each steepness. Slopes
@@ -96,7 +97,7 @@ static func place(points: PackedVector2Array, stamp_set: MDSStampSet, options :=
 	var picks := {}
 	for k in KINDS:
 		picks[k] = _picks_for(stamp_set, k, o)
-	var turn := {"flat": 0, "slope": 0, "wall": 0}
+	var pick := int(o.pick)
 	var overlap := clampf(float(o.overlap), 0.0, 0.9)
 	var spacing := maxf(float(o.spacing), 0.0)
 	var max_tilt := deg_to_rad(clampf(float(o.max_tilt), 0.0, 180.0))
@@ -107,8 +108,7 @@ static func place(points: PackedVector2Array, stamp_set: MDSStampSet, options :=
 		var list: Array[int] = picks[kind]
 		if list.is_empty():
 			break
-		var index: int = list[rng.randi_range(0, list.size() - 1)] if o.random else list[turn[kind] % list.size()]
-		turn[kind] += 1
+		var index: int = list[rng.randi_range(0, list.size() - 1)] if o.random else (pick if pick in list else list[0])
 		var k := float(o.scale) * (1.0 + (rng.randf_range(-1.0, 1.0) * float(o.scale_jitter) if o.random else 0.0))
 		var size: Vector2 = stamp_set.regions[index].size * k
 		var anchor := stamp_set.anchor(index)

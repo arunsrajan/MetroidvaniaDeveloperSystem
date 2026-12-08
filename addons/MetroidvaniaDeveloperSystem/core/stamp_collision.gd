@@ -5,6 +5,11 @@ extends RefCounted
 ## platform. The shape is traced from the opaque part of the stamp's region, so it follows the
 ## piece's outline (cached per texture and region).
 ##
+## The outline is cleaned for physics: thin wisps (leaves, roots, grass) are left out, it is
+## simplified, crossings are untied ([method MDSGeometry.untwist]) and specks dropped. A part Godot
+## still can't split into convex shapes collides by its edges instead, so a solid stamp always
+## collides.
+##
 ## A colliding stamp is a Sprite2D with the [MDSSolidStamp] script and the
 ## [constant META] metadata ("solid" or "platform"); the script builds the body when the stamp
 ## enters the tree, so it collides in the game as well as in the editor. [method set_mode] turns
@@ -14,8 +19,15 @@ extends RefCounted
 const META := &"mds_stamp_collision"
 const MODES: PackedStringArray = ["none", "solid", "platform"]
 const SCRIPT_PATH := "res://addons/MetroidvaniaDeveloperSystem/nodes/mds_solid_stamp.gd"
-## How far (px) the traced outline may stray from the pixels: fewer points.
+## How far (px) the traced outline may stray from the pixels: fewer points. Bigger regions
+## stray further (1% of their smaller side).
 const EPSILON := 2.5
+## Wisps thinner than about twice this (px; more on big regions) are left out of the shape.
+const WISP := 3
+## Parts smaller than this share of the region's area (and than 64 px²) are left out, and those
+## smaller than [constant CRUMB] of the biggest part (a leaf cut off its stalk).
+const SPECK := 0.01
+const CRUMB := 0.05
 ## Pixels at least this opaque count as solid.
 const ALPHA := 0.5
 ## Collision layer and mask of the bodies (the terrain's, as in [MDSFreeformStyle]).
@@ -83,6 +95,9 @@ static func apply(sprite: Sprite2D) -> void:
 		for p in poly:
 			moved.append(p + at)
 		col.polygon = moved
+		# Godot builds solids from convex pieces; a part it can't split collides by its edges.
+		if Geometry2D.decompose_polygon_in_convex(moved).is_empty():
+			col.build_mode = CollisionPolygon2D.BUILD_SEGMENTS
 		col.one_way_collision = mode == "platform"
 		col.one_way_collision_margin = ONE_WAY_MARGIN
 		body.add_child(col)
@@ -119,11 +134,29 @@ static func polygons(texture: Texture2D, region: Rect2) -> Array[PackedVector2Ar
 			var part := img.get_region(r)
 			var bits := BitMap.new()
 			bits.create_from_image_alpha(part, ALPHA)
-			for poly in bits.opaque_to_polygons(Rect2i(Vector2i.ZERO, part.get_size()), EPSILON):
-				if poly.size() >= 3 and absf(_area(poly)) > 16.0:
+			var whole := Rect2i(Vector2i.ZERO, part.get_size())
+			# Opened: shrunk then grown back, so leaves, roots and blades of grass go.
+			var wisp := clampi(mini(r.size.x, r.size.y) / 60, WISP, 8)
+			bits.grow_mask(-wisp, whole)
+			bits.grow_mask(wisp, whole)
+			var eps := maxf(EPSILON, mini(r.size.x, r.size.y) * 0.01)
+			var least := maxf(64.0, region.get_area() * SPECK)
+			var shift := Vector2(r.position - Vector2i(region.position))
+			var traced := bits.opaque_to_polygons(whole, eps)
+			var biggest := 0.0
+			for poly in traced:
+				biggest = maxf(biggest, absf(MDSGeometry.signed_area(poly)))
+			least = maxf(least, biggest * CRUMB)
+			for poly in traced:
+				if poly.size() < 3 or absf(MDSGeometry.signed_area(poly)) < least:
+					continue
+				var simple := MDSGeometry.simplify_closed(poly, eps)
+				for piece in MDSGeometry.untwist(simple if simple.size() >= 3 else poly, least):
+					if piece.size() < 3:
+						continue
 					var moved := PackedVector2Array()
-					for p in poly:
-						moved.append(p + Vector2(r.position - Vector2i(region.position)))
+					for p in piece:
+						moved.append(p + shift)
 					out.append(moved)
 	_cache[key] = out
 	return out
@@ -132,10 +165,3 @@ static func polygons(texture: Texture2D, region: Rect2) -> Array[PackedVector2Ar
 static func clear_cache() -> void:
 	_cache.clear()
 
-static func _area(poly: PackedVector2Array) -> float:
-	var a := 0.0
-	for i in poly.size():
-		var p := poly[i]
-		var q := poly[(i + 1) % poly.size()]
-		a += p.x * q.y - q.x * p.y
-	return a * 0.5

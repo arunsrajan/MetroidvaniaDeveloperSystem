@@ -37,7 +37,7 @@ func _register() -> void:
 			"align": S.number("0 upright .. 1 (default) turned with the path", 0, 1), "max_tilt": S.number("Degrees, default 70", 0, 180), "upright_walls": S.boolean("Default true"),
 			"side": S.choice(["auto", "left", "right"], "Which side of the stroke is up, default auto"), "stand": S.choice(["on", "under"], "Default on"),
 			"scale": S.number("Default 1", 0.01), "scale_jitter": S.number("Default 0.12", 0, 1), "flip": S.choice(["random", "none", "outward"]), "sink": S.number("px, default 8"),
-			"smooth": S.boolean("Default true"), "random": S.boolean("Default true; false: the category's sprites in turn"), "seed": S.integer(),
+			"smooth": S.boolean("Default true"), "random": S.boolean("Default true; false: one sprite, pick, unflipped at scale"), "pick": S.integer("random false: the sprite's index in the set. Default: each category's first", 0), "seed": S.integer(),
 			"group": S.choice(Array(MDSMcpToolsRoom.STAMP_GROUPS), "Default StampsFront"), "collision": S.choice(Array(MDSStampCollision.MODES), "Default none"),
 			"dry_run": S.boolean("Default false"),
 		}), ["room", "stamp_set", "points"], _stamp_path)
