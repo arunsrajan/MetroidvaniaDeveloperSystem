@@ -175,6 +175,13 @@ var stamp_scale := 1.0
 ## flipped half the time and tilted a little. Off: always [member stamp_pick], exactly at
 ## [member stamp_scale], upright and not flipped.
 var stamp_random := true
+## Path mode: a drag draws a stroke, and on release the set's pieces are laid along it, turned
+## with it (see [MDSPathStamps]). Off: a click places one stamp, a drag a trail of them.
+var stamp_path := false
+## [MDSPathStamps] options of Path mode (category, scale and random come from the Stamps settings).
+var stamp_path_options := {"align": 1.0, "by_slope": false, "stand": "on"}
+## What the stamps placed now collide as: "none", "solid" or "platform" (see [MDSStampCollision]).
+var stamp_collision := "none"
 ## The Animated tool: the animated object a click places ([code]*.animated.tres[/code]), its
 ## layer ([constant MDSRoomPainter.ANIMATED_GROUPS]), size and whether it is mirrored.
 var animated: MDSCharacterAnimations
@@ -305,6 +312,7 @@ var _last_stamp := Vector2.INF
 var _stamp_next := {}
 var _stamp_key: Array = []
 var _stamp_placed_at := Vector2.INF ## where the last stamp went (screen): no preview on top of it until the mouse moves on
+var _stamp_stroke := PackedVector2Array() ## Path mode: the stroke being drawn (scene-local)
 var _effect_areas := {} ## effect id -> the area a new one covers (see [method _effect_area])
 var _hover := false ## the mouse is over the view: the previews at it show
 var _hover_shift := false ## ...and Shift is held (a click removes instead of placing)
@@ -429,7 +437,7 @@ static func _item_key(n: Node) -> String:
 ## Whether a stroke, drag or shape is under way (the room is not to be opened anew then).
 func is_busy() -> bool:
 	return (_painting or _shaping or _sel_drag != 0 or _effect_drag != 0 or _scale_handle >= 0 or _drag_vertex >= 0
-		or _drag_move != Vector2.INF or is_instance_valid(_place_drag) or not _draft.is_empty() or _last_stamp != Vector2.INF)
+		or _drag_move != Vector2.INF or is_instance_valid(_place_drag) or not _draft.is_empty() or _last_stamp != Vector2.INF or not _stamp_stroke.is_empty())
 
 func close() -> void:
 	if is_instance_valid(_depth):
@@ -1145,7 +1153,11 @@ func _draw_overlay() -> void:
 		_draw_select_overlay(ci, color)
 	if tool == Tool.PLACE:
 		_draw_place_overlay(ci, color)
-	if tool == Tool.STAMP and _hover and get_rect().has_point(_mouse):
+	if tool == Tool.STAMP and _stamp_stroke.size() >= 2:
+		_draw_stamp_stroke(ci, color)
+	elif tool == Tool.STAMP and stamp_path and _hover and get_rect().has_point(_mouse) and not _hover_shift:
+		ci.draw_circle(_mouse, 4.0, color)
+	elif tool == Tool.STAMP and _hover and get_rect().has_point(_mouse):
 		_draw_stamp_ghost(ci, color)
 		ci.draw_arc(_mouse, 48.0 * stamp_scale * zoom, 0, TAU, 32, color, 1.5)
 	if tool == Tool.ANIMATED and _hover and get_rect().has_point(_mouse):
@@ -2958,6 +2970,8 @@ func place_stamp(p: Vector2) -> Sprite2D:
 	var index: int = st.index
 	var scale_value: Vector2 = st.scale
 	var s := painter.add_stamp(stamp_set, index, p, scale_value, float(st.rotation), stamp_group)
+	if stamp_collision != "none":
+		MDSStampCollision.set_mode(s, stamp_collision)
 	_stamp_next = {}
 	_stamp_placed_at = local_to_screen(p)
 	# Selected, so its handles resize it.
@@ -2965,11 +2979,60 @@ func place_stamp(p: Vector2) -> Sprite2D:
 	painted.emit()
 	return s
 
+## The options Path mode places with: [member stamp_path_options] and the Stamps settings.
+func path_options() -> Dictionary:
+	var o := stamp_path_options.duplicate()
+	o.category = stamp_category
+	o.scale = stamp_scale
+	o.random = stamp_random
+	if not stamp_random:
+		o.scale_jitter = 0.0
+		o.flip = "none"
+	o.seed = _rng.randi()
+	return o
+
+## Path mode: lays the pieces of the current category along [param points] (scene-local), one
+## undo step, and selects them. Returns them.
+func place_stamps_along(points: PackedVector2Array) -> Array[Sprite2D]:
+	var made: Array[Sprite2D] = []
+	if not stamp_set:
+		status_message.emit("No stamp set: add the Mossgrove pack (or any *.stamps.tres) to the project.")
+		return made
+	var o := path_options()
+	if MDSPathStamps.place(points, stamp_set, o).is_empty():
+		status_message.emit("The stroke is too short for a piece.")
+		return made
+	painter.checkpoint()
+	made = painter.add_stamps_along(points, stamp_set, o, stamp_group, stamp_collision)
+	set_selection(made)
+	status_message.emit("Laid %d stamps along the path." % made.size())
+	painted.emit()
+	return made
+
+## Draws the stroke Path mode is drawing.
+func _draw_stamp_stroke(ci: CanvasItem, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for p in (MDSPathStamps.smooth_open(_stamp_stroke) if _stamp_stroke.size() >= 3 else _stamp_stroke):
+		pts.append(local_to_screen(p))
+	ci.draw_polyline(pts, Color(0, 0, 0, 0.6), 5.0, true)
+	ci.draw_polyline(pts, color, 2.5, true)
+
 func _stamp_input(mb: InputEventMouseButton) -> void:
 	if not mb.shift_pressed and _resize_input(mb):
 		return
+	if stamp_path and not mb.shift_pressed:
+		if mb.pressed:
+			_stamp_stroke = PackedVector2Array([screen_to_local(mb.position)])
+		elif not _stamp_stroke.is_empty():
+			var stroke := _stamp_stroke
+			_stamp_stroke = PackedVector2Array()
+			if stroke.size() >= 2:
+				place_stamps_along(stroke)
+		_overlay.queue_redraw()
+		return
 	if not mb.pressed:
 		_last_stamp = Vector2.INF
+		_stamp_stroke = PackedVector2Array()
 		return
 	painter.checkpoint()
 	var p := screen_to_local(mb.position)
@@ -2984,6 +3047,12 @@ func _stamp_input(mb: InputEventMouseButton) -> void:
 func _stamp_motion(mm: InputEventMouseMotion) -> void:
 	if _scale_handle >= 0:
 		_resize_motion(mm)
+		return
+	if not _stamp_stroke.is_empty():
+		var q := screen_to_local(mm.position)
+		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT and q.distance_to(_stamp_stroke[_stamp_stroke.size() - 1]) * zoom >= 6.0:
+			_stamp_stroke.append(q)
+			_overlay.queue_redraw()
 		return
 	if _last_stamp == Vector2.INF or not (mm.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		return

@@ -42,12 +42,22 @@ const ROLE_NAMES: PackedStringArray = ["Terrain", "Platform", "Decoration"]
 @export var bottom_color := Color("#0b0f15")
 @export var bottom_width := 0.0
 @export var bottom_inset := 4.0
+@export_group("Wall edges")
+## Strip along the steep edges between the tops and the bottoms (cliff faces), 0 width = none.
+## The texture's top row is the outside, as on top edges: a top strip works here too.
+@export var wall_texture: Texture2D
+@export var wall_color := Color("#2f3a2a")
+@export var wall_width := 0.0
+## How far the strip's center sits inside the shape (px).
+@export var wall_inset := 6.0
 @export_group("Clumps")
 @export var stamp_set: MDSStampSet
 ## Stamp category scattered along top edges ("" = none).
 @export var top_clumps := ""
 ## Stamp category hung under bottom edges ("" = none).
 @export var bottom_clumps := ""
+## Stamp category grown out of wall edges, turned to face out ("" = none).
+@export var wall_clumps := ""
 ## Average distance between clumps (px).
 @export var clump_spacing := 56.0
 @export var clump_scale := Vector2(0.7, 1.1)
