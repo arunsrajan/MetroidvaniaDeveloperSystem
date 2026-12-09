@@ -1,0 +1,47 @@
+[gd_scene format=4]
+
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/overgrown_tileset.tres" id="1_3j03l"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_37o4l"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_ability_pickup.gd" id="3_5lt5v"]
+[ext_resource type="Resource" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/data/dash.tres" id="4_2ci71"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_3j03l"]
+size = Vector2(48, 128)
+
+[node name="Overgrown05" type="Node2D" unique_id=173958287]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=420135519]
+tile_map_data = PackedByteArray("AAARAAQAAAAEAAAAAAAQAAQAAAAFAAAAAAAPAAQAAAAFAAAAAAAOAAQAAAAFAAAAAAANAAQAAAAFAAAAAAAMAAQAAAAFAAAAAAALAAQAAAAFAAAAAAAKAAQAAAAFAAEAAAAJAAQAAAAFAAEAAAAIAAQAAAAFAAEAAAAHAAQAAAAFAAEAAAAGAAQAAAAFAAEAAAAFAAQAAAAFAAEAAAAEAAQAAAAFAAEAAAADAAQAAAAFAAEAAAACAAQAAAAFAAEAAAABAAQAAAAFAAEAAAAAAAQAAAABAAEAAAAKAAMAAAAGAAEAAAAJAAMAAAAHAAEAAAAIAAMAAAAHAAEAAAAHAAMAAAAHAAEAAAAGAAMAAAAHAAEAAAAFAAMAAAAHAAEAAAAEAAMAAAAHAAEAAAADAAMAAAAHAAEAAAACAAMAAAAHAAEAAAABAAMAAAAHAAEAAAAAAAMAAAADAAEAAAAKAAIAAAAGAAEAAAAJAAIAAAAHAAEAAAAIAAIAAAAHAAEAAAAHAAIAAAAHAAEAAAAGAAIAAAAHAAEAAAAFAAIAAAAHAAEAAAAEAAIAAAAHAAEAAAADAAIAAAAHAAEAAAACAAIAAAAHAAEAAAABAAIAAAAHAAEAAAAAAAIAAAADAAEAAAAKAAEAAAAGAAEAAAAJAAEAAAAHAAEAAAAIAAEAAAAHAAEAAAAHAAEAAAAHAAEAAAAGAAEAAAAHAAEAAAAFAAEAAAAHAAEAAAAEAAEAAAAHAAEAAAADAAEAAAAHAAEAAAACAAEAAAAHAAEAAAABAAEAAAAHAAEAAAAAAAEAAAADAAEAAAAKAAAAAAAGAAAAAAAJAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAADAAAAAAAHAAAAAAACAAAAAAAHAAAAAAABAAAAAAAHAAAAAAAAAAAAAAADAAAAAAA=")
+tile_set = ExtResource("1_3j03l")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=332511008]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=857039827]
+offset_right = 576.0
+offset_bottom = 162.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=1772870387]
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=659233155]
+position = Vector2(576, 64)
+collision_layer = 0
+script = ExtResource("1_37o4l")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=1837823293]
+shape = SubResource("RectangleShape2D_3j03l")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=1985229544]
+z_index = 5
+tile_map_data = PackedByteArray("AAAQAAMAAAAEAAQAAAANAAMAAAAEAAQAAAA=")
+tile_set = ExtResource("1_3j03l")
+
+[node name="Ability_dash" type="Area2D" parent="." unique_id=1004885157]
+position = Vector2(368, 104)
+script = ExtResource("3_5lt5v")
+ability = ExtResource("4_2ci71")
+metadata/mds_grants = PackedStringArray("dash")
+metadata/mds_dungeon_placed = "ability"

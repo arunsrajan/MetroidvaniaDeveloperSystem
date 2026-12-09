@@ -1,0 +1,48 @@
+[gd_scene format=4]
+
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/cavern_tileset.tres" id="1_byxa2"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_lbop1"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_currency_pickup.gd" id="3_516di"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_byxa2"]
+size = Vector2(48, 128)
+
+[node name="Cavern12" type="Node2D" unique_id=1878098972]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=1470557393]
+tile_map_data = PackedByteArray("AAARAAQAAAAEAAEAAAAQAAQAAAAFAAEAAAAPAAQAAAAFAAEAAAAOAAQAAAAFAAEAAAANAAQAAAAFAAEAAAAMAAQAAAAFAAEAAAALAAQAAAAFAAEAAAAKAAQAAAAFAAEAAAAJAAQAAAAFAAEAAAAIAAQAAAAFAAEAAAAHAAQAAAAFAAEAAAAGAAQAAAAFAAAAAAAFAAQAAAAFAAAAAAAEAAQAAAAFAAAAAAADAAQAAAAFAAAAAAACAAQAAAAFAAAAAAABAAQAAAAFAAAAAAAAAAQAAAABAAAAAAARAAMAAAAGAAEAAAAQAAMAAAAHAAEAAAAPAAMAAAAHAAEAAAAOAAMAAAAHAAEAAAANAAMAAAAHAAEAAAAMAAMAAAAHAAEAAAALAAMAAAAHAAEAAAAKAAMAAAAHAAEAAAAJAAMAAAAHAAEAAAAIAAMAAAAHAAEAAAAHAAMAAAADAAEAAAARAAIAAAAGAAEAAAAQAAIAAAAHAAEAAAAPAAIAAAAHAAEAAAAOAAIAAAAHAAEAAAANAAIAAAAHAAEAAAAMAAIAAAAHAAEAAAALAAIAAAAHAAEAAAAKAAIAAAAHAAEAAAAJAAIAAAAHAAEAAAAIAAIAAAAHAAEAAAAHAAIAAAADAAEAAAARAAEAAAAGAAEAAAAQAAEAAAAHAAEAAAAPAAEAAAAHAAEAAAAOAAEAAAAHAAEAAAANAAEAAAAHAAEAAAAMAAEAAAAHAAEAAAALAAEAAAAHAAEAAAAKAAEAAAAHAAEAAAAJAAEAAAAHAAEAAAAIAAEAAAAHAAEAAAAHAAEAAAADAAEAAAARAAAAAAAGAAAAAAAQAAAAAAAHAAAAAAAPAAAAAAAHAAAAAAAOAAAAAAAHAAAAAAANAAAAAAAHAAAAAAAMAAAAAAAHAAAAAAALAAAAAAAHAAAAAAAKAAAAAAAHAAAAAAAJAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAHAAAAAAADAAAAAAA=")
+tile_set = ExtResource("1_byxa2")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=798622149]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=2122886153]
+offset_right = 576.0
+offset_bottom = 162.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=1080057976]
+
+[node name="left1" type="Area2D" parent="Gates" unique_id=257885342]
+position = Vector2(0, 64)
+collision_layer = 0
+script = ExtResource("1_lbop1")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/left1" unique_id=1462018046]
+shape = SubResource("RectangleShape2D_byxa2")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=1556452086]
+z_index = 5
+tile_map_data = PackedByteArray("AAAGAAMAAAAEAAQAAAAFAAMAAAAEAAQAAAAEAAMAAAAEAAQAAAADAAMAAAAEAAQAAAA=")
+tile_set = ExtResource("1_byxa2")
+
+[node name="Treasure" type="Area2D" parent="." unique_id=1216794903]
+position = Vector2(208, 108)
+script = ExtResource("3_516di")
+persistent = false
+magnet_radius = 160.0
+radius = 8.0
+color = Color(1, 0.9, 0.5, 1)
+metadata/mds_dungeon_placed = "treasure"

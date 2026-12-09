@@ -197,7 +197,8 @@ func _add_node(node: Node, root: Node, skip_painted: bool, painter: MDSRoomPaint
 		if not skip_painted:
 			_add_freeform(node, MDSRoomObjects.local_transform(node, root))
 		return
-	if (node is StaticBody2D or node is AnimatableBody2D) and node.process_mode != Node.PROCESS_MODE_DISABLED:
+	# A gate's barrier and a breakable wall are there to be opened: the check sees through them.
+	if (node is StaticBody2D or node is AnimatableBody2D) and node.process_mode != Node.PROCESS_MODE_DISABLED and not (node is MDSGateBarrier or node is MDSBreakable):
 		for c in node.get_children():
 			if c is CollisionShape2D or c is CollisionPolygon2D:
 				_add_shape(c, MDSRoomObjects.local_transform(c, root), String(node.name))

@@ -1,0 +1,55 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_aaem2"]
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/overgrown_tileset.tres" id="1_k5ldg"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_health_upgrade.gd" id="3_4w443"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_item_data.gd" id="4_ugkjg"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_k5ldg"]
+size = Vector2(128, 48)
+
+[sub_resource type="Resource" id="Resource_8trje"]
+script = ExtResource("4_ugkjg")
+id = "health_fragment"
+display_name = "Health Fragment"
+description = "Four make one more health."
+category = 3
+
+[node name="Overgrown10" type="Node2D" unique_id=1396177940]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=821775838]
+tile_map_data = PackedByteArray("AAAFAAUAAAAEAAAAAAAEAAUAAAABAAAAAAADAAEAAAAEAAAAAAACAAEAAAAFAAAAAAAIAAkAAAAEAAEAAAAHAAkAAAAFAAEAAAAGAAkAAAAFAAEAAAAFAAkAAAAFAAEAAAAEAAkAAAAFAAEAAAADAAkAAAAFAAAAAAACAAkAAAAFAAAAAAABAAkAAAAFAAEAAAAAAAkAAAABAAEAAAAIAAgAAAAGAAEAAAAHAAgAAAAHAAEAAAAGAAgAAAAHAAEAAAAFAAgAAAAHAAEAAAAEAAgAAAADAAEAAAABAAgAAAAGAAEAAAAAAAgAAAADAAEAAAAIAAcAAAAGAAEAAAAHAAcAAAAHAAEAAAAGAAcAAAAHAAEAAAAFAAcAAAAHAAAAAAAEAAcAAAADAAAAAAABAAcAAAAGAAEAAAAAAAcAAAADAAEAAAAIAAYAAAAGAAEAAAAHAAYAAAAHAAEAAAAGAAYAAAADAAAAAAABAAYAAAAGAAEAAAAAAAYAAAADAAEAAAAIAAUAAAAGAAEAAAAHAAUAAAADAAEAAAABAAUAAAAGAAEAAAAAAAUAAAADAAEAAAAIAAQAAAAGAAEAAAAHAAQAAAADAAEAAAABAAQAAAAGAAEAAAAAAAQAAAADAAEAAAAIAAMAAAAGAAEAAAAHAAMAAAAHAAEAAAAGAAMAAAABAAEAAAABAAMAAAAGAAEAAAAAAAMAAAADAAEAAAAIAAIAAAAGAAEAAAAHAAIAAAAHAAEAAAAGAAIAAAADAAEAAAABAAIAAAAGAAEAAAAAAAIAAAADAAEAAAAIAAEAAAAGAAEAAAAHAAEAAAAHAAEAAAAGAAEAAAADAAEAAAABAAEAAAAHAAEAAAAAAAEAAAADAAEAAAAIAAAAAAAGAAAAAAAHAAAAAAAHAAAAAAAGAAAAAAADAAAAAAABAAAAAAAGAAAAAAAAAAAAAAADAAAAAAA=")
+tile_set = ExtResource("1_k5ldg")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=774826326]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=912137382]
+offset_right = 288.0
+offset_bottom = 324.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=1003184883]
+
+[node name="top1" type="Area2D" parent="Gates" unique_id=342155224]
+position = Vector2(128, 0)
+collision_layer = 0
+script = ExtResource("1_aaem2")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/top1" unique_id=1206463288]
+shape = SubResource("RectangleShape2D_k5ldg")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=1014620868]
+z_index = 5
+tile_map_data = PackedByteArray("AAAEAAYAAAAFAAUAAAADAAAAAAAEAAQAAAADAAIAAAAFAAUAAAACAAAAAAAFAAQAAAACAAIAAAAAAAUAAAACAAMAAAABAAUAAAACAAQAAAABAAUAAAACAAUAAAABAAUAAAACAAYAAAABAAUAAAACAAcAAAACAAUAAAAGAAUAAAAEAAQAAAAGAAQAAAAAAAUAAAA=")
+tile_set = ExtResource("1_k5ldg")
+
+[node name="Treasure" type="Area2D" parent="." unique_id=774388888]
+position = Vector2(80, 268)
+script = ExtResource("3_4w443")
+item = SubResource("Resource_8trje")
+color = Color(0.95, 0.45, 0.5, 1)
+metadata/mds_grants = PackedStringArray("item:health_fragment")
+metadata/mds_dungeon_placed = "treasure"

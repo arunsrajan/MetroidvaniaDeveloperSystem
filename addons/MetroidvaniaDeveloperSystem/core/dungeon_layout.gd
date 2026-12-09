@@ -50,6 +50,8 @@ const SIZES := {
 	"boss": [Vector2i(4, 3), Vector2i(6, 3)],
 	"goal": [Vector2i(2, 2), Vector2i(2, 2)],
 }
+## The smallest a boss room gets.
+const BOSS_LEAST := Vector2i(3, 2)
 const SIDES := {Vector2i(1, 0): "right", Vector2i(-1, 0): "left", Vector2i(0, 1): "bot", Vector2i(0, -1): "top"}
 
 var seed_value := 0
@@ -536,6 +538,9 @@ func _sizes(id: int, prefer_vertical: bool) -> Array:
 		least = Vector2i(3, 2)
 	elif degree >= 3:
 		least = Vector2i(2, 2)
+	# A boss fight needs room: never smaller than this, even as a last resort.
+	if role == "boss":
+		least = least.max(BOSS_LEAST)
 	var s := Vector2i(_rng.randi_range(lo.x, hi.x), _rng.randi_range(lo.y, hi.y)).max(least)
 	if role == "corridor" and prefer_vertical:
 		s = Vector2i(s.y, s.x)

@@ -1,6 +1,6 @@
 # Procedural dungeon generator: implementation plan
 
-Status: Phases 1 to 4 (mission and locks, layout, commit with ownership and the MCP tool, biomes and interiors) are built; the later phases are plans. Written against `main` at 7e8b517 (Release 3.6.0).
+Status: Phases 1 to 6 (mission and locks, layout, commit with ownership and the MCP tool, biomes and interiors, population, the panel dialog and the demo) are built. The World tab's area graph (Phase 6) is not. Written against `main` at 7e8b517 (Release 3.6.0).
 
 ## 0. What it is for
 
@@ -341,6 +341,29 @@ Objects are placed through the same code `mds_room_place` uses, and then `MDSRoo
 
 Anchors come from the interior step: the `anchors` and `keep` sets of `MDSRectRooms.build`, and the standing cells of other styles. Nothing is put on a doorstep, on a ledge, or on the path a gate needs.
 
+*As built in Phase 5* (`core/dungeon_populate.gd`, `MDSDungeonPopulate`; `MDSDungeonGenerator.populate`, on by default with `interiors`):
+
+- **What goes where:**
+  - **Grants:** an `MDSAbilityPickup` for an ability, with the Gameplay Kit's `gameplay/data/<id>.tres` when there is one (open question 6), else new data of that id. An `MDSPickup` with a key `MDSItemData` for `item:<id>`. Both go as far from the gates as the floor goes.
+  - **Locked gates:** an `MDSGateBarrier` with the gate's `requires`, across the open run of the doorway a tile and a half in.
+  - **Secrets:** an `MDSBreakable` wall across the doorway into a secret room.
+  - **Benches** (`MDSBench`) in save rooms and the entrance, and an `MDSShop` in the shop, both near the middle of the floor.
+  - **Boss:** an `MDSBoss` named after the room's `boss`, with its own `MDSEnemyData`. Its health grows with its sphere (lesson 7: no boss template, so a plain boss). It stands in an `MDSBossArena` the size of the room. The barrier on its way out needs `boss:<name>`.
+  - **Treasure:** a health fragment or coins in treasure and secret rooms that grant nothing.
+  - **Enemies:** in normal, hub, challenge and corridor rooms. How many depends on the room's area and its sphere (none required in the first fifth), and the kinds widen from walker and flyer to charger, turret and ambusher.
+- **Floors:** objects stand on the room check's reachable surfaces, away from hazards and at least 112 px from a gate. In a room whose only reachable floor is a landing by a hole, they go as far from it as that floor goes, never within 56 px (the doorstep). This runs after the interiors (lesson 8).
+- **Marked** `mds_dungeon_placed`, so a populate again (**Reroll contents**, `reroll_contents()`) replaces them and leaves the designer's objects. Reroll skips owned rooms and updates the hash of the ones it changes.
+- **Room check:** it now sees through `MDSGateBarrier` and `MDSBreakable`, which are there to be opened. A shut barrier under a top exit had made the exit look unreachable.
+- **Layout:** a boss room never falls back below 3x2 cells (`MDSDungeonLayout.BOSS_LEAST`); the demo's had shrunk to one cell.
+- **Not done:** §3.8's repair (moving an object that fails a check) was not needed. No placed object failed, because the floors come from the room check. Charms, mana upgrades and mini bosses are not placed.
+- **Verified:** `tests/test_dungeon_demo.gd` plays `examples/dungeon_demo` (42 rooms, 3 areas, 3 abilities, a key, 11 locked gates) in its own game scene with the Gameplay Kit and requirements enforced. It uses the demo's `game.tscn` rather than `game_fixture.gd`, whose world is fixed. The walk moves the player by placing it on pickups and in gates; the room check stands for the platforming. It checks:
+  - every locked gate turns the player back with its barrier shut until the ability or key is found;
+  - then the barrier opens and the gate lets it through;
+  - each ability and the key is picked up and the Warden falls;
+  - it backtracks through 9 rooms and reaches all 42 (70 room entries).
+
+  `tests/test_dungeon_populate.gd` checks the contents, the placement, Reroll, Take over, Return and the dialog.
+
 ### 3.8 Concrete verification and repair
 
 The generator runs `MDSWorldValidator.run` and `MDSRoomCheck` on every generated room, then repairs what it can:
@@ -438,8 +461,8 @@ Changed:
 | 2. Layout | `MDSDungeonLayout` with backtracking and corridors, area boxes for the world plan, plus `preview()` | No room overlaps another or an occupied cell. Every edge and every area link has a door cell. The failure rate is under 1% on a 40×24 box with 20 rooms, and on a 120×80 box with 3 areas. **Done:** `tests/test_dungeon_layout.gd` passes 1,000 seeds of each (0% and 0.3% fail; a world may drop one optional loop, 7.3%), on Godot 4.6.1 and 4.7.2. Outlines and `preview()` move to Phase 3. |
 | 3. Commit, ownership and MCP dry run | `generate()` and `generate_world()` through step 5, the `generated` record, and both MCP tools with dry_run and without interiors | The world validates. Gates carry `requires` and `one_way`. One `mds_undo` removes all of it. A reroll leaves an edited room byte-for-byte unchanged. **Done:** `tests/test_dungeon_generator.gd` (100 dungeons and 100 worlds commit; each validates with no errors or gate warnings, and its goal is reached with nothing locked away; locks and one-ways on the gates; one undo; ownership and `force`; same seed, same world) and `tests/test_mcp_tools_dungeon.gd` (dry run, the same as the class, one `mds_undo`), on Godot 4.6.1 and 4.7.2. Outlines move to Phase 4 and `preview()` to Phase 6. |
 | 4. Biomes, interiors and dressing | Biome files, style by role and biome, hazard curve, §3.6b dressing, and fixes 1 to 3 and 5 from the sample run | `mds_room_check` passes on every room of 50 generated worlds. Each default biome looks distinct in a rendered screenshot, with its parallax visible and its stamps placed. **Done:** `tests/test_dungeon_interiors.gd` (pass `-- 50`: all 2,867 rooms of 50 four-biome worlds pass `MDSRoomCheck`; biome files, palettes and parallax; style by role; the hazard curve; darkness; open hubs; stamps; determinism; a taken-over room's scene kept) and `test_mcp_tools_dungeon.gd` (interiors through MCP, undone in one step). Renders of each biome in `docs/plans/dungeon_draft/phase4/`. |
-| 5. Population | Keys, abilities, barriers, saves, boss, enemies, secrets | Headless play of `examples/dungeon_demo` via `game_fixture.gd`: a scripted walk along the critical path picks up each ability and key, goes back through earlier areas, and opens each barrier. |
-| 6. Panel UI and docs | Dialog, World tab, preview, Reroll contents, Take over room, docs, example, changelog | Manual check in the editor, a screenshot, and an entry in the release notes. |
+| 5. Population | Keys, abilities, barriers, saves, boss, enemies, secrets | Headless play of `examples/dungeon_demo` via `game_fixture.gd`: a scripted walk along the critical path picks up each ability and key, goes back through earlier areas, and opens each barrier. **Done:** `tests/test_dungeon_demo.gd` (with the demo's own game scene) and `tests/test_dungeon_populate.gd`; see "As built in Phase 5". |
+| 6. Panel UI and docs | Dialog, World tab, preview, Reroll contents, Take over room, docs, example, changelog | Manual check in the editor, a screenshot, and an entry in the release notes. **Built:** `MDSDungeonGenerateDialog` (map context menu > Generate dungeon here...) with a live preview by sphere, locks and marks; Take over, Return to the generator and Reroll contents in a generated room's context menu; README sections, a changelog entry and `examples/dungeon_demo`; screenshots in `docs/plans/dungeon_draft/phase6/`. **Not done:** the World tab's area graph, and the manual check in the editor. |
 
 Each phase is its own PR, and every phase keeps `tests/run_all.tscn` green.
 

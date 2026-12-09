@@ -1,0 +1,171 @@
+[gd_scene format=4]
+
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/overgrown_tileset.tres" id="1_2y5px"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_iuv7s"]
+[ext_resource type="Texture2D" path="res://asset_packs/mossgrove/freeform/clumps.png" id="3_5s2x2"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate_barrier.gd" id="4_addca"]
+[ext_resource type="PackedScene" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_flyer.tscn" id="5_m6c04"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_flyer.gd" id="6_4r15g"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_x26vs"]
+size = Vector2(128, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_2y5px"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_5s2x2"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4wa2p"]
+size = Vector2(128, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4vp0o"]
+size = Vector2(24, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_nsaoq"]
+size = Vector2(128, 24)
+
+[node name="Overgrown02" type="Node2D" unique_id=1559273229]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=794216052]
+tile_map_data = PackedByteArray("AAAXAA0AAAAEAAAAAAAWAA0AAAABAAAAAAAVABEAAAAEAAAAAAAUABEAAAAFAAAAAAAOAAUAAAAEAAAAAAANAAUAAAABAAAAAAAMAAEAAAAEAAAAAAALAAEAAAABAAAAAAAiAA4AAAABAAEAAAABAA4AAAAEAAEAAAAjAA4AAAAEAAEAAAAAAA4AAAABAAEAAAAiAA0AAAADAAEAAAABAA0AAAAGAAEAAAAjAA0AAAAGAAEAAAAAAA0AAAADAAEAAAAiAAwAAAADAAEAAAABAAwAAAAGAAEAAAAjAAwAAAAGAAEAAAAAAAwAAAADAAEAAAAiAAsAAAADAAEAAAABAAsAAAAGAAEAAAAjAAsAAAAGAAEAAAAAAAsAAAADAAEAAAAiAAoAAAADAAEAAAABAAoAAAAGAAEAAAAjAAoAAAAGAAEAAAAAAAoAAAADAAEAAAAiAAkAAAADAAEAAAABAAkAAAAGAAEAAAAjAAkAAAAGAAEAAAAAAAkAAAADAAEAAAAiAAgAAAADAAEAAAABAAgAAAAGAAEAAAAjAAgAAAAGAAEAAAAAAAgAAAADAAEAAAAiAAcAAAADAAEAAAABAAcAAAAGAAEAAAAjAAcAAAAGAAEAAAAAAAcAAAADAAEAAAAiAAYAAAADAAEAAAABAAYAAAAGAAEAAAAjAAYAAAAGAAEAAAAAAAYAAAADAAEAAAAiAAUAAAADAAEAAAABAAUAAAAGAAEAAAAjAAUAAAAGAAEAAAAAAAUAAAADAAEAAAAiAAQAAAADAAEAAAABAAQAAAAGAAEAAAAjAAQAAAAGAAEAAAAAAAQAAAADAAEAAAAiAAMAAAADAAEAAAABAAMAAAAGAAEAAAAjAAMAAAAGAAEAAAAAAAMAAAADAAEAAAAiAAIAAAADAAEAAAABAAIAAAAGAAEAAAAjAAIAAAAGAAEAAAAAAAIAAAADAAEAAAAiAAEAAAADAAEAAAABAAEAAAAGAAEAAAAjAAEAAAAGAAEAAAAAAAEAAAADAAEAAAAiAAAAAAADAAAAAAABAAAAAAAGAAAAAAAjAAAAAAAGAAAAAAAAAAAAAAADAAAAAAAOAAoAAAAEAAAAAAANAAoAAAAFAAAAAAAMAAoAAAAFAAAAAAALAAoAAAAFAAAAAAAKAAoAAAABAAAAAAAjABMAAAAEAAAAAAAiABMAAAAFAAAAAAAhABMAAAAFAAAAAAAgABMAAAAFAAAAAAAfABMAAAAFAAAAAAAeABMAAAAFAAAAAAAdABMAAAAFAAAAAAAcABMAAAAFAAEAAAAcABIAAAAGAAAAAAAbABMAAAAFAAEAAAAbABIAAAAHAAEAAAAbABEAAAAGAAAAAAAaABMAAAAFAAEAAAAaABIAAAAHAAEAAAAaABEAAAAHAAAAAAAZABMAAAAFAAEAAAAZABIAAAAHAAEAAAAZABEAAAAHAAEAAAAZABAAAAAGAAAAAAAYABMAAAABAAEAAAAYABIAAAADAAEAAAAYABEAAAADAAEAAAAYABAAAAADAAAAAAATABMAAAAEAAEAAAATABIAAAAGAAEAAAATABEAAAAHAAEAAAATABAAAAAGAAAAAAASABMAAAAFAAEAAAASABIAAAAHAAEAAAASABEAAAAHAAEAAAASABAAAAAHAAEAAAASAA8AAAAGAAAAAAARABMAAAAFAAEAAAARABIAAAAHAAEAAAARABEAAAAHAAEAAAARABAAAAAHAAEAAAARAA8AAAAHAAAAAAAQABMAAAAFAAEAAAAQABIAAAAHAAEAAAAQABEAAAAHAAEAAAAQABAAAAAHAAEAAAAQAA8AAAAHAAAAAAAPABMAAAAFAAEAAAAPABIAAAAHAAEAAAAPABEAAAAHAAEAAAAPABAAAAAHAAEAAAAPAA8AAAAHAAAAAAAOABMAAAAFAAEAAAAOABIAAAAHAAEAAAAOABEAAAAHAAEAAAAOABAAAAAHAAEAAAAOAA8AAAAHAAAAAAANABMAAAAFAAEAAAANABIAAAAHAAEAAAANABEAAAAHAAEAAAANABAAAAAHAAEAAAANAA8AAAAHAAAAAAAMABMAAAAFAAEAAAAMABIAAAAHAAEAAAAMABEAAAAHAAEAAAAMABAAAAAHAAEAAAAMAA8AAAAHAAAAAAALABMAAAAFAAEAAAALABIAAAAHAAEAAAALABEAAAAHAAEAAAALABAAAAAHAAEAAAALAA8AAAAHAAEAAAALAA4AAAACAAAAAAAKABMAAAAFAAEAAAAKABIAAAAHAAEAAAAKABEAAAAHAAEAAAAKABAAAAAHAAEAAAAKAA8AAAAHAAAAAAAJABMAAAAFAAEAAAAJABIAAAAHAAEAAAAJABEAAAAHAAEAAAAJABAAAAAHAAEAAAAJAA8AAAADAAAAAAAIABMAAAAFAAEAAAAIABIAAAAHAAEAAAAIABEAAAAHAAEAAAAIABAAAAADAAAAAAAHABMAAAAFAAEAAAAHABIAAAADAAEAAAAHABEAAAADAAAAAAAGABMAAAAFAAAAAAAFABMAAAAFAAAAAAAEABMAAAAFAAAAAAADABMAAAAFAAAAAAACABMAAAAFAAAAAAABABMAAAAFAAAAAAAAABMAAAABAAAAAAA=")
+tile_set = ExtResource("1_2y5px")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=359687205]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=1362770987]
+offset_right = 1152.0
+offset_bottom = 648.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=1188283594]
+
+[node name="top1" type="Area2D" parent="Gates" unique_id=808666300]
+position = Vector2(416, 0)
+collision_layer = 0
+script = ExtResource("1_iuv7s")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/top1" unique_id=2080107403]
+shape = SubResource("RectangleShape2D_x26vs")
+
+[node name="left1" type="Area2D" parent="Gates" unique_id=1871208953]
+position = Vector2(0, 544)
+collision_layer = 0
+script = ExtResource("1_iuv7s")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/left1" unique_id=1226273846]
+shape = SubResource("RectangleShape2D_2y5px")
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=2034897028]
+position = Vector2(1152, 544)
+collision_layer = 0
+script = ExtResource("1_iuv7s")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=1444409271]
+shape = SubResource("RectangleShape2D_5s2x2")
+
+[node name="bot1" type="Area2D" parent="Gates" unique_id=2109994810]
+position = Vector2(704, 648)
+collision_layer = 0
+script = ExtResource("1_iuv7s")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/bot1" unique_id=1365643558]
+shape = SubResource("RectangleShape2D_4wa2p")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=280002295]
+z_index = 5
+tile_map_data = PackedByteArray("AAAXAA4AAAAAAAUAAAAXAA8AAAABAAUAAAAXABAAAAABAAUAAAAXABEAAAABAAUAAAAXABIAAAABAAUAAAAXABMAAAACAAUAAAAWAA4AAAADAAUAAAAVABIAAAADAAUAAAAUABAAAAAFAAQAAAAOAAQAAAAEAAQAAAANAAQAAAAFAAQAAAANAAYAAAADAAUAAAAMAAAAAAAEAAQAAAAMAAIAAAAAAAUAAAAMAAMAAAABAAUAAAAMAAQAAAACAAUAAAALAAIAAAAFAAUAAAANAAkAAAAGAAQAAAANAAsAAAADAAUAAAAMAAsAAAADAAUAAAAKAAkAAAAEAAQAAAAKAAsAAAAAAAUAAAAKAAwAAAABAAUAAAAKAA0AAAACAAUAAAAiABIAAAAEAAQAAAAhABIAAAAEAAQAAAAfABIAAAAEAAQAAAAaABAAAAAEAAQAAAAYAA8AAAAEAAQAAAATAA8AAAAEAAQAAAASAA4AAAAEAAQAAAAPAA4AAAAEAAQAAAANAA4AAAAEAAQAAAAMAA4AAAAEAAQAAAAKAA4AAAAHAAQAAAAJAA4AAAAHAAQAAAAIAA8AAAAEAAQAAAAGABIAAAAFAAQAAAAEABIAAAAEAAQAAAABABIAAAAEAAQAAAA=")
+tile_set = ExtResource("1_2y5px")
+
+[node name="StampsFront" type="Node2D" parent="." unique_id=1068268800]
+z_index = 6
+
+[node name="Stamp1" type="Sprite2D" parent="StampsFront" unique_id=498944477]
+position = Vector2(624, 512)
+scale = Vector2(0.5015979, 0.5015979)
+texture = ExtResource("3_5s2x2")
+centered = false
+offset = Vector2(-64, -125.44)
+region_enabled = true
+region_rect = Rect2(256, 128, 128, 128)
+metadata/mds_stamp = 10
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Stamp2" type="Sprite2D" parent="StampsFront" unique_id=1559967330]
+position = Vector2(1040, 608)
+scale = Vector2(0.5242639, 0.5242639)
+texture = ExtResource("3_5s2x2")
+centered = false
+offset = Vector2(-64, -125.44)
+region_enabled = true
+region_rect = Rect2(256, 128, 128, 128)
+metadata/mds_stamp = 10
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Stamp3" type="Sprite2D" parent="StampsFront" unique_id=575673330]
+position = Vector2(1072, 608)
+scale = Vector2(0.5245209, 0.5245209)
+texture = ExtResource("3_5s2x2")
+centered = false
+offset = Vector2(-64, -125.44)
+region_enabled = true
+region_rect = Rect2(256, 128, 128, 128)
+metadata/mds_stamp = 10
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Stamp4" type="Sprite2D" parent="StampsFront" unique_id=1994097496]
+position = Vector2(976, 608)
+rotation = -3.1415927
+scale = Vector2(0.5477292, -0.5477292)
+texture = ExtResource("3_5s2x2")
+centered = false
+offset = Vector2(-64, -125.44)
+region_enabled = true
+region_rect = Rect2(256, 128, 128, 128)
+metadata/mds_stamp = 10
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Barrier_right1" type="StaticBody2D" parent="." unique_id=1129045078]
+position = Vector2(1104, 544)
+script = ExtResource("4_addca")
+requires = PackedStringArray("dash")
+metadata/mds_dungeon_placed = "barrier"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Barrier_right1" unique_id=973488099]
+shape = SubResource("RectangleShape2D_4vp0o")
+
+[node name="Barrier_bot1" type="StaticBody2D" parent="." unique_id=1495988811]
+position = Vector2(704, 592)
+script = ExtResource("4_addca")
+requires = PackedStringArray("dash")
+metadata/mds_dungeon_placed = "barrier"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Barrier_bot1" unique_id=1418152723]
+shape = SubResource("RectangleShape2D_nsaoq")
+
+[node name="Flyer1" type="CharacterBody2D" parent="." unique_id=1794217631 instance=ExtResource("5_m6c04")]
+position = Vector2(368, 206)
+script = ExtResource("6_4r15g")
+body_size = Vector2(36, 28)
+uses_gravity = false
+look = 1
+body_color = Color(0.45, 0.35, 0.6, 1)
+particle_palette = PackedColorArray()
+metadata/mds_dungeon_placed = "enemy"
+
+[node name="Flyer2" type="CharacterBody2D" parent="." unique_id=1050919903 instance=ExtResource("5_m6c04")]
+position = Vector2(624, 398)
+script = ExtResource("6_4r15g")
+body_size = Vector2(36, 28)
+uses_gravity = false
+look = 1
+body_color = Color(0.45, 0.35, 0.6, 1)
+particle_palette = PackedColorArray()
+metadata/mds_dungeon_placed = "enemy"

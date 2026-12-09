@@ -1,0 +1,101 @@
+[gd_scene format=4]
+
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/overgrown_tileset.tres" id="1_0x28m"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_n5h8h"]
+[ext_resource type="Texture2D" path="res://asset_packs/mossgrove/freeform/clumps.png" id="3_bdp6d"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate_barrier.gd" id="4_0xqdp"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_bench.gd" id="5_t3f8m"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_vjl60"]
+size = Vector2(128, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_0x28m"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bdp6d"]
+size = Vector2(128, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ojjlo"]
+size = Vector2(24, 128)
+
+[node name="Overgrown01" type="Node2D" unique_id=2091626404]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=1651883339]
+tile_map_data = PackedByteArray("AAAMAAMAAAAEAAAAAAALAAMAAAABAAAAAAAOAAcAAAAFAAAAAAANAAcAAAABAAAAAAAPAAQAAAABAAAAAAARAAkAAAAEAAEAAAAQAAkAAAAFAAEAAAAPAAkAAAABAAEAAAAKAAkAAAAEAAEAAAAJAAkAAAAFAAEAAAAIAAkAAAAFAAEAAAAHAAkAAAAFAAEAAAAGAAkAAAAFAAEAAAAFAAkAAAAFAAEAAAAEAAkAAAAFAAEAAAADAAkAAAAFAAEAAAACAAkAAAAFAAEAAAABAAkAAAAFAAEAAAAAAAkAAAABAAEAAAARAAgAAAAGAAEAAAAQAAgAAAAHAAEAAAAPAAgAAAADAAEAAAAKAAgAAAAGAAEAAAAJAAgAAAAHAAEAAAAIAAgAAAAHAAEAAAAHAAgAAAAHAAEAAAAGAAgAAAAHAAEAAAAFAAgAAAAHAAEAAAAEAAgAAAAHAAEAAAADAAgAAAAHAAEAAAACAAgAAAAHAAEAAAABAAgAAAAHAAEAAAAAAAgAAAADAAEAAAARAAcAAAAGAAEAAAAQAAcAAAAHAAEAAAAPAAcAAAAHAAEAAAAKAAcAAAAGAAAAAAAJAAcAAAAHAAAAAAAIAAcAAAAHAAAAAAAHAAcAAAAHAAAAAAAGAAcAAAAHAAAAAAAFAAcAAAAHAAAAAAAEAAcAAAAHAAAAAAADAAcAAAAHAAEAAAACAAcAAAAHAAEAAAABAAcAAAAHAAEAAAAAAAcAAAADAAEAAAARAAYAAAAGAAEAAAAQAAYAAAAHAAEAAAAPAAYAAAADAAAAAAADAAYAAAAGAAAAAAACAAYAAAAHAAEAAAABAAYAAAAHAAEAAAAAAAYAAAADAAEAAAARAAUAAAAGAAEAAAAQAAUAAAADAAEAAAACAAUAAAAGAAEAAAABAAUAAAAHAAEAAAAAAAUAAAADAAEAAAARAAQAAAAGAAAAAAAQAAQAAAAHAAAAAAACAAQAAAAGAAEAAAABAAQAAAAHAAEAAAAAAAQAAAADAAEAAAADAAMAAAAEAAEAAAACAAMAAAAHAAEAAAABAAMAAAAHAAEAAAAAAAMAAAADAAEAAAAKAAIAAAAEAAEAAAAJAAIAAAAFAAEAAAAIAAIAAAAFAAEAAAAHAAIAAAAFAAEAAAAGAAIAAAAFAAEAAAAFAAIAAAAFAAEAAAAEAAIAAAAFAAEAAAADAAIAAAAHAAEAAAACAAIAAAAHAAEAAAABAAIAAAAHAAEAAAAAAAIAAAADAAEAAAAKAAEAAAAGAAEAAAAJAAEAAAAHAAEAAAAIAAEAAAAHAAEAAAAHAAEAAAAHAAEAAAAGAAEAAAAHAAEAAAAFAAEAAAAHAAEAAAAEAAEAAAAHAAEAAAADAAEAAAAHAAEAAAACAAEAAAAHAAEAAAABAAEAAAAHAAEAAAAAAAEAAAADAAEAAAAKAAAAAAAGAAAAAAAJAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAADAAAAAAAHAAAAAAACAAAAAAAHAAAAAAABAAAAAAAHAAAAAAAAAAAAAAADAAAAAAA=")
+tile_set = ExtResource("1_0x28m")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=1080876669]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=209573925]
+offset_right = 576.0
+offset_bottom = 324.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=318704082]
+
+[node name="bot1" type="Area2D" parent="Gates" unique_id=1582725317]
+position = Vector2(416, 324)
+collision_layer = 0
+script = ExtResource("1_n5h8h")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/bot1" unique_id=382185252]
+shape = SubResource("RectangleShape2D_vjl60")
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=1809716953]
+position = Vector2(576, 64)
+collision_layer = 0
+script = ExtResource("1_n5h8h")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=162882031]
+shape = SubResource("RectangleShape2D_0x28m")
+
+[node name="top1" type="Area2D" parent="Gates" unique_id=1496414915]
+position = Vector2(416, 0)
+collision_layer = 0
+script = ExtResource("1_n5h8h")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/top1" unique_id=1528100908]
+shape = SubResource("RectangleShape2D_bdp6d")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=805012082]
+z_index = 5
+tile_map_data = PackedByteArray("AAAOAAYAAAAEAAQAAAAOAAgAAAAFAAUAAAANAAYAAAAEAAQAAAAKAAYAAAAHAAQAAAAGAAYAAAAEAAQAAAAFAAYAAAAFAAQAAAAEAAYAAAAGAAQAAAAPAAUAAAAFAAQAAAADAAUAAAAEAAQAAAAQAAMAAAAEAAQAAAADAAQAAAADAAUAAAAJAAMAAAADAAUAAAAGAAMAAAAFAAUAAAAEAAMAAAAAAAUAAAAEAAQAAAABAAUAAAAEAAUAAAABAAUAAAA=")
+tile_set = ExtResource("1_0x28m")
+
+[node name="StampsFront" type="Node2D" parent="." unique_id=1782109342]
+z_index = 6
+
+[node name="Stamp1" type="Sprite2D" parent="StampsFront" unique_id=2055963876]
+position = Vector2(304, 224)
+rotation = -3.1415927
+scale = Vector2(0.66373163, -0.66373163)
+texture = ExtResource("3_bdp6d")
+centered = false
+offset = Vector2(-64, -125.44)
+region_enabled = true
+region_rect = Rect2(128, 128, 128, 128)
+metadata/mds_stamp = 9
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Barrier_right1" type="StaticBody2D" parent="." unique_id=505464426]
+position = Vector2(528, 64)
+script = ExtResource("4_0xqdp")
+requires = PackedStringArray("dash")
+metadata/mds_dungeon_placed = "barrier"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Barrier_right1" unique_id=977952294]
+shape = SubResource("RectangleShape2D_ojjlo")
+
+[node name="Bench" type="Node2D" parent="." unique_id=1840838968]
+z_index = -1
+position = Vector2(336, 224)
+script = ExtResource("5_t3f8m")
+rest_actions = PackedStringArray("interact", "ui_up", "move_up")
+leave_actions = PackedStringArray("ui_left", "ui_right", "ui_down", "move_left", "move_right", "move_down", "jump", "ui_accept", "ui_cancel")
+size = Vector2(300, 240)
+affect_groups = PackedStringArray("player")
+metadata/mds_dungeon_placed = "bench"

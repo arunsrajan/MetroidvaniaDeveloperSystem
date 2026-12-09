@@ -1,0 +1,100 @@
+[gd_scene format=4]
+
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/flooded_tileset.tres" id="1_g4q4y"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_grbd2"]
+[ext_resource type="Texture2D" path="res://asset_packs/sunken_gardens/freeform/clumps.png" id="3_bjhu8"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_bench.gd" id="4_bjhu8"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_thf23"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_g4q4y"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bjhu8"]
+size = Vector2(48, 128)
+
+[node name="Flooded07" type="Node2D" unique_id=1066144686]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=519347760]
+tile_map_data = PackedByteArray("AAAMAAQAAAABAAAAAAANAAQAAAAFAAAAAAAOAAQAAAAFAAAAAAARAAkAAAAEAAAAAAAQAAkAAAAFAAAAAAAPAAkAAAAFAAAAAAAOAAkAAAAFAAAAAAANAAkAAAAFAAAAAAAMAAkAAAAFAAAAAAALAAkAAAAFAAAAAAAKAAkAAAAFAAEAAAAJAAkAAAAFAAEAAAAIAAkAAAAFAAEAAAAHAAkAAAAFAAEAAAAGAAkAAAAFAAAAAAAFAAkAAAAFAAAAAAAEAAkAAAAFAAAAAAADAAkAAAAFAAAAAAACAAkAAAAFAAAAAAABAAkAAAAFAAAAAAAAAAkAAAABAAAAAAAKAAgAAAAGAAEAAAAJAAgAAAAHAAEAAAAIAAgAAAAHAAEAAAAHAAgAAAADAAEAAAAKAAcAAAAGAAEAAAAJAAcAAAAHAAEAAAAIAAcAAAAHAAEAAAAHAAcAAAADAAEAAAAKAAYAAAAGAAAAAAAJAAYAAAAHAAAAAAAIAAYAAAAHAAAAAAAHAAYAAAADAAAAAAARAAQAAAAEAAAAAAAQAAQAAAAFAAAAAAAPAAQAAAAFAAAAAAABAAQAAAAEAAEAAAAAAAQAAAABAAEAAAABAAMAAAAGAAEAAAAAAAMAAAADAAEAAAACAAIAAAAEAAEAAAABAAIAAAAHAAEAAAAAAAIAAAADAAEAAAAKAAEAAAAEAAEAAAAJAAEAAAAFAAEAAAAIAAEAAAAFAAEAAAAHAAEAAAAFAAEAAAAGAAEAAAAFAAEAAAAFAAEAAAAFAAEAAAAEAAEAAAAFAAEAAAADAAEAAAAFAAEAAAACAAEAAAAHAAEAAAABAAEAAAAHAAEAAAAAAAEAAAADAAEAAAAKAAAAAAAGAAAAAAAJAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAADAAAAAAAHAAAAAAACAAAAAAAHAAAAAAABAAAAAAAHAAAAAAAAAAAAAAADAAAAAAA=")
+tile_set = ExtResource("1_g4q4y")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=1075668913]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=722993944]
+offset_right = 576.0
+offset_bottom = 324.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=1374791424]
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=1002586694]
+position = Vector2(576, 224)
+collision_layer = 0
+script = ExtResource("1_grbd2")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=1623386795]
+shape = SubResource("RectangleShape2D_thf23")
+
+[node name="left1" type="Area2D" parent="Gates" unique_id=323975733]
+position = Vector2(0, 224)
+collision_layer = 0
+script = ExtResource("1_grbd2")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/left1" unique_id=402092974]
+shape = SubResource("RectangleShape2D_g4q4y")
+
+[node name="right2" type="Area2D" parent="Gates" unique_id=741264988]
+position = Vector2(576, 64)
+collision_layer = 0
+script = ExtResource("1_grbd2")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right2" unique_id=1497485702]
+shape = SubResource("RectangleShape2D_bjhu8")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=1099125602]
+z_index = 5
+tile_map_data = PackedByteArray("AAAMAAUAAAAAAAUAAAAMAAYAAAACAAUAAAANAAUAAAADAAUAAAAPAAgAAAAEAAQAAAAOAAgAAAAEAAQAAAAFAAgAAAAFAAQAAAAEAAgAAAAEAAQAAAABAAgAAAAEAAQAAAAKAAUAAAAGAAQAAAAJAAUAAAAFAAQAAAAHAAUAAAAEAAQAAAARAAMAAAAEAAQAAAARAAUAAAAFAAUAAAAQAAMAAAAEAAQAAAAQAAUAAAADAAUAAAABAAUAAAADAAUAAAAAAAUAAAAFAAUAAAACAAMAAAAFAAUAAAAKAAIAAAADAAUAAAAJAAIAAAADAAUAAAAIAAIAAAADAAUAAAAEAAIAAAAEAAUAAAADAAIAAAAAAAUAAAADAAMAAAABAAUAAAADAAQAAAABAAUAAAADAAUAAAACAAUAAAA=")
+tile_set = ExtResource("1_g4q4y")
+
+[node name="StampsFront" type="Node2D" parent="." unique_id=368143033]
+z_index = 6
+
+[node name="Stamp1" type="Sprite2D" parent="StampsFront" unique_id=1603389837]
+position = Vector2(464, 128)
+scale = Vector2(0.55319774, 0.55319774)
+texture = ExtResource("3_bjhu8")
+centered = false
+offset = Vector2(-64, -125.44)
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+metadata/mds_stamp = 0
+metadata/mds_stamp_set = "res://asset_packs/sunken_gardens/freeform/sunken_gardens.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Stamp2" type="Sprite2D" parent="StampsFront" unique_id=134094177]
+position = Vector2(496, 128)
+rotation = -3.1415927
+scale = Vector2(0.5655449, -0.5655449)
+texture = ExtResource("3_bjhu8")
+centered = false
+offset = Vector2(-64, -125.44)
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+metadata/mds_stamp = 0
+metadata/mds_stamp_set = "res://asset_packs/sunken_gardens/freeform/sunken_gardens.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Bench" type="Node2D" parent="." unique_id=405855233]
+z_index = -1
+position = Vector2(336, 192)
+script = ExtResource("4_bjhu8")
+rest_actions = PackedStringArray("interact", "ui_up", "move_up")
+leave_actions = PackedStringArray("ui_left", "ui_right", "ui_down", "move_left", "move_right", "move_down", "jump", "ui_accept", "ui_cancel")
+size = Vector2(300, 240)
+affect_groups = PackedStringArray("player")
+metadata/mds_dungeon_placed = "bench"

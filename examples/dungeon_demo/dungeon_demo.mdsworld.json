@@ -1,0 +1,4169 @@
+{
+	"areas": {
+		"Cavern": {
+			"biome": "cavern",
+			"color": "#5360b8",
+			"dungeon": {
+				"area_index": 1,
+				"areas": [
+					"Overgrown",
+					"Cavern",
+					"Flooded"
+				],
+				"box": [
+					0,
+					0,
+					96,
+					64
+				],
+				"layer": 0,
+				"mission": {
+					"abilities": [
+						"dash",
+						"double_jump",
+						"wall_jump"
+					],
+					"area_info": [
+						{
+							"biome": "overgrown",
+							"name": "Overgrown",
+							"size": 8
+						},
+						{
+							"biome": "cavern",
+							"name": "Cavern",
+							"size": 9
+						},
+						{
+							"biome": "flooded",
+							"name": "Flooded",
+							"size": 9
+						}
+					],
+					"areas": [
+						"Overgrown",
+						"Cavern",
+						"Flooded"
+					],
+					"edges": [
+						{
+							"a": 0,
+							"b": 1,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 0,
+							"b": 2,
+							"kind": "gate",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 2,
+							"b": 3,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 3,
+							"b": 4,
+							"kind": "area",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 4,
+							"b": 5,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 5,
+							"b": 6,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 6,
+							"b": 7,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 7,
+							"b": 8,
+							"kind": "gate",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 8,
+							"b": 9,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 10,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 11,
+							"kind": "area",
+							"one_way": false,
+							"requires": [
+								"item:key_1"
+							]
+						},
+						{
+							"a": 11,
+							"b": 12,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 12,
+							"b": 13,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 13,
+							"b": 14,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 14,
+							"b": 15,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 15,
+							"b": 16,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 16,
+							"b": 17,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 1,
+							"b": 18,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 2,
+							"b": 19,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 6,
+							"b": 20,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 21,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 1,
+							"b": 22,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 1,
+							"b": 23,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 2,
+							"b": 24,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 3,
+							"b": 25,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 5,
+							"b": 26,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 4,
+							"b": 27,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 17,
+							"b": 28,
+							"kind": "boss",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 28,
+							"b": 29,
+							"kind": "goal",
+							"one_way": false,
+							"requires": [
+								"boss:Warden"
+							]
+						},
+						{
+							"a": 15,
+							"b": 11,
+							"kind": "loop",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 3,
+							"b": 0,
+							"kind": "shortcut",
+							"one_way": true,
+							"requires": []
+						},
+						{
+							"a": 17,
+							"b": 10,
+							"kind": "shortcut",
+							"one_way": true,
+							"requires": []
+						},
+						{
+							"a": 7,
+							"b": 30,
+							"kind": "secret",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 15,
+							"b": 10,
+							"kind": "area",
+							"one_way": true,
+							"requires": []
+						}
+					],
+					"entrance": 0,
+					"goal": 29,
+					"holders": {
+						"dash": 18,
+						"double_jump": 19,
+						"item:key_1": 21,
+						"wall_jump": 20
+					},
+					"locks": [
+						"dash",
+						"double_jump",
+						"wall_jump",
+						"item:key_1"
+					],
+					"min_payoff": 2,
+					"nodes": [
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 0,
+							"region": 0,
+							"role": "entrance"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 1,
+							"region": 0,
+							"role": "hub"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 2,
+							"region": 1,
+							"role": "shop"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 3,
+							"region": 1,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 4,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 5,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 6,
+							"region": 2,
+							"role": "save"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 7,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 8,
+							"region": 3,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 9,
+							"region": 3,
+							"role": "hub"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 10,
+							"region": 3,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 11,
+							"region": 4,
+							"role": "hub"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 12,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 13,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 14,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 15,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 16,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 17,
+							"region": 4,
+							"role": "save"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [
+								"dash"
+							],
+							"id": 18,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [
+								"double_jump"
+							],
+							"id": 19,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [
+								"wall_jump"
+							],
+							"id": 20,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [
+								"item:key_1"
+							],
+							"id": 21,
+							"region": 3,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 22,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 23,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 24,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 25,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 26,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 27,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 2,
+							"boss": "Warden",
+							"grants": [
+								"boss:Warden"
+							],
+							"id": 28,
+							"region": 4,
+							"role": "boss"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 29,
+							"region": 4,
+							"role": "goal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 30,
+							"region": 2,
+							"role": "secret"
+						}
+					],
+					"region_from": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"region_locks": [
+						"",
+						"dash",
+						"double_jump",
+						"wall_jump",
+						"item:key_1"
+					],
+					"saves_every": 4,
+					"seed": 3,
+					"start_abilities": [],
+					"version": 1
+				},
+				"params": {
+					"abilities": [
+						"dash",
+						"double_jump",
+						"wall_jump"
+					],
+					"areas": [
+						{
+							"biome": "overgrown",
+							"name": "Overgrown",
+							"size": 8
+						},
+						{
+							"biome": "cavern",
+							"name": "Cavern",
+							"size": 9
+						},
+						{
+							"biome": "flooded",
+							"name": "Flooded",
+							"size": 9
+						}
+					],
+					"biome": "cavern",
+					"boss": "Warden",
+					"branching": 0.45,
+					"interior_tries": 10,
+					"interiors": true,
+					"keys": 1,
+					"loops": 0.25,
+					"min_payoff": 2,
+					"one_way_links": false,
+					"populate": true,
+					"rooms": 16,
+					"saves_every": 4,
+					"secrets": 1,
+					"seed": 3,
+					"shops": 1,
+					"shortcuts": 0.5,
+					"start_abilities": [],
+					"world_loops": 0.5
+				},
+				"seed": 3,
+				"version": 1
+			},
+			"map_zone": "CAVERN",
+			"parallax": "deep_cavern"
+		},
+		"Flooded": {
+			"biome": "flooded",
+			"color": "#53b87a",
+			"dungeon": {
+				"area_index": 2,
+				"areas": [
+					"Overgrown",
+					"Cavern",
+					"Flooded"
+				],
+				"box": [
+					0,
+					0,
+					96,
+					64
+				],
+				"layer": 0,
+				"mission": {
+					"abilities": [
+						"dash",
+						"double_jump",
+						"wall_jump"
+					],
+					"area_info": [
+						{
+							"biome": "overgrown",
+							"name": "Overgrown",
+							"size": 8
+						},
+						{
+							"biome": "cavern",
+							"name": "Cavern",
+							"size": 9
+						},
+						{
+							"biome": "flooded",
+							"name": "Flooded",
+							"size": 9
+						}
+					],
+					"areas": [
+						"Overgrown",
+						"Cavern",
+						"Flooded"
+					],
+					"edges": [
+						{
+							"a": 0,
+							"b": 1,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 0,
+							"b": 2,
+							"kind": "gate",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 2,
+							"b": 3,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 3,
+							"b": 4,
+							"kind": "area",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 4,
+							"b": 5,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 5,
+							"b": 6,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 6,
+							"b": 7,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 7,
+							"b": 8,
+							"kind": "gate",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 8,
+							"b": 9,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 10,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 11,
+							"kind": "area",
+							"one_way": false,
+							"requires": [
+								"item:key_1"
+							]
+						},
+						{
+							"a": 11,
+							"b": 12,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 12,
+							"b": 13,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 13,
+							"b": 14,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 14,
+							"b": 15,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 15,
+							"b": 16,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 16,
+							"b": 17,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 1,
+							"b": 18,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 2,
+							"b": 19,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 6,
+							"b": 20,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 21,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 1,
+							"b": 22,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 1,
+							"b": 23,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 2,
+							"b": 24,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 3,
+							"b": 25,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 5,
+							"b": 26,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 4,
+							"b": 27,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 17,
+							"b": 28,
+							"kind": "boss",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 28,
+							"b": 29,
+							"kind": "goal",
+							"one_way": false,
+							"requires": [
+								"boss:Warden"
+							]
+						},
+						{
+							"a": 15,
+							"b": 11,
+							"kind": "loop",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 3,
+							"b": 0,
+							"kind": "shortcut",
+							"one_way": true,
+							"requires": []
+						},
+						{
+							"a": 17,
+							"b": 10,
+							"kind": "shortcut",
+							"one_way": true,
+							"requires": []
+						},
+						{
+							"a": 7,
+							"b": 30,
+							"kind": "secret",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 15,
+							"b": 10,
+							"kind": "area",
+							"one_way": true,
+							"requires": []
+						}
+					],
+					"entrance": 0,
+					"goal": 29,
+					"holders": {
+						"dash": 18,
+						"double_jump": 19,
+						"item:key_1": 21,
+						"wall_jump": 20
+					},
+					"locks": [
+						"dash",
+						"double_jump",
+						"wall_jump",
+						"item:key_1"
+					],
+					"min_payoff": 2,
+					"nodes": [
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 0,
+							"region": 0,
+							"role": "entrance"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 1,
+							"region": 0,
+							"role": "hub"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 2,
+							"region": 1,
+							"role": "shop"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 3,
+							"region": 1,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 4,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 5,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 6,
+							"region": 2,
+							"role": "save"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 7,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 8,
+							"region": 3,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 9,
+							"region": 3,
+							"role": "hub"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 10,
+							"region": 3,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 11,
+							"region": 4,
+							"role": "hub"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 12,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 13,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 14,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 15,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 16,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 17,
+							"region": 4,
+							"role": "save"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [
+								"dash"
+							],
+							"id": 18,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [
+								"double_jump"
+							],
+							"id": 19,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [
+								"wall_jump"
+							],
+							"id": 20,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [
+								"item:key_1"
+							],
+							"id": 21,
+							"region": 3,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 22,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 23,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 24,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 25,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 26,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 27,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 2,
+							"boss": "Warden",
+							"grants": [
+								"boss:Warden"
+							],
+							"id": 28,
+							"region": 4,
+							"role": "boss"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 29,
+							"region": 4,
+							"role": "goal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 30,
+							"region": 2,
+							"role": "secret"
+						}
+					],
+					"region_from": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"region_locks": [
+						"",
+						"dash",
+						"double_jump",
+						"wall_jump",
+						"item:key_1"
+					],
+					"saves_every": 4,
+					"seed": 3,
+					"start_abilities": [],
+					"version": 1
+				},
+				"params": {
+					"abilities": [
+						"dash",
+						"double_jump",
+						"wall_jump"
+					],
+					"areas": [
+						{
+							"biome": "overgrown",
+							"name": "Overgrown",
+							"size": 8
+						},
+						{
+							"biome": "cavern",
+							"name": "Cavern",
+							"size": 9
+						},
+						{
+							"biome": "flooded",
+							"name": "Flooded",
+							"size": 9
+						}
+					],
+					"biome": "cavern",
+					"boss": "Warden",
+					"branching": 0.45,
+					"interior_tries": 10,
+					"interiors": true,
+					"keys": 1,
+					"loops": 0.25,
+					"min_payoff": 2,
+					"one_way_links": false,
+					"populate": true,
+					"rooms": 16,
+					"saves_every": 4,
+					"secrets": 1,
+					"seed": 3,
+					"shops": 1,
+					"shortcuts": 0.5,
+					"start_abilities": [],
+					"world_loops": 0.5
+				},
+				"seed": 3,
+				"version": 1
+			},
+			"map_zone": "FLOODED",
+			"parallax": "sunken_garden"
+		},
+		"Overgrown": {
+			"biome": "overgrown",
+			"color": "#b8a653",
+			"dungeon": {
+				"area_index": 0,
+				"areas": [
+					"Overgrown",
+					"Cavern",
+					"Flooded"
+				],
+				"box": [
+					0,
+					0,
+					96,
+					64
+				],
+				"layer": 0,
+				"mission": {
+					"abilities": [
+						"dash",
+						"double_jump",
+						"wall_jump"
+					],
+					"area_info": [
+						{
+							"biome": "overgrown",
+							"name": "Overgrown",
+							"size": 8
+						},
+						{
+							"biome": "cavern",
+							"name": "Cavern",
+							"size": 9
+						},
+						{
+							"biome": "flooded",
+							"name": "Flooded",
+							"size": 9
+						}
+					],
+					"areas": [
+						"Overgrown",
+						"Cavern",
+						"Flooded"
+					],
+					"edges": [
+						{
+							"a": 0,
+							"b": 1,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 0,
+							"b": 2,
+							"kind": "gate",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 2,
+							"b": 3,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 3,
+							"b": 4,
+							"kind": "area",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 4,
+							"b": 5,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 5,
+							"b": 6,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 6,
+							"b": 7,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 7,
+							"b": 8,
+							"kind": "gate",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 8,
+							"b": 9,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 10,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 11,
+							"kind": "area",
+							"one_way": false,
+							"requires": [
+								"item:key_1"
+							]
+						},
+						{
+							"a": 11,
+							"b": 12,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 12,
+							"b": 13,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 13,
+							"b": 14,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 14,
+							"b": 15,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 15,
+							"b": 16,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 16,
+							"b": 17,
+							"kind": "path",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 1,
+							"b": 18,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 2,
+							"b": 19,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 6,
+							"b": 20,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 9,
+							"b": 21,
+							"kind": "holder",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 1,
+							"b": 22,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 1,
+							"b": 23,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"dash"
+							]
+						},
+						{
+							"a": 2,
+							"b": 24,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 3,
+							"b": 25,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"double_jump"
+							]
+						},
+						{
+							"a": 5,
+							"b": 26,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 4,
+							"b": 27,
+							"kind": "payoff",
+							"one_way": false,
+							"requires": [
+								"wall_jump"
+							]
+						},
+						{
+							"a": 17,
+							"b": 28,
+							"kind": "boss",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 28,
+							"b": 29,
+							"kind": "goal",
+							"one_way": false,
+							"requires": [
+								"boss:Warden"
+							]
+						},
+						{
+							"a": 15,
+							"b": 11,
+							"kind": "loop",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 3,
+							"b": 0,
+							"kind": "shortcut",
+							"one_way": true,
+							"requires": []
+						},
+						{
+							"a": 17,
+							"b": 10,
+							"kind": "shortcut",
+							"one_way": true,
+							"requires": []
+						},
+						{
+							"a": 7,
+							"b": 30,
+							"kind": "secret",
+							"one_way": false,
+							"requires": []
+						},
+						{
+							"a": 15,
+							"b": 10,
+							"kind": "area",
+							"one_way": true,
+							"requires": []
+						}
+					],
+					"entrance": 0,
+					"goal": 29,
+					"holders": {
+						"dash": 18,
+						"double_jump": 19,
+						"item:key_1": 21,
+						"wall_jump": 20
+					},
+					"locks": [
+						"dash",
+						"double_jump",
+						"wall_jump",
+						"item:key_1"
+					],
+					"min_payoff": 2,
+					"nodes": [
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 0,
+							"region": 0,
+							"role": "entrance"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 1,
+							"region": 0,
+							"role": "hub"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 2,
+							"region": 1,
+							"role": "shop"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 3,
+							"region": 1,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 4,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 5,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 6,
+							"region": 2,
+							"role": "save"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 7,
+							"region": 2,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 8,
+							"region": 3,
+							"role": "normal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 9,
+							"region": 3,
+							"role": "hub"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 10,
+							"region": 3,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 11,
+							"region": 4,
+							"role": "hub"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 12,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 13,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 14,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 15,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 16,
+							"region": 4,
+							"role": "normal"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 17,
+							"region": 4,
+							"role": "save"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [
+								"dash"
+							],
+							"id": 18,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [
+								"double_jump"
+							],
+							"id": 19,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [
+								"wall_jump"
+							],
+							"id": 20,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [
+								"item:key_1"
+							],
+							"id": 21,
+							"region": 3,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 22,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 23,
+							"region": 0,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 24,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 0,
+							"boss": "",
+							"grants": [],
+							"id": 25,
+							"region": 1,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 26,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 27,
+							"region": 2,
+							"role": "treasure"
+						},
+						{
+							"area": 2,
+							"boss": "Warden",
+							"grants": [
+								"boss:Warden"
+							],
+							"id": 28,
+							"region": 4,
+							"role": "boss"
+						},
+						{
+							"area": 2,
+							"boss": "",
+							"grants": [],
+							"id": 29,
+							"region": 4,
+							"role": "goal"
+						},
+						{
+							"area": 1,
+							"boss": "",
+							"grants": [],
+							"id": 30,
+							"region": 2,
+							"role": "secret"
+						}
+					],
+					"region_from": [
+						-1,
+						0,
+						1,
+						2,
+						3
+					],
+					"region_locks": [
+						"",
+						"dash",
+						"double_jump",
+						"wall_jump",
+						"item:key_1"
+					],
+					"saves_every": 4,
+					"seed": 3,
+					"start_abilities": [],
+					"version": 1
+				},
+				"params": {
+					"abilities": [
+						"dash",
+						"double_jump",
+						"wall_jump"
+					],
+					"areas": [
+						{
+							"biome": "overgrown",
+							"name": "Overgrown",
+							"size": 8
+						},
+						{
+							"biome": "cavern",
+							"name": "Cavern",
+							"size": 9
+						},
+						{
+							"biome": "flooded",
+							"name": "Flooded",
+							"size": 9
+						}
+					],
+					"biome": "cavern",
+					"boss": "Warden",
+					"branching": 0.45,
+					"interior_tries": 10,
+					"interiors": true,
+					"keys": 1,
+					"loops": 0.25,
+					"min_payoff": 2,
+					"one_way_links": false,
+					"populate": true,
+					"rooms": 16,
+					"saves_every": 4,
+					"secrets": 1,
+					"seed": 3,
+					"shops": 1,
+					"shortcuts": 0.5,
+					"start_abilities": [],
+					"world_loops": 0.5
+				},
+				"seed": 3,
+				"version": 1
+			},
+			"map_zone": "OVERGROWN",
+			"parallax": "misty_forest"
+		}
+	},
+	"format": "mds_world",
+	"layers": [
+		"Main"
+	],
+	"links": [],
+	"name": "Dungeon Demo",
+	"pins": [],
+	"rooms": {
+		"Cavern_01": {
+			"area": "Cavern",
+			"darkness": 0.26,
+			"gates": {
+				"bot1": {
+					"pos": [
+						432.0,
+						486.0
+					],
+					"requires": [
+						"wall_jump"
+					],
+					"side": "bot",
+					"to": "Cavern_11",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						405.0
+					],
+					"side": "left",
+					"to": "Overgrown_04",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						864.0,
+						243.0
+					],
+					"side": "right",
+					"to": "Cavern_02",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "11a76026cb7968ccbcd1af44071e1a6a",
+				"last_sphere": 5,
+				"node": 4,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 2,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				11808.0,
+				4212.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					864.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_01.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_01.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Cavern_02": {
+			"area": "Cavern",
+			"darkness": 0.26,
+			"gates": {
+				"bot1": {
+					"pos": [
+						432.0,
+						486.0
+					],
+					"requires": [
+						"wall_jump"
+					],
+					"side": "bot",
+					"to": "Cavern_10",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						243.0
+					],
+					"side": "left",
+					"to": "Cavern_01",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						576.0,
+						81.0
+					],
+					"side": "right",
+					"to": "Cavern_03",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "c7df0bcc59a2695aec00563908c9a446",
+				"last_sphere": 5,
+				"node": 5,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 2,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				12672.0,
+				4212.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_02.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_02.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Cavern_03": {
+			"area": "Cavern",
+			"darkness": 0.26,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						243.0
+					],
+					"side": "left",
+					"to": "Cavern_02",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						576.0,
+						243.0
+					],
+					"side": "right",
+					"to": "Cavern_04",
+					"to_gate": "left1"
+				},
+				"top1": {
+					"pos": [
+						432.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Cavern_08",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "c141e28dfb7b9503b207a557c7b702cf",
+				"last_sphere": 5,
+				"node": 6,
+				"role": "save",
+				"seed": 3,
+				"sphere": 2,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				13248.0,
+				4050.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_03.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_03.tscn",
+			"status": "blockout",
+			"type": "save"
+		},
+		"Cavern_04": {
+			"area": "Cavern",
+			"darkness": 0.26,
+			"gates": {
+				"bot1": {
+					"pos": [
+						720.0,
+						486.0
+					],
+					"requires": [
+						"wall_jump"
+					],
+					"side": "bot",
+					"to": "Cavern_05",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						81.0
+					],
+					"side": "left",
+					"to": "Cavern_03",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						864.0,
+						81.0
+					],
+					"side": "right",
+					"to": "Cavern_12",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "fe6e3912704e3473f5b4f345765eaa11",
+				"last_sphere": 5,
+				"node": 7,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 2,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				13824.0,
+				4212.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					864.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_04.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_04.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Cavern_05": {
+			"area": "Cavern",
+			"darkness": 0.34,
+			"gates": {
+				"bot1": {
+					"pos": [
+						720.0,
+						486.0
+					],
+					"side": "bot",
+					"to": "Cavern_06",
+					"to_gate": "top1"
+				},
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Cavern_04",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "7d7d9e64a567a2915e5334cf8ed13b2e",
+				"last_sphere": 5,
+				"node": 8,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 3,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				14400.0,
+				4698.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1440.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_05.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_05.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Cavern_06": {
+			"area": "Cavern",
+			"darkness": 0.34,
+			"gates": {
+				"bot1": {
+					"pos": [
+						720.0,
+						648.0
+					],
+					"side": "bot",
+					"to": "Cavern_09",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						567.0
+					],
+					"side": "left",
+					"to": "Cavern_07",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1152.0,
+						567.0
+					],
+					"requires": [
+						"item:key_1"
+					],
+					"side": "right",
+					"to": "Flooded_01",
+					"to_gate": "left1"
+				},
+				"top1": {
+					"pos": [
+						432.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Cavern_05",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "49ed211bcd714c97f3c0441d61094a4a",
+				"last_sphere": 5,
+				"node": 9,
+				"role": "hub",
+				"seed": 3,
+				"sphere": 3,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				14688.0,
+				5184.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1152.0,
+					648.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_06.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_06.tscn",
+			"status": "blockout",
+			"type": "hub"
+		},
+		"Cavern_07": {
+			"area": "Cavern",
+			"darkness": 0.34,
+			"gates": {
+				"bot1": {
+					"one_way": true,
+					"pos": [
+						1008.0,
+						486.0
+					],
+					"side": "bot"
+				},
+				"bot2": {
+					"one_way": true,
+					"pos": [
+						1296.0,
+						486.0
+					],
+					"side": "bot"
+				},
+				"right1": {
+					"pos": [
+						1440.0,
+						243.0
+					],
+					"side": "right",
+					"to": "Cavern_06",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "59ff9c9485e5440ef0b43aa8d3cf7af7",
+				"last_sphere": 5,
+				"node": 10,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 3,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				13248.0,
+				5508.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1440.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_07.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_07.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Cavern_08": {
+			"area": "Cavern",
+			"darkness": 0.26,
+			"gates": {
+				"bot1": {
+					"pos": [
+						432.0,
+						324.0
+					],
+					"side": "bot",
+					"to": "Cavern_03",
+					"to_gate": "top1"
+				}
+			},
+			"generated": {
+				"hash": "fa1f07f83c425d27acbded0e403b9327",
+				"last_sphere": 5,
+				"node": 20,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 2,
+				"version": 1
+			},
+			"grants": [
+				"wall_jump"
+			],
+			"layer": 0,
+			"origin": [
+				13248.0,
+				3726.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_08.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_08.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Cavern_09": {
+			"area": "Cavern",
+			"darkness": 0.34,
+			"gates": {
+				"top1": {
+					"pos": [
+						432.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Cavern_06",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "d4f059c72a17af2a459b5dacdf863750",
+				"last_sphere": 5,
+				"node": 21,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 3,
+				"version": 1
+			},
+			"grants": [
+				"item:key_1"
+			],
+			"layer": 0,
+			"origin": [
+				14976.0,
+				5832.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_09.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_09.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Cavern_10": {
+			"area": "Cavern",
+			"darkness": 0.34,
+			"gates": {
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Cavern_02",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "6bd010b0439f5fa2877780c1b4888979",
+				"last_sphere": 5,
+				"node": 26,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 3,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				12960.0,
+				4698.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_10.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_10.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Cavern_11": {
+			"area": "Cavern",
+			"darkness": 0.34,
+			"gates": {
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Cavern_01",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "da61729ac9c1810ee3ec29596c338e13",
+				"last_sphere": 5,
+				"node": 27,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 3,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				12096.0,
+				4698.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_11.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_11.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Cavern_12": {
+			"area": "Cavern",
+			"darkness": 0.26,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						81.0
+					],
+					"side": "left",
+					"to": "Cavern_04",
+					"to_gate": "right1"
+				}
+			},
+			"generated": {
+				"hash": "9574d8785bb61ef4d4555c921b79c6e4",
+				"last_sphere": 5,
+				"node": 30,
+				"role": "secret",
+				"seed": 3,
+				"sphere": 2,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				14688.0,
+				4212.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/cavern_12.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/cavern_12.tscn",
+			"status": "blockout",
+			"type": "secret"
+		},
+		"Flooded_01": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						81.0
+					],
+					"side": "left",
+					"to": "Cavern_06",
+					"to_gate": "right1"
+				},
+				"top1": {
+					"pos": [
+						720.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_02",
+					"to_gate": "bot1"
+				},
+				"top2": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_10",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "f94c5d505413d9832902849fefec7287",
+				"last_sphere": 5,
+				"node": 11,
+				"role": "hub",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				15840.0,
+				5670.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1152.0,
+					648.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_01.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_01.tscn",
+			"status": "blockout",
+			"type": "hub"
+		},
+		"Flooded_02": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"bot1": {
+					"pos": [
+						432.0,
+						486.0
+					],
+					"side": "bot",
+					"to": "Flooded_01",
+					"to_gate": "top1"
+				},
+				"right1": {
+					"pos": [
+						576.0,
+						243.0
+					],
+					"side": "right",
+					"to": "Flooded_03",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "dd954ad691b0ca50491e512acaebef9f",
+				"last_sphere": 5,
+				"node": 12,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				16128.0,
+				5184.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_02.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_02.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Flooded_03": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						405.0
+					],
+					"side": "left",
+					"to": "Flooded_02",
+					"to_gate": "right1"
+				},
+				"top1": {
+					"pos": [
+						432.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_04",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "1e0cfbf11e91b4bcf37cf9276653a930",
+				"last_sphere": 5,
+				"node": 13,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				16704.0,
+				5022.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_03.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_03.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Flooded_04": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"bot1": {
+					"pos": [
+						1008.0,
+						486.0
+					],
+					"side": "bot",
+					"to": "Flooded_03",
+					"to_gate": "top1"
+				},
+				"top1": {
+					"pos": [
+						432.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_05",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "b96109d2eb7f94ee6fbe67c2038868a5",
+				"last_sphere": 5,
+				"node": 14,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				16128.0,
+				4536.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1440.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_04.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_04.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Flooded_05": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"bot1": {
+					"pos": [
+						720.0,
+						324.0
+					],
+					"side": "bot",
+					"to": "Flooded_04",
+					"to_gate": "top1"
+				},
+				"bot2": {
+					"pos": [
+						144.0,
+						324.0
+					],
+					"side": "bot",
+					"to": "Flooded_10",
+					"to_gate": "top1"
+				},
+				"right1": {
+					"pos": [
+						1152.0,
+						81.0
+					],
+					"side": "right",
+					"to": "Flooded_06",
+					"to_gate": "left1"
+				},
+				"right2": {
+					"pos": [
+						1152.0,
+						243.0
+					],
+					"side": "right",
+					"to": "Flooded_15",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "9c25faf859ec7c194b1f4e222a4b4f86",
+				"last_sphere": 5,
+				"node": 15,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				15840.0,
+				4212.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1152.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_05.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_05.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Flooded_06": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						405.0
+					],
+					"side": "left",
+					"to": "Flooded_05",
+					"to_gate": "right1"
+				},
+				"left2": {
+					"pos": [
+						0.0,
+						81.0
+					],
+					"side": "left",
+					"to": "Flooded_07",
+					"to_gate": "right1"
+				}
+			},
+			"generated": {
+				"hash": "27a594a27eee20a58bd0b08534e606e8",
+				"last_sphere": 5,
+				"node": 16,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				16992.0,
+				3888.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_06.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_06.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Flooded_07": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						243.0
+					],
+					"side": "left",
+					"to": "Flooded_08",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						576.0,
+						243.0
+					],
+					"side": "right",
+					"to": "Flooded_06",
+					"to_gate": "left2"
+				},
+				"right2": {
+					"pos": [
+						576.0,
+						81.0
+					],
+					"side": "right",
+					"to": "Flooded_11",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "c165df5b1037e07deb5c498bb6a6ce57",
+				"last_sphere": 5,
+				"node": 17,
+				"role": "save",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				16416.0,
+				3726.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_07.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_07.tscn",
+			"status": "blockout",
+			"type": "save"
+		},
+		"Flooded_08": {
+			"area": "Flooded",
+			"boss": "Warden",
+			"darkness": 0.47,
+			"gates": {
+				"right1": {
+					"pos": [
+						1728.0,
+						405.0
+					],
+					"side": "right",
+					"to": "Flooded_07",
+					"to_gate": "left1"
+				},
+				"right2": {
+					"pos": [
+						1728.0,
+						81.0
+					],
+					"requires": [
+						"boss:Warden"
+					],
+					"side": "right",
+					"to": "Flooded_09",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "b70127e76111b942ea917d13a2cfa726",
+				"last_sphere": 5,
+				"node": 28,
+				"role": "boss",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				14688.0,
+				3564.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1728.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_08.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_08.tscn",
+			"status": "blockout",
+			"type": "boss"
+		},
+		"Flooded_09": {
+			"area": "Flooded",
+			"darkness": 0.55,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						243.0
+					],
+					"side": "left",
+					"to": "Flooded_08",
+					"to_gate": "right2"
+				}
+			},
+			"generated": {
+				"hash": "3976a2e482e73f2580f570f490d859d6",
+				"last_sphere": 5,
+				"node": 29,
+				"role": "goal",
+				"seed": 3,
+				"sphere": 5,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				16416.0,
+				3402.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_09.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_09.tscn",
+			"status": "blockout",
+			"type": "transition"
+		},
+		"Flooded_10": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"bot1": {
+					"pos": [
+						144.0,
+						1134.0
+					],
+					"side": "bot",
+					"to": "Flooded_01",
+					"to_gate": "top2"
+				},
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_05",
+					"to_gate": "bot2"
+				}
+			},
+			"generated": {
+				"hash": "2139cd44485c5d3a84ede23d718692b8",
+				"last_sphere": 5,
+				"node": 31,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				15840.0,
+				4536.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					1134.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_10.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_10.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Flooded_11": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"bot1": {
+					"pos": [
+						1008.0,
+						162.0
+					],
+					"side": "bot",
+					"to": "Flooded_12",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						81.0
+					],
+					"side": "left",
+					"to": "Flooded_07",
+					"to_gate": "right2"
+				}
+			},
+			"generated": {
+				"hash": "5a167aebce1f4effce4e6491f1ddf362",
+				"last_sphere": 5,
+				"node": 34,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				16992.0,
+				3726.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1152.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_11.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_11.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Flooded_12": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						2673.0
+					],
+					"side": "left",
+					"to": "Flooded_13",
+					"to_gate": "right1"
+				},
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_11",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "c55ccfb7c3f4e31faa0faed8c86d10fc",
+				"last_sphere": 5,
+				"node": 35,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				17856.0,
+				3888.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					2754.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_12.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_12.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Flooded_13": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"right1": {
+					"pos": [
+						3744.0,
+						81.0
+					],
+					"side": "right",
+					"to": "Flooded_12",
+					"to_gate": "left1"
+				},
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_14",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "c59de4918e8a975455e3d15f529662db",
+				"last_sphere": 5,
+				"node": 36,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				14112.0,
+				6480.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					3744.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_13.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_13.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Flooded_14": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"bot1": {
+					"pos": [
+						144.0,
+						486.0
+					],
+					"side": "bot",
+					"to": "Flooded_13",
+					"to_gate": "top1"
+				},
+				"top1": {
+					"one_way": true,
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Cavern_07",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "f03c6b3981fb29a3f3b11d98e34897a5",
+				"last_sphere": 5,
+				"node": 37,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				14112.0,
+				5994.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_14.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_14.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Flooded_15": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"bot1": {
+					"pos": [
+						720.0,
+						162.0
+					],
+					"side": "bot",
+					"to": "Flooded_16",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						81.0
+					],
+					"side": "left",
+					"to": "Flooded_05",
+					"to_gate": "right2"
+				}
+			},
+			"generated": {
+				"hash": "a68a149367d9f9f533183324bc89a24d",
+				"last_sphere": 5,
+				"node": 38,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				16992.0,
+				4374.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					864.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_15.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_15.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Flooded_16": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						1863.0
+					],
+					"side": "left",
+					"to": "Flooded_17",
+					"to_gate": "right1"
+				},
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_15",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "b43342b9dba3ef58f37ea2bd8890a508",
+				"last_sphere": 5,
+				"node": 39,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				17568.0,
+				4536.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					1944.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_16.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_16.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Flooded_17": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"right1": {
+					"pos": [
+						3168.0,
+						81.0
+					],
+					"side": "right",
+					"to": "Flooded_16",
+					"to_gate": "left1"
+				},
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Flooded_18",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "263ea249089e707b8656c708fb81c7e5",
+				"last_sphere": 5,
+				"node": 40,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				14400.0,
+				6318.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					3168.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_17.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_17.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Flooded_18": {
+			"area": "Flooded",
+			"darkness": 0.47,
+			"gates": {
+				"bot1": {
+					"pos": [
+						144.0,
+						324.0
+					],
+					"side": "bot",
+					"to": "Flooded_17",
+					"to_gate": "top1"
+				},
+				"top1": {
+					"one_way": true,
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Cavern_07",
+					"to_gate": "bot2"
+				}
+			},
+			"generated": {
+				"hash": "b747a9d54fc837069f22475623d2a3ed",
+				"last_sphere": 5,
+				"node": 41,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 4,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				14400.0,
+				5994.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/flooded_18.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/flooded_18.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Overgrown_01": {
+			"area": "Overgrown",
+			"gates": {
+				"bot1": {
+					"pos": [
+						432.0,
+						324.0
+					],
+					"side": "bot",
+					"to": "Overgrown_02",
+					"to_gate": "top1"
+				},
+				"right1": {
+					"pos": [
+						576.0,
+						81.0
+					],
+					"requires": [
+						"dash"
+					],
+					"side": "right",
+					"to": "Overgrown_03",
+					"to_gate": "left1"
+				},
+				"top1": {
+					"one_way": true,
+					"pos": [
+						432.0,
+						0.0
+					],
+					"side": "top"
+				}
+			},
+			"generated": {
+				"hash": "287fb92a6fdad1973f572c3a96773197",
+				"last_sphere": 5,
+				"node": 0,
+				"role": "entrance",
+				"seed": 3,
+				"sphere": 0,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				9216.0,
+				5022.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_01.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_01.tscn",
+			"status": "blockout",
+			"type": "save"
+		},
+		"Overgrown_02": {
+			"area": "Overgrown",
+			"gates": {
+				"bot1": {
+					"pos": [
+						720.0,
+						648.0
+					],
+					"requires": [
+						"dash"
+					],
+					"side": "bot",
+					"to": "Overgrown_08",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						567.0
+					],
+					"side": "left",
+					"to": "Overgrown_05",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1152.0,
+						567.0
+					],
+					"requires": [
+						"dash"
+					],
+					"side": "right",
+					"to": "Overgrown_07",
+					"to_gate": "left1"
+				},
+				"top1": {
+					"pos": [
+						432.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Overgrown_01",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "344ffe62fd02f10f1a2a509919c7467a",
+				"last_sphere": 5,
+				"node": 1,
+				"role": "hub",
+				"seed": 3,
+				"sphere": 0,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				9216.0,
+				5346.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1152.0,
+					648.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_02.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_02.tscn",
+			"status": "blockout",
+			"type": "hub"
+		},
+		"Overgrown_03": {
+			"area": "Overgrown",
+			"darkness": 0.05,
+			"gates": {
+				"bot1": {
+					"pos": [
+						720.0,
+						324.0
+					],
+					"requires": [
+						"double_jump"
+					],
+					"side": "bot",
+					"to": "Overgrown_09",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						243.0
+					],
+					"side": "left",
+					"to": "Overgrown_01",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						864.0,
+						243.0
+					],
+					"side": "right",
+					"to": "Overgrown_06",
+					"to_gate": "left1"
+				},
+				"top1": {
+					"pos": [
+						720.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Overgrown_04",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "0a01a136b0b11618d3402c86b04e2258",
+				"last_sphere": 5,
+				"node": 2,
+				"role": "shop",
+				"seed": 3,
+				"sphere": 1,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				9792.0,
+				4860.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					864.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_03.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_03.tscn",
+			"status": "blockout",
+			"type": "shop"
+		},
+		"Overgrown_04": {
+			"area": "Overgrown",
+			"darkness": 0.05,
+			"gates": {
+				"bot1": {
+					"pos": [
+						144.0,
+						486.0
+					],
+					"side": "bot",
+					"to": "Overgrown_03",
+					"to_gate": "top1"
+				},
+				"bot2": {
+					"pos": [
+						1296.0,
+						486.0
+					],
+					"requires": [
+						"double_jump"
+					],
+					"side": "bot",
+					"to": "Overgrown_10",
+					"to_gate": "top1"
+				},
+				"left1": {
+					"pos": [
+						0.0,
+						405.0
+					],
+					"side": "left",
+					"to": "Overgrown_11",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1440.0,
+						243.0
+					],
+					"requires": [
+						"double_jump"
+					],
+					"side": "right",
+					"to": "Cavern_01",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "21d2af9c9872863d2396212a087c56d8",
+				"last_sphere": 5,
+				"node": 3,
+				"role": "normal",
+				"seed": 3,
+				"sphere": 1,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				10368.0,
+				4374.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1440.0,
+					486.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_04.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_04.tscn",
+			"status": "blockout",
+			"type": "normal"
+		},
+		"Overgrown_05": {
+			"area": "Overgrown",
+			"gates": {
+				"right1": {
+					"pos": [
+						576.0,
+						81.0
+					],
+					"side": "right",
+					"to": "Overgrown_02",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "b9914db75298fc6381e353e733f8e258",
+				"last_sphere": 5,
+				"node": 18,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 0,
+				"version": 1
+			},
+			"grants": [
+				"dash"
+			],
+			"layer": 0,
+			"origin": [
+				8640.0,
+				5832.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_05.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_05.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Overgrown_06": {
+			"area": "Overgrown",
+			"darkness": 0.05,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						81.0
+					],
+					"side": "left",
+					"to": "Overgrown_03",
+					"to_gate": "right1"
+				}
+			},
+			"generated": {
+				"hash": "570ea0937f2ce4618a0fb1f8292d8f90",
+				"last_sphere": 5,
+				"node": 19,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 1,
+				"version": 1
+			},
+			"grants": [
+				"double_jump"
+			],
+			"layer": 0,
+			"origin": [
+				10656.0,
+				5022.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_06.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_06.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Overgrown_07": {
+			"area": "Overgrown",
+			"darkness": 0.05,
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						81.0
+					],
+					"side": "left",
+					"to": "Overgrown_02",
+					"to_gate": "right1"
+				}
+			},
+			"generated": {
+				"hash": "757215968c1f335dace9a014899172e4",
+				"last_sphere": 5,
+				"node": 22,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 1,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				10368.0,
+				5832.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_07.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_07.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Overgrown_08": {
+			"area": "Overgrown",
+			"darkness": 0.05,
+			"gates": {
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Overgrown_02",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "8223e44b4b02753b7399255ea2f2fddf",
+				"last_sphere": 5,
+				"node": 23,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 1,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				9792.0,
+				5994.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_08.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_08.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Overgrown_09": {
+			"area": "Overgrown",
+			"darkness": 0.1,
+			"gates": {
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Overgrown_03",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "64ab7f1a1107b5f618fe477bd44d6a30",
+				"last_sphere": 5,
+				"node": 24,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 2,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				10368.0,
+				5184.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					576.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_09.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_09.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Overgrown_10": {
+			"area": "Overgrown",
+			"darkness": 0.1,
+			"gates": {
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Overgrown_04",
+					"to_gate": "bot2"
+				}
+			},
+			"generated": {
+				"hash": "ecd3833c41b4527d1d7faa6e46629045",
+				"last_sphere": 5,
+				"node": 25,
+				"role": "treasure",
+				"seed": 3,
+				"sphere": 2,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				11520.0,
+				4860.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					324.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_10.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_10.tscn",
+			"status": "blockout",
+			"type": "treasure"
+		},
+		"Overgrown_11": {
+			"area": "Overgrown",
+			"darkness": 0.05,
+			"gates": {
+				"bot1": {
+					"pos": [
+						144.0,
+						162.0
+					],
+					"side": "bot",
+					"to": "Overgrown_12",
+					"to_gate": "top1"
+				},
+				"right1": {
+					"pos": [
+						864.0,
+						81.0
+					],
+					"side": "right",
+					"to": "Overgrown_04",
+					"to_gate": "left1"
+				}
+			},
+			"generated": {
+				"hash": "bff00ded4f9bea8e6dd0fe28752bc11d",
+				"last_sphere": 5,
+				"node": 32,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 1,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				9504.0,
+				4698.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					864.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_11.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_11.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		},
+		"Overgrown_12": {
+			"area": "Overgrown",
+			"darkness": 0.05,
+			"gates": {
+				"bot1": {
+					"one_way": true,
+					"pos": [
+						144.0,
+						162.0
+					],
+					"side": "bot",
+					"to": "Overgrown_01",
+					"to_gate": "top1"
+				},
+				"top1": {
+					"pos": [
+						144.0,
+						0.0
+					],
+					"side": "top",
+					"to": "Overgrown_11",
+					"to_gate": "bot1"
+				}
+			},
+			"generated": {
+				"hash": "c52fe66930d1b18c5788c3dfbf1359c4",
+				"last_sphere": 5,
+				"node": 33,
+				"role": "corridor",
+				"seed": 3,
+				"sphere": 1,
+				"version": 1
+			},
+			"layer": 0,
+			"origin": [
+				9504.0,
+				4860.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					288.0,
+					162.0
+				]
+			],
+			"scene": "res://examples/dungeon_demo/rooms/overgrown_12.tscn",
+			"scene_path": "res://examples/dungeon_demo/rooms/overgrown_12.tscn",
+			"status": "blockout",
+			"type": "corridor"
+		}
+	},
+	"settings": {
+		"default_room_size": [
+			1152,
+			648
+		],
+		"grid": 32,
+		"map_style": "handdrawn",
+		"save_distance_warn": 4,
+		"scene_folder": "res://examples/dungeon_demo/rooms"
+	},
+	"start_room": "Overgrown_01",
+	"version": 1
+}

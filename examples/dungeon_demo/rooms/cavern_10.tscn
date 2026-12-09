@@ -1,0 +1,38 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_pr0am"]
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/cavern_tileset.tres" id="1_r8gy5"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_r8gy5"]
+size = Vector2(128, 48)
+
+[node name="Cavern10" type="Node2D" unique_id=607053750]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=1971413164]
+tile_map_data = PackedByteArray("AAAFAAEAAAAFAAAAAAAEAAEAAAABAAAAAAAIAAQAAAAEAAEAAAAHAAQAAAAFAAEAAAAGAAQAAAABAAEAAAABAAQAAAAEAAEAAAAAAAQAAAABAAEAAAAIAAMAAAAGAAEAAAAHAAMAAAAHAAEAAAAGAAMAAAADAAEAAAABAAMAAAAGAAEAAAAAAAMAAAADAAEAAAAIAAIAAAAGAAEAAAAHAAIAAAAHAAEAAAAGAAIAAAADAAEAAAABAAIAAAAGAAEAAAAAAAIAAAADAAEAAAAIAAEAAAAGAAEAAAAHAAEAAAAHAAEAAAAGAAEAAAAHAAEAAAABAAEAAAAGAAEAAAAAAAEAAAADAAEAAAAIAAAAAAAGAAAAAAAHAAAAAAAHAAAAAAAGAAAAAAADAAAAAAABAAAAAAAGAAAAAAAAAAAAAAADAAAAAAA=")
+tile_set = ExtResource("1_r8gy5")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=992442268]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=937488143]
+offset_right = 288.0
+offset_bottom = 162.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=924641444]
+
+[node name="top1" type="Area2D" parent="Gates" unique_id=269795108]
+position = Vector2(128, 0)
+collision_layer = 0
+script = ExtResource("1_pr0am")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/top1" unique_id=289648262]
+shape = SubResource("RectangleShape2D_r8gy5")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=1989261486]
+z_index = 5
+tile_map_data = PackedByteArray("AAAFAAAAAAAEAAQAAAAFAAIAAAAFAAUAAAAEAAIAAAADAAUAAAA=")
+tile_set = ExtResource("1_r8gy5")

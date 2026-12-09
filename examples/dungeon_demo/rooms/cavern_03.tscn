@@ -1,0 +1,99 @@
+[gd_scene format=4]
+
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/cavern_tileset.tres" id="1_4ln5c"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_k1u1g"]
+[ext_resource type="Texture2D" path="res://asset_packs/mossgrove/freeform/clumps.png" id="3_avuk5"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_bench.gd" id="4_avuk5"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_nsylx"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4ln5c"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_avuk5"]
+size = Vector2(128, 48)
+
+[node name="Cavern03" type="Node2D" unique_id=1126120283]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=1551999047]
+tile_map_data = PackedByteArray("AAAOAAUAAAAEAAAAAAANAAUAAAABAAAAAAAMAAEAAAAEAAAAAAALAAEAAAAFAAAAAAARAAkAAAAEAAAAAAAQAAkAAAAFAAAAAAAPAAkAAAAFAAAAAAAOAAkAAAAFAAAAAAANAAkAAAAFAAAAAAAMAAkAAAAFAAAAAAALAAkAAAAFAAAAAAAKAAkAAAAFAAEAAAAJAAkAAAAFAAEAAAAIAAkAAAAFAAEAAAAHAAkAAAAFAAEAAAAGAAkAAAAFAAAAAAAFAAkAAAAFAAAAAAAEAAkAAAAFAAAAAAADAAkAAAAFAAAAAAACAAkAAAAFAAAAAAABAAkAAAAFAAAAAAAAAAkAAAABAAAAAAAKAAgAAAAGAAEAAAAJAAgAAAAHAAEAAAAIAAgAAAAHAAEAAAAHAAgAAAADAAEAAAAKAAcAAAAGAAAAAAAJAAcAAAAHAAAAAAAIAAcAAAAHAAAAAAAHAAcAAAADAAAAAAARAAQAAAAEAAEAAAAQAAQAAAABAAEAAAABAAQAAAAEAAEAAAAAAAQAAAABAAEAAAARAAMAAAAGAAEAAAAQAAMAAAAHAAEAAAAPAAMAAAABAAEAAAACAAMAAAAEAAEAAAABAAMAAAAHAAEAAAAAAAMAAAADAAEAAAARAAIAAAAGAAEAAAAQAAIAAAAHAAEAAAAPAAIAAAADAAEAAAAKAAIAAAAEAAEAAAAJAAIAAAAFAAEAAAAIAAIAAAAFAAEAAAAHAAIAAAAFAAEAAAAGAAIAAAAFAAEAAAAFAAIAAAAFAAEAAAAEAAIAAAAFAAEAAAADAAIAAAAFAAEAAAACAAIAAAAHAAEAAAABAAIAAAAHAAEAAAAAAAIAAAADAAEAAAARAAEAAAAGAAEAAAAQAAEAAAAHAAEAAAAPAAEAAAADAAEAAAAKAAEAAAAHAAEAAAAJAAEAAAAHAAEAAAAIAAEAAAAHAAEAAAAHAAEAAAAHAAEAAAAGAAEAAAAHAAEAAAAFAAEAAAAHAAEAAAAEAAEAAAAHAAEAAAADAAEAAAAHAAEAAAACAAEAAAAHAAEAAAABAAEAAAAHAAEAAAAAAAEAAAADAAEAAAARAAAAAAAGAAAAAAAQAAAAAAAHAAAAAAAPAAAAAAADAAAAAAAKAAAAAAAGAAAAAAAJAAAAAAAHAAAAAAAIAAAAAAAHAAAAAAAHAAAAAAAHAAAAAAAGAAAAAAAHAAAAAAAFAAAAAAAHAAAAAAAEAAAAAAAHAAAAAAADAAAAAAAHAAAAAAACAAAAAAAHAAAAAAABAAAAAAAHAAAAAAAAAAAAAAADAAAAAAA=")
+tile_set = ExtResource("1_4ln5c")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=1545005134]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=796644024]
+offset_right = 576.0
+offset_bottom = 324.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=331208836]
+
+[node name="left1" type="Area2D" parent="Gates" unique_id=1393316590]
+position = Vector2(0, 224)
+collision_layer = 0
+script = ExtResource("1_k1u1g")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/left1" unique_id=159396837]
+shape = SubResource("RectangleShape2D_nsylx")
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=1989371094]
+position = Vector2(576, 224)
+collision_layer = 0
+script = ExtResource("1_k1u1g")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=1755006829]
+shape = SubResource("RectangleShape2D_4ln5c")
+
+[node name="top1" type="Area2D" parent="Gates" unique_id=2022369957]
+position = Vector2(416, 0)
+collision_layer = 0
+script = ExtResource("1_k1u1g")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/top1" unique_id=1979757573]
+shape = SubResource("RectangleShape2D_avuk5")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=749651613]
+z_index = 5
+tile_map_data = PackedByteArray("AAAOAAYAAAAAAAUAAAAOAAcAAAACAAUAAAANAAQAAAAEAAQAAAAMAAAAAAAFAAQAAAALAAAAAAAFAAQAAAAQAAgAAAAEAAQAAAANAAgAAAAEAAQAAAAMAAgAAAAEAAQAAAALAAgAAAAEAAQAAAAGAAgAAAAEAAQAAAAEAAgAAAAEAAQAAAABAAgAAAAEAAQAAAAIAAYAAAAFAAQAAAAAAAUAAAAAAAUAAAAAAAYAAAABAAUAAAAAAAcAAAABAAUAAAACAAQAAAAFAAUAAAAJAAMAAAAAAAUAAAAJAAQAAAABAAUAAAAJAAUAAAACAAUAAAAEAAMAAAADAAUAAAADAAMAAAAFAAUAAAA=")
+tile_set = ExtResource("1_4ln5c")
+
+[node name="StampsFront" type="Node2D" parent="." unique_id=1827302468]
+z_index = 6
+
+[node name="Stamp1" type="Sprite2D" parent="StampsFront" unique_id=543409604]
+position = Vector2(368, 32)
+scale = Vector2(0.42947856, 0.42947856)
+texture = ExtResource("3_avuk5")
+centered = false
+offset = Vector2(-64, -121.6)
+region_enabled = true
+region_rect = Rect2(128, 0, 128, 128)
+metadata/mds_stamp = 1
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Stamp2" type="Sprite2D" parent="StampsFront" unique_id=636359122]
+position = Vector2(208, 288)
+scale = Vector2(0.57202595, 0.57202595)
+texture = ExtResource("3_avuk5")
+centered = false
+offset = Vector2(-64, -121.6)
+region_enabled = true
+region_rect = Rect2(128, 0, 128, 128)
+metadata/mds_stamp = 1
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Bench" type="Node2D" parent="." unique_id=360993651]
+z_index = -1
+position = Vector2(304, 224)
+script = ExtResource("4_avuk5")
+rest_actions = PackedStringArray("interact", "ui_up", "move_up")
+leave_actions = PackedStringArray("ui_left", "ui_right", "ui_down", "move_left", "move_right", "move_down", "jump", "ui_accept", "ui_cancel")
+size = Vector2(300, 240)
+affect_groups = PackedStringArray("player")
+metadata/mds_dungeon_placed = "bench"

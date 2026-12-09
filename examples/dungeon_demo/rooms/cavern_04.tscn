@@ -1,0 +1,167 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_caoww"]
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/cavern_tileset.tres" id="1_n3d5x"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_hazard.gd" id="3_v0hho"]
+[ext_resource type="Texture2D" path="res://asset_packs/mossgrove/freeform/clumps.png" id="4_6bl6d"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate_barrier.gd" id="5_edv54"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_breakable.gd" id="6_t1imj"]
+[ext_resource type="PackedScene" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_charger.tscn" id="7_16m7p"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_charger.gd" id="8_xsax3"]
+[ext_resource type="PackedScene" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_flyer.tscn" id="9_dpouq"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_flyer.gd" id="10_87htj"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_rxxd3"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bi2ba"]
+size = Vector2(128, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_n3d5x"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wo2vo"]
+size = Vector2(128, 24)
+
+[node name="Cavern04" type="Node2D" unique_id=355306268]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=2010394081]
+tile_map_data = PackedByteArray("AAAXAAgAAAAEAAAAAAAWAAgAAAABAAAAAAAQAAQAAAAFAAAAAAAPAAQAAAAFAAAAAAAOAAQAAAAFAAAAAAANAAQAAAAFAAAAAAAMAAQAAAAFAAAAAAALAAQAAAABAAAAAAAGAAQAAAAFAAAAAAAFAAQAAAABAAAAAAAEAAcAAAAEAAAAAAADAAcAAAAFAAAAAAAVAAwAAAAEAAAAAAAUAAwAAAAFAAAAAAAKAAYAAAAEAAAAAAAJAAYAAAAFAAAAAAAIAAYAAAABAAAAAAAaAA4AAAAEAAEAAAAZAA4AAAAFAAEAAAAYAA4AAAABAAEAAAATAA4AAAAEAAEAAAASAA4AAAAFAAEAAAARAA4AAAAFAAEAAAAQAA4AAAAFAAEAAAAPAA4AAAAFAAEAAAAOAA4AAAAFAAEAAAANAA4AAAAFAAEAAAAMAA4AAAAFAAEAAAALAA4AAAAFAAEAAAAKAA4AAAAFAAEAAAAJAA4AAAAFAAEAAAAIAA4AAAAFAAEAAAAHAA4AAAAFAAEAAAAGAA4AAAAFAAEAAAAFAA4AAAAFAAEAAAAEAA4AAAAFAAEAAAADAA4AAAAFAAEAAAACAA4AAAAFAAEAAAABAA4AAAAFAAEAAAAAAA4AAAABAAEAAAAaAA0AAAAGAAEAAAAZAA0AAAAHAAEAAAAYAA0AAAADAAEAAAATAA0AAAAGAAEAAAASAA0AAAAHAAEAAAARAA0AAAAHAAEAAAAQAA0AAAAHAAEAAAAPAA0AAAAHAAEAAAAOAA0AAAAHAAEAAAANAA0AAAAHAAEAAAAMAA0AAAAHAAEAAAALAA0AAAAHAAEAAAAKAA0AAAAHAAEAAAAJAA0AAAAHAAEAAAAIAA0AAAAHAAEAAAAHAA0AAAAHAAEAAAAGAA0AAAAHAAEAAAAFAA0AAAAHAAEAAAAEAA0AAAAHAAEAAAADAA0AAAAHAAEAAAACAA0AAAAHAAEAAAABAA0AAAAHAAEAAAAAAA0AAAADAAEAAAAaAAwAAAAGAAEAAAAZAAwAAAAHAAEAAAAYAAwAAAADAAEAAAATAAwAAAAHAAEAAAASAAwAAAAHAAEAAAARAAwAAAAHAAEAAAAQAAwAAAAHAAEAAAAPAAwAAAAHAAEAAAAOAAwAAAAHAAEAAAANAAwAAAAHAAEAAAAMAAwAAAAHAAEAAAALAAwAAAAHAAEAAAAKAAwAAAAHAAEAAAAJAAwAAAAHAAEAAAAIAAwAAAAHAAEAAAAHAAwAAAAHAAEAAAAGAAwAAAAHAAEAAAAFAAwAAAAHAAEAAAAEAAwAAAAHAAEAAAADAAwAAAAHAAEAAAACAAwAAAAHAAEAAAABAAwAAAAHAAEAAAAAAAwAAAADAAEAAAAaAAsAAAAGAAEAAAAZAAsAAAAHAAEAAAAYAAsAAAADAAEAAAATAAsAAAAGAAAAAAASAAsAAAAHAAAAAAARAAsAAAAHAAAAAAAQAAsAAAAHAAAAAAAPAAsAAAAHAAAAAAAOAAsAAAAHAAAAAAANAAsAAAAHAAAAAAAMAAsAAAAHAAAAAAALAAsAAAAHAAAAAAAKAAsAAAAHAAAAAAAJAAsAAAAHAAAAAAAIAAsAAAAHAAAAAAAHAAsAAAAHAAAAAAAGAAsAAAAHAAAAAAAFAAsAAAAHAAAAAAAEAAsAAAAHAAAAAAADAAsAAAAHAAAAAAACAAsAAAAHAAEAAAABAAsAAAAHAAEAAAAAAAsAAAADAAEAAAAaAAoAAAAGAAEAAAAZAAoAAAAHAAEAAAAYAAoAAAADAAAAAAACAAoAAAAGAAAAAAABAAoAAAAHAAEAAAAAAAoAAAADAAEAAAAaAAkAAAAGAAEAAAAZAAkAAAADAAEAAAABAAkAAAAGAAEAAAAAAAkAAAADAAEAAAAaAAgAAAAGAAEAAAAZAAgAAAADAAEAAAABAAgAAAAGAAEAAAAAAAgAAAADAAEAAAAaAAcAAAAGAAEAAAAZAAcAAAAHAAEAAAAYAAcAAAABAAEAAAACAAcAAAAFAAEAAAABAAcAAAAHAAEAAAAAAAcAAAADAAEAAAAaAAYAAAAGAAEAAAAZAAYAAAAHAAEAAAAYAAYAAAAHAAEAAAAXAAYAAAAFAAEAAAAWAAYAAAABAAEAAAATAAYAAAAAAAEAAAACAAYAAAAGAAEAAAABAAYAAAAHAAEAAAAAAAYAAAADAAEAAAAaAAUAAAAGAAEAAAAZAAUAAAAHAAEAAAAYAAUAAAAHAAEAAAAXAAUAAAAHAAEAAAAWAAUAAAADAAEAAAATAAUAAAAGAAEAAAASAAUAAAABAAEAAAAHAAUAAAAAAAEAAAACAAUAAAAGAAEAAAABAAUAAAAHAAEAAAAAAAUAAAADAAEAAAAaAAQAAAAGAAAAAAAZAAQAAAAHAAAAAAAYAAQAAAAHAAAAAAAXAAQAAAAHAAAAAAAWAAQAAAAHAAAAAAAVAAQAAAAFAAAAAAAUAAQAAAAFAAAAAAATAAQAAAAHAAAAAAASAAQAAAAHAAAAAAARAAQAAAAFAAAAAAAIAAQAAAAEAAAAAAAHAAQAAAAHAAAAAAACAAQAAAAGAAAAAAABAAQAAAAHAAAAAAAAAAQAAAADAAAAAAATAAAAAAAEAAAAAAASAAAAAAAFAAAAAAARAAAAAAAFAAAAAAAQAAAAAAAFAAAAAAAPAAAAAAAFAAAAAAAOAAAAAAAFAAAAAAANAAAAAAAFAAAAAAAMAAAAAAAFAAAAAAALAAAAAAAFAAAAAAAKAAAAAAAFAAAAAAAJAAAAAAAFAAAAAAAIAAAAAAAFAAAAAAAHAAAAAAABAAAAAAA=")
+tile_set = ExtResource("1_n3d5x")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=1384026710]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=2022263150]
+offset_right = 864.0
+offset_bottom = 486.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=1603189526]
+
+[node name="left1" type="Area2D" parent="Gates" unique_id=2074706451]
+position = Vector2(0, 64)
+collision_layer = 0
+script = ExtResource("1_caoww")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/left1" unique_id=1545193553]
+shape = SubResource("RectangleShape2D_rxxd3")
+
+[node name="bot1" type="Area2D" parent="Gates" unique_id=1089773971]
+position = Vector2(704, 486)
+collision_layer = 0
+script = ExtResource("1_caoww")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/bot1" unique_id=527049761]
+shape = SubResource("RectangleShape2D_bi2ba")
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=885083524]
+position = Vector2(864, 64)
+collision_layer = 0
+script = ExtResource("1_caoww")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=1830813287]
+shape = SubResource("RectangleShape2D_n3d5x")
+
+[node name="Spikes" type="Area2D" parent="." unique_id=527313884]
+position = Vector2(448, 120)
+script = ExtResource("3_v0hho")
+size = Vector2(64, 16)
+metadata/mds_generated = true
+metadata/mds_hazard_kind = "spikes"
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=1978783640]
+z_index = 5
+tile_map_data = PackedByteArray("AAAXAAcAAAAEAAQAAAAXAAkAAAAFAAUAAAAQAAMAAAAEAAQAAAAOAAUAAAAAAAUAAAAOAAYAAAACAAUAAAANAAMAAAAEAAQAAAAMAAUAAAAFAAUAAAALAAUAAAAEAAUAAAAGAAMAAAAHAAQAAAAFAAMAAAAFAAQAAAAEAAYAAAAEAAQAAAAVAAsAAAAEAAQAAAAKAAcAAAAFAAUAAAAJAAcAAAADAAUAAAAIAAUAAAAFAAQAAAASAAoAAAAHAAQAAAAPAAoAAAAGAAQAAAAMAAoAAAAHAAQAAAAJAAoAAAAGAAQAAAAYAAkAAAAFAAQAAAAYAAgAAAAEAAUAAAATAAcAAAADAAUAAAAHAAYAAAADAAUAAAAWAAMAAAAFAAQAAAAVAAUAAAAFAAUAAAAUAAMAAAAGAAQAAAATAAMAAAAFAAQAAAASAAMAAAAGAAQAAAARAAUAAAAFAAUAAAATAAEAAAADAAUAAAASAAEAAAAAAAUAAAASAAIAAAABAAUAAAARAAEAAAAAAAUAAAARAAIAAAACAAUAAAAQAAEAAAADAAUAAAAPAAEAAAAEAAUAAAANAAEAAAAAAAUAAAANAAIAAAABAAUAAAALAAEAAAAFAAUAAAAKAAEAAAAAAAUAAAAKAAIAAAACAAUAAAAIAAEAAAAEAAUAAAAHAAEAAAADAAUAAAA=")
+tile_set = ExtResource("1_n3d5x")
+
+[node name="StampsFront" type="Node2D" parent="." unique_id=1684640756]
+z_index = 6
+
+[node name="Stamp1" type="Sprite2D" parent="StampsFront" unique_id=744575888]
+position = Vector2(304, 192)
+scale = Vector2(0.48858082, 0.48858082)
+texture = ExtResource("4_6bl6d")
+centered = false
+offset = Vector2(-64, -121.6)
+region_enabled = true
+region_rect = Rect2(128, 0, 128, 128)
+metadata/mds_stamp = 1
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Stamp2" type="Sprite2D" parent="StampsFront" unique_id=1971239139]
+position = Vector2(464, 128)
+rotation = -3.1415927
+scale = Vector2(0.43691844, -0.43691844)
+texture = ExtResource("4_6bl6d")
+centered = false
+offset = Vector2(-64, -121.6)
+region_enabled = true
+region_rect = Rect2(384, 0, 128, 128)
+metadata/mds_stamp = 3
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Stamp3" type="Sprite2D" parent="StampsFront" unique_id=1520977951]
+position = Vector2(240, 352)
+rotation = -3.1415927
+scale = Vector2(0.44831315, -0.44831315)
+texture = ExtResource("4_6bl6d")
+centered = false
+offset = Vector2(-64, -121.6)
+region_enabled = true
+region_rect = Rect2(384, 0, 128, 128)
+metadata/mds_stamp = 3
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Stamp4" type="Sprite2D" parent="StampsFront" unique_id=1527034537]
+position = Vector2(432, 128)
+rotation = -3.1415927
+scale = Vector2(0.5985975, -0.5985975)
+texture = ExtResource("4_6bl6d")
+centered = false
+offset = Vector2(-64, -121.6)
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+metadata/mds_stamp = 0
+metadata/mds_stamp_set = "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres"
+metadata/mds_generated = true
+
+[node name="Barrier_bot1" type="StaticBody2D" parent="." unique_id=1706890917]
+position = Vector2(704, 432)
+script = ExtResource("5_edv54")
+requires = PackedStringArray("wall_jump")
+metadata/mds_dungeon_placed = "barrier"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Barrier_bot1" unique_id=1367688608]
+shape = SubResource("RectangleShape2D_wo2vo")
+
+[node name="SecretWall_right1" type="StaticBody2D" parent="." unique_id=1329610267]
+position = Vector2(816, 64)
+script = ExtResource("6_t1imj")
+requires = PackedStringArray()
+size = Vector2(24, 128)
+metadata/mds_dungeon_placed = "secret_wall"
+
+[node name="Charger1" type="CharacterBody2D" parent="." unique_id=385432585 instance=ExtResource("7_16m7p")]
+position = Vector2(736, 108)
+script = ExtResource("8_xsax3")
+body_size = Vector2(52, 40)
+look = 3
+body_color = Color(0.6, 0.45, 0.25, 1)
+particle_palette = PackedColorArray()
+metadata/mds_dungeon_placed = "enemy"
+
+[node name="Flyer2" type="CharacterBody2D" parent="." unique_id=1794217631 instance=ExtResource("9_dpouq")]
+position = Vector2(352, 14)
+script = ExtResource("10_87htj")
+body_size = Vector2(36, 28)
+uses_gravity = false
+look = 1
+body_color = Color(0.45, 0.35, 0.6, 1)
+particle_palette = PackedColorArray()
+metadata/mds_dungeon_placed = "enemy"

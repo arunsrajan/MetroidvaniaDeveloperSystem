@@ -66,6 +66,9 @@ var scene_folder := ""
 ## this many times in all, until the player gets through it. The second half of the tries go
 ## through [constant FALLBACK_STYLES] in turn.
 var interior_tries := 10
+## With [member interiors]: put the rooms' objects in their scenes too ([MDSDungeonPopulate]):
+## keys, abilities, barriers on locked gates, benches, the boss, enemies, secret walls.
+var populate := true
 ## Asked (path -> bool) before each scene or tileset [member interiors] writes; false skips it.
 ## MCP's write guard, for one.
 var write_check := Callable()
@@ -81,7 +84,7 @@ func params() -> Dictionary:
 		"start_abilities": Array(start_abilities), "keys": keys, "loops": loops, "branching": branching,
 		"shortcuts": shortcuts, "secrets": secrets, "shops": shops, "boss": boss, "saves_every": saves_every,
 		"min_payoff": min_payoff, "world_loops": world_loops, "one_way_links": one_way_links,
-		"biome": biome, "interiors": interiors, "interior_tries": interior_tries,
+		"biome": biome, "interiors": interiors, "interior_tries": interior_tries, "populate": populate,
 	}
 
 
@@ -314,6 +317,10 @@ func _commit(world: MDSWorld, box: Rect2i, layer: int, names: Array) -> Dictiona
 		out.scenes = made.scenes
 		out.tries = made.tries
 		out.fallback = made.fallback
+		if populate:
+			var filled := populate_rooms(world, made.scenes.keys())
+			out.issues.append_array(filled.issues)
+			out.placed = filled.placed
 	for node_id: int in ids:
 		var id: String = ids[node_id]
 		var record: Dictionary = world.get_room_value(id, "generated", {})
@@ -486,6 +493,69 @@ func make_interiors(world: MDSWorld, ids: Array, before_write := Callable()) -> 
 		host.free()
 	for id: String in out.unchecked:
 		out.failed.append("%s: %s" % [id, out.unchecked[id]])
+	return out
+
+
+## Reroll contents: the objects of area [param area]'s generated rooms put in again with
+## [param new_seed], its layout and caves kept. Rooms a designer took over ([method is_owned])
+## are left as they are. Returns {rooms, skipped, placed, issues}.
+func reroll_contents(world: MDSWorld, area: String, new_seed: int) -> Dictionary:
+	var ids: Array = []
+	var skipped: Array = []
+	for id in world.get_room_ids():
+		if world.get_room_area(id) != area or not world.get_room_value(id, "generated", null) is Dictionary:
+			continue
+		if is_owned(world, id):
+			skipped.append(id)
+		else:
+			ids.append(id)
+	world.checkpoint()
+	var r := populate_rooms(world, ids, new_seed)
+	for id: String in ids:
+		var record: Dictionary = world.get_room_value(id, "generated", {})
+		record.contents_seed = new_seed
+		record.hash = room_hash(world, id)
+		world.set_room_value(id, "generated", record)
+	return {"rooms": ids, "skipped": skipped, "placed": r.placed, "issues": r.issues}
+
+
+## Puts the objects of generated rooms [param ids] in their scenes ([MDSDungeonPopulate]),
+## replacing what an earlier populate put there. Returns {placed: {kind: count}, issues}.
+func populate_rooms(world: MDSWorld, ids: Array, rng_seed := -1) -> Dictionary:
+	var out := {"placed": {}, "issues": []}
+	var tree := Engine.get_main_loop() as SceneTree
+	if not tree:
+		out.issues.append("no scene tree to check the rooms' floors in")
+		return out
+	var host := SubViewport.new()
+	host.disable_3d = true
+	host.size = Vector2i(4, 4)
+	host.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	tree.root.add_child(host)
+	var pop := MDSDungeonPopulate.new()
+	pop.seed_value = seed_value if rng_seed < 0 else rng_seed
+	var sorted := ids.duplicate()
+	sorted.sort()
+	for id: String in sorted:
+		var path := world.get_scene_path(id)
+		if path.is_empty() or not ResourceLoader.exists(path):
+			continue
+		if write_check.is_valid() and not write_check.call(path):
+			out.issues.append("%s: can't write %s" % [id, path])
+			continue
+		MDSWorldSceneTools.load_fresh(path)
+		var painter := MDSRoomPainter.open(path)
+		if not painter:
+			out.issues.append("%s: can't open %s" % [id, path])
+			continue
+		var r := pop.populate(world, id, painter, host)
+		for kind: String in r.placed:
+			out.placed[kind] = int(out.placed.get(kind, 0)) + int(r.placed[kind])
+		out.issues.append_array(r.issues)
+		if painter.save() != OK:
+			out.issues.append("%s: can't save %s" % [id, path])
+		painter.free_instance()
+	host.free()
 	return out
 
 

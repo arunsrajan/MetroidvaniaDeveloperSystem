@@ -278,6 +278,28 @@ MDSAreaTools.link_touching(world, r.rooms, 0)     # doors to the areas it touche
 gen.fill(world, painted_cells, 0, "The Ashen Depths")   # cells you painted become rooms too
 ```
 
+### Generating a dungeon
+
+Where Generate area makes rooms and doors, **Generate dungeon** makes a dungeon you can play: a critical path whose abilities and keys open the way on, side branches, loops, one-way shortcuts back, secrets, save rooms, a shop and a boss before the goal. Right-click empty space on the map > **Generate dungeon here...**.
+
+![The Generate dungeon dialog](docs/generate_dungeon.png)
+
+- **Name** and **Biome**: the biome (`biomes/*.json`, and your own in `res://mds_biomes`) gives the rooms their rock, background, parallax, stamps and darkness: Cavern, Overgrown, Flooded or Ruins.
+- **Rooms**, **Abilities** (found in this order, each opening the way on: `dash, double_jump, wall_jump`), **Keys**, **Secrets**, **Shops**, **Save every** (rooms), **Branching**, **Loops**, **Shortcuts** and the **Boss**'s name.
+- **Seed** (**New** for another dungeon).
+- **Make the rooms' scenes**: each room's scene is a cave in the biome's style, room-checked so the player gets through it (a few seconds a room).
+- **Put in their contents**: each room's objects. An `MDSAbilityPickup` (the Gameplay Kit's ability data) or a key (`MDSPickup`) where the room grants one, an `MDSGateBarrier` on each locked gate, a bench in save rooms and the entrance, a shop, the boss (`MDSBoss`) in an `MDSBossArena`, a breakable wall in front of each secret room, a health fragment or coins in treasure rooms, and enemies that grow in number and kind the further in a room is. They stand on floor the player reaches, off the doorsteps.
+
+The preview colours the rooms by sphere, from blue (open from the start) to red (the end), with a red square on each locked door and a letter on the rooms that hold something: **A** ability, **K** key, **E** entrance, **S** save, **$** shop, **B** boss, **G** goal, **?** secret. Generate is off, and says why, when the dungeon doesn't fit the box.
+
+A generated room stays the generator's while its status is Blockout and it is as the generator left it. Generating again, or rerolling, changes only those rooms. Right-click a generated room:
+
+- **Take over room**: it is yours (status Art pass), and the generator leaves it alone from now on. Editing a room's scene or values takes it over too.
+- **Return room to the generator**: it is the generator's again.
+- **Reroll contents of area X**: the objects are put in again with a new seed. The layout and the caves are kept, and the rooms you took over are left alone.
+
+In code: `MDSDungeonGenerator` (`generate()`, `generate_world()` for several areas, `reroll_contents()`, `is_owned()`), `MDSDungeonPopulate`, `MDSDungeonBiome`. MCP: `mds_dungeon_generate`.
+
 ### Importing a map image
 
 **World > Import map image...** turns a picture of a map into rooms on the map: a PNG exported from MDS or MetSys, a map made in another tool or drawn in a paint program, a screenshot of a game's map. You can also drop the picture on the map (from the FileSystem dock, or from outside Godot), or right-click empty space > **Import map image here...**.
@@ -1905,6 +1927,25 @@ In debug builds, with the setting `metroidvania_developer_system/gameplay/debug_
 | F7 | 25% game speed on / off |
 
 Teleporting is MDS's **Play from here**.
+
+### Dungeon demo
+
+`examples/dungeon_demo/` was made by **Generate dungeon** alone. It has three areas (Overgrown, Cavern and Flooded), and in them the dash, the double jump, the wall jump and a key that open the way on. It also has a secret, a shop, save rooms and the Warden before the goal. Every room's cave, rock, background, stamps and objects are the generator's. Open `game.tscn` and press **F6**.
+
+![Cavern_09, the key room, and Flooded_08, the Warden's arena](docs/dungeon_demo.png)
+
+`build_dungeon_demo.gd` builds it again, from a fixed seed:
+
+```
+godot --headless --path . --script res://examples/dungeon_demo/build_dungeon_demo.gd
+```
+
+`tests/test_dungeon_demo.gd` plays it headless in its game scene, with requirements enforced. A scripted walk goes from the start, takes what each room holds, beats the boss, and heads for the nearest room it hasn't cleared through gates it may cross. It goes back through earlier rooms once a new ability opens a way. The walk puts the player on each pickup and in each gate; the room check is what says the player can get there. The test checks four things:
+
+- each locked gate turns the player back, its barrier shut, until its ability or key is found;
+- then the barrier opens and the gate lets the player through;
+- the walk backtracks;
+- every room is reached.
 
 ### Open world demo
 

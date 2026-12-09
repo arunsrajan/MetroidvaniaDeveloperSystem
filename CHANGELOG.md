@@ -4,6 +4,25 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ## [Unreleased]
 
+### Added
+
+- **Generate dungeon** (`MDSDungeonGenerator`): a playable dungeon in a box of the map. It has a critical path whose abilities and keys open the way on, branches, loops, one-way shortcuts, secrets, save rooms, a shop and a boss before the goal, one area or several. It is laid out on the paint grid with corridors where rooms don't meet. Right-click empty space on the map > **Generate dungeon here...**. The dialog previews the layout coloured by sphere, with the locked doors and what each room holds. MCP: `mds_dungeon_generate` (`areas` for a world of several).
+- **Biomes** (`MDSDungeonBiome`, `biomes/*.json`): Cavern, Overgrown, Flooded and Ruins set a dungeon area's rock, background, parallax, stamps, darkness and cave style by room role. Your own go in `res://mds_biomes`. The tileset factory has `flooded` and `ruins` palettes.
+- **Rooms' scenes and contents.** With **Make the rooms' scenes**, each room is a cave in its biome's style. It is room-checked and made again, falling back to open styles, until the player gets through it. With **Put in their contents** (`MDSDungeonPopulate`), each room gets its objects:
+  - the abilities (the Gameplay Kit's data) and keys;
+  - an `MDSGateBarrier` on each locked gate;
+  - benches, the shop, and the boss in an `MDSBossArena`;
+  - a breakable wall in front of each secret room;
+  - treasure, and enemies by how far in a room is.
+
+  Everything stands on floor the room check reaches, off the doorsteps.
+- **Take over room**, **Return room to the generator** and **Reroll contents** in a generated room's context menu. The generator only changes rooms that are still as it made them (status Blockout).
+- **Dungeon demo** (`examples/dungeon_demo/`): three areas and three abilities, made by the generator alone, and played headless by `tests/test_dungeon_demo.gd`: locked gates hold until their ability or key is found, then their barriers open; the walk backtracks and reaches every room.
+
+### Changed
+
+- **The room check sees through `MDSGateBarrier`s and `MDSBreakable`s**: they are there to be opened, so a gate behind one is not reported unreachable.
+
 ## [3.6.0] - 2026-12-09
 
 ### Changed

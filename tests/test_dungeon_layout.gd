@@ -7,7 +7,7 @@ extends "res://tests/test_case.gd"
 ## Missions laid out of each kind. Pass a number after "--" to change it.
 const SEEDS := 200
 ## Fingerprints of seed 7 of each kind (see test_dungeon_mission.gd's GOLDEN).
-const GOLDEN := {"dungeon": "7ff3f16fa789", "world": "a2e862f2db17"}
+const GOLDEN := {"dungeon": "24f06edc2256", "world": "c109e7ab21f2"}
 
 
 func _run() -> void:

@@ -25,7 +25,7 @@ enum WorldItem { NEW = 1000, OPEN, IMPORT_METSYS, RELOAD, IMPORT_IMAGE }
 enum ViewItem { LABELS, AREA_LABELS, TERRAIN, PREVIEWS, GATES, MARKERS, PINS, ISSUES, GRID, LEGEND, EXPLORED }
 enum ExportItem { JSON, PNG, DOT, MARKDOWN }
 enum ScenesItem { RESCAN, ADD_SCENES, AUTO_CONNECT, SETTINGS, GAME_SCENE, AUTO_DOORS }
-enum ContextItem { OPEN, PLAY_HERE, RUN_SCENE, CREATE_SCENE, ASSIGN_SCENE, FIT, SET_START, ROUTE, LINK, DUPLICATE, DELETE, ADD_ROOM, ADD_PIN, REMOVE_PIN, ADD_GATE, COPY_ID, PAINT_ROOM, GENERATE_AREA, SELECT_AREA, AREA_CAVES, EDIT_ROOMS, MERGE_ROOMS, EDIT_AREA, MERGE_AREA, IMPORT_IMAGE, FULL_VIEW, MERGE_NEIGHBOURS }
+enum ContextItem { OPEN, PLAY_HERE, RUN_SCENE, CREATE_SCENE, ASSIGN_SCENE, FIT, SET_START, ROUTE, LINK, DUPLICATE, DELETE, ADD_ROOM, ADD_PIN, REMOVE_PIN, ADD_GATE, COPY_ID, PAINT_ROOM, GENERATE_AREA, SELECT_AREA, AREA_CAVES, EDIT_ROOMS, MERGE_ROOMS, EDIT_AREA, MERGE_AREA, IMPORT_IMAGE, FULL_VIEW, MERGE_NEIGHBOURS, GENERATE_DUNGEON, TAKE_OVER, RETURN_TO_GENERATOR, REROLL_CONTENTS }
 
 # Data
 var world_path := ""
@@ -79,6 +79,7 @@ var pin_text: LineEdit
 var pin_kind: OptionButton
 var settings_dialog: AcceptDialog
 var generate_dialog: MDSAreaGenerateDialog
+var dungeon_dialog: MDSDungeonGenerateDialog
 var rename_dialog: ConfirmationDialog
 var rename_edit: LineEdit
 var _rename_area := ""
@@ -713,6 +714,9 @@ func _build_area_dialogs() -> void:
 		_set_status("Generated %s: %d room(s), %d door(s)%s. Drag it with the Area tool (A); double-click to rename it." % [r.area, r.rooms.size(), r.doors,
 			", connected to %d area(s) it touches" % links.size() if not links.is_empty() else ""]))
 	add_child(generate_dialog)
+	dungeon_dialog = MDSDungeonGenerateDialog.new()
+	dungeon_dialog.generated.connect(_on_dungeon_generated)
+	add_child(dungeon_dialog)
 	rename_dialog = ConfirmationDialog.new()
 	rename_dialog.title = "Rename area"
 	rename_edit = LineEdit.new()
@@ -879,6 +883,73 @@ func show_rooms_view(ids: Array[String], active := "", label := "") -> void:
 	_show_room_sections(true)
 	_set_status("Room view: %s, %d rooms where they are on the map. Edit %s; click another room to edit it (each keeps its changes and undo); Save saves them all%s." % [label if not label.is_empty() else "%d rooms" % list.size(), list.size(), room_view.room_id,
 		"; %d new scene(s)" % made if made > 0 else ""])
+
+## After Generate dungeon: the new area selected, its scenes known to the editor.
+func _on_dungeon_generated(r: Dictionary) -> void:
+	if not r.get("ok", false) and (r.get("rooms", {}) as Dictionary).is_empty():
+		_set_status("No dungeon fit: %s." % "; ".join(PackedStringArray(r.get("issues", []))))
+		return
+	var scenes: Array = (r.get("scenes", {}) as Dictionary).values()
+	for path: String in scenes:
+		_on_room_saved(path)
+	if not r.areas.is_empty():
+		canvas.select_area(r.areas[0])
+	await _scan_paths(scenes)
+	var placed: Dictionary = r.get("placed", {})
+	var text := "Generated dungeon %s: %d rooms, %d doors" % [", ".join(PackedStringArray(r.areas)), (r.rooms as Dictionary).size(), r.doors]
+	if not scenes.is_empty():
+		text += ", %d scenes" % scenes.size()
+	if not placed.is_empty():
+		text += ", %d objects" % placed.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+	if not (r.get("issues", []) as Array).is_empty():
+		text += ". Not done: " + "; ".join(PackedStringArray(r.issues))
+	_set_status(text + ".")
+
+
+## Take over room: the dungeon generator leaves room [param id] as it is from now on (its
+## status goes from blockout to art pass).
+func take_over_room(id: String) -> void:
+	world.checkpoint()
+	world.set_room_value(id, "status", "art_pass")
+	_set_status("%s is yours: generating its dungeon again leaves it as it is." % id)
+	canvas.queue_redraw()
+
+
+## Return to generator: room [param id] is the generator's again (blockout, as it is now), so
+## generating its dungeon again or Reroll contents may change it.
+func return_room_to_generator(id: String) -> void:
+	world.checkpoint()
+	world.set_room_value(id, "status", "blockout")
+	var record: Dictionary = world.get_room_value(id, "generated", {})
+	record.hash = MDSDungeonGenerator.room_hash(world, id)
+	world.set_room_value(id, "generated", record)
+	_set_status("%s is the generator's again." % id)
+	canvas.queue_redraw()
+
+
+## Reroll contents: area [param area]'s pickups, barriers, benches, boss and enemies put in again
+## with a new seed, its layout and caves kept, the rooms taken over left alone.
+func reroll_contents(area: String) -> void:
+	var record: Dictionary = world.get_areas().get(area, {}).get("dungeon", {})
+	if room_view.has_unsaved():
+		room_view.save()
+	if room_view.painter:
+		room_view.close_room(false)
+	var g := MDSDungeonGenerator.new()
+	g.set_params(record.get("params", {}))
+	var r := g.reroll_contents(world, area, randi() % 1000000)
+	var paths: Array = []
+	for id: String in r.rooms:
+		paths.append(world.get_scene_path(id))
+		_on_room_saved(world.get_scene_path(id))
+	await _scan_paths(paths)
+	var text := "%s: contents rerolled in %d room(s)" % [area, r.rooms.size()]
+	if not r.skipped.is_empty():
+		text += ", %d taken over left alone" % r.skipped.size()
+	if not r.issues.is_empty():
+		text += ". Not done: " + "; ".join(PackedStringArray(r.issues))
+	_set_status(text + ".")
+
 
 ## Opens the Generate area dialog for [param box] (paint cells) on the current layer.
 func open_generate_dialog(box: Rect2i) -> void:
@@ -2597,6 +2668,16 @@ func _on_canvas_context(room_id: String, world_pos: Vector2, local_pos: Vector2)
 			context_menu.add_item("Edit area %s in the Room view" % world.get_room_area(room_id), ContextItem.EDIT_AREA)
 			context_menu.add_item("Merge area %s's rooms into one..." % world.get_room_area(room_id), ContextItem.MERGE_AREA)
 			context_menu.add_item("Generate caves for area %s..." % world.get_room_area(room_id), ContextItem.AREA_CAVES)
+		if world.get_room_value(room_id, "generated", null) is Dictionary:
+			context_menu.add_separator()
+			if MDSDungeonGenerator.is_owned(world, room_id):
+				context_menu.add_item("Return room to the generator", ContextItem.RETURN_TO_GENERATOR)
+			else:
+				context_menu.add_item("Take over room (the generator leaves it alone)", ContextItem.TAKE_OVER)
+			var dungeon_area := world.get_room_area(room_id)
+			if world.get_areas().get(dungeon_area, {}).get("dungeon", null) is Dictionary:
+				context_menu.add_item("Reroll contents of area %s" % dungeon_area, ContextItem.REROLL_CONTENTS)
+			context_menu.add_separator()
 		context_menu.add_item("Duplicate room", ContextItem.DUPLICATE)
 		context_menu.add_item("Delete the %d rooms" % picked.size() if picked.size() >= 2 and picked.has(room_id) else "Delete room", ContextItem.DELETE)
 		context_menu.add_separator()
@@ -2604,6 +2685,7 @@ func _on_canvas_context(room_id: String, world_pos: Vector2, local_pos: Vector2)
 	else:
 		context_menu.add_item("New room here", ContextItem.ADD_ROOM)
 		context_menu.add_item("Generate area here...", ContextItem.GENERATE_AREA)
+		context_menu.add_item("Generate dungeon here...", ContextItem.GENERATE_DUNGEON)
 		context_menu.add_item("Import map image here...", ContextItem.IMPORT_IMAGE)
 	context_menu.add_item("Add pin here...", ContextItem.ADD_PIN)
 	if _nearest_pin(world_pos) >= 0:
@@ -2676,6 +2758,15 @@ func _on_context_menu(item: int) -> void:
 			open_generate_dialog(Rect2i(world.world_to_cell(_context_pos) - size / 2, size))
 		ContextItem.AREA_CAVES:
 			ask_area_caves(world.get_room_area(id))
+		ContextItem.GENERATE_DUNGEON:
+			var size := Vector2i(40, 24)
+			dungeon_dialog.open(world, Rect2i(world.world_to_cell(_context_pos) - size / 2, size), canvas.layer)
+		ContextItem.TAKE_OVER:
+			take_over_room(id)
+		ContextItem.RETURN_TO_GENERATOR:
+			return_room_to_generator(id)
+		ContextItem.REROLL_CONTENTS:
+			reroll_contents(world.get_room_area(id))
 		ContextItem.EDIT_ROOMS:
 			var picked := canvas.get_selected_rooms()
 			show_rooms_view(picked, id, "%d rooms" % picked.size())

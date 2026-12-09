@@ -1,0 +1,57 @@
+[gd_scene format=4]
+
+[ext_resource type="TileSet" path="res://examples/dungeon_demo/rooms/tiles/flooded_tileset.tres" id="1_5ffb2"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_f2uif"]
+[ext_resource type="PackedScene" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_walker.tscn" id="3_v3euh"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_walker.gd" id="4_4fof4"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_5ffb2"]
+size = Vector2(128, 48)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_dcpts"]
+size = Vector2(128, 48)
+
+[node name="Flooded18" type="Node2D" unique_id=763397241]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=1497251649]
+tile_map_data = PackedByteArray("AAAFAAEAAAAFAAAAAAAEAAEAAAABAAAAAAADAAUAAAAEAAAAAAACAAUAAAAFAAAAAAAFAAgAAAAFAAAAAAAEAAgAAAABAAAAAAAGAAYAAAADAAAAAAAGAAIAAAABAAEAAAABAAQAAAAGAAEAAAAHAAMAAAADAAEAAAAIAAkAAAAEAAEAAAAHAAkAAAAFAAEAAAAGAAkAAAABAAEAAAABAAkAAAAEAAEAAAAAAAkAAAABAAEAAAAIAAgAAAAGAAEAAAAHAAgAAAAHAAEAAAAGAAgAAAAHAAEAAAABAAgAAAAGAAEAAAAAAAgAAAADAAEAAAAIAAcAAAAGAAEAAAAHAAcAAAAHAAEAAAAGAAcAAAADAAEAAAABAAcAAAAGAAEAAAAAAAcAAAADAAEAAAAIAAYAAAAGAAEAAAAHAAYAAAAHAAEAAAABAAYAAAAGAAEAAAAAAAYAAAADAAEAAAAIAAUAAAAGAAEAAAAHAAUAAAADAAEAAAABAAUAAAAHAAEAAAAAAAUAAAADAAEAAAAIAAQAAAAGAAEAAAAHAAQAAAADAAEAAAAAAAQAAAADAAEAAAAIAAMAAAAGAAEAAAABAAMAAAAGAAEAAAAAAAMAAAADAAEAAAAIAAIAAAAGAAEAAAAHAAIAAAAHAAEAAAABAAIAAAAGAAEAAAAAAAIAAAADAAEAAAAIAAEAAAAGAAEAAAAHAAEAAAAHAAEAAAAGAAEAAAAHAAEAAAABAAEAAAAGAAEAAAAAAAEAAAADAAEAAAAIAAAAAAAGAAAAAAAHAAAAAAAHAAAAAAAGAAAAAAADAAAAAAABAAAAAAAGAAAAAAAAAAAAAAADAAAAAAA=")
+tile_set = ExtResource("1_5ffb2")
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=2104395474]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=76413590]
+offset_right = 288.0
+offset_bottom = 324.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=1176925720]
+
+[node name="bot1" type="Area2D" parent="Gates" unique_id=1936044011]
+position = Vector2(128, 324)
+collision_layer = 0
+script = ExtResource("1_f2uif")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/bot1" unique_id=209845781]
+shape = SubResource("RectangleShape2D_5ffb2")
+
+[node name="top1" type="Area2D" parent="Gates" unique_id=364362877]
+position = Vector2(128, 0)
+collision_layer = 0
+script = ExtResource("1_f2uif")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/top1" unique_id=777405114]
+shape = SubResource("RectangleShape2D_dcpts")
+
+[node name="Decor" type="TileMapLayer" parent="." unique_id=1498718173]
+z_index = 5
+tile_map_data = PackedByteArray("AAAFAAAAAAAGAAQAAAAEAAIAAAAFAAUAAAADAAYAAAAEAAUAAAACAAQAAAAEAAQAAAACAAYAAAAFAAUAAAAFAAcAAAAGAAQAAAAFAAkAAAAAAAUAAAAEAAcAAAAEAAQAAAAEAAkAAAAEAAUAAAAGAAUAAAAFAAQAAAA=")
+tile_set = ExtResource("1_5ffb2")
+
+[node name="Walker1" type="CharacterBody2D" parent="." unique_id=1762961769 instance=ExtResource("3_v3euh")]
+position = Vector2(192, 174)
+script = ExtResource("4_4fof4")
+particle_palette = PackedColorArray()
+metadata/mds_dungeon_placed = "enemy"
