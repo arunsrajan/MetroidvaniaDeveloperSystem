@@ -93,8 +93,13 @@ var gate_openings: Dictionary = {}
 ## Whether the last Generate cave joined every gate to every other one and back (false: the room
 ## is too thin on the map somewhere for a path a player can climb).
 var paths_joined := true
+## The rock cells of a cave traced into shapes ([MDSCaveRockShapes]) by the last Generate cave:
+## its Terrain before the tiles were taken out (empty when its rock is tiles).
+var traced_rock: Dictionary = {}
 ## The hazards the last Generate cave placed: [{kind, rect (scene-local)}] (see [MDSRoomHazards]).
 var hazards_placed: Array = []
+## ...and their cells, as [method MDSRoomHazards.place] gave them: [{kind, cells}].
+var hazard_cells: Array = []
 
 const COLOR_SOURCE_NAME := "MDS colors"
 const MAX_UNDO := 60
@@ -301,6 +306,13 @@ func undo() -> bool:
 	_restore(_undo.pop_back())
 	return true
 
+## Undoes the last change and forgets it (nothing to redo): a preview taken back.
+func take_back() -> bool:
+	if not undo():
+		return false
+	_redo.pop_back()
+	return true
+
 func redo() -> bool:
 	if _redo.is_empty():
 		return false
@@ -330,6 +342,8 @@ func _snapshot() -> Dictionary:
 		hidden[n] = blockout[n].tile_map_data
 	out[&"_blockout"] = hidden
 	out[&"_scene"] = scene_edits.duplicate(true)
+	if root:
+		out[&"_hazards"] = _generated_hazards()
 	return out
 
 func _restore(snap: Dictionary) -> void:
@@ -355,6 +369,13 @@ func _restore(snap: Dictionary) -> void:
 	for n in snap.get(&"_blockout", {}):
 		blockout_layer(n).tile_map_data = snap[&"_blockout"][n]
 	scene_edits = snap.get(&"_scene", {}).duplicate(true)
+	# The hazards Generate cave placed, as they were (they are scene nodes, not items).
+	if root and snap.has(&"_hazards") and str(snap[&"_hazards"]) != str(_generated_hazards()):
+		for n in root.get_children():
+			if n is MDSHazard and n.has_meta(GENERATED_META):
+				remove_item(n)
+		for d: Dictionary in snap[&"_hazards"]:
+			_add_hazard(d)
 	dirty = true
 
 static func _item_data(node: Node) -> Dictionary:
@@ -990,7 +1011,8 @@ func scene_originals() -> Dictionary:
 ## like a gate).
 func gate_nodes() -> Dictionary:
 	var out: Dictionary = {}
-	MDSWorldSceneTools._collect_gate_nodes(root, root, out)
+	if root:
+		MDSWorldSceneTools._collect_gate_nodes(root, root, out)
 	return out
 
 ## [param node]'s collision box (its first CollisionShape2D with a rectangle), or null.
@@ -2166,7 +2188,25 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	var outdoor := str(cave.get("style", "")) == "outdoor"
 	# A rooms-style room's layout: its chambers are kept joined when hazards go in.
 	var rect_room: Dictionary = {}
-	if MDSRectRooms.wanted(cave):
+	# The picture's read, when the cave is made from one: what else it shows is put in at the end.
+	var picture_read: MDSCaveImageRead = null
+	if MDSCaveFromImage.wanted(cave):
+		# A picture of a cave: its rock, or new caves with its feel (see MDSCaveFromImage).
+		var climb := climb_params(world)
+		var pictured := cave
+		if not part_of.is_empty():
+			pictured = cave.duplicate()
+			pictured["parts"] = part_of
+		solid = MDSCaveFromImage.rock(inside, lo, hi, pictured, rng, int(climb.tall), int(climb.step))
+		picture_read = MDSCaveFromImage.read_for(pictured, inside, lo, hi)
+		# New caves get as many spikes as the picture shows (unless the hazards are set).
+		if picture_read and MDSCaveFromImage.is_variation(cave) and MDSCaveFromImage.layer_on(cave, "hazards") and not cave.has("hazards"):
+			var level := MDSCaveFromImage.hazard_level(picture_read)
+			if level != "none":
+				cave = cave.duplicate()
+				cave["hazards"] = level
+				cave["hazard_kinds"] = ["spikes"]
+	elif MDSRectRooms.wanted(cave):
 		# Straight-walled chambers split out of the box (see MDSRectRooms).
 		var climb := climb_params(world)
 		rect_room = MDSRectRooms.build(inside, lo, hi, cave, gate_cells, rng, int(climb.tall), int(climb.step), int(climb.reach))
@@ -2300,7 +2340,11 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 			solid[c] = true
 	# Hazards last, where they can't cut the paths just made (see MDSRoomHazards).
 	_clear_generated_hazards()
-	if MDSRoomHazards.wanted(cave) and paths_joined:
+	# The spikes the picture shows, on the floors under them (its own cave only).
+	var picture_spikes: Array = []
+	if picture_read and paths_joined and MDSCaveFromImage.layer_on(cave, "hazards") and not MDSCaveFromImage.is_variation(cave):
+		picture_spikes = MDSCaveFromImage.spike_floors(picture_read, solid, inside)
+	if (MDSRoomHazards.wanted(cave) or not picture_spikes.is_empty()) and paths_joined:
 		var climb := climb_params(world)
 		var ends: Array = part_ends.duplicate()
 		for g in world.get_gates(id):
@@ -2317,8 +2361,11 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		# Its own numbers, so the rest of the room comes out as it would without hazards.
 		var hazard_rng := RandomNumberGenerator.new()
 		hazard_rng.seed = rng.seed + 7717
-		var placed := MDSRoomHazards.place(solid, inside, rect_room.get("anchors", []), ends, keep, cave, hazard_rng, int(climb.reach), int(climb.tall), rect_room.get("chambers", []).size(), MDSCaveShapes.wall_climb(cave))
-		_spawn_hazards(placed)
+		if MDSRoomHazards.wanted(cave):
+			var placed := MDSRoomHazards.place(solid, inside, rect_room.get("anchors", []), ends, keep, cave, hazard_rng, int(climb.reach), int(climb.tall), rect_room.get("chambers", []).size(), MDSCaveShapes.wall_climb(cave))
+			_spawn_hazards(placed)
+		if not picture_spikes.is_empty():
+			_spawn_hazards(MDSRoomHazards.place_given(MDSRoomHazards.strips(picture_spikes), solid, inside, ends, keep, int(climb.reach), MDSCaveShapes.wall_climb(cave)))
 	# The gate nodes go where their doorways now are, their collision across them.
 	fit_gate_nodes(gate_openings)
 	var terrain_fill: Dictionary = fills.get("terrain", {})
@@ -2354,10 +2401,160 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	var stamps: Dictionary = fills.get("stamps", {})
 	if stamps.get("set") is MDSStampSet:
 		_generate_stamps(inside, solid, stamps, rng)
+	if picture_read:
+		MDSCaveFromImage.dress(self, picture_read, cave, inside, solid, lo, hi, fills, rng)
+		if MDSCaveRockShapes.wanted(cave, picture_read):
+			# Rock, not square tiles: exact where the paths need square edges (doorways, ladders,
+			# the floors under hazards).
+			var exact: Dictionary = rect_room.get("keep", {}).duplicate()
+			for c in open:
+				exact[c] = true
+				exact[c + Vector2i.DOWN] = true
+			for c in ladder:
+				exact[c] = true
+			for c in part_ground:
+				exact[c] = true
+			for h: Dictionary in hazard_cells:
+				for c: Vector2i in h.cells:
+					exact[c] = true
+					exact[c + Vector2i.DOWN] = true
+			traced_rock = {}
+			for c in layers["Terrain"].get_used_cells():
+				traced_rock[c] = true
+			MDSCaveRockShapes.make(self, picture_read, cave, lo, hi, exact, fills, rng)
+
+## A copy of the room's four tile layers (and an empty set of item groups) with no scene, to
+## generate on without touching the room: see [method plan_cave]. Free it with
+## [method free_scratch].
+func scratch_copy() -> MDSRoomPainter:
+	var p := MDSRoomPainter.new()
+	p.tile_set = tile_set
+	p.scene_path = scene_path
+	for n in LAYER_ORDER:
+		var src: TileMapLayer = layers[n]
+		var l := TileMapLayer.new()
+		l.name = n
+		l.tile_set = src.tile_set
+		l.transform = src.transform
+		l.z_index = src.z_index
+		l.tile_map_data = src.tile_map_data
+		if src.has_meta(TRACED_CELLS):
+			l.set_meta(TRACED_CELLS, (src.get_meta(TRACED_CELLS) as Array).duplicate())
+		p.layers[n] = l
+	p.items_root = Node2D.new()
+	for g in ITEM_GROUPS:
+		var c := Node2D.new()
+		c.name = g
+		p.items_root.add_child(c)
+	return p
+
+## Frees a [method scratch_copy]'s nodes.
+func free_scratch() -> void:
+	for l in layers.values():
+		if is_instance_valid(l) and not l.is_inside_tree():
+			l.free()
+	layers.clear()
+	if is_instance_valid(items_root) and not items_root.is_inside_tree():
+		items_root.free()
+	items_root = null
+
+## The cave [method generate_cave] would make with these arguments, made on a
+## [method scratch_copy]: the room is left as it is (its tiles, items, hazards and gate nodes).
+## [method apply_plan] puts it in the room.
+func plan_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 0, terrain := 0, background: Dictionary = {}, fills: Dictionary = {}) -> MDSCavePlan:
+	var plan := MDSCavePlan.new()
+	plan.fills = fills
+	plan.seed_value = seed_value
+	var rock: Dictionary = fills.get("terrain", {})
+	if not has_terrains() and (rock.is_empty() or str(rock.get("type", "")) == "terrain"):
+		plan.message = "The tileset has no terrains: pick tiles or a solid color for the Terrain."
+		return plan
+	var box := room_cells(world, id, false)
+	if box.is_empty():
+		plan.message = "%s has no cells on the map." % id
+		return plan
+	var s := scratch_copy()
+	var dirty_before := tile_set_dirty
+	s.generate_cave(world, id, seed_value, terrain_set, terrain, background, fills)
+	for n in LAYER_ORDER:
+		plan.layers[n] = s.layers[n].tile_map_data
+		if s.layers[n].has_meta(TRACED_CELLS):
+			plan.traced[n] = s.layers[n].get_meta(TRACED_CELLS)
+	var st: Dictionary = fills.get("stamps", {})
+	plan.stamps_replaced = st.get("set") is MDSStampSet
+	var cave: Dictionary = fills.get("cave", {})
+	plan.picture = MDSCaveFromImage.wanted(cave)
+	plan.items_replaced = plan.picture and bool(cave.get("image_replace", false))
+	# The scratch copy starts with no items: all it has, the cave put in.
+	for g in MDSCavePlan.ITEM_GROUPS:
+		for node in s.items(g):
+			plan.items.append({"group": g, "data": _item_data(node)})
+	plan.hazards = s.hazard_cells.duplicate(true)
+	plan.hazard_rects = s.hazards_placed.duplicate(true)
+	plan.gate_openings = s.gate_openings.duplicate()
+	plan.paths_joined = s.paths_joined
+	plan.tile_set_dirty = s.tile_set_dirty and not dirty_before
+	# Its numbers: the room's cells with no Terrain tile (or traced rock) are its open space.
+	var lo := Vector2i(1 << 30, 1 << 30)
+	var hi := Vector2i(-(1 << 30), -(1 << 30))
+	for c: Vector2i in box:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	plan.lo = lo
+	plan.size = hi - lo + Vector2i.ONE
+	var inside := room_cells(world, id)
+	if inside.is_empty():
+		inside = box
+	plan.air.resize(plan.size.x * plan.size.y)
+	var terrain_layer: TileMapLayer = s.layers["Terrain"]
+	for c: Vector2i in inside:
+		var p := c - lo
+		if p.x < 0 or p.y < 0 or p.x >= plan.size.x or p.y >= plan.size.y:
+			continue
+		plan.area += 1
+		var is_rock: bool = s.traced_rock.has(c) if not s.traced_rock.is_empty() else terrain_layer.get_cell_source_id(c) != -1
+		if not is_rock:
+			plan.air[p.y * plan.size.x + p.x] = 1
+	plan.stats = MDSCaveStats.measure(plan.air, plan.size.x, plan.size.y, plan.area)
+	s.free_scratch()
+	plan.ok = true
+	return plan
+
+## Puts [param plan] ([method plan_cave]) in the room as one undo step: its tiles exactly, its
+## stamps (the earlier generation's taken out), its hazards, the gate nodes on its doorways.
+func apply_plan(plan: MDSCavePlan) -> bool:
+	if not plan or not plan.ok:
+		return false
+	checkpoint()
+	for n in LAYER_ORDER:
+		layers[n].tile_map_data = plan.layers.get(n, PackedByteArray())
+		if plan.traced.has(n):
+			layers[n].set_meta(TRACED_CELLS, (plan.traced[n] as Array).duplicate())
+		elif layers[n].has_meta(TRACED_CELLS):
+			layers[n].remove_meta(TRACED_CELLS)
+	if plan.stamps_replaced:
+		for g in STAMP_GROUPS:
+			for node in items(g):
+				if node.has_meta(GENERATED_META):
+					remove_item(node)
+	if plan.picture:
+		MDSCaveFromImage.clear_items(self, plan.items_replaced)
+	for st: Dictionary in plan.items:
+		items_root.get_node(String(st.group)).add_child(_item_from(st.data), true)
+	_clear_generated_hazards()
+	_spawn_hazards(plan.hazards)
+	gate_openings = plan.gate_openings.duplicate()
+	paths_joined = plan.paths_joined
+	fit_gate_nodes(gate_openings)
+	if plan.tile_set_dirty:
+		tile_set_dirty = true
+	dirty = true
+	return true
 
 ## Takes out the hazards an earlier Generate cave placed (those placed by hand stay).
 func _clear_generated_hazards() -> void:
 	hazards_placed = []
+	hazard_cells = []
 	if not root:
 		return
 	for n in root.get_children():
@@ -2365,27 +2562,46 @@ func _clear_generated_hazards() -> void:
 			remove_item(n)
 
 ## [MDSHazard] nodes for the hazards [param placed] ([method MDSRoomHazards.place]): one along
-## each run of spiked cells, on the floor under it, putting the player back on safe ground.
+## each run of spiked cells, on the floor under it, putting the player back on safe ground. A
+## painter with no scene ([method scratch_copy]) only notes where they go.
 func _spawn_hazards(placed: Array) -> void:
-	if not root:
-		return
-	var names := {"spikes": "Spikes", "pit": "SpikedPit", "gauntlet": "Gauntlet"}
+	hazard_cells.append_array(placed)
 	for h: Dictionary in placed:
 		for strip: Array in MDSRoomHazards.strips(h.cells):
 			var r := cell_rect("Terrain", strip[0]).merge(cell_rect("Terrain", strip[-1]))
-			var hz := MDSHazard.new()
-			hz.name = names.get(h.kind, "Hazard")
-			hz.mode = MDSHazard.Mode.RESPAWN
-			hz.look = MDSHazard.Look.SPIKES
-			hz.size = Vector2(r.size.x, r.size.y * 0.5)
-			hz.position = Vector2(r.get_center().x, r.end.y - hz.size.y * 0.5)
-			hz.set_meta(GENERATED_META, true)
-			hz.set_meta(&"mds_hazard_kind", h.kind)
-			hz.add_to_group(&"mds_gameplay_placed")
-			root.add_child(hz, true)
-			hz.owner = root
-			hazards_placed.append({"kind": h.kind, "rect": Rect2(hz.position - hz.size * 0.5, hz.size)})
-			dirty = true
+			var size := Vector2(r.size.x, r.size.y * 0.5)
+			var pos := Vector2(r.get_center().x, r.end.y - size.y * 0.5)
+			hazards_placed.append({"kind": h.kind, "rect": Rect2(pos - size * 0.5, size)})
+			if root:
+				_add_hazard({"name": HAZARD_NAMES.get(h.kind, "Hazard"), "kind": h.kind, "size": size, "position": pos})
+
+const HAZARD_NAMES := {"spikes": "Spikes", "pit": "SpikedPit", "gauntlet": "Gauntlet"}
+
+## A generated hazard node from [param d] ({name, kind, size, position}) in the scene.
+func _add_hazard(d: Dictionary) -> MDSHazard:
+	var hz := MDSHazard.new()
+	hz.name = str(d.get("name", "Hazard"))
+	hz.mode = MDSHazard.Mode.RESPAWN
+	hz.look = MDSHazard.Look.SPIKES
+	hz.size = d.size
+	hz.position = d.position
+	hz.set_meta(GENERATED_META, true)
+	hz.set_meta(&"mds_hazard_kind", d.get("kind", ""))
+	hz.add_to_group(&"mds_gameplay_placed")
+	root.add_child(hz, true)
+	hz.owner = root
+	dirty = true
+	return hz
+
+## The hazards Generate cave placed in the scene, as [method _add_hazard] makes them again.
+func _generated_hazards() -> Array:
+	var out: Array = []
+	if not root:
+		return out
+	for n in root.get_children():
+		if n is MDSHazard and n.has_meta(GENERATED_META):
+			out.append({"name": String(n.name), "kind": n.get_meta(&"mds_hazard_kind", ""), "size": n.size, "position": n.position})
+	return out
 
 ## Foreground in front of a generated cave, of [param fill]: a solid color or a terrain fills
 ## the rock deep inside the walls (three tiles and more from the cave: the room's dark mass);

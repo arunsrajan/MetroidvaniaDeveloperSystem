@@ -134,6 +134,9 @@ var _parallax_tester: MDSParallaxTester
 var _parallax_menu: PopupMenu
 var _fill_style_opt: OptionButton
 var _trace_dialog: MDSTraceDialog
+var _cave_image_dialog: MDSCaveImageDialog
+## The "Cave from picture..." button.
+var cave_image_button: Button
 ## The Effects tool's list (drag an effect onto the room).
 var effect_list: ItemList
 ## The Effects section's category picker (environment effects, gameplay objects, parallax backgrounds).
@@ -605,6 +608,10 @@ func _init() -> void:
 	var again := MDSUi.button("New variation", "Generate again with another random layout")
 	again.pressed.connect(func() -> void: generate(true))
 	generation.add_child(again)
+	var from_picture := MDSUi.button("Cave from picture...", "Make the cave from a picture of a cave (a sketch or painted art, or Shift+drop one on the view): its rock where it is, or new caves with its feel. Each layer is painted with what looks most like the picture. It is shown first, over the room: nothing is painted until Make cave")
+	from_picture.pressed.connect(func() -> void: open_cave_image_dialog())
+	cave_image_button = from_picture
+	generation.add_child(from_picture)
 	var options := HFlowContainer.new()
 	generation.add_child(options)
 	# l10n: text
@@ -739,7 +746,12 @@ func _init() -> void:
 			if str(effect_list.get_item_metadata(i)) == id:
 				effect_list.select(i)
 				break)
-	canvas.image_dropped.connect(func(path: String) -> void: open_trace_dialog(path))
+	# An image dropped on the view: Trace drawing, or with Shift held, Cave from picture.
+	canvas.image_dropped.connect(func(path: String) -> void:
+		if Input.is_key_pressed(KEY_SHIFT):
+			open_cave_image_dialog(path)
+		else:
+			open_trace_dialog(path))
 	canvas.picked_changed.connect(_update_select_hint)
 	canvas.turn_requested.connect(func(degrees: float) -> void: turn(degrees))
 	canvas.room_pressed.connect(func(id: String) -> void: activate_room(id))
@@ -1993,6 +2005,17 @@ func open_trace_dialog(path := "") -> void:
 		_trace_dialog = MDSTraceDialog.new()
 		add_child(_trace_dialog)
 	_trace_dialog.open(self, _styles, path)
+
+## Opens Cave from picture for the room (see [MDSCaveImageDialog]), with the picture at
+## [param path] if given (else the one its cave was made from last).
+func open_cave_image_dialog(path := "") -> void:
+	if not painter:
+		status_message.emit("Open a room first (double-click it on the map), then make its cave from a picture.")
+		return
+	if not _cave_image_dialog:
+		_cave_image_dialog = MDSCaveImageDialog.new()
+		add_child(_cave_image_dialog)
+	_cave_image_dialog.open(self, path)
 
 ## Status after Trace drawing (or its preview).
 func report_trace(r: Dictionary, preview: bool) -> void:

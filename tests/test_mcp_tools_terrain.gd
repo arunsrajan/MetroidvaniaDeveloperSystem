@@ -144,6 +144,28 @@ func _trace() -> void:
 	painter.free_instance()
 	await refused("mds_room_trace", {"world": WORLD, "room": "R1", "image": DRAWING, "colors": [{"color": "nope"}]}, "bad_value")
 	await refused("mds_room_trace", {"world": WORLD, "room": "R1", "image": DRAWING, "colors": [{"color": "#000000", "layer": "nope"}]}, "bad_value")
+	await _from_image()
+
+## Cave from picture: reports first, paints only with apply.
+func _from_image() -> void:
+	var path := MDSWorld.load_world(WORLD).get_scene_path("R2")
+	var before := FileAccess.get_file_as_bytes(path)
+	var seen: Dictionary = await ok("mds_room_from_image", {"world": WORLD, "room": "R2", "image": DRAWING})
+	check(seen.read_as == "sketch" and not seen.applied and seen.fills.has("terrain") and seen.cave.has("air_frac") and seen.picture.has("air_frac"), "it reads the picture and reports the cave: %s" % seen)
+	check(FileAccess.get_file_as_bytes(path) == before, "without apply the room's scene is untouched")
+	check(seen.found.has("platforms") and seen.found.has("spikes") and seen.layers.size() == MDSCaveFromImage.LAYERS.size() and seen.made.has("effects"), "and what else it found, takes and makes: %s %s %s" % [seen.found, seen.layers, seen.made])
+	var bare: Dictionary = await ok("mds_room_from_image", {"world": WORLD, "room": "R2", "image": DRAWING, "layers": {"blend": false, "fog": false, "motes": false, "parallax": false}})
+	check(not bare.layers.parallax and not bare.layers.blend and (bare.made.effects as Array).is_empty(), "layers turned off are not made: %s" % [bare.made])
+	check("PictureParallax" in (seen.made.effects as Array), "a parallax background by default: %s" % [seen.made.effects])
+	check(seen.rock_as == "tiles" and seen.picture_blocky, "a blocky sketch keeps its tiles: %s" % seen.rock_as)
+	var shaped: Dictionary = await ok("mds_room_from_image", {"world": WORLD, "room": "R2", "image": DRAWING, "rock_as": "shapes"})
+	check(shaped.rock_as == "shapes" and int(shaped.made.rock_shapes) > 0, "rock_as shapes: rock shapes made (%s)" % [shaped.made])
+	var made: Dictionary = await ok("mds_room_from_image", {"world": WORLD, "room": "R2", "image": DRAWING, "mode": "variation", "seed": 4, "apply": true})
+	check(made.applied, "apply makes it: %s" % made)
+	var painter := _painter("R2")
+	check(not painter.layer("Terrain").get_used_cells().is_empty(), "the room has its rock")
+	painter.free_instance()
+	await refused("mds_room_from_image", {"world": WORLD, "room": "R2", "image": WORK + "/pics/none.png"}, "not_found")
 
 func _pieces() -> void:
 	var piece: Dictionary = await ok("mds_room_tile_piece", {"world": WORLD, "room": "R1", "layer": "Decor", "tiles": [[0, 0, 0, 0, 0], [1, 0, 0, 1, 0]], "pos": {"x": 40, "y": 60}, "rotation": 30})

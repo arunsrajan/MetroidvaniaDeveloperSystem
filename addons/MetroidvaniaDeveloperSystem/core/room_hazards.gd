@@ -107,6 +107,43 @@ static func place(solid: Dictionary, inside: Dictionary, anchors: Array, ends: A
 			land = MDSRoomPainter.land_map(open)
 	return placed
 
+## Places hazards where they are given: [param runs] of standing cells (open, rock under them),
+## each spiked if it doesn't stop a gate reaching the others and back (as [method place] checks;
+## cells in [param keep] or by a gate's end are left out). Returns them as [method place] does:
+## [{kind ("spikes"), cells}].
+static func place_given(runs: Array, solid: Dictionary, inside: Dictionary, ends: Array, keep: Dictionary, reach: int, wall_climb := false) -> Array:
+	var placed: Array = []
+	var open := _open(solid, inside)
+	if open.is_empty():
+		return placed
+	var land := MDSRoomPainter.land_map(open)
+	var marks := _anchors(open, land, [], ends, reach, wall_climb)
+	if marks.is_empty():
+		return placed
+	var clear := keep.duplicate()
+	for e: Dictionary in ends:
+		_around(clear, e.cell, CLEAR)
+		if e.has("mouth"):
+			_around(clear, e.mouth, CLEAR)
+	var deadly: Dictionary = {}
+	for run: Array in runs:
+		var cells: Array = []
+		for c: Vector2i in run:
+			if open.has(c) and solid.has(c + Vector2i.DOWN) and not clear.has(c) and not deadly.has(c):
+				cells.append(c)
+		if cells.is_empty():
+			continue
+		for c: Vector2i in cells:
+			deadly[c] = true
+		var moved := moved_anchors(marks, deadly, open, solid)
+		if not moved.is_empty() and joined(open, land, moved, ends, reach, deadly, wall_climb):
+			marks = moved
+			placed.append({"kind": "spikes", "cells": cells})
+		else:
+			for c: Vector2i in cells:
+				deadly.erase(c)
+	return placed
+
 ## Whether every anchor (standing cells) and gate end in [param open] reaches the first anchor and
 ## is reached from it, [param deadly] standing cells not counted as ground.
 static func joined(open: Dictionary, land: Dictionary, anchors: Array, ends: Array, reach: int, deadly: Dictionary = {}, wall_climb := false) -> bool:

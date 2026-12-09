@@ -663,6 +663,50 @@ print(tracer.apply(painter))              # {terrain, platform, background, fore
 painter.save()
 ```
 
+#### Cave from a picture
+
+Give the Room view a picture of a cave and it makes the room's cave from it, picking every layer's fill for you. **Cave from picture...** (Room view, next to New variation) opens it; Shift+drop an image on the Room view does too (a plain drop still opens Trace drawing).
+
+- **Any picture:** a flat sketch (a few colors) or painted cave art (shading, texture, light). Which it is is found from its colors (**Read as: Detect**), and can be set.
+  - A **sketch** is read by its colors, as Trace drawing reads them: each color gets a class (open space, rock, platform, in front, foliage), which you can change in the list.
+  - **Painted art** is split by brightness (**Split at**; **Auto** finds it). Which side is rock (**Rock is**) is found from which covers more of the picture's edge and shows more texture. Dark, grey shapes joined to the edge are **in front** (Foreground); green or teal next to rock is **foliage** (Decor).
+  - **Lay over room** puts the picture on the room: all of it with rock around, filling the room cut at the sides, or stretched. Specks are cleaned up and small open pockets filled.
+- **Two ways to use it** (**Make**):
+  - **Match the picture:** the room's rock and open space follow the picture. **Rough edges** roughens the rock's edges, by the seed.
+  - **New variation (same feel):** a new layout with the same feel: how open it is, how wide its passages are, how many floors and ledges. The picture is measured into a cave profile and the Skeleton shape makes caves until one is closest to it (**Tries**). **New variation** draws another seed.
+  - Either way the room is then made as Generate cave makes it: doors at its gates, paths that join them, ladders, the fills, decor, stamps and hazards set in the Room view.
+- **Layers picked for you:** Terrain is the room's terrain closest in color to the rock; Background the fill closest to the open space; Foreground is on when the picture has shapes in front (2% or more), Decor when it has foliage. Each has an on/off box and a list to change it; **Pick automatically** picks them again.
+  - **Its own colors where nothing is close:** a terrain or fill further than a set distance from the picture's color (`MDSCaveFillMatcher.TERRAIN_MAX`, `BACKGROUND_MAX`) gives way to tiles of the picture's own color, so black rock is painted black.
+  - **Stamps along the floors** scatters the project's stamps that look most like the picture's foliage (the stamp category whose sprites are closest in color), else the Stamps tool's set. Ticked when the picture has foliage.
+- **From the picture:** what else the picture shows is found and put in the room, each with an on/off box (ticked when it was found):
+  - **Blended background:** the Background colored as the picture's open space is where each cell is: its colors smoothed, in up to 20 shades.
+  - **Round platforms:** stone floating in the open (wider than tall, open above and below) becomes a round freeform shape in the rock's color, with no square tiles under it (Match the picture only).
+  - **Hazards:** spikes where the picture shows them (pale, textured strokes standing on rock); a new variation gets as many as the picture has.
+  - **Fog:** the picture's pale, smooth haze, as fog in its color behind the tiles.
+  - **Floating lights:** small bright dots, as embers (warm colors) or fireflies in front of the tiles.
+  - **Parallax background:** sky, cave rock and fog layers in the picture's colors, top to bottom; the blended background lets it show through a little.
+  - What the picture put in is replaced when a cave is made again, never doubled. **Replace the room's stamps and effects** also takes out those placed by hand.
+- **Rock, not square tiles.** **Rock as: Detect** traces the room's rock into smooth freeform shapes (`MDSCaveRockShapes`): with Match the picture their edges are where the picture's rock is inside each cell; a new variation's are rounded and roughened. The cave's paths stay as they were made: rock gives way by at most half a cell and reaches into an open cell by at most a quarter, and doorways, ladders and the floors under spikes keep square edges. The shapes take the Terrain's own tiles as their fill when a terrain matches the picture's rock, else its color (so a black picture's rock is black, and at least the shapes match). Dark shapes in front are traced too, and a blended Background is one smooth picture. A picture whose rock is blocky (straight sides, square corners) keeps square tiles; **Rock as** can also be set to **Rock shapes** or **Tiles**.
+- **One preview: the room itself.** While the dialog is open, the room in the Room view shows the cave as it will be: every change takes the cave shown back and paints the new one. The dialog shows the picture and how it was read, with the picture's numbers next to the cave's. **Make cave** keeps exactly what the room shows, as one step of the undo (hazards, shapes and effects too); **Cancel** (or closing the dialog) takes it back, the room as it was.
+- The room remembers its picture and how it was used (`rooms[id].cave_image` in the world file), and the dialog opens with them next time.
+
+In code:
+
+```gdscript
+var painter := MDSRoomPainter.open("res://rooms/cave_02.tscn")
+var cave := {"image_path": "res://art/cave.png", "image_mode": "variation",  # or "match"
+	"image_fit": MDSCaveImageReader.Fit.CONTAIN, "tries": 8, "roughness": 0.0,
+	"image_layers": {"fog": false},  # blend, platforms, hazards, fog, motes, parallax: on by default
+	"image_replace": false,
+	"image_rock": "auto"}  # or "shapes", "tiles"
+var plan := painter.plan_cave(world, "cave_02", 42, 0, 0, {}, {"cave": cave})  # touches nothing
+print(plan.ok, plan.stats, plan.paths_joined)
+painter.apply_plan(plan)                   # one undo step
+painter.save()
+```
+
+`MDSCaveImageReader` reads the picture (`read()` gives an `MDSCaveImageRead` with its classes, colors, shares, stats and `profile()`), `MDSCaveFromImage` is the generator (any fills' `cave` with `image_path` uses it, in Generate cave too), `MDSCaveFillMatcher.pick()` picks the fills, and `MDSRoomPainter.plan_cave()` / `apply_plan()` make and paint an `MDSCavePlan`. `MDSCaveFromImage.dress()` puts in what else the picture shows, and `MDSCaveRockShapes.make()` traces the rock into shapes. MCP: `mds_room_from_image` (a dry run unless `apply`; `layers`, `replace` and `rock_as` as in the dialog; it reports what it `found` and `made`).
+
 #### Environment effects
 
 Thirty-one effects bring rooms to life: weather, hazards, scenery in motion, and parallax, animated, creature and machinery backgrounds. Ten of them are made after Hollow Knight: Silksong's places (see [Silksong-style effects](#silksong-style-effects)). The same list has a **bench** to save the game at (see [Benches, saving and the map](#benches-saving-and-the-map)). Each one is a node that draws a rectangle with a shader from `shaders/environment/`, animated in the editor too.
@@ -2122,7 +2166,7 @@ Other MCP clients take the same command and arguments in their own config. So fa
 
 - **Anything set up by exports:** `mds_class_list` and `mds_class_info` say what there is, `mds_resource_create` and `mds_node_add` make it: items, abilities, shops, dialogue, weather, cameras, moves, your own classes extending these. No server change is needed for a new export.
 - **The map:** worlds, areas, rooms and gates, room notes, links, pins, layers, outlines, map images, and worlds from MetSys maps.
-- **Rooms:** generating and painting, freeform shapes, Convert to freeform, Decorate freeform, Trace drawing, tile pieces, gameplay objects, tilesets. `mds_room_ascii` and `mds_room_preview` show a room.
+- **Rooms:** generating and painting, freeform shapes, Convert to freeform, Decorate freeform, Trace drawing, Cave from picture, tile pieces, gameplay objects, tilesets. `mds_room_ascii` and `mds_room_preview` show a room.
 - **Fights:** `mds_fight_get` and `mds_fight_edit`, through the document the Fight editor uses. With the editor, `mds_fight_live` says what a running fight is doing.
 - **Checks and exports:** `mds_validate`, `mds_analysis`, `mds_room_check`, `mds_scene_scan`, `mds_export`.
 - **MetSys mode:** `mds_metsys_get`, `mds_metsys_annotate`, `mds_metsys_check`, `mds_metsys_export`.
@@ -2259,6 +2303,12 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── freeform_decorator.gd # MDSFreeformDecorator: Decorate freeform
 │   ├── shape_generators.gd # MDSShapeGenerators: column, broken arch, garden wall, mound, stalactites
 │   ├── drawing_tracer.gd  # MDSDrawingTracer: Trace drawing (a picture's colors into freeform shapes, solid colors, tiles, or the picture itself)
+│   ├── cave_image_reader.gd # MDSCaveImageReader: Cave from picture: reads a sketch or painted cave onto the room grid
+│   ├── cave_image_read.gd # MDSCaveImageRead: a picture read onto the room's cells, its stats and cave profile
+│   ├── cave_from_image.gd # MDSCaveFromImage: the generator that matches a picture or makes a variation with its feel
+│   ├── cave_fill_matcher.gd # MDSCaveFillMatcher: picks each layer's fill by the picture's colors
+│   ├── cave_plan.gd       # MDSCavePlan: a cave made on a copy of the room, painted only when accepted
+│   ├── cave_rock_shapes.gd # MDSCaveRockShapes: a picture's cave rock as smooth freeform shapes
 │   ├── edge_band.gd       # MDSEdgeBand: band meshes for shader-skinned freeform shapes
 │   └── exporters.gd       # MDSExporters: JSON, Graphviz, Markdown
 ├── nodes/
@@ -2316,6 +2366,7 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── convert_dialog.gd  # MDSConvertDialog: Convert to freeform options and preview
 │   ├── decorate_dialog.gd # MDSDecorateDialog: Decorate options
 │   ├── trace_dialog.gd    # MDSTraceDialog: Trace drawing options and preview
+│   ├── cave_image_dialog.gd # MDSCaveImageDialog: Cave from picture options; its preview is the room itself
 │   ├── area_generate_dialog.gd # MDSAreaGenerateDialog: Generate area options and preview
 │   ├── map_import_dialog.gd # MDSMapImportDialog: Import map image options and preview
 │   ├── merge_rooms_dialog.gd # MDSMergeRoomsDialog: Merge rooms options

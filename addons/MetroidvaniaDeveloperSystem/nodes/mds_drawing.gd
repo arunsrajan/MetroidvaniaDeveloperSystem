@@ -101,7 +101,7 @@ func has_point(p: Vector2) -> bool:
 
 func to_data() -> Dictionary:
 	var d := {"texture": texture, "region": region, "keep": keep_colors.duplicate(), "cut": cut_colors.duplicate(),
-		"softness": softness, "transform": transform, "z": z_index, "name": String(name)}
+		"softness": softness, "transform": transform, "z": z_index, "name": String(name), "filter": texture_filter}
 	var meta: Dictionary = {}
 	for k in get_meta_list():
 		meta[k] = get_meta(k)
@@ -120,7 +120,7 @@ static func from_data(d: Dictionary) -> MDSDrawing:
 static func apply_data(p: MDSDrawing, d: Dictionary) -> void:
 	# Packed arrays are shared by reference: the node gets its own copy of the snapshot's.
 	var values := {"texture": d.texture, "region": d.region, "keep_colors": (d.keep as PackedColorArray).duplicate(), "cut_colors": (d.cut as PackedColorArray).duplicate(), "softness": d.softness,
-		"transform": d.transform, "z_index": d.z}
+		"transform": d.transform, "z_index": d.z, "texture_filter": int(d.get("filter", CanvasItem.TEXTURE_FILTER_PARENT_NODE))}
 	for k in values:
 		if p.get(k) != values[k]:
 			p.set(k, values[k])

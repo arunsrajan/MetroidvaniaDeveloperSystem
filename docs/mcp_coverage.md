@@ -60,6 +60,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Fill what is outside the room's shape | `mds_room_fill_outside` |
 | Decorate freeform | `mds_room_decorate_freeform` |
 | Trace drawing, with its colors, styles and outputs | `mds_room_trace` |
+| Cave from picture: read a sketch or painted cave, match it or make a variation, layers picked, rock traced into smooth shapes, its platforms, spikes, fog, lights and parallax taken too, dry run first | `mds_room_from_image` |
 | Place tool: tiles off the grid | `mds_room_tile_piece` |
 | Stamps, effects, enemies, scenes, Gameplay Objects list | `mds_room_place`, `mds_enemy_configure` |
 | Stamps tool's Along a path (with Turn, By slope, Hang) and Collision | `mds_room_stamp_path`; `collision` on `mds_room_place` |

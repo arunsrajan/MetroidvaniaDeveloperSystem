@@ -314,6 +314,10 @@ var _stamp_key: Array = []
 var _stamp_placed_at := Vector2.INF ## where the last stamp went (screen): no preview on top of it until the mouse moves on
 var _stamp_stroke := PackedVector2Array() ## Path mode: the stroke being drawn (scene-local)
 var _effect_areas := {} ## effect id -> the area a new one covers (see [method _effect_area])
+## A cave shown over the room before it is made ([method set_plan_preview]): nothing is painted.
+var plan_preview: MDSCavePlan
+var _plan_ghost: Node2D
+var _plan_dimmed: Array = [] ## the room's tile layers dimmed under it
 var _hover := false ## the mouse is over the view: the previews at it show
 var _hover_shift := false ## ...and Shift is held (a click removes instead of placing)
 
@@ -439,7 +443,63 @@ func is_busy() -> bool:
 	return (_painting or _shaping or _sel_drag != 0 or _effect_drag != 0 or _scale_handle >= 0 or _drag_vertex >= 0
 		or _drag_move != Vector2.INF or is_instance_valid(_place_drag) or not _draft.is_empty() or _last_stamp != Vector2.INF or not _stamp_stroke.is_empty())
 
+## Shows [param plan] (a cave [method MDSRoomPainter.plan_cave] made) over the room, the room's
+## own tiles dimmed under it; null takes it away. Only the view changes.
+func set_plan_preview(plan: MDSCavePlan) -> void:
+	plan_preview = plan if plan and plan.ok else null
+	if is_instance_valid(_plan_ghost):
+		_plan_ghost.get_parent().remove_child(_plan_ghost)
+		_plan_ghost.queue_free()
+	_plan_ghost = null
+	for l in _plan_dimmed:
+		if is_instance_valid(l):
+			(l as TileMapLayer).self_modulate.a = 1.0
+	_plan_dimmed.clear()
+	if plan_preview and painter:
+		_plan_ghost = Node2D.new()
+		_plan_ghost.name = "CavePreview"
+		_plan_ghost.z_index = 100
+		_plan_ghost.modulate = Color(1, 1, 1, 0.9)
+		for n in MDSRoomPainter.LAYER_ORDER:
+			var real: TileMapLayer = painter.layers[n]
+			var l := plan_preview.layer_node(n, painter.tile_set)
+			l.transform = real.transform
+			l.z_index = real.z_index
+			_plan_ghost.add_child(l)
+			real.self_modulate.a = 0.2
+			_plan_dimmed.append(real)
+		_room_node.add_child(_plan_ghost)
+	_overlay.queue_redraw()
+
+## The cave preview's doorways and hazards, and a note that it isn't painted yet.
+func _draw_plan_preview(ci: CanvasItem, font: Font) -> void:
+	for g in plan_preview.gate_openings:
+		var r: Rect2 = plan_preview.gate_openings[g]
+		ci.draw_rect(Rect2(local_to_screen(r.position), r.size * zoom), Color(0.4, 1.0, 0.6, 0.9), false, 2.0)
+	for h: Dictionary in plan_preview.hazard_rects:
+		var r: Rect2 = h.rect
+		ci.draw_rect(Rect2(local_to_screen(r.position), r.size * zoom), Color(1, 0.3, 0.25, 0.5))
+	# Its round platforms (freeform shapes), filled.
+	for it: Dictionary in plan_preview.items:
+		var d: Dictionary = it.data
+		if str(d.get("kind", "")) != "freeform":
+			continue
+		var outline := MDSFreeform.outline_of(d.points, bool(d.get("smooth", true)))
+		var pts := PackedVector2Array()
+		var at: Vector2 = d.get("position", Vector2.ZERO)
+		for p in outline:
+			pts.append(local_to_screen(at + p))
+		if pts.size() >= 3 and Geometry2D.triangulate_polygon(pts).size() > 0:
+			var style: MDSFreeformStyle = d.get("style")
+			ci.draw_colored_polygon(pts, Color(style.fill_color if style else Color.GRAY, 0.9))
+	var text := "Cave preview: not painted yet (Make cave paints it, Cancel leaves the room as it is)"
+	var size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14) + Vector2(12, 8)
+	var at := Vector2(6, 34)
+	ci.draw_rect(Rect2(at, size), Color(0.1, 0.35, 0.2, 0.85))
+	ci.draw_string(font, at + Vector2(6, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+
 func close() -> void:
+	set_plan_preview(null)
 	if is_instance_valid(_depth):
 		_depth.queue_free()
 	_depth = null
@@ -1186,6 +1246,8 @@ func _draw_overlay() -> void:
 			var p := local_to_screen(r.get_center())
 			ci.draw_line(p - Vector2(8, 0), p + Vector2(8, 0), color, 1.0)
 			ci.draw_line(p - Vector2(0, 8), p + Vector2(0, 8), color, 1.0)
+	if plan_preview:
+		_draw_plan_preview(ci, font)
 	var title := "%s  (actual view)%s" % [room_id, "  *unsaved" if painter.dirty else ""]
 	if full and full_tools:
 		full_tools.draw_over(ci, font)

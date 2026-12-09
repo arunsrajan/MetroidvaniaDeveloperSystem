@@ -24,6 +24,95 @@ msgstr ""
 msgid "Hybrid (curves, slants and blocks)"
 msgstr ""
 
+#: core/cave_from_image.gd
+msgid "Match the picture"
+msgstr ""
+
+#: core/cave_from_image.gd
+msgid "New variation (same feel)"
+msgstr ""
+
+#: core/cave_from_image.gd
+msgid "Blended background"
+msgstr ""
+
+#: core/cave_from_image.gd
+msgid "Round platforms"
+msgstr ""
+
+#: core/cave_from_image.gd
+#: core/room_hazards.gd
+msgid "Spikes"
+msgstr ""
+
+#: core/cave_from_image.gd
+msgid "Fog"
+msgstr ""
+
+#: core/cave_from_image.gd
+msgid "Floating lights"
+msgstr ""
+
+#: core/cave_from_image.gd
+#: nodes/environment/mds_environment.gd
+#: ui/room_layers.gd
+msgid "Parallax background"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "Detect"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "Sketch (flat colors)"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "Painted (shaded art)"
+msgstr ""
+
+#: core/cave_image_reader.gd
+#: ui/cave_image_dialog.gd
+msgid "Open space"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "Rock"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "Ledge"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "In front (dark)"
+msgstr ""
+
+#: core/cave_image_reader.gd
+#: nodes/environment/mds_parallax_background.gd
+msgid "Foliage"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "All of it, rock around"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "Fill the room, cut at the sides"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "Stretch over the room"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "The darker part"
+msgstr ""
+
+#: core/cave_image_reader.gd
+msgid "The lighter part"
+msgstr ""
+
 #: core/cave_shapes.gd
 msgid "Cave (nonlinear, ledges)"
 msgstr ""
@@ -97,8 +186,9 @@ msgstr ""
 
 #. Drawn behind the player.
 #: core/drawing_tracer.gd
+#: ui/cave_image_dialog.gd
 #: ui/room_layers.gd
-#: ui/room_view.gd
+# and 1 more files
 msgid "Background"
 msgstr ""
 
@@ -167,10 +257,6 @@ msgstr ""
 
 #: core/room_hazards.gd
 msgid "Many"
-msgstr ""
-
-#: core/room_hazards.gd
-msgid "Spikes"
 msgstr ""
 
 #: core/room_hazards.gd
@@ -2874,11 +2960,6 @@ msgid "A soft, out-of-focus background in motion, drawn by a shader: bokeh light
 msgstr ""
 
 #: nodes/environment/mds_environment.gd
-#: ui/room_layers.gd
-msgid "Parallax background"
-msgstr ""
-
-#: nodes/environment/mds_environment.gd
 msgid "Layers behind the room moving slower the further back they are: sky, mountains, forest, city, ruins, cave rock, dunes, clouds, fog, stars or your own pictures. Drop an image on it to add a layer"
 msgstr ""
 
@@ -3392,10 +3473,6 @@ msgid "Custom"
 msgstr ""
 
 #: nodes/environment/mds_parallax_background.gd
-msgid "Foliage"
-msgstr ""
-
-#: nodes/environment/mds_parallax_background.gd
 msgid "Cave rocks"
 msgstr ""
 
@@ -3613,9 +3690,9 @@ msgstr ""
 
 #. A number that makes a random generator give the same result again.
 #: ui/area_generate_dialog.gd
+#: ui/cave_image_dialog.gd
 #: ui/convert_dialog.gd
-#: ui/decorate_dialog.gd
-# and 1 more files
+# and 2 more files
 msgid "Seed"
 msgstr ""
 
@@ -3638,6 +3715,165 @@ msgstr ""
 
 #: ui/area_generate_dialog.gd
 msgid "The box is full of rooms already: drag it over free space."
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Foreground (in front)"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Decorations"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Terrain (rock)"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Passage width"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Ledges / 100 cells"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Floors / 100 cells"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Cave from picture"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Make cave"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Makes the room's cave from a picture of a cave: a sketch in flat colors (dark rock, light open space) or painted art (a screenshot, concept art). Match the picture keeps its rock where it is; New variation makes new caves with its feel (as open, passages as wide, as many floors and ledges). Each layer is painted with what looks most like the picture, its rock as rock shapes (tiles for a blocky picture). The room shows the cave as it will be: Make cave keeps it (one undo step), Cancel takes it back."
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+#: ui/parallax_import_dialog.gd
+msgid "Picture"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+#: ui/trace_dialog.gd
+msgid "an image file (drag one from the FileSystem dock)"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+#: ui/trace_dialog.gd
+msgid "Choose..."
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+#: ui/trace_dialog.gd
+msgid "Pick an image anywhere on this computer"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Reading the picture"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Split at"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Painted art: the brightness that splits rock from open space"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Split where the picture's brightness falls in two (Otsu's method)"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+#: ui/room_view.gd
+msgid "Auto"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "The cave"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "The same seed makes the same cave again"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+#: ui/room_view.gd
+msgid "New variation"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Another cave with the picture's feel (a new seed)"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Rough edges"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Match the picture: roughen the rock's edges a little (0: as read)"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Tries"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "New variation: caves made to find the one closest to the picture's numbers"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+#: ui/room_view.gd
+msgid "Layers"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Pick automatically"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Pick every layer's fill again from the picture's colors"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Paint this layer (unticked: Generate cave leaves it to its defaults: the Terrain is always painted)"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Stamps along the floors"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Scatter stamps along the floors: the project's stamps that look most like the picture's foliage (else the Stamps tool's set). Ticked when the picture has foliage"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "From the picture"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Replace the room's stamps and effects"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Take out the room's stamps, effects and parallax backgrounds (placed by hand too) when the cave is made. Off: only what an earlier cave or picture put in is replaced"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Pick a picture of a cave."
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "What this color of the sketch is"
+msgstr ""
+
+#: ui/cave_image_dialog.gd
+msgid "Open a room in the Room view first."
 msgstr ""
 
 #: ui/character_animation_dialog.gd
@@ -4971,10 +5207,6 @@ msgid "Pick the folder"
 msgstr ""
 
 #: ui/parallax_import_dialog.gd
-msgid "Picture"
-msgstr ""
-
-#: ui/parallax_import_dialog.gd
 msgid "Scroll"
 msgstr ""
 
@@ -5956,19 +6188,19 @@ msgid "Role"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Repair"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Untwist the selected shape: an outline that crosses itself has no fill and no collision. The largest part stays; other parts become shapes of their own; slivers go"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Repair all"
+msgid "Repair"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Untwist every shape of the room whose outline crosses itself (drawn red)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Repair all"
 msgstr ""
 
 #: ui/room_view.gd
@@ -5997,19 +6229,19 @@ msgid "Passed by"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "New..."
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Make an animated object: a file (*.animated.tres), then its animations from spritesheets, picture frames or an Aseprite file: idle loops, pass plays while the player, an enemy or a boss passes through it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Set up the animations of the animated object picked (its spritesheets and frames). The objects placed change with it"
+msgid "New..."
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Edit..."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Set up the animations of the animated object picked (its spritesheets and frames). The objects placed change with it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6050,11 +6282,11 @@ msgid "What the stamps placed now collide as: nothing, solid ground, or a one-wa
 msgstr ""
 
 #: ui/room_view.gd
-msgid "The room's stamps take their sprite again from their set: after the set's sheet was redrawn or its regions or anchors changed. Position, size and angle stay"
+msgid "Refresh placed"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Refresh placed"
+msgid "The room's stamps take their sprite again from their set: after the set's sheet was redrawn or its regions or anchors changed. Position, size and angle stay"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6151,10 +6383,6 @@ msgid "Drag onto the room. Click one in the room to edit it in the Inspector; dr
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Auto"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Where new effects (and the selected one) draw: Auto at the effect's own depth, Background behind the room's tiles, Foreground in front of the tiles and stamps. The Layers list shows and hides each"
 msgstr ""
 
@@ -6207,11 +6435,11 @@ msgid "Erase the painted tiles that point at tiles the tileset no longer has (th
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
+msgid "Clear hidden tiles"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear hidden tiles"
+msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6223,11 +6451,11 @@ msgid "The area's next room"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Caves for the area"
+msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
+msgid "Caves for the area"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6247,19 +6475,23 @@ msgid "Generate the caves of every room shown again, with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Generate cave"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "New variation"
+msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Generate again with another random layout"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Cave from picture..."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Make the cave from a picture of a cave (a sketch or painted art, or Shift+drop one on the view): its rock where it is, or new caves with its feel. Each layer is painted with what looks most like the picture. It is shown first, over the room: nothing is painted until Make cave"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6498,11 +6730,11 @@ msgid "Make rooms on the map of the outlines selected, or of every outline drawn
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
+msgid "Clear outlines"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear outlines"
+msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6630,15 +6862,11 @@ msgid "MDSBreakable: wall that breaks on attack"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBreakable: floor that breaks on ground pound"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Cracked floor"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSSwitch: sets a flag on hit or interact"
+msgid "MDSBreakable: floor that breaks on ground pound"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6646,7 +6874,7 @@ msgid "Switch"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSHazard: spikes/thorns that hurt and respawn"
+msgid "MDSSwitch: sets a flag on hit or interact"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6654,7 +6882,7 @@ msgid "Hazard (spikes)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Checkpoint"
+msgid "MDSHazard: spikes/thorns that hurt and respawn"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6662,7 +6890,7 @@ msgid "MDSCheckpoint: respawn point in hazard rooms"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Grapple point"
+msgid "Checkpoint"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6670,11 +6898,15 @@ msgid "MDSGrapplePoint: anchor for the grapple hook"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Walker)"
+msgid "Grapple point"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Walker template enemy"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Enemy (Walker)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6686,15 +6918,11 @@ msgid "Enemy (Flyer)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Turret template enemy"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Enemy (Turret)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Charger template enemy"
+msgid "Turret template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6702,11 +6930,15 @@ msgid "Enemy (Charger)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Ambusher template enemy"
+msgid "Charger template enemy"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Enemy (Ambusher)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Ambusher template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6772,6 +7004,10 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Open a room first (double-click it on the map), then trace a drawing into it."
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Open a room first (double-click it on the map), then make its cave from a picture."
 msgstr ""
 
 #: ui/room_view.gd
@@ -6896,19 +7132,15 @@ msgid "%s is drawn %s now."
 msgstr ""
 
 #: ui/room_view.gd
+msgid "at its own depth"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "in front of the tiles"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "behind the tiles"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "at its own depth"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Layers"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7103,18 +7335,6 @@ msgstr ""
 #: ui/trace_dialog.gd
 #: world_panel.gd
 msgid "Drawing"
-msgstr ""
-
-#: ui/trace_dialog.gd
-msgid "an image file (drag one from the FileSystem dock)"
-msgstr ""
-
-#: ui/trace_dialog.gd
-msgid "Pick an image anywhere on this computer"
-msgstr ""
-
-#: ui/trace_dialog.gd
-msgid "Choose..."
 msgstr ""
 
 #: ui/trace_dialog.gd

@@ -281,6 +281,10 @@ func analyze() -> void:
 		if k >= 0:
 			colors[k].layer = Layer.IGNORE
 
+## Each pixel's color, row by row: its index in [member colors], -1 where it is transparent.
+func label_array() -> PackedInt32Array:
+	return _labels
+
 ## The color filling most of the picture's border (over half of it), or -1: the paper of a
 ## drawing made on a colored or dark background.
 func border_color() -> int:

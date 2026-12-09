@@ -62,6 +62,18 @@ func _register() -> void:
 			"styles": S.object({"terrain": S.text(), "platform": S.text(), "background": S.text(), "foreground": S.text()}, [], "A style for each layer"), "keep_aspect": S.boolean(), "crop": S.boolean("Default true"), "detail": S.number("", 0, 1), "min_size": S.number("Drop specks under this many pixels", 0),
 			"smooth": S.boolean(), "bleed": S.number("", 0), "collision": S.boolean("picture: default true"), "cut_paper": S.boolean("picture: default true"), "replace": S.boolean("Default true: replaces the last trace"),
 		}), ["room", "image"], _trace)
+	_add("mds_room_from_image", "Cave from picture: a room's cave from a picture in the project (flat sketch or painted art). mode match keeps its rock where it is; variation makes a new cave with its feel (seed). Fills and stamps are picked by its colors (its own colors where no tile is close; fills overrides). layers: what else it shows (blended background, round platforms, spikes, fog, floating lights, parallax). Without apply it only reports (found, made, fills, numbers); apply paints and saves the room.", AUTHOR,
+		room.merged({
+			"image": S.text("res://....png"), "mode": S.choice(Array(MDSCaveFromImage.MODES), "Default match"), "seed": S.integer(),
+			"fit": S.choice(FIT_IDS, "Default contain"), "kind": S.choice(KIND_IDS, "Default auto"), "rock": S.choice(SIDE_IDS, "Painted art: which part is rock, default auto"),
+			"threshold": S.number("Painted art: the brightness splitting rock from open space; left out: automatic", 0, 1), "roughness": S.number("match: 0 to 1", 0, 1), "tries": S.integer("variation: default 8", 1, 30),
+			"fills": S.object({"terrain": S.any_object(), "background": S.any_object(), "decor": S.any_object(), "foreground": S.any_object()}, [], "Fills to use instead of the ones picked (as mds_room_paint's fill)"),
+			"layers": S.object({"blend": S.boolean(), "platforms": S.boolean(), "hazards": S.boolean(), "fog": S.boolean(), "motes": S.boolean(), "parallax": S.boolean()}, [],
+				"What else to take from the picture (default: what it shows): blend (Background in its colors), platforms (floating ones made round, match), hazards (its spikes), fog, motes (floating lights), parallax"),
+			"replace": S.boolean("Take out the room's stamps and effects (placed by hand too); default false"),
+			"rock_as": S.choice(Array(MDSCaveRockShapes.ROCK_AS), "The rock as smooth shapes traced from the picture, or square tiles; auto (default): tiles only for a blocky picture"),
+			"apply": S.boolean("Default false: report only"),
+		}), ["room", "image"], _from_image)
 	_add("mds_room_tile_piece", "Puts tiles anywhere in a room, off the grid, at any angle: the Room view's Place tool. tiles: [[x, y, source, atlas_x, atlas_y], ...] on a grid of their own.", AUTHOR,
 		room.merged({"layer": S.choice(Array(MDSRoomPainter.LAYER_ORDER)), "tiles": S.array(S.array(S.integer(), "", 6)), "pos": S.point("Scene pixels"), "rotation": S.number("Degrees"), "scale": S.number("Default 1")}), ["room", "layer", "tiles"], _tile_piece)
 	_add("mds_room_tidy", "Takes out what makes a room's scene big or broken. hidden: tiles of layers that are switched off. broken: cells whose tile no longer exists.", AUTHOR,
@@ -354,6 +366,130 @@ func _trace(args: Dictionary, _report: Callable) -> Dictionary:
 	painter.dirty = true
 	var bad := _save_room(painter)
 	return bad if not bad.is_empty() else report
+
+const FIT_IDS := ["contain", "cover", "stretch"]
+const KIND_IDS := ["auto", "sketch", "painted"]
+const SIDE_IDS := ["auto", "dark", "light"]
+const CLASS_IDS := ["open", "rock", "ledge", "foreground", "foliage"]
+
+func _from_image(args: Dictionary, _report: Callable) -> Dictionary:
+	var image := MDSMcpGuard.normalize(str(args.image))
+	if image.is_empty() or not FileAccess.file_exists(image):
+		return ctx.fail("not_found", "%s isn't a picture in the project." % args.image)
+	var reader := MDSCaveImageReader.new()
+	reader.kind = maxi(0, KIND_IDS.find(str(args.get("kind", "auto")))) as MDSCaveImageReader.Kind
+	reader.rock_side = maxi(0, SIDE_IDS.find(str(args.get("rock", "auto")))) as MDSCaveImageReader.RockSide
+	reader.threshold = float(args.get("threshold", -1.0))
+	if reader.load_image(image) != OK:
+		return ctx.fail("not_loaded", "Could not read %s as a picture." % image)
+	var world := _world_of(args)
+	if not world or not ctx.has_room(world, args.room):
+		return ctx.error
+	var apply := bool(args.get("apply", false))
+	var painter := _edit_room(world, args.room, args) if apply else _open_room(world, args.room)
+	if not painter:
+		return ctx.error
+	var inside := painter.room_cells(world, args.room)
+	var box := painter.room_cells(world, args.room, false)
+	if inside.is_empty():
+		inside = box
+	var lo := Vector2i(1 << 30, 1 << 30)
+	var hi := Vector2i(-(1 << 30), -(1 << 30))
+	for c: Vector2i in box:
+		lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+		hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+	var fit := maxi(0, FIT_IDS.find(str(args.get("fit", "contain"))))
+	var read := reader.read(inside, lo, hi, fit as MDSCaveImageReader.Fit)
+	if not read:
+		painter.free_instance()
+		return ctx.fail("cant_read", "%s has no cells to lay the picture over." % args.room)
+	var picks := MDSCaveFillMatcher.pick(read, painter)
+	var fills: Dictionary = picks.fills
+	var given: Dictionary = args.get("fills", {})
+	for layer in given:
+		if layer in ["terrain", "background", "decor", "foreground"]:
+			fills[layer] = MDSMcpToolsRoom._fill(given[layer])
+	var mode := str(args.get("mode", "match"))
+	fills.cave = {"image": reader, "image_mode": mode if mode in MDSCaveFromImage.MODES else "match", "image_fit": fit,
+		"roughness": float(args.get("roughness", 0.0)), "tries": int(args.get("tries", 8))}
+	var layers := MDSCaveFromImage.detected_layers(read, MDSCaveFromImage.is_variation(fills.cave))
+	var asked: Dictionary = args.get("layers", {})
+	for k in asked:
+		if str(k) in MDSCaveFromImage.LAYERS:
+			layers[str(k)] = bool(asked[k])
+	fills.cave.image_layers = layers
+	fills.cave.image_replace = bool(args.get("replace", false))
+	fills.cave.image_rock = str(args.get("rock_as", "auto")) if str(args.get("rock_as", "auto")) in MDSCaveRockShapes.ROCK_AS else "auto"
+	var tf: Dictionary = fills.terrain
+	var t := Vector2i(int(tf.get("set", 0)), int(tf.get("terrain", 0))) if str(tf.get("type", "")) == "terrain" else Vector2i.ZERO
+	var seed_value := int(args.get("seed", absi(hash(args.room)) % 100000))
+	var plan := painter.plan_cave(world, args.room, seed_value, t.x, t.y, {}, fills)
+	if not plan.ok:
+		painter.free_instance()
+		return ctx.fail("cant_generate", plan.message)
+	var shares := {}
+	var colors := {}
+	for k: int in read.shares:
+		shares[CLASS_IDS[k]] = snappedf(read.shares[k], 0.001)
+		colors[CLASS_IDS[k]] = "#" + (read.colors[k] as Color).to_html(false)
+	var out := {"room": args.room, "read_as": KIND_IDS[read.kind], "shares": shares, "colors": colors,
+		"fills": _fills_out(fills), "picture": _rounded(read.stats), "cave": _rounded(plan.stats),
+		"distance": snappedf(MDSCaveProfile.from_value(read.profile()).distance(plan.stats), 0.001),
+		"paths_joined": plan.paths_joined, "hazards": plan.hazard_rects.size(), "applied": apply, "seed": seed_value,
+		"found": _found(read), "layers": layers, "made": _made(plan),
+		"rock_as": "shapes" if MDSCaveRockShapes.wanted(fills.cave, read) else "tiles", "picture_blocky": read.square}
+	var st: Dictionary = fills.get("stamps", {})
+	if st.get("set") is MDSStampSet:
+		out.stamps = {"set": (st.set as MDSStampSet).resource_path, "category": st.category}
+	if reader.used_kind == MDSCaveImageReader.Kind.PAINTED:
+		out.rock = "dark" if reader.rock_dark else "light"
+		out.threshold = snappedf(reader.used_threshold, 0.001)
+	if not apply:
+		painter.free_instance()
+		return out
+	painter.apply_plan(plan)
+	var bad := _save_room(painter)
+	return bad if not bad.is_empty() else out
+
+## What else [param read]'s picture shows: its floating platforms, spikes, fog and lights.
+static func _found(read: MDSCaveImageRead) -> Dictionary:
+	var out := {"platforms": read.platforms.size(), "spikes": snappedf(read.spike_share, 0.001)}
+	if not read.fog.is_empty():
+		out.fog = {"share": snappedf(read.fog.share, 0.001), "color": "#" + (read.fog.color as Color).to_html(false)}
+	if not read.motes.is_empty():
+		out.lights = {"count": read.motes.count, "color": "#" + (read.motes.color as Color).to_html(false), "effect": MDSCaveFromImage.motes_effect(read.motes.color)}
+	return out
+
+## What [param plan] puts in besides tiles: stamps, round platforms, effects (by name).
+static func _made(plan: MDSCavePlan) -> Dictionary:
+	var effects := []
+	for it: Dictionary in plan.items:
+		if str(it.data.get("kind", "")) == "effect":
+			effects.append(str(it.data.get("name", "")))
+	var rock := 0
+	var platforms := 0
+	for it: Dictionary in plan.items:
+		var n := str(it.data.get("name", ""))
+		rock += 1 if n.begins_with("PictureRock") or n.begins_with("PictureFront") else 0
+		platforms += 1 if n.begins_with("PicturePlatform") else 0
+	return {"stamps": plan.count("stamp"), "round_platforms": platforms, "rock_shapes": rock, "effects": effects}
+
+static func _rounded(stats: Dictionary) -> Dictionary:
+	var out := {}
+	for k in stats:
+		out[k] = snappedf(float(stats[k]), 0.001)
+	return out
+
+static func _fills_out(fills: Dictionary) -> Dictionary:
+	var out := {}
+	for layer in ["terrain", "background", "decor", "foreground"]:
+		if not fills.has(layer):
+			continue
+		var f: Dictionary = (fills[layer] as Dictionary).duplicate()
+		if f.get("color") is Color:
+			f.color = "#" + (f.color as Color).to_html(false)
+		out[layer] = f
+	return out
 
 static func _colors_of(tracer: MDSDrawingTracer) -> Array:
 	var out := []
