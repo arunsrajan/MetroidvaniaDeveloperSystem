@@ -2,13 +2,13 @@
 
 Every MDS object you use to make a game, from the ones every game needs to the ones few games touch. For each one: what it is, how to add it in the Godot editor, how it's used in a game, and every property the **Inspector** shows (with its default), grouped as the Inspector groups them.
 
-> Written from the plugin's source on `main` (commit `1a03c71`, MDS 3.4.0). Property descriptions come from the code's own doc comments, which Godot also shows in **Help > Search Help (F1)** and as Inspector tooltips. Where the code has none, the guide adds one for the important objects, and marks the rest *(not documented)*.
+> Written from the plugin's source on `main` (commit `487b9d1`, MDS 3.6.0). Property descriptions come from the code's own doc comments, which Godot also shows in **Help > Search Help (F1)** and as Inspector tooltips. Where the code has none, the guide adds one for the important objects, and marks the rest *(not documented)*.
 
 ## Working with MDS in the Godot editor
 
 1. **Enable the plugin:** Project > Project Settings > Plugins > *Metroidvania Developer System* > Enabled. It adds the **MetDevSys** dock, the input actions (`move_*`, `jump`, `attack`, `dash`, `special`, `interact`, `map`, `pause`...) and the collision layer names (1 world, 3 player, 4 enemy, 5–8 hitboxes and hurtboxes, 9 interact).
 2. **Draw the world:** in the MetDevSys dock (non-linear mode), draw rooms and areas on the world map, add gates, connect them, and give gates `requires` (`dash`, `item:red_key`, `flag:x`, `boss:Name`). This is the `*.mdsworld.json` file (`MDSWorld`).
-3. **Make each room's scene:** right-click a room > create its scene; its **Inspect** tab > **Write to scene** adds the `MDSGate` nodes. Paint it in the **Room view** (tiles, or freeform terrain and stamps from an asset pack; **Convert to freeform** and **Decorate freeform** do most of the work), and place objects from the **Effects** tool's *Gameplay Objects* menu, or with the Scene dock as below.
+3. **Make each room's scene:** right-click a room > create its scene; its **Inspect** tab > **Write to scene** adds the `MDSGate` nodes. Paint it in the **Room view** (tiles, or freeform terrain and stamps from an asset pack, clicked one by one or laid along a drawn path; **Convert to freeform** and **Decorate freeform** do most of the work), and place objects from the **Effects** tool's *Gameplay Objects* menu, or with the Scene dock as below.
 4. **Make the game scene:** Scenes > **Create game scene...** with *Include gameplay kit* builds `MDSWorldGame` with the player, the kit's hub, camera, music, minimap and every UI screen. Open it and press **F6**.
 5. **Tune in the Inspector:** select a node and edit its properties. Objects that hold data (`MDSMovementConfig`, `MDSAbilityData`, `MDSItemData`, `MDSEnemyData`...) are **resources**: create them as `.tres` files and drag them onto the property that takes them, so many nodes share one.
 6. **Check progression:** the MetDevSys dock's **Progress** tab shows which rooms each ability, item or flag opens, and **Issues** reports problems (an ability pickup without data, an item nothing grants, an arena without a boss).
@@ -74,6 +74,8 @@ Every MDS object you use to make a game, from the ones every game needs to the o
 | 52 | `MDSFreeform` | Building rooms | Freeform terrain: a closed outline drawn with curves instead of tiles, for organic caves (rounded ledges, bulging moss walls, arches) |
 | 53 | `MDSFreeformStyle` | Building rooms | Look of an `MDSFreeform` shape: a repeating fill texture, textured strips along its top edges (moss, grass...) and undersides (drips, roots), an... |
 | 54 | `MDSStampSet` | Building rooms | Large sprites placed freely (not on the tile grid): moss clumps, leaf clusters, hanging moss, background bubbles, foreground silhouettes.. |
+| 54b | `MDSAnimatedProp` | Building rooms | An animated object of a room: a tree swaying, a bush, a lamp flickering, a banner, looping or played as something passes through |
+| 54c | `MDSSolidStamp` | Building rooms | A stamp that collides: solid ground or a one-way platform, its shape traced from the sprite's opaque pixels |
 | 55 | `MDSDrawing` | Building rooms | A picture placed in a room as it is drawn: what the Room view's Trace drawing makes with "The drawing itself", or any image |
 | 56 | `MDSBackdropView` | Building rooms | Draws an `MDSBackdrop` behind a room: the sky over the whole view and the planes behind the room are drawn off screen in a `SubViewport` at... |
 | 57 | `MDSBackdrop` | Building rooms | The distance behind the rooms: a sky gradient and planes of art at increasing depths (`MDSBackdropLayer`), drawn by an `MDSBackdropView` |
@@ -1443,8 +1445,8 @@ What rooms are made of. Mostly painted with the Room view, but every piece is a 
 
 Freeform terrain: a closed outline drawn with curves instead of tiles, for organic caves (rounded ledges, bulging moss walls, arches). The scene stores only the control points and an `MDSFreeformStyle`; the visuals and collision are built when the node enters the tree, in the editor and in the game:
 - a textured fill (repeating), an outline,
-- strips along edges facing up (moss, grass) and down (drips, roots),
-- clumps from the style's stamp set scattered along those edges,
+- strips along edges facing up (moss, grass), down (drips, roots) and sideways (cliff faces: the style's wall edges, found by `wall_runs`),
+- clumps from the style's stamp set scattered along those edges (on cliff faces, turned to face out),
 - with `solid`, a StaticBody2D with the exact curved collision, on the style's collision layers, one-way for ledges (see `MDSFreeformStyle.role`). Made by the Room view's Freeform tool; can also be edited in the inspector.
 
 A shape that continues into another one along a vertical line (Trace drawing cuts rock in two around a cave, since a shape has no holes) lists those lines' x (its own coordinates) in the metadata `mds_seams`; no outline is drawn along them.
@@ -1477,13 +1479,13 @@ An outline that crosses itself can't be filled or collided with: in the editor i
 
 **Is a:** `MDSFreeformStyle` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_freeform_style.gd`
 
-Look of an `MDSFreeform` shape: a repeating fill texture, textured strips along its top edges (moss, grass...) and undersides (drips, roots), an outline, and clumps scattered along the edges from an `MDSStampSet`. Without textures the colors are used, so a style works with no art at all.
+Look of an `MDSFreeform` shape: a repeating fill texture, textured strips along its top edges (moss, grass...), undersides (drips, roots) and cliff faces (the steep edges between them), an outline, and clumps scattered along the edges from an `MDSStampSet`. Without textures the colors are used, so a style works with no art at all.
 
 Save styles as `*.freeform.tres`: the Room view lists every such file in the project.
 
 **Add it in Godot:** FileSystem dock > right-click a folder > **Create New > Resource...** > search `MDSFreeformStyle` > Save as `.tres`. Then drag the file onto the property that takes it (or click that property > **New MDSFreeformStyle**).
 
-**Use it in your game:** The look of freeform terrain: fill texture or colour, outline, grass on top, roots underneath, edge clumps from a stamp set, and its role (terrain, one-way platform, decoration) and collision layers. The asset packs ship ready styles (`asset_packs/*/freeform/styles/*.tres`).
+**Use it in your game:** The look of freeform terrain: fill texture or colour, outline, grass on top, roots underneath, a strip and clumps on cliff faces, edge clumps from a stamp set, and its role (terrain, one-way platform, decoration) and collision layers. The asset packs ship ready styles (`asset_packs/*/freeform/styles/*.tres`).
 
 **Inspector properties**:
 
@@ -1508,10 +1510,16 @@ Save styles as `*.freeform.tres`: the Room view lists every such file in the pro
 | `bottom_color` |  | `Color("#0b0f15")` | _(not documented)_ |
 | `bottom_width` | float | `0.0` | _(not documented)_ |
 | `bottom_inset` | float | `4.0` | _(not documented)_ |
+| **Wall edges** | | | |
+| `wall_texture` | Texture2D |  | Strip along the steep edges between the tops and the bottoms (cliff faces), 0 width = none. The texture's top row is the outside, as on top edges: a top strip works here too. |
+| `wall_color` |  | `Color("#2f3a2a")` | _(not documented)_ |
+| `wall_width` | float | `0.0` | _(not documented)_ |
+| `wall_inset` | float | `6.0` | How far the strip's center sits inside the shape (px). |
 | **Clumps** | | | |
 | `stamp_set` | MDSStampSet |  | _(not documented)_ |
 | `top_clumps` | String | `""` | Stamp category scattered along top edges ("" = none). |
 | `bottom_clumps` | String | `""` | Stamp category hung under bottom edges ("" = none). |
+| `wall_clumps` | String | `""` | Stamp category grown out of wall edges, turned to face out ("" = none). |
 | `clump_spacing` | float | `56.0` | Average distance between clumps (px). |
 | `clump_scale` |  | `Vector2(0.7, 1.1)` | _(not documented)_ |
 | **Material** | | | |
@@ -1542,6 +1550,8 @@ Large sprites placed freely (not on the tile grid): moss clumps, leaf clusters, 
 
 Save sets as `*.stamps.tres`: the Room view lists every such file.
 
+A placed stamp remembers the set it came from (the metadata `mds_stamp_set`, the set's path, beside `mds_stamp`, its region). When the set changes (its sheet redrawn, regions moved, anchors changed), the Stamps tool's **Refresh placed** (or `MDSRoomPainter.refresh_stamps()`, or the MCP tool `mds_room_stamps_refresh`) points the room's stamps at it again: texture, region and anchor from the set; position, size and angle kept.
+
 **Add it in Godot:** FileSystem dock > right-click a folder > **Create New > Resource...** > search `MDSStampSet` > Save as `.tres`. Then drag the file onto the property that takes it (or click that property > **New MDSStampSet**).
 
 **Inspector properties**:
@@ -1553,6 +1563,8 @@ Save sets as `*.stamps.tres`: the Room view lists every such file.
 | `regions` | Array[Rect2] | `[]` | _(not documented)_ |
 | `categories` | PackedStringArray | `[]` | _(not documented)_ |
 | `anchors` | PackedVector2Array | `[]` | Per region, 0..1 inside the region (0.5, 1 = bottom center). |
+
+**Use it in your game:** Pick a set in the Room view's **Stamps** tool and click to place its sprites in the StampsBack, StampsFront or StampsForeground group. With **Along a path**, drag a stroke instead: on release the category's sprites are laid along it end to end, turned with it (**Turn**, never more than 70 degrees), picked by how steep it is there (**By slope**: the set's `ledge`, `ground`, `floor`... categories on the flat and, turned, on slopes; `cliff`, `column`, `pillar`... upright and stacked on walls), standing on the stroke (rocks, plants) or hanging from it (**Hang**: terrain pieces whose top is the ground's surface). With **Random** off, only the sprite picked in the list is laid, unflipped, at the Size. One stroke is one undo step. **Collision** makes the stamps placed from then on solid or one-way platforms (`MDSSolidStamp`). From code: `MDSRoomPainter.add_stamps_along()` (its options are `MDSPathStamps`'); from an AI client: `mds_room_stamp_path`.
 
 ### 54b. `MDSAnimatedProp`
 
@@ -1580,6 +1592,16 @@ An animated object of a room: a tree swaying, a bush, a lamp flickering, a banne
 | `preview_in_editor` | bool | `true` | Animate it in the editor (off: it shows its first frame there). |
 
 **Signals** (Node dock > Signals, to connect): `body_passed_in(body: Node2D)`, `body_passed_out(body: Node2D)`
+
+### 54c. `MDSSolidStamp`
+
+**Is a:** `MDSSolidStamp` → `Sprite2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_solid_stamp.gd`
+
+A stamp that collides: solid ground or a one-way platform, its shape traced from the opaque part of its region (see `MDSStampCollision`), so a rock or ledge piece placed as a stamp is terrain the player stands on. The outline is cleaned for physics: thin wisps (leaves, roots, grass) are left out, it is simplified, crossings are untied and specks dropped; a part Godot still can't split into convex shapes collides by its edges, so a solid stamp always collides. Its body (on collision layer 1, the terrain's) is built when the stamp enters the tree, in the editor and in the game, and is kept through undo and saving.
+
+**Add it in Godot:** Room view > **Stamps** tool > set **Collision** to *solid* or *platform*, then click, or drag **Along a path**: the stamps placed get this script and the metadata `mds_stamp_collision` (`"solid"` or `"platform"`). From code, `MDSStampCollision.set_mode(sprite, mode)` turns it on or off (`"none"`); the MCP tools `mds_room_place` and `mds_room_stamp_path` take `collision`.
+
+**Use it in your game:** Ground built from stamps: lay a terrain sheet's ledge and cliff pieces along a path with Collision *solid* and the player walks on them; *platform* makes ledges jumped up through. It has no Inspector properties of its own (the Sprite2D's apply); `get_collision_mode()` returns `"solid"`, `"platform"` or `"none"`.
 
 ### 55. `MDSDrawing`
 
@@ -3525,15 +3547,17 @@ Plain classes (`RefCounted`) you call from your own scripts or tools. A few usef
 - `MDSMapStyle`: How rooms are drawn on the non-linear map, in the editor and in-game (MDSWorldMapView).  Rooms are drawn cell by cell on the world's paint grid, each cell picking the tile that matches which of its sides are room edges, tinted with the room's area color: - Built-in tilesets ("handdrawn", "blueprint", "chunky") are generated in code. - "tileset:res://path.png": your own tileset
 - `MDSNotchFill`: Fill outside shape: an irregular room's scene covers its bounding box, but the cells of the box outside the room's shape on the map (its notches) belong to the neighbouring rooms
 - `MDSOptions`: The player's options, kept in `path` (`user://mds_options.cfg`) and applied when the game starts (`MDSGameplay` loads them) and whenever `MDSOptionsMenu` changes one: bus volumes, key and button bindings, window mode, and accessibility: game speed, assist mode (damage taken ×1, ×0.5 or ×0), screen shake and flash intensity (0 turns them off), camera motion (MDS's Glide or Cut, never glide), text size, how fast dialogue text comes (Slow to Instant), input glyphs and toggled glide.
+- `MDSPathStamps`: Lays the sprites of an `MDSStampSet` along a drawn path: the Stamps tool's Along a path mode and `mds_room_stamp_path`. Pieces go end to end or every `spacing` px, turned with the path (`align`, at most `max_tilt`), picked by steepness (`flat`, `slope` and `wall` categories, or `by_slope` matching the set's category names), upright and stacked on walls, standing on the stroke or hanging from it (`stand`); with `random` off, one sprite (`pick`). `place` returns where the pieces go, `describe` what was made of them
 - `MDSPlayHere`: Editor side of "Play from here": picks the game scene that should host the room, writes a play request and runs the launcher scene, which boots that game scene in the room.  No game code is needed for MetSys-style games: any scene whose root script extends MetSysGame, or simply has a `starting_map` property or a `load_room(path)` method, is found automatically
 - `MDSRoomCheck`: Physics-level checks of a room's real geometry: whether the player actually gets through
 - `MDSRoomDressing`: Room dressing helpers for quickly dressed or generated rooms, where props float, sink into floors or stand inside each other:  - `fit_to_floor`: objects that stand (save points, shops, NPCs, see `MDSRoomObjects.stands`) are put on the floor under them, or lifted out of the ground they are buried in, then stepped along their floor out of any platform. - `declutter`: taking objects in order of importance, each one that overlaps another steps sideways along its own floor to the nearest clear spot, at least a gap away from everything; a decoration with nowhere to go is removed. - `overlaps`: the objects that stand in or behind each other (the Issues tab's "objects overlap").  Importance (`Rank`): fixtures (doors, machines, ladders, lifts, protected areas) and enemies never move, then objects that stand move first, then everything else, bigger first
 - `MDSRoomObjects`: The things in a room scene that are not its terrain or scenery: save points, shops, characters, enemies, props, mechanisms
-- `MDSRoomPainter`: Paints the actual contents of a room scene: its "Background", "Terrain", "Decor" and "Foreground" TileMapLayers (with Godot's terrain autotiling), its freeform shapes (`MDSFreeform`), its stamps (sprites from an `MDSStampSet`) and the environment effects in its "Effects" node (`MDSEnvironmentEffect`: rain, steam vents, lava...)
+- `MDSRoomPainter`: Paints the actual contents of a room scene: its "Background", "Terrain", "Decor" and "Foreground" TileMapLayers (with Godot's terrain autotiling), its freeform shapes (`MDSFreeform`), its stamps (sprites from an `MDSStampSet`; `add_stamps_along` lays them along a path, `refresh_stamps` points placed ones at their changed set again) and the environment effects in its "Effects" node (`MDSEnvironmentEffect`: rain, steam vents, lava...)
 - `MDSRoomSketches`: Room outlines drawn at their actual size in the Full view (a rectangle, an ellipse, a polygon or a curvy freehand shape) before they are rooms on the map, and `generate`, which makes them rooms
 - `MDSRuntime`: Runtime side of the panel's "Play from here" action.  The editor writes a request file and runs the launcher scene (`nodes/mds_play_launcher.tscn`), which boots your game scene in the chosen room: it sets `starting_map` (and `custom_run`, if present) before the game's `_ready`, then places the player
 - `MDSSceneScanner`: Scans room scenes for gameplay features (collectibles, bosses, save points...), ability metadata and terrain, so the map can show what is actually inside every room.  Node metadata understood by the scanner (set in the Inspector, "Add Metadata"): - `mds_grants` (String or Array): abilities/items picked up here, e.g
 - `MDSShapeGenerators`: Scenery outlines made from a few parameters, for freeform shapes: ruins and rock that stand on a floor (column, broken arch, garden wall, mound) or hang from a ceiling (stalactite curtain)
+- `MDSStampCollision`: Stamps that collide (`MDSSolidStamp`): traces the opaque part of a stamp's region into a solid or one-way body (cached per texture and region), cleaned for physics so it always collides. `set_mode(sprite, mode)` with `"none"`, `"solid"` or `"platform"`; `mode_of(sprite)`
 - `MDSTerrainShapes`: Shape brushes for the Room view: the cells of a dragged rectangle filled as a plain block, an irregular rock blob, or a mass with one curved side (floor hills, bowls, ramps, quarter-pipes, overhanging ceilings, curved walls...).  A curved side is the free face of the shape; the opposite side is its flat base: "Top curved" is ground whose surface follows the curve, "Bottom curved" hangs from a ceiling, "Left curved" sticks out of a wall on the right, "Right curved" out of a wall on the left
 - `MDSTilesetFactory`: Generates a starter pixel-art tileset ("mossy cave") so rooms can be painted before any art exists
 - `MDSUi`: Small widget helpers shared by the MetSys and non-linear panels.
