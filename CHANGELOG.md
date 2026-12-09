@@ -4,6 +4,8 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-09
+
 ### Changed
 
 - **`mds_room_place` keeps a stamp's `name`** (it was ignored for stamps), refuses an `index` the set doesn't have, and puts stamps in `StampsForeground` too.

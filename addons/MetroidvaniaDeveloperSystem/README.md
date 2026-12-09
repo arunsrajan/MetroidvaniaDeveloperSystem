@@ -1,6 +1,6 @@
 # Metroidvania Developer System
 
-Version 3.5.0, MIT license (see [LICENSE](LICENSE)).
+Version 3.6.0, MIT license (see [LICENSE](LICENSE)).
 
 A Godot editor plugin for designing and building a metroidvania's world:
 

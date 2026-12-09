@@ -8,7 +8,7 @@ The plugin is asset 5523 on the [Godot Asset Library](https://godotengine.org/as
 2. Tag its merge commit `v<version>` and make a GitHub release from the tag, with the changelog's entries since the last release.
 3. On the asset's page, sign in and choose **Edit**. Change **Version** and **Download Commit** (the merge commit's full hash), and the description if the plugin gained something. A moderator reviews the edit before it shows.
 
-The download is GitHub's archive of that commit. `.gitattributes` keeps it to `addons/` and `asset_packs/`.
+The download is GitHub's archive of that commit. `.gitattributes` keeps it to `addons/`, `asset_packs/`, `examples/`, `docs/` and `tools/`. The GitHub release also carries the same archive as `MetroidvaniaDeveloperSystem-<version>.zip` (`git archive --prefix=MetroidvaniaDeveloperSystem-<version>/ v<version>`).
 
 ## Fields
 
@@ -17,7 +17,7 @@ The download is GitHub's archive of that commit. `.gitattributes` keeps it to `a
 | Asset name | Metroidvania Developer System |
 | Category | 2D Tools |
 | Godot version | 4.6 |
-| Version | 3.5.0 |
+| Version | 3.6.0 |
 | Repository host | GitHub |
 | Repository URL | https://github.com/arunsrajan/MetroidvaniaDeveloperSystem |
 | Issues URL | https://github.com/arunsrajan/MetroidvaniaDeveloperSystem/issues |
@@ -40,6 +40,8 @@ Map
 Rooms
 - Paint terrain (autotiled), background, decorations and foreground in a Room view, for one room or a whole area at once.
 - Add curved freeform rock and stamps, place tiles anywhere at any angle, or trace a room from a drawing.
+- Lay stamps along a drawn path that turn with slopes and stack up cliffs, and make them solid ground or one-way platforms.
+- Animated objects: trees, bushes, banners and lamps that sway all the time or when the player passes through.
 - Generate a cave, an outdoor room or an arena that fits the room's shape.
 
 Atmosphere
@@ -52,12 +54,13 @@ Atmosphere
 
 Gameplay
 - A Gameplay Kit: a player with tunable movement, abilities, combat, enemies, bosses, money, inventory, equipment, benches to save at, and the game's UI.
+- Character animations from spritesheets, single pictures or Aseprite files, frame by frame.
 - 30 attack effects and hurt particles.
 - Saving and continuing, a minimap, and a pause menu map with the player's own pins.
 
 Fights
 - Bosses and enemies fight with moves put together in the inspector or in code: dashes, leaps, strikes, zones, shots, summons, guards and more, in sequences, picks and phases, with conditions and cooldowns.
-- Six recipes to start from, and a Fight editor that shows a fight as a graph and lights it up while the game runs.
+- A library of 151 ready-made moves with shader looks (fire, ice, lightning, void...), 20 combat styles for enemies and bosses, six recipes to start from, and a Fight editor that shows a fight as a graph and lights it up while the game runs.
 
 Checks
 - Physics checks of every room: gates you can reach, headroom, climbs.
