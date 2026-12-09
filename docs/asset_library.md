@@ -8,7 +8,7 @@ The plugin is asset 5523 on the [Godot Asset Library](https://godotengine.org/as
 2. Tag its merge commit `v<version>` and make a GitHub release from the tag, with the changelog's entries since the last release.
 3. On the asset's page, sign in and choose **Edit**. Change **Version** and **Download Commit** (the merge commit's full hash), and the description if the plugin gained something. A moderator reviews the edit before it shows.
 
-The download is GitHub's archive of that commit. `.gitattributes` keeps it to `addons/` and `asset_packs/`.
+The download is GitHub's archive of that commit. `.gitattributes` keeps it to `addons/`, `asset_packs/`, `examples/`, `docs/` and `tools/`. The GitHub release also carries the same archive as `MetroidvaniaDeveloperSystem-<version>.zip` (`git archive --prefix=MetroidvaniaDeveloperSystem-<version>/ v<version>`).
 
 ## Fields
 

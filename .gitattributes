@@ -2,11 +2,18 @@
 * text=auto eol=lf
 
 # Downloads (GitHub archives, `git archive`, Godot Asset Store and Asset Library zips) contain
-# only the addon and the optional Mossgrove, Sunken Gardens and Painted Parallax asset packs, not the demo
-# project, tests, docs or examples.
+# the addon, the optional Mossgrove, Sunken Gardens and Painted Parallax asset packs, the examples,
+# the docs (kept out of Godot's import by docs/.gdignore) and the translation tools, not the demo
+# project or the tests.
 /**                export-ignore
 /addons            !export-ignore
 /addons/**         !export-ignore
 /asset_packs       !export-ignore
 /asset_packs/**    !export-ignore
+/examples          !export-ignore
+/examples/**       !export-ignore
+/docs              !export-ignore
+/docs/**           !export-ignore
+/tools             !export-ignore
+/tools/**          !export-ignore
 graphify-out/graph.json merge=graphify
