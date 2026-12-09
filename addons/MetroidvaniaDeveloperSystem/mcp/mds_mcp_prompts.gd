@@ -13,7 +13,7 @@ const PROMPTS := {
 1. mds_status, then mds_world_list. Use the world given, or make one with mds_world_create.
 2. mds_tileset_create if the world has no room_tileset, and set it with mds_world_update.
 3. mds_area_set with a title and color that fit the theme.
-4. mds_area_generate (try dry_run first) for the rooms and doors, or mds_room_add, mds_gate_add and mds_gate_connect in an mds_batch to lay them out by hand.
+4. mds_area_generate (try dry_run first) for the rooms and doors, mds_dungeon_generate (areas for a world) for a dungeon or world with locks, keys and a boss already placed, or mds_room_add, mds_gate_add and mds_gate_connect in an mds_batch to lay them out by hand.
 5. mds_area_generate_caves with a fixed seed. Look at a room or two with mds_room_ascii or mds_room_preview.
 6. mds_validate and mds_room_check. Fix what they report.
 7. mds_game_scene_create, once the area works. Report what was built and what still needs a person's eye.""",

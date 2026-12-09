@@ -35,6 +35,24 @@ func _register() -> void:
 			"irregularity": S.number("", 0, 1), "shafts": S.number("", 0, 1), "loops": S.number("", 0, 1), "roughness": S.number("", 0, 1),
 			"tendrils": S.integer("", 0, 16), "curves": S.number("", 0, 1), "slants": S.number("", 0, 1), "seed": S.integer(), "dry_run": S.boolean(), "link_touching": S.boolean("Doors to the areas it touches, default false"),
 		}, ["area", "box"], _area_generate)
+	var dungeon := {
+		"world": world, "box": S.cell_box("In paint cells"), "layer": S.integer("Default 0", 0), "seed": S.integer(),
+		"abilities": S.array(S.text(), "Found in it; each opens part of it"), "start_abilities": S.array(S.text(), "The player has from the start"),
+		"keys": S.integer("Default 1", 0, 8), "loops": S.number("Default 0.25", 0, 1), "branching": S.number("Default 0.45", 0, 1),
+		"shortcuts": S.number("Default 0.5", 0, 1), "secrets": S.integer("Default 1", 0, 8), "shops": S.integer("Default 1", 0, 4),
+		"boss": S.text("Default Boss; empty: none"), "saves_every": S.integer("Most rooms from a save, default 4", 1),
+		"min_payoff": S.integer("Earlier rooms each ability opens, default 2", 0),
+		"biome": S.text("%s; default cavern" % ", ".join(MDSDungeonBiome.ids())),
+		"interiors": S.boolean("Also make each room's scene: a cave in its biome's style, hazards, dressing; each room-checked"),
+		"force": S.array(S.text(), "Taken-over rooms to replace anyway"), "set_start": S.boolean("Its entrance becomes the start room"),
+		"dry_run": S.boolean("Say what it would make; makes nothing"),
+	}
+	dungeon.area = S.text("New one when missing")
+	dungeon.rooms = S.integer("About, default 16", 4, 200)
+	dungeon.areas = S.array(S.object({"name": S.text(), "biome": S.text(), "size": S.integer("Rooms", 4, 200)}, ["size"]), "A world of these instead, in the order the player reaches them, each opened by an ability found in the one before", 12)
+	dungeon.world_loops = S.number("areas: extra links between neighbours, default 0.5", 0, 1)
+	dungeon.one_way_links = S.boolean()
+	_add("mds_dungeon_generate", "Generates a dungeon: an area of rooms and doors, its locks (abilities, keys, boss) placed so it can always be finished, with loops, shortcuts and backtracking; or a world of areas. Replaces rooms it made before, not ones a designer took over. One undo step.", AUTHOR, dungeon, ["box"], _dungeon_generate)
 	_add("mds_room_add", "Adds a room to the map, from a rectangle (world pixels) or paint cells. Returns its id, which differs from the one asked for if that was taken.", AUTHOR,
 		{"world": world, "id": S.text(), "rect": S.rect("World pixels"), "cells": S.cells("Paint cells as [x, y] pairs"), "layer": S.integer("Default 0", 0), "area": S.text(), "type": S.choice(Array(MDSAnnotations.ROOM_TYPES)), "scene": S.text("An existing scene to use")}, ["id"], _room_add)
 	_add("mds_room_update", "Changes a room on the map. rects are local to its origin, [x, y, w, h]; shape is outlines in world pixels, [[x, y], ...], empty to remove.", AUTHOR,
@@ -233,6 +251,44 @@ func _area_generate(args: Dictionary, _report: Callable) -> Dictionary:
 		r.links = MDSAreaTools.link_touching(world, MDSAreaTools.group_rooms(world, args.area, layer), layer)
 	var bad := ctx.save_world(world)
 	return bad if not bad.is_empty() else r
+
+static func _dungeon_generator(args: Dictionary) -> MDSDungeonGenerator:
+	var g := MDSDungeonGenerator.new()
+	var p := args.duplicate(true)
+	for key in ["world", "box", "layer", "area", "dry_run"]:
+		p.erase(key)
+	g.set_params(p)
+	return g
+
+func _dungeon_generate(args: Dictionary, _report: Callable) -> Dictionary:
+	return _generate_dungeon(args, not (args.get("areas", []) as Array).is_empty())
+
+func _generate_dungeon(args: Dictionary, several: bool) -> Dictionary:
+	var box := Rect2i(args.box.x, args.box.y, args.box.w, args.box.h)
+	var layer := int(args.get("layer", 0))
+	var g := _dungeon_generator(args)
+	var area := str(args.get("area", ""))
+	if args.get("dry_run", false):
+		var read := ctx.read_world(args)
+		if not read:
+			return ctx.error
+		return g.dry_run(read, box, layer, area)
+	var world := ctx.edit_world(args)
+	if not world:
+		return ctx.error
+	if g.interiors:
+		g.scene_folder = str(world.get_setting("scene_folder", "res://rooms"))
+		g.write_check = func(path: String) -> bool: return ctx.prepare_room_write(path, args) if FileAccess.file_exists(path) else ctx.touch(path)
+	var r := g.generate_world(world, box, layer) if several else g.generate(world, box, layer, area)
+	if r.rooms.is_empty():
+		return ctx.fail("nothing_generated", "No dungeon fit: %s." % "; ".join(PackedStringArray(r.issues)), "Try a bigger box, fewer rooms or another seed; dry_run shows what is wrong.")
+	for id: String in r.get("scenes", {}):
+		MDSWorldSceneTools.load_fresh(r.scenes[id])
+		ctx.host.room_written(r.scenes[id])
+	var bad := ctx.save_world(world)
+	if not bad.is_empty():
+		return bad
+	return r
 
 func _room_add(args: Dictionary, _report: Callable) -> Dictionary:
 	var world := ctx.edit_world(args)

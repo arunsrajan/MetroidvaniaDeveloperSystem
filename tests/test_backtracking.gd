@@ -152,7 +152,7 @@ func _door_ladders() -> void:
 		for c in ladder:
 			rows[c.y + off] = (c.x >= 18) # the right half of the doorway (it is at x 16..19)
 		# On rows of the world's grid, but the one on the room's edge a row in (the gate's box).
-		check(not ladder.is_empty() and ladder.all(func(c: Vector2i) -> bool: return posmod(c.y + off, step) == 0 or c.y + off == 21), "%s: ledges up its doorway, on rows of the world's grid (%s)" % [id, ladder])
+		check(not ladder.is_empty() and ladder.all(func(c: Vector2i) -> bool: return posmod(c.y + off - (1 if c.y + off > 21 else 0), step) == 0 or c.y + off == 21), "%s: ledges up its doorway, on rows of the world's grid (one row further in after the one moved off the edge's row) (%s)" % [id, ladder])
 		p.generate_cave(world, id, 3)
 		var solid: Dictionary = {}
 		for c in p.layers.Terrain.get_used_cells():

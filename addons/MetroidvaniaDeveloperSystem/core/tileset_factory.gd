@@ -4,7 +4,8 @@ extends RefCounted
 ## Generates a starter pixel-art tileset so rooms can be painted before any art exists, in one of
 ## [constant PALETTES]: "cave" (a mossy cave, gray-blue stone in the dark: the default) or
 ## "daylight" (an open world's: brown earth under bright grass, green hills behind, see
-## [constant DAYLIGHT_PATH]). Pixels are drawn at 16 px and scaled 2x (32 px tiles).
+## [constant DAYLIGHT_PATH]), "flooded" (blue-gray stone, teal weed) or "ruins" (warm sandstone).
+## Pixels are drawn at 16 px and scaled 2x (32 px tiles).
 ##
 ## Atlas layout (32 px tiles, 8 columns):
 ## - rows 0-1: "Rock" terrain (terrain set 0), 16 tiles indexed by connected sides
@@ -61,6 +62,14 @@ const PALETTES := {
 	"daylight": {"rock_dark": Color("#4a3220"), "rock": Color("#7a5434"), "stone": Color("#a07a52"), "stone_light": Color("#c9a273"),
 		"moss_dark": Color("#2f7d23"), "moss": Color("#4fae2e"), "moss_light": Color("#8bd94a"), "moss_tip": Color("#d6f57a"),
 		"wall": Color("#5f8a74"), "wall_light": Color("#76a28a"), "leaf_dark": Color("#2e6a3a"), "leaf": Color("#3f8f4a"), "leaf_light": Color("#66b85e")},
+	# Wet: blue-gray stone under teal weed (the flooded biome).
+	"flooded": {"rock_dark": Color("#1d2e3a"), "rock": Color("#2f4d5e"), "stone": Color("#4d7285"), "stone_light": Color("#7aa3b3"),
+		"moss_dark": Color("#1f5a52"), "moss": Color("#2f8a7a"), "moss_light": Color("#5fc0a8"), "moss_tip": Color("#a8ecd8"),
+		"wall": Color("#22404a"), "wall_light": Color("#2f5866"), "leaf_dark": Color("#1e4f4a"), "leaf": Color("#2b6e66"), "leaf_light": Color("#4f9a8c")},
+	# Built: warm sandstone with dry moss (the ruined structure biome).
+	"ruins": {"rock_dark": Color("#3a2e2a"), "rock": Color("#5e4a40"), "stone": Color("#8c7560"), "stone_light": Color("#b8a184"),
+		"moss_dark": Color("#4a5a2a"), "moss": Color("#6e7f3a"), "moss_light": Color("#9aa85a"), "moss_tip": Color("#cfd38a"),
+		"wall": Color("#4a3c36"), "wall_light": Color("#64524a"), "leaf_dark": Color("#3f4a26"), "leaf": Color("#586a34"), "leaf_light": Color("#7f9350")},
 }
 
 ## The palette being drawn.

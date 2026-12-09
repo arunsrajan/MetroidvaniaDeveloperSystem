@@ -574,25 +574,65 @@ func _point_toward(s: Dictionary, x: float) -> Vector2:
 
 func _jump_between(s: Dictionary, t: Dictionary) -> bool:
 	var tb := _span(t)
-	var from_mid := (_span(s).x + _span(s).y) / 2.0
+	var sb := _span(s)
+	var from_mid := (sb.x + sb.y) / 2.0
+	var tx := clampf(from_mid, tb.x + 8.0, tb.y - 8.0) if tb.y - tb.x > 16.0 else (tb.x + tb.y) / 2.0
 	for tries in 2:
-		var tx := clampf(from_mid, tb.x + 8.0, tb.y - 8.0) if tb.y - tb.x > 16.0 else (tb.x + tb.y) / 2.0
 		var from := _point_toward(s, tx) if tries == 0 else _point_toward(s, from_mid)
-		var r := simulate_jump(from, tx)
-		if r.landed and r.pos.x >= tb.x - 12.0 and r.pos.x <= tb.y + 12.0:
-			var ty := _point_toward(t, r.pos.x).y
-			if absf(r.pos.y - ty) <= 14.0:
-				return true
+		if _lands_on(simulate_jump(from, tx), t, tb):
+			return true
+	# A floor above and to one side, over the one jumped from (a shaft's ledges, each side in
+	# turn): a player jumps straight up beside it and steers over it once above it. Tried from
+	# where the floor is nearest it and a body or two further off.
+	var rise := _top(t) - 4.0
+	if rise >= _top(s):
+		return false
+	var toward := signf(tx - from_mid)
+	var tried: Dictionary = {}
+	for k in [0.0, 1.0, 2.0]:
+		var x := clampf(_point_toward(s, tx).x - toward * player_size.x * k, sb.x - EDGE, sb.y + EDGE)
+		if tried.has(x):
+			continue
+		tried[x] = true
+		var from := _point_toward(s, x)
+		from.x = x
+		if _lands_on(simulate_jump(from, tx, -INF, rise), t, tb):
+			return true
 	return false
 
+## How far a floor goes past its outermost sampled point (its points are this far apart).
+const EDGE := 16.0
+
+func _lands_on(r: Dictionary, t: Dictionary, tb: Vector2) -> bool:
+	if r.landed and r.pos.x >= tb.x - 12.0 and r.pos.x <= tb.y + 12.0:
+		return absf(r.pos.y - _point_toward(t, r.pos.x).y) <= 14.0
+	return false
+
+## Whether a jump from [param s] leaves by exit [param p]. As a player would, it tries more than
+## one jump: at the exit from the floor's nearest point, then at points a little to either side
+## of it from right under them (a body flush against a ledge beside the doorway catches its
+## corner where one a few pixels over goes past, and a ledge under half a doorway is passed
+## through the other half).
 func _jump_out(s: Dictionary, p: Dictionary) -> bool:
-	var from := _point_toward(s, p.pos.x)
-	return simulate_jump(from, p.pos.x, p.pos.y).exited
+	var span := _span(s)
+	var tried: Dictionary = {}
+	for k in [0.0, 0.25, -0.25, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0]:
+		var tx: float = p.pos.x + player_size.x * k
+		var from := _point_toward(s, tx)
+		if k != 0.0:
+			from.x = clampf(tx, span.x - EDGE, span.y + EDGE)
+		if tried.has([from, tx]):
+			continue
+		tried[[from, tx]] = true
+		if simulate_jump(from, tx, p.pos.y).exited:
+			return true
+	return false
 
 ## Jumps a player-sized body from a floor point toward [param target_x], steering in the
 ## air. Returns {landed, exited (passed above [param exit_y]), pos (feet), peak (highest
-## feet y)}.
-func simulate_jump(from: Vector2, target_x: float, exit_y := -INF) -> Dictionary:
+## feet y)}. With [param rise_to], it goes straight up until its feet are above that y (or it
+## starts falling), and only then steers.
+func simulate_jump(from: Vector2, target_x: float, exit_y := -INF, rise_to := INF) -> Dictionary:
 	_jumps += 1
 	var half := player_size.y / 2.0
 	_probe.global_position = from + Vector2(0, -half - 1.0)
@@ -600,7 +640,8 @@ func simulate_jump(from: Vector2, target_x: float, exit_y := -INF) -> Dictionary
 	var peak := from.y
 	var floor_y := room_bounds().end.y + 400.0
 	for i in 300:
-		vel.x = clampf((target_x - _probe.global_position.x) * 6.0, -run_speed, run_speed)
+		var rising := rise_to != INF and _probe.global_position.y + half > rise_to and vel.y < 0.0
+		vel.x = 0.0 if rising else clampf((target_x - _probe.global_position.x) * 6.0, -run_speed, run_speed)
 		vel.y = minf(vel.y + gravity * DT, 2000.0)
 		var motion := vel * DT
 		for k in 3:

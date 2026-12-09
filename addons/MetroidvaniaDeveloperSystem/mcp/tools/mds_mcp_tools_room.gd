@@ -84,12 +84,30 @@ static func _fill(value: Variant) -> Dictionary:
 	return out
 
 ## Fills as JSON gives them: the layers' fills, as [method MDSRoomPainter.generate_cave] takes them.
+## A stamp set given as a path is loaded; when it can't be, the stamps are left out and
+## "_warnings" says why (see [method _take_warnings]).
 static func _fills(value: Dictionary) -> Dictionary:
 	var out := value.duplicate()
 	for key in ["terrain", "background", "decor", "foreground"]:
 		if out.has(key):
 			out[key] = _fill(out[key])
+	var stamps: Variant = out.get("stamps")
+	if stamps is Dictionary and stamps.get("set") is String:
+		var path := MDSMcpGuard.normalize(str(stamps.set))
+		var loaded: Resource = load(path) if not path.is_empty() and ResourceLoader.exists(path) else null
+		if loaded is MDSStampSet:
+			out.stamps = stamps.duplicate()
+			out.stamps.set = loaded
+		else:
+			out.erase("stamps")
+			out._warnings = ["%s is not a stamp set inside res://, so no stamps were laid." % stamps.set]
 	return out
+
+## Takes the warnings [method _fills] left in [param fills] out of them.
+static func _take_warnings(fills: Dictionary) -> Array:
+	var w: Array = fills.get("_warnings", [])
+	fills.erase("_warnings")
+	return w
 
 func _tileset_create(args: Dictionary, _report: Callable) -> Dictionary:
 	var path := MDSMcpGuard.normalize(args.path)
@@ -180,9 +198,10 @@ func _room_generate(args: Dictionary, _report: Callable) -> Dictionary:
 			var first: Array = painter.get_terrains()[0]
 			rock = {"type": "terrain", "set": first[0], "terrain": first[1]}
 			fills.terrain = rock
+	var warnings := _take_warnings(fills)
 	painter.generate_cave(world, id, int(args.get("seed", 0)), int(rock.get("set", 0)), int(rock.get("terrain", 0)), {}, fills)
-	var warnings := []
-	if not painter.paths_joined:
+	var joined := painter.paths_joined
+	if not joined:
 		warnings.append("Not all gates could be joined by a walkable path.")
 	var hazards: Array = []
 	for h: Dictionary in painter.hazards_placed:
@@ -191,7 +210,7 @@ func _room_generate(args: Dictionary, _report: Callable) -> Dictionary:
 	var bad := _save_room(painter)
 	if bad.is_empty():
 		bad = ctx.save_world(world)
-	return bad if not bad.is_empty() else {"room": id, "scene": path, "paths_joined": warnings.is_empty(), "warnings": warnings, "hazards": hazards}
+	return bad if not bad.is_empty() else {"room": id, "scene": path, "paths_joined": joined, "warnings": warnings, "hazards": hazards}
 
 func _area_caves(args: Dictionary, report: Callable) -> Dictionary:
 	var world := ctx.edit_world(args)
@@ -221,6 +240,9 @@ func _area_caves(args: Dictionary, report: Callable) -> Dictionary:
 		fills.cave = cave_in
 	var seed_value := int(args.get("seed", hash(args.get("area", ""))))
 	var out := {"made": [], "generated": [], "skipped": [], "failed": {}}
+	var warnings := _take_warnings(fills)
+	if not warnings.is_empty():
+		out.warnings = warnings
 	var tree := Engine.get_main_loop() as SceneTree
 	var path_for := func(id: String) -> String: return _default_scene_path(world, id)
 	for i in ids.size():

@@ -279,7 +279,8 @@ static func build(w: int, h: int, profile: MDSCaveProfile, rng: RandomNumberGene
 				_dig(air, w, h, xx, y)
 
 	# Pillars in the hall: rock rising from its floor, some to the ceiling (islands).
-	if hall >= 0:
+	# (Not in a hall too narrow for one: a pillar's place would fall outside its floor.)
+	if hall >= 0 and xb[hall] - xa[hall] >= 12:
 		for p in rng.randi_range(2, 5):
 			var px := rng.randi_range(xa[hall] + 6, maxi(xa[hall] + 6, xb[hall] - 6))
 			var pf: int = floor_rows[hall][px]

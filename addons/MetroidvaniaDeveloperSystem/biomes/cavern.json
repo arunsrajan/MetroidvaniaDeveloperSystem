@@ -1,0 +1,18 @@
+{
+	"name": "Cavern",
+	"description": "Dark mossy caves of gray-blue stone, deep cavern parallax behind.",
+	"palette": "cave",
+	"parallax": "deep_cavern",
+	"background": {"type": "none"},
+	"darkness": [0.1, 0.5],
+	"stamps": {"set": "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres", "category": "moss", "scale": 0.5},
+	"styles": {
+		"normal": {"shape": "skeleton"},
+		"hub": {},
+		"corridor": {},
+		"shaft": {"style": "linear"},
+		"boss": {"style": "arena"},
+		"small": {"shape": "skeleton", "variance": 0.4}
+	},
+	"hazard_kinds": ["spikes", "pit"]
+}

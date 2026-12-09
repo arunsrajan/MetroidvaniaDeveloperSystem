@@ -39,6 +39,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Add layer, layer names | `mds_layer` |
 | Generate area | `mds_area_generate` |
 | Generate caves for an area | `mds_area_generate_caves` |
+| Generate dungeon, Generate world (tools only so far; the panel dialog comes later) | `mds_dungeon_generate` (`areas` for a world) |
 | Full view's outlines, Generate map | `mds_sketch`, `mds_sketches_generate` |
 | Import map image | `mds_map_import` |
 | Import from MetSys map | `mds_world_from_metsys` |

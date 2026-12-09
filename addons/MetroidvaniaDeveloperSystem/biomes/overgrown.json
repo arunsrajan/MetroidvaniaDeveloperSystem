@@ -1,0 +1,18 @@
+{
+	"name": "Overgrown",
+	"description": "Earth and bright grass under misty forest parallax, ferns on the floors.",
+	"palette": "daylight",
+	"parallax": "misty_forest",
+	"background": {"type": "none"},
+	"darkness": [0.0, 0.25],
+	"stamps": {"set": "res://asset_packs/mossgrove/freeform/mossgrove.stamps.tres", "category": "fern", "scale": 0.6},
+	"styles": {
+		"normal": {"shape": "skeleton", "width": 5},
+		"hub": {"style": "outdoor"},
+		"corridor": {},
+		"shaft": {"style": "linear"},
+		"boss": {"style": "arena"},
+		"small": {"shape": "skeleton", "variance": 0.4}
+	},
+	"hazard_kinds": ["spikes", "gauntlet"]
+}

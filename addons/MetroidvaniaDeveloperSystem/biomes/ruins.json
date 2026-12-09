@@ -1,0 +1,18 @@
+{
+	"name": "Ruined structure",
+	"description": "Straight-walled sandstone chambers joined by corridors and shafts, ruined city parallax.",
+	"palette": "ruins",
+	"parallax": "ruined_city",
+	"background": {"type": "none"},
+	"darkness": [0.05, 0.4],
+	"stamps": {"set": "res://asset_packs/sunken_gardens/freeform/sunken_gardens.stamps.tres", "category": "ivy", "scale": 0.5},
+	"styles": {
+		"normal": {"style": "rooms", "depth": 3},
+		"hub": {"style": "rooms", "depth": 1},
+		"corridor": {"style": "linear"},
+		"shaft": {"style": "linear"},
+		"boss": {"style": "arena"},
+		"small": {"style": "rooms", "depth": 1}
+	},
+	"hazard_kinds": ["spikes", "pit", "gauntlet"]
+}

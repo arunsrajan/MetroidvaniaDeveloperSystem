@@ -1960,6 +1960,8 @@ func paint_fill(layer_name: String, cells: Array, fill: Dictionary, rng: RandomN
 		"stamp":
 			place_stamp(layer_name, cells, int(fill.get("source", -1)), fill.get("region", Rect2i()), bool(fill.get("random", false)), rng,
 				quarter_turns(float(fill.get("rotation", 0.0))), bool(fill.get("flip", false)))
+		"none":
+			pass
 		"color":
 			var t := color_tile(fill.get("color", Color.BLACK))
 			for c in cells:
@@ -2046,7 +2048,8 @@ func clear_layer(layer_name: String) -> void:
 ##   painted with the terrain fill (autotiled or not), the background behind the cave, the
 ##   decor fill among the floors' decorations, and the foreground in front: a color or a
 ##   terrain darkens the rock deep in the walls, tiles hang from ceilings and edge floors.
-## - "stamps": {set (an [MDSStampSet]), category, group, scale, random, pick}: stamps along the
+## - "background" {type: "none"} paints no background, so a parallax behind the room shows.
+## - "stamps": {set (an [MDSStampSet], or its path), category, group, scale, random, pick}: stamps along the
 ##   floors (random false: only the sprite pick, exactly at the scale; see [method _generate_stamps]).
 ## - "paths" (default true): every gate reaches every other one and back, walking, jumping and
 ##   falling (see [method climb_reach]); where the cave doesn't allow it, tunnels and shafts
@@ -2281,7 +2284,10 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		if not solid.has(c):
 			inside[c] = true
 	# Doors in the floor or the ceiling: a ladder of ledges up the doorway (see [method door_ledges]).
-	var ladder := door_ledges(world, id, inside)
+	var beside := {}
+	var ladder := door_ledges(world, id, inside, beside)
+	for c in beside:
+		solid.erase(c)
 	for c in ladder:
 		solid[c] = true
 	if bool(fills.get("paths", true)):
@@ -2296,6 +2302,8 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 			generate_cave(world, id, seed_value, terrain_set, terrain, background, wider)
 			return
 		paths_joined = joined
+		for c in beside:
+			solid.erase(c)
 		for c in ladder:
 			solid[c] = true
 	# Hazards last, where they can't cut the paths just made (see MDSRoomHazards).
@@ -2352,6 +2360,15 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		_generate_foreground(inside, solid, lo, hi, fore_fill, rng)
 	auto_decorate(rng.randi(), true, inside, fills.get("decor", {}))
 	var stamps: Dictionary = fills.get("stamps", {})
+	var stamp_set: Variant = stamps.get("set")
+	if stamp_set is String and not str(stamp_set).is_empty():
+		# A path, as MCP calls and biome files give it.
+		var loaded: Resource = load(stamp_set) if ResourceLoader.exists(stamp_set) else null
+		if loaded is MDSStampSet:
+			stamps = stamps.duplicate()
+			stamps.set = loaded
+		else:
+			push_warning("Generate cave: %s is not a stamp set, so no stamps were laid." % stamp_set)
 	if stamps.get("set") is MDSStampSet:
 		_generate_stamps(inside, solid, stamps, rng)
 
@@ -2631,28 +2648,49 @@ func climb_params(world: MDSWorld) -> Dictionary:
 ## (see [method climb_params]). Their rows and sides are fixed on the world's grid, not the
 ## room's, so the ledges of the room above and of the room below a door, generated each on its
 ## own, make one climb through it: a door can be gone down and come back up.
-func door_ledges(world: MDSWorld, id: String, inside: Dictionary) -> Array[Vector2i]:
+## [param climb], when given, gets the cells to keep open beside them: the doorway's other half,
+## two tiles wide, from [code]tall[/code] rows above each ledge to [code]tall[/code] rows below
+## (see [method climb_params]), so the player climbs past it, whatever other ledges the cave has.
+func door_ledges(world: MDSWorld, id: String, inside: Dictionary, climb: Dictionary = {}) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var ts := tile_size()
 	var step: int = climb_params(world).step
+	var tall: int = climb_params(world).tall
 	var off := Vector2i((world.get_origin(id) / ts).round())
 	# Not where the player arrives through any gate.
 	var spots: Dictionary = {}
+	var sides: Dictionary = {}
 	for g in world.get_gates(id):
 		spots[gate_end(world, id, g, inside).get("cell", Vector2i(1 << 30, 0))] = true
+		sides[world.get_gate_side(id, g)] = true
+	# A room with doors in both its floor and its ceiling: each ladder goes halfway at most, so
+	# the two don't cross (each one's climbing room would cut into the other's ledges).
+	var depth_max := DOOR_DEPTH
+	if sides.has("top") and sides.has("bot") and not inside.is_empty():
+		var top := 1 << 30
+		var bottom := -(1 << 30)
+		for c: Vector2i in inside:
+			top = mini(top, c.y)
+			bottom = maxi(bottom, c.y)
+		depth_max = clampi((bottom - top + 1) / 2, 2, DOOR_DEPTH)
 	for g in world.get_gates(id):
 		var side := world.get_gate_side(id, g)
 		if side != "top" and side != "bot":
 			continue
 		var gp := world.get_gate_local_pos(id, g)
 		var gc := cell_at("Terrain", gp + Vector2(0, ts.y if side == "top" else -ts.y) * 0.5)
-		for depth in DOOR_DEPTH:
+		# Under a top door, the ledges after one moved off the edge's row go a row further in, to
+		# stay a step apart (else the player has no headroom to step onto the next one under it).
+		var shift := 0
+		for depth in depth_max:
 			var wy := gc.y + (depth if side == "top" else -depth) + off.y
 			if posmod(wy, step) != 0:
 				continue
 			var left := posmod(floori(float(wy) / step), 2) == 0
 			# Not on the edge's row, where the gate's box is: a row further in.
-			var y := gc.y + (maxi(depth, 1) if side == "top" else -maxi(depth, 1))
+			var y := gc.y + (maxi(depth, 1) + shift if side == "top" else -maxi(depth, 1))
+			if depth == 0:
+				shift = 1
 			var x0 := gc.x - 2 + (0 if left else 2)
 			var x1 := gc.x - 2 + (2 if left else 0)
 			# Only where the doorway's other half is open to climb past it.
@@ -2662,6 +2700,13 @@ func door_ledges(world: MDSWorld, id: String, inside: Dictionary) -> Array[Vecto
 				var c := Vector2i(x0 + dx, y)
 				if inside.has(c) and not spots.has(c):
 					out.append(c)
+			for dy in range(-tall, tall + 1):
+				for dx in 2:
+					var c := Vector2i(x1 + dx, y + dy)
+					if inside.has(c):
+						climb[c] = true
+	for c in out:
+		climb.erase(c)
 	return out
 
 ## How far each of [param inside]'s cells is from the room's edge (1: on it), up to 4.
