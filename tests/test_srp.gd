@@ -21,6 +21,8 @@ func _run() -> void:
 	await _pipeline_off()
 	_room_looks()
 	_game_adds_pipeline()
+	_leave_and_return()
+	_placed_pipeline()
 	await _zone()
 	await _depth_layer()
 	await _distortion_mask()
@@ -179,6 +181,54 @@ func _game_adds_pipeline() -> void:
 		check(p.asset == first, "the same Look again changes nothing")
 		game.apply_look("Pit")
 		check(p.asset == null, "a room with no Look turns it off")
+	game.free()
+
+func _leave_and_return() -> void:
+	var world := _make_world()
+	world.set_area_value("Forest", "look", "spirit_forest")
+	world.set_area_value("Caves", "look", "ember_depths")
+	var game := MDSWorldGame.new()
+	game.world = world
+	game.apply_look("Glade")
+	var p := game.render_pipeline
+	check(p.asset.resource_name == "spirit_forest", "room A: its area's Look")
+	game.apply_look("Grotto")
+	check(p.asset.resource_name == "ember_depths", "room B: another area, another Look")
+	game.apply_look("Glade")
+	check(p.asset.resource_name == "spirit_forest", "back in room A: its Look again")
+	# A zone (or a script) puts another Look on; the player leaves through a door into a room of
+	# the same Look setting: the room's Look comes back.
+	p.asset = MDSLooks.build("haunted_crypt")
+	game.apply_look("Glade")
+	check(p.asset.resource_name == "spirit_forest", "a Look put on by something else gives way to the room's (%s)" % p.asset.resource_name)
+	var kept := p.asset
+	game.apply_look("Glade")
+	check(p.asset == kept, "...and isn't rebuilt again while it stays")
+	world.set_room_value("Pit", "look", "none")
+	game.apply_look("Pit")
+	check(p.asset == null, "a room with none turns it off")
+	game.apply_look("Grotto")
+	check(p.asset != null and p.asset.resource_name == "ember_depths", "...and the next room turns it on again")
+	game.free()
+
+func _placed_pipeline() -> void:
+	# A pipeline placed in the game scene, its own Look, and a world with no Looks: kept as it is.
+	var world := _make_world()
+	var game := MDSWorldGame.new()
+	game.world = world
+	var own := MDSLooks.build("moonlit_caves")
+	var p := MDSPipeline.new()
+	p.asset = own
+	game.render_pipeline = p
+	game.apply_look("Glade")
+	check(p.asset == own, "with no Look in the world a placed pipeline keeps its own")
+	world.set_room_value("Grotto", "look", "ember_depths")
+	game.apply_look("Grotto")
+	check(p.asset.resource_name == "ember_depths", "a room with a Look runs it on that pipeline")
+	game.apply_look("Glade")
+	check(p.asset == own, "...and a room with none set gives the pipeline its own Look back")
+	check(not game._own_pipeline and p.get_parent() == null, "no second pipeline is added")
+	p.free()
 	game.free()
 
 func _zone() -> void:

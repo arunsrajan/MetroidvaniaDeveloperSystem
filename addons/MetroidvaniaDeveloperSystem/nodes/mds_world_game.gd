@@ -232,6 +232,9 @@ var _arrived_frame := -100
 var _pending_gate: Dictionary = {}
 var _cinema: CanvasLayer
 var _look_value := "<unset>" ## the Look value applied ("<unset>" before the first room)
+var _look_asset: MDSPipelineAsset ## the Look apply_look() put on the pipeline
+var _own_pipeline := false ## render_pipeline was added by apply_look()
+var _scene_look: MDSPipelineAsset ## the Look of a pipeline found in the game scene, as it came
 var _stream_wanted: Array[String] = []
 var _stream_requested: Dictionary = {} ## scene paths asked for in the background
 var _stream_failed: Dictionary = {}
@@ -783,23 +786,37 @@ func get_look_value(id: String) -> String:
 	return v
 
 ## Runs room [param id]'s Look on [member render_pipeline] (added when needed). Nothing changes
-## while the Look stays the same, so walking within an area doesn't rebuild the pipeline.
+## while the Look stays the same, so walking within an area doesn't rebuild the pipeline; but a
+## Look something else put on the pipeline meanwhile (a zone the player left through a door, a
+## script) gives way to the room's again. With no Look anywhere, a pipeline placed in the game
+## scene keeps its own.
 func apply_look(id: String) -> void:
 	if not room_look or not world:
 		return
 	var v := get_look_value(id)
-	if v == _look_value:
+	if v == _look_value and (not render_pipeline or render_pipeline.asset == _look_asset):
 		return
+	var first := _look_value == "<unset>"
 	_look_value = v
-	var look := MDSLooks.resolve(v)
-	if not v.is_empty() and v != "none" and look == null:
-		push_warning("MDSWorldGame: room %s's Look '%s' is neither a ready-made Look (%s) nor an MDSPipelineAsset." % [id, v, ", ".join(PackedStringArray(MDSLooks.LOOKS.keys()))])
 	if not render_pipeline and is_inside_tree():
 		render_pipeline = MDSPipeline.get_active(get_tree())
+		first = first or render_pipeline != null
+	if first and render_pipeline and not _own_pipeline:
+		_scene_look = render_pipeline.asset
+	var look: MDSPipelineAsset
+	if v.is_empty() and render_pipeline and not _own_pipeline:
+		# Nothing set in the world: the game scene's own pipeline runs its own Look.
+		look = _scene_look
+	else:
+		look = MDSLooks.resolve(v)
+	if not v.is_empty() and v != "none" and look == null:
+		push_warning("MDSWorldGame: room %s's Look '%s' is neither a ready-made Look (%s) nor an MDSPipelineAsset." % [id, v, ", ".join(PackedStringArray(MDSLooks.LOOKS.keys()))])
 	if not render_pipeline and look:
 		render_pipeline = MDSPipeline.new()
 		render_pipeline.name = "Pipeline"
 		add_child(render_pipeline)
+		_own_pipeline = true
+	_look_asset = look
 	if render_pipeline:
 		render_pipeline.quality = MDSPipeline.quality_index(str(world.get_setting("render_quality", "")))
 		render_pipeline.asset = look
