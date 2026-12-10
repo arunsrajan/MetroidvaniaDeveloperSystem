@@ -69,6 +69,16 @@ var interior_tries := 10
 ## With [member interiors]: put the rooms' objects in their scenes too ([MDSDungeonPopulate]):
 ## keys, abilities, barriers on locked gates, benches, the boss, enemies, secret walls.
 var populate := true
+## How big the rooms are: each of the layout's cells is this many paint cells across and down
+## (1: a room is 1 to 6 paint cells wide by role; 2: twice that each way). The box stays in
+## paint cells, so a larger size needs a larger box for as many rooms.
+var room_size := 1
+## The art the biomes would choose, changed for this dungeon: interior (rooms, cave, arena),
+## rock (a tile palette), parallax (a preset), stamps (a stamp set's path, or "none") and
+## stamp_category. Empty or missing: the biome's. See [method MDSDungeonBiome.override].
+var art: Dictionary = {}
+## The largest [member room_size].
+const MAX_ROOM_SIZE := 4
 ## Asked (path -> bool) before each scene or tileset [member interiors] writes; false skips it.
 ## MCP's write guard, for one.
 var write_check := Callable()
@@ -84,7 +94,7 @@ func params() -> Dictionary:
 		"start_abilities": Array(start_abilities), "keys": keys, "loops": loops, "branching": branching,
 		"shortcuts": shortcuts, "secrets": secrets, "shops": shops, "boss": boss, "saves_every": saves_every,
 		"min_payoff": min_payoff, "world_loops": world_loops, "one_way_links": one_way_links,
-		"biome": biome, "interiors": interiors, "interior_tries": interior_tries, "populate": populate,
+		"biome": biome, "interiors": interiors, "interior_tries": interior_tries, "populate": populate, "room_size": room_size, "art": art.duplicate(),
 	}
 
 
@@ -135,6 +145,57 @@ func mission_only(attempt := 0) -> Dictionary:
 ## [method MDSDungeonLayout.layout]), laid_out (the checks run again on the laid-out map),
 ## attempts, issues}.
 func plan(box: Rect2i, taken: Dictionary = {}) -> Dictionary:
+	var k := clampi(room_size, 1, MAX_ROOM_SIZE)
+	if k == 1:
+		return _plan(box, taken)
+	# Laid out on cells k paint cells big, then put back on paint cells.
+	var big_box := Rect2i(Vector2i.ZERO, box.size / k)
+	var big_taken: Dictionary = {}
+	for c: Vector2i in taken:
+		if box.has_point(c):
+			big_taken[Vector2i((c - box.position) / k)] = true
+	var out := _plan(big_box, big_taken)
+	if out.has("layout"):
+		out.layout = scale_layout(out.layout, box.position, k)
+	return out
+
+
+## [param layout] (on cells [param k] paint cells big, its corner at [param origin]) on paint
+## cells: its rooms, area boxes and box k times bigger, each door on the paint cells either side
+## of the middle of its edge (side doors on the bottom row, at the floor).
+static func scale_layout(layout: Dictionary, origin: Vector2i, k: int) -> Dictionary:
+	var out := layout.duplicate(true)
+	var grow := func(r: Rect2i) -> Rect2i: return Rect2i(origin + r.position * k, r.size * k)
+	var rooms := {}
+	for id in layout.rooms:
+		rooms[id] = grow.call(layout.rooms[id])
+	out.rooms = rooms
+	out.area_boxes = layout.get("area_boxes", []).map(func(r: Rect2i) -> Rect2i: return grow.call(r))
+	if layout.has("box"):
+		out.box = grow.call(layout.box)
+	for d: Dictionary in out.doors:
+		var dir: Vector2i = d.cell_b - d.cell_a
+		var a_off: Vector2i
+		var b_off: Vector2i
+		match dir:
+			Vector2i(1, 0):
+				a_off = Vector2i(k - 1, k - 1)
+				b_off = Vector2i(0, k - 1)
+			Vector2i(-1, 0):
+				a_off = Vector2i(0, k - 1)
+				b_off = Vector2i(k - 1, k - 1)
+			Vector2i(0, 1):
+				a_off = Vector2i(k / 2, k - 1)
+				b_off = Vector2i(k / 2, 0)
+			_:
+				a_off = Vector2i(k / 2, 0)
+				b_off = Vector2i(k / 2, k - 1)
+		d.cell_a = origin + d.cell_a * k + a_off
+		d.cell_b = origin + d.cell_b * k + b_off
+	return out
+
+
+func _plan(box: Rect2i, taken: Dictionary = {}) -> Dictionary:
 	var best: Dictionary = {}
 	for attempt in maxi(1, tries):
 		var made := mission_only(attempt)
@@ -299,7 +360,7 @@ func _commit(world: MDSWorld, box: Rect2i, layer: int, names: Array) -> Dictiona
 
 	# Each area's biome, and what it sets on the area (its parallax, music).
 	for i in names.size():
-		var b := MDSDungeonBiome.find(_biome_of(i))
+		var b := biome_of_area(_biome_of(i))
 		for key: String in b.area_values():
 			world.set_area_value(names[i], key, b.area_values()[key])
 
@@ -440,7 +501,7 @@ func make_interiors(world: MDSWorld, ids: Array, before_write := Callable()) -> 
 		var area := world.get_room_area(id)
 		var b: MDSDungeonBiome = biomes.get(area)
 		if not b:
-			b = MDSDungeonBiome.find(str((world.get_areas().get(area, {}) as Dictionary).get("biome", biome)))
+			b = biome_of_area(str((world.get_areas().get(area, {}) as Dictionary).get("biome", biome)), out.warnings)
 			biomes[area] = b
 		if not tiles.has(b.id):
 			var tiles_path := b.tileset_path(folder)
@@ -517,6 +578,16 @@ func reroll_contents(world: MDSWorld, area: String, new_seed: int) -> Dictionary
 		record.hash = room_hash(world, id)
 		world.set_room_value(id, "generated", record)
 	return {"rooms": ids, "skipped": skipped, "placed": r.placed, "issues": r.issues}
+
+
+## Biome [param biome_id] with this dungeon's [member art] over it. What [member art] names that
+## doesn't exist goes in [param warnings].
+func biome_of_area(biome_id: String, warnings: PackedStringArray = PackedStringArray()) -> MDSDungeonBiome:
+	var b := MDSDungeonBiome.find(biome_id)
+	for w in b.override(art):
+		if not w in warnings:
+			warnings.append(w)
+	return b
 
 
 ## Puts the objects of generated rooms [param ids] in their scenes ([MDSDungeonPopulate]),

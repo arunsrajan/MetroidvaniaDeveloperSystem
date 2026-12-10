@@ -36,6 +36,17 @@ const SAFE_ROLES: PackedStringArray = ["entrance", "save", "shop", "goal", "boss
 
 var id := ""
 var data: Dictionary = {}
+## The name of its tileset's file (tiles/<name>_tileset.tres); empty: [member id]. A biome
+## with another rock ([method override]) keeps its own.
+var tiles_name := ""
+
+## The interior styles [method override] offers, by style key ([code]styles[/code]): each
+## changes the rooms of every role but shafts (which need their climbs) and the boss's arena.
+const INTERIORS := {
+	"rooms": {"normal": {"style": "rooms", "depth": 3}, "hub": {"style": "rooms", "depth": 1}, "small": {"style": "rooms", "depth": 1}, "corridor": {"style": "linear"}},
+	"cave": {"normal": {"shape": "skeleton"}, "hub": {}, "small": {"shape": "skeleton", "variance": 0.4}, "corridor": {}},
+	"arena": {"normal": {"style": "arena"}, "hub": {"style": "arena"}, "small": {"style": "arena"}, "corridor": {"style": "linear"}},
+}
 
 
 ## The ids of the biomes there are, sorted.
@@ -85,7 +96,80 @@ func tileset(scene_folder: String) -> TileSet:
 
 ## Where [method tileset] keeps it.
 func tileset_path(scene_folder: String) -> String:
-	return scene_folder.path_join("tiles/%s_tileset.tres" % id)
+	return scene_folder.path_join("tiles/%s_tileset.tres" % (tiles_name if not tiles_name.is_empty() else id))
+
+
+## Its art changed where [param art] says (an empty or missing value keeps the biome's):
+## [code]interior[/code] (a key of [constant INTERIORS]), [code]rock[/code] (a tile palette,
+## [constant MDSTilesetFactory.PALETTES]), [code]parallax[/code] (a preset id),
+## [code]stamps[/code] (a stamp set's path, or "none") and [code]stamp_category[/code].
+## Returns what it couldn't use.
+func override(art: Dictionary) -> PackedStringArray:
+	var bad: PackedStringArray = []
+	var interior := str(art.get("interior", ""))
+	if not interior.is_empty():
+		if INTERIORS.has(interior):
+			var styles: Dictionary = (data.get("styles", {}) as Dictionary).duplicate(true)
+			for key: String in INTERIORS[interior]:
+				styles[key] = (INTERIORS[interior][key] as Dictionary).duplicate()
+			data.styles = styles
+		else:
+			bad.append("no interior style %s (%s)" % [interior, ", ".join(PackedStringArray(INTERIORS.keys()))])
+	var rock := str(art.get("rock", ""))
+	if not rock.is_empty():
+		if MDSTilesetFactory.PALETTES.has(rock):
+			if rock != palette():
+				tiles_name = "%s_%s" % [id, rock]
+			data.palette = rock
+		else:
+			bad.append("no rock %s" % rock)
+	var parallax := str(art.get("parallax", ""))
+	if not parallax.is_empty():
+		data.parallax = parallax
+	var stamps := str(art.get("stamps", ""))
+	var category := str(art.get("stamp_category", ""))
+	if stamps == "none":
+		data.erase("stamps")
+	elif not stamps.is_empty() or not category.is_empty():
+		var s: Dictionary = (data.get("stamps", {}) as Dictionary).duplicate()
+		if not stamps.is_empty() and stamps != str(s.get("set", "")):
+			s = {"set": stamps, "scale": float(s.get("scale", 0.5))}
+		if not category.is_empty():
+			s.category = category
+		data.stamps = s
+	return bad
+
+
+## The stamp sets in the project (MDSStampSet files), for picking one.
+static func stamp_sets() -> PackedStringArray:
+	var out: PackedStringArray = []
+	_find_stamp_sets("res://", out)
+	out.sort()
+	return out
+
+
+static func _find_stamp_sets(folder: String, out: PackedStringArray) -> void:
+	for d in DirAccess.get_directories_at(folder):
+		if not d.begins_with(".") and not (folder == "res://" and d == "tests"):
+			_find_stamp_sets(folder.path_join(d), out)
+	for f in DirAccess.get_files_at(folder):
+		if f.ends_with(".tres"):
+			var file := FileAccess.open(folder.path_join(f), FileAccess.READ)
+			if file and file.get_line().contains("script_class=\"MDSStampSet\""):
+				out.append(folder.path_join(f))
+
+
+## The categories of the stamp set at [param path], sorted.
+static func stamp_categories(path: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var set_res := load(path) as MDSStampSet if ResourceLoader.exists(path) else null
+	if set_res:
+		for c in set_res.categories:
+			for part in str(c).split(",", false):
+				if not part.strip_edges() in out and not part.strip_edges().is_empty():
+					out.append(part.strip_edges())
+	out.sort()
+	return out
 
 
 ## The darkness of a room [param t] of the way through the spheres (0: the first, 1: the last).

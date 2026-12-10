@@ -52,6 +52,8 @@ func _register() -> void:
 	dungeon.areas = S.array(S.object({"name": S.text(), "biome": S.text(), "size": S.integer("Rooms", 4, 200)}, ["size"]), "A world of these instead, in the order the player reaches them, each opened by an ability found in the one before", 12)
 	dungeon.world_loops = S.number("areas: extra links between neighbours, default 0.5", 0, 1)
 	dungeon.one_way_links = S.boolean()
+	dungeon.art = S.object({"interior": S.choice(MDSDungeonBiome.INTERIORS.keys()), "rock": S.text("A tile_palettes id"), "parallax": S.text("A parallax id"), "stamps": S.text("A stamp set path, or none"), "stamp_category": S.text()}, [], "Over the biome's art")
+	dungeon.room_size = S.integer("Room scale: 2 is twice as wide and tall; give a box that much bigger", 1, MDSDungeonGenerator.MAX_ROOM_SIZE)
 	_add("mds_dungeon_generate", "Generates a dungeon: an area of rooms and doors, its locks (abilities, keys, boss) placed so it can always be finished, with loops, shortcuts and backtracking; or a world of areas. Replaces rooms it made before, not ones a designer took over. One undo step.", AUTHOR, dungeon, ["box"], _dungeon_generate)
 	_add("mds_room_add", "Adds a room to the map, from a rectangle (world pixels) or paint cells. Returns its id, which differs from the one asked for if that was taken.", AUTHOR,
 		{"world": world, "id": S.text(), "rect": S.rect("World pixels"), "cells": S.cells("Paint cells as [x, y] pairs"), "layer": S.integer("Default 0", 0), "area": S.text(), "type": S.choice(Array(MDSAnnotations.ROOM_TYPES)), "scene": S.text("An existing scene to use")}, ["id"], _room_add)

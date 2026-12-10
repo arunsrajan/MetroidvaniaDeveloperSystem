@@ -16,6 +16,8 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
   - treasure, and enemies by how far in a room is.
 
   Everything stands on floor the room check reaches, off the doorsteps.
+- **Room size** (`MDSDungeonGenerator.room_size`, 1 to 4) and **Box** in the Generate dungeon dialog: 2x makes every room of a dungeon twice as wide and tall, the same dungeon laid out on cells twice as big; Box sets the size of the box it is made in. MCP: `room_size` on `mds_dungeon_generate`. The preview zooms (mouse wheel, **+** and **-**, **Fit rooms**, **Whole box**) and pans (drag).
+- **Art over the biome's** in Generate dungeon (`MDSDungeonGenerator.art`, `MDSDungeonBiome.override()`): **Interior** (Rooms: rectangular chambers, Cave, Arena), **Rock** (a tile palette), **Parallax**, **Stamps** and **Stamp kind**. MCP: `art` on `mds_dungeon_generate`.
 - **Take over room**, **Return room to the generator** and **Reroll contents** in a generated room's context menu. The generator only changes rooms that are still as it made them (status Blockout).
 - **Dungeon demo** (`examples/dungeon_demo/`): three areas and three abilities, made by the generator alone, and played headless by `tests/test_dungeon_demo.gd`: locked gates hold until their ability or key is found, then their barriers open; the walk backtracks and reaches every room.
 

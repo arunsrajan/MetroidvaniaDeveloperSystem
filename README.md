@@ -285,12 +285,21 @@ Where Generate area makes rooms and doors, **Generate dungeon** makes a dungeon 
 ![The Generate dungeon dialog](docs/generate_dungeon.png)
 
 - **Name** and **Biome**: the biome (`biomes/*.json`, and your own in `res://mds_biomes`) gives the rooms their rock, background, parallax, stamps and darkness: Cavern, Overgrown, Flooded or Ruins.
+- **Room size**: 1x to 4x. Room sizes are set by role in paint cells, 1 to 6 cells wide: a treasure room is one cell, a hub 5x4. At 2x every room is twice as wide and tall, the doors on the floor. The box grows with it, so as many rooms still fit. For every room of the world at once, raise World settings > **Paint cell** instead.
+- **Box**: the box the dungeon is made in, in paint cells, centred where you right-clicked (40 x 24 to start).
 - **Rooms**, **Abilities** (found in this order, each opening the way on: `dash, double_jump, wall_jump`), **Keys**, **Secrets**, **Shops**, **Save every** (rooms), **Branching**, **Loops**, **Shortcuts** and the **Boss**'s name.
 - **Seed** (**New** for another dungeon).
+- **Art**, over the biome's choices (each list starts with **Biome's**):
+  - **Interior**: the rooms' shape. **Rooms** makes rectangular chambers, **Cave** winding caves, **Arena** flat floors with platforms in tiers. Shafts keep their climbs and the boss its arena.
+  - **Rock**: the walls' tiles, a tile palette. Its tileset is made beside the rooms' scenes.
+  - **Parallax**: the layers behind the rooms, or none.
+  - **Stamps** and **Stamp kind**: the sprites along the floors, one of the project's stamp sets and one of its kinds, or none.
+
+  Animated sprites, rocks and other single decorations aren't placed by the generator: add them in the Room view once you take a room over. A biome of your own in `res://mds_biomes/` keeps a set of art choices for reuse.
 - **Make the rooms' scenes**: each room's scene is a cave in the biome's style, room-checked so the player gets through it (a few seconds a room).
 - **Put in their contents**: each room's objects. An `MDSAbilityPickup` (the Gameplay Kit's ability data) or a key (`MDSPickup`) where the room grants one, an `MDSGateBarrier` on each locked gate, a bench in save rooms and the entrance, a shop, the boss (`MDSBoss`) in an `MDSBossArena`, a breakable wall in front of each secret room, a health fragment or coins in treasure rooms, and enemies that grow in number and kind the further in a room is. They stand on floor the player reaches, off the doorsteps.
 
-The preview colours the rooms by sphere, from blue (open from the start) to red (the end), with a red square on each locked door and a letter on the rooms that hold something: **A** ability, **K** key, **E** entrance, **S** save, **$** shop, **B** boss, **G** goal, **?** secret. Generate is off, and says why, when the dungeon doesn't fit the box.
+The preview colours the rooms by sphere, from blue (open from the start) to red (the end), with a red square on each locked door and a letter on the rooms that hold something: **A** ability, **K** key, **E** entrance, **S** save, **$** shop, **B** boss, **G** goal, **?** secret. Generate is off, and says why, when the dungeon doesn't fit the box. The mouse wheel zooms the preview about the pointer, dragging moves it, **Fit rooms** frames the rooms and **Whole box** (or a double-click) shows the whole box again.
 
 A generated room stays the generator's while its status is Blockout and it is as the generator left it. Generating again, or rerolling, changes only those rooms. Right-click a generated room:
 

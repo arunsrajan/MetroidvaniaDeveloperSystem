@@ -153,7 +153,7 @@ msgstr ""
 #: core/room_hazards.gd
 #: nodes/environment/mds_parallax_background.gd
 #: nodes/mds_room_camera.gd
-# and 1 more files
+# and 2 more files
 msgid "None"
 msgstr ""
 
@@ -2012,8 +2012,9 @@ msgid "Auto-scan map scenes on load"
 msgstr ""
 
 #: metsys_panel.gd
+#: ui/dungeon_generate_dialog.gd
 #: ui/tile_palette.gd
-#: world_panel.gd
+# and 1 more files
 msgid "Zoom out"
 msgstr ""
 
@@ -2232,8 +2233,8 @@ msgstr ""
 
 #: metsys_panel.gd
 #: ui/area_generate_dialog.gd
-#: ui/parallax_tester.gd
-# and 1 more files
+#: ui/dungeon_generate_dialog.gd
+# and 2 more files
 msgid "x"
 msgstr ""
 
@@ -4279,6 +4280,22 @@ msgid "Biome"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
+msgid "Room size"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "How big the rooms are: 2x makes each room twice as wide and tall (in paint cells). The box grows with it, so as many rooms still fit"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Box"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The box the dungeon is made in, in paint cells, centred where you right-clicked"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
 msgid "Abilities"
 msgstr ""
 
@@ -4295,19 +4312,52 @@ msgid "Another dungeon"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "Make the rooms' scenes (caves in the biome's style)"
+msgid "Art"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "Each room's scene, room-checked so the player gets through it. Slower: a few seconds a room"
+msgid "Over the biome's choices, for this dungeon"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "Put in their contents (pickups, barriers, benches, the boss, enemies)"
+msgid "Make the rooms' scenes"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Each room's scene, a cave in the biome's style, room-checked so the player gets through it. Slower: a few seconds a room"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Put in their contents"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Pickups, barriers on locked gates, benches, the shop, the boss, enemies, secret walls"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
 msgid "Rooms coloured by sphere (blue: from the start; red: the end). Red squares: locked doors. A ability, K key, E entrance, S save, $ shop, B boss, G goal, ? secret"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+#: ui/tile_palette.gd
+msgid "Zoom in"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Fit rooms"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Zoom to the rooms"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Whole box"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Show the whole box"
 msgstr ""
 
 #: ui/fight_fields.gd
@@ -7021,10 +7071,6 @@ msgstr ""
 
 #: ui/tile_palette.gd
 msgid "Add a spritesheet (PNG, WebP, JPG...) to the room tileset"
-msgstr ""
-
-#: ui/tile_palette.gd
-msgid "Zoom in"
 msgstr ""
 
 #: ui/tile_palette.gd
