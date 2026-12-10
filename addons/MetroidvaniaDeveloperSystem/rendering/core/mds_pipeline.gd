@@ -135,7 +135,8 @@ func _switch_to(v: MDSPipelineAsset) -> void:
 	var new_passes: Array = _active.passes.duplicate() if _active else []
 	RenderingServer.call_on_render_thread(MDSPipeline._rt_switch.bind(_ctx, old_passes, new_passes))
 	if _output_layer:
-		_output_layer.visible = false # until the new picture is ready
+		# The last picture stays up until the new Look's first one (no flash between Looks).
+		_output_layer.visible = _active != null and _output_tex.texture_rd_rid.is_valid()
 	if auto_tag and _active:
 		_tag_tree(get_tree().root)
 	asset_changed.emit(v)

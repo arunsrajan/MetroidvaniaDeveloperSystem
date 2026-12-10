@@ -1981,6 +1981,38 @@ Every gate is reached by playing: Grove_02's high ledge needs the double jump, G
 
 ---
 
+## Render pipeline (MDS-SRP)
+
+A Unity-style scriptable render pipeline for 2D: glow, light shafts, heat haze and water
+distortion, depth fog and film-like color grading, from a swappable **Look**
+(`MDSPipelineAsset`) of ordered render passes. A world, an area or a room picks its Look in the
+panel, and `MDSWorldGame` swaps it as the player walks between them: a luminous forest, then a
+volcanic cave, then a flooded ruin, each with its own mood. Needs the Forward+ or Mobile renderer
+(with Compatibility it stays off and the game draws as usual).
+
+![The same glade without a pipeline, then with the default, spirit_forest, ember_depths, moonlit_caves and sunken_ruins Looks](docs/srp_looks.png)
+
+- **Looks**: World settings > Presentation > **Look** (and **Render quality**), the Areas tab's
+  **Look**, a room's **Look** in the Inspect tab. Ready-made: `default`, `spirit_forest`,
+  `ember_depths`, `moonlit_caves`, `sunken_ruins`, `haunted_crypt`, `crisp_pixels`, or your own
+  `MDSPipelineAsset` .tres. `none` turns it off for a room.
+- **What glows**: anything on render layer 2 (Emissive): Scenes > **Rendering (MDS-SRP)** >
+  Selection: glowing. Light-giving effects (light shafts, wisps, fireflies, embers, lava,
+  lightning...) glow by themselves.
+- **Nodes**: `MDSGodRaySource` (light shafts stream from it), `MDSDistortionMask` (heat haze,
+  water ripple, a shockwave you `pulse()`), `MDSDepthLayer` (a Parallax2D fogged by its depth, in
+  the Look's fog color), `MDSPipelineZone` (another Look while the player is inside).
+- **The same menu** is in Project > Tools > MDS Rendering. Its changes undo with Ctrl+Z.
+- **Room view**: the Layers section's render-layer filter shows what glows or bends the picture.
+- **MCP**: `look` on a world (`settings`), an area or a room, `render_quality` on a world, and
+  `mds_catalog` kind `render_looks`.
+- **Demo**: `examples/srp/srp_demo.tscn` (1-7 switch Looks, Tab turns the pipeline off, Space
+  sends a shockwave).
+
+Existing games need no changes: the world stays on render layer 1, where every node starts, and
+the pipeline moves HUDs on CanvasLayers to the UI layer (20) itself. How it works, writing your own
+pass, and troubleshooting: [`addons/MetroidvaniaDeveloperSystem/rendering/README.md`](addons/MetroidvaniaDeveloperSystem/rendering/README.md).
+
 ## MetSys mode
 
 ![MetSys mode: map on the left, room inspector on the right](docs/panel.png)
@@ -2200,7 +2232,7 @@ addons/MetroidvaniaDeveloperSystem/mcp/  # the MCP server for AI tools (can be l
 asset_packs/mossgrove/               # optional art pack: tiles, characters, freeform styles, demos
 asset_packs/sunken_gardens/          # optional art pack: freeform styles and stamps, a demo room
 asset_packs/painted_parallax/        # optional art pack: ten painted MDSParallaxBackground scenes
-examples/                            # a sample .mdsworld.json
+examples/                            # a sample .mdsworld.json; srp/: the render pipeline demo
 docs/                                # screenshots for this README, the store icon and the objects guide (not imported: .gdignore)
 tests/                               # headless tests (not needed in your project)
 .github/workflows/tests.yml          # CI: the tests on Godot 4.6.1 and 4.7.2, for every push and pull request
@@ -2296,6 +2328,9 @@ addons/MetroidvaniaDeveloperSystem/
 │                          # MDSSteamVent, MDSLava, MDSWaterfall, MDSHotWaterfall, MDSLavaFall, MDSRockfall, MDSWater, MDSBench, MDSMachineryBackground,
 │                          # MDSSilkThreads, MDSWisps, MDSGnatSwarm, MDSDrips, MDSHangingMoss, MDSSwayingGrass,
 │                          # MDSCobwebs, MDSVoidTendrils, MDSIncenseSmoke, MDSForgeSparks
+├── rendering/             # MDS-SRP, the 2D render pipeline: MDSPipeline, Looks (MDSPipelineAsset,
+│                          # presets/), passes (bloom, distortion, god rays, grade), compute shaders,
+│                          # MDSGodRaySource, MDSDistortionMask, MDSDepthLayer, MDSPipelineZone; README.md
 ├── shaders/
 │   ├── terrain_skin.*     # Example terrain skin shader and its fill and edge materials
 │   ├── drawing_cutout.gdshader # MDSDrawing's cut-out of colors (a drawing's paper, other layers)

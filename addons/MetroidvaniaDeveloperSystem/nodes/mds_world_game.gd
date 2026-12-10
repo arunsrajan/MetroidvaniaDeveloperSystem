@@ -794,7 +794,7 @@ func apply_look(id: String) -> void:
 	var look := MDSLooks.resolve(v)
 	if not v.is_empty() and v != "none" and look == null:
 		push_warning("MDSWorldGame: room %s's Look '%s' is neither a ready-made Look (%s) nor an MDSPipelineAsset." % [id, v, ", ".join(PackedStringArray(MDSLooks.LOOKS.keys()))])
-	if not render_pipeline:
+	if not render_pipeline and is_inside_tree():
 		render_pipeline = MDSPipeline.get_active(get_tree())
 	if not render_pipeline and look:
 		render_pipeline = MDSPipeline.new()

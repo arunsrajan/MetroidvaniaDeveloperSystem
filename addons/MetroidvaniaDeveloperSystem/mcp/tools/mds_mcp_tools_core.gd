@@ -7,7 +7,7 @@ const TEMPLATES_DIR := "res://addons/MetroidvaniaDeveloperSystem/gameplay/enemie
 const CATALOGS: Array = [
 	"cave_styles", "cave_shapes", "hazard_kinds", "attack_fx", "hit_particles", "damage_types", "effects", "enemy_templates", "gameplay_objects", "tile_palettes", "stamp_sets", "freeform_styles", "depth_styles", "backdrops",
 	"recipes", "abilities", "room_types", "statuses", "pin_kinds", "map_styles", "parallax", "parallax_foregrounds", "animated_backgrounds", "machinery", "creatures", "conditions", "game_scenes", "tileset_terrains",
-	"combat_styles", "move_library", "move_looks",
+	"combat_styles", "move_library", "move_looks", "render_looks",
 ]
 
 func _register() -> void:
@@ -86,6 +86,11 @@ func _catalog(args: Dictionary, _report: Callable) -> Dictionary:
 			items = _resources_of("MDSDepthStyle")
 		"backdrops":
 			items = _resources_of("MDSBackdrop")
+		"render_looks":
+			# MDS-SRP Looks: the ready-made ids, then the project's own MDSPipelineAsset files.
+			for id: String in MDSLooks.LOOKS:
+				items.append({"id": id, "name": id.capitalize(), "description": MDSLooks.LOOKS[id]})
+			items.append_array(_resources_of("MDSPipelineAsset"))
 		"abilities":
 			items = _resources_of("MDSAbilityData")
 		"recipes":
