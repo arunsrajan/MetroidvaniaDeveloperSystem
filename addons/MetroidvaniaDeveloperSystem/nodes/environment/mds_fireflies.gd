@@ -72,3 +72,6 @@ func _update_params() -> void:
 	set_param(&"glow_radius", glow_radius)
 	set_param(&"speed", speed)
 	set_param(&"blink", blink)
+
+func glows() -> bool:
+	return true

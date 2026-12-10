@@ -134,6 +134,11 @@ func _ready() -> void:
 
 # --- Settings -----------------------------------------------------------------------------------
 
+## Effect-specific: true for light-giving effects (light shafts, embers, lava...), which are also
+## drawn on MDS-SRP's emissive layer so a pipeline's bloom and god rays pick them up.
+func glows() -> bool:
+	return false
+
 ## A short id of the effect ("rain", "dust_storm"...), as [MDSEnvironment] lists it.
 func get_effect_id() -> String:
 	return ""
@@ -276,6 +281,10 @@ func add_quad(sh: Shader, rect: Rect2, z := 0, seed_offset := 0.0, absolute_z :=
 ## Adds a part of the effect (internal: not saved with the scene, remade by [method rebuild]).
 func add_part(node: Node) -> void:
 	node.set_meta(&"mds_part", true)
+	if node is CanvasItem and glows():
+		# Seen and glowing through MDS-SRP (the emissive layer): see MDSRenderLayers.
+		(node as CanvasItem).visibility_layer |= MDSRenderLayers.EMISSIVE
+		visibility_layer |= MDSRenderLayers.EMISSIVE
 	add_child(node, false, Node.INTERNAL_MODE_BACK)
 
 ## Sets a shader parameter on every part.

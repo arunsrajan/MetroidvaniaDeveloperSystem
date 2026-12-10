@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cy6rdv1jid3hg"
+path="res://.godot/imported/blur.glsl-b103402330b2d8ea607479da955e365a.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/blur.glsl"
+dest_files=["res://.godot/imported/blur.glsl-b103402330b2d8ea607479da955e365a.res"]
+
+[params]
+

@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_yxsbl"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_rlgt5"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="3_l4d2c"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="4_xxdw2"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_god_ray_pass.gd" id="5_8lllc"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="6_o558h"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="7_7x7j1"]
+
+[sub_resource type="Resource" id="Resource_elutf"]
+script = ExtResource("1_yxsbl")
+
+[sub_resource type="Resource" id="Resource_cg1qx"]
+script = ExtResource("1_yxsbl")
+layer_name = &"emissive"
+cull_mask = 2
+transparent = true
+
+[sub_resource type="Resource" id="Resource_ovdyg"]
+script = ExtResource("1_yxsbl")
+layer_name = &"distortion"
+cull_mask = 4
+transparent = true
+hdr = false
+
+[sub_resource type="Resource" id="Resource_s7n01"]
+script = ExtResource("3_l4d2c")
+
+[sub_resource type="Resource" id="Resource_x786s"]
+script = ExtResource("4_xxdw2")
+intensity = 1.0
+tint = Color(0.7, 0.85, 1, 1)
+
+[sub_resource type="Resource" id="Resource_on30l"]
+script = ExtResource("5_8lllc")
+intensity = 0.6
+tint = Color(0.7, 0.8, 1, 1)
+
+[sub_resource type="Resource" id="Resource_bqp8e"]
+script = ExtResource("6_o558h")
+exposure = 0.85
+tint = Color(0.86, 0.93, 1.1, 1)
+saturation = 0.85
+vignette = 0.55
+
+[resource]
+resource_name = "moonlit_caves"
+script = ExtResource("7_7x7j1")
+layers = Array[ExtResource("1_yxsbl")]([SubResource("Resource_elutf"), SubResource("Resource_cg1qx"), SubResource("Resource_ovdyg")])
+passes = Array[ExtResource("2_rlgt5")]([SubResource("Resource_s7n01"), SubResource("Resource_x786s"), SubResource("Resource_on30l"), SubResource("Resource_bqp8e")])
+fog_color = Color(0.2, 0.26, 0.4, 1)

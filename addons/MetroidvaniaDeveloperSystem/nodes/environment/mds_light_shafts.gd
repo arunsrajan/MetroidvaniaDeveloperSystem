@@ -55,3 +55,6 @@ func _update_params() -> void:
 	set_param(&"reach", reach)
 	set_param(&"shimmer", shimmer)
 	set_param(&"motes", motes)
+
+func glows() -> bool:
+	return true

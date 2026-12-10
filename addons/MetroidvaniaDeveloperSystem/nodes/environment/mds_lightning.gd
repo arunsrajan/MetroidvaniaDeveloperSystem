@@ -176,3 +176,6 @@ func _tick(delta: float) -> void:
 func _strength_changed(value: float) -> void:
 	if _bolt_root and value <= 0.0005:
 		_bolt_root.visible = false
+
+func glows() -> bool:
+	return true
