@@ -156,6 +156,10 @@ map_pan_down={
 
 [layer_names]
 
+2d_render/layer_1="World"
+2d_render/layer_2="Emissive"
+2d_render/layer_3="Distortion"
+2d_render/layer_20="UI"
 2d_physics/layer_1="world"
 2d_physics/layer_3="player"
 2d_physics/layer_4="enemy"
