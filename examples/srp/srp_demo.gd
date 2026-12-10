@@ -90,9 +90,9 @@ func _build_world() -> void:
 	sky.polygon = PackedVector2Array([Vector2(-400, -200), Vector2(SIZE.x + 400, -200), Vector2(SIZE.x + 400, SIZE.y + 200), Vector2(-400, SIZE.y + 200)])
 	sky.vertex_colors = PackedColorArray([Color(0.10, 0.16, 0.30), Color(0.10, 0.16, 0.30), Color(0.35, 0.45, 0.55), Color(0.35, 0.45, 0.55)])
 	add_child(sky)
-	# Far hills, mid hills, ground.
-	_hills(Color(0.30, 0.38, 0.50), 380.0, 70.0, 0.004, 1)
-	_hills(Color(0.16, 0.26, 0.28), 450.0, 60.0, 0.007, 2)
+	# Far hills and mid hills on depth layers (fog from the Look, slower scrolling), then ground.
+	_hills(Color(0.30, 0.38, 0.50), 380.0, 70.0, 0.004, 1, 0.75)
+	_hills(Color(0.16, 0.26, 0.28), 450.0, 60.0, 0.007, 2, 0.4)
 	var ground := Polygon2D.new()
 	ground.polygon = PackedVector2Array([Vector2(-400, 540), Vector2(SIZE.x + 400, 540), Vector2(SIZE.x + 400, SIZE.y + 200), Vector2(-400, SIZE.y + 200)])
 	ground.color = Color(0.07, 0.12, 0.10)
@@ -128,7 +128,7 @@ func _build_world() -> void:
 	shock.position = Vector2(SIZE.x * 0.25 - 210, 330 - 210)
 	add_child(shock)
 
-func _hills(color: Color, base: float, height: float, freq: float, seed_i: int) -> void:
+func _hills(color: Color, base: float, height: float, freq: float, seed_i: int, depth: float) -> void:
 	var pts := PackedVector2Array()
 	var x := -400.0
 	while x <= SIZE.x + 400.0:
@@ -136,10 +136,15 @@ func _hills(color: Color, base: float, height: float, freq: float, seed_i: int) 
 		x += 24.0
 	pts.append(Vector2(SIZE.x + 400, SIZE.y + 200))
 	pts.append(Vector2(-400, SIZE.y + 200))
+	var layer := MDSDepthLayer.new()
+	layer.name = "Depth%d" % seed_i
+	layer.depth = depth
+	layer.scroll_from_depth = true
+	add_child(layer)
 	var p := Polygon2D.new()
 	p.polygon = pts
 	p.color = color
-	add_child(p)
+	layer.add_child(p)
 
 func _tree(at: Vector2, h: float) -> void:
 	var trunk := Polygon2D.new()
