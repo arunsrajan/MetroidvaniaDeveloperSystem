@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bhy70yk586075"
+path="res://.godot/imported/grade.glsl-457e033969921ea9830720a6a6d33a1f.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/grade.glsl"
+dest_files=["res://.godot/imported/grade.glsl-457e033969921ea9830720a6a6d33a1f.res"]
+
+[params]
+

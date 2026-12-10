@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_elifw"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_a2clg"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="3_38o5x"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="4_badj2"]
+
+[sub_resource type="Resource" id="Resource_tpmev"]
+script = ExtResource("1_elifw")
+
+[sub_resource type="Resource" id="Resource_020c1"]
+script = ExtResource("3_38o5x")
+
+[resource]
+resource_name = "default"
+script = ExtResource("4_badj2")
+layers = Array[ExtResource("1_elifw")]([SubResource("Resource_tpmev")])
+passes = Array[ExtResource("2_a2clg")]([SubResource("Resource_020c1")])
