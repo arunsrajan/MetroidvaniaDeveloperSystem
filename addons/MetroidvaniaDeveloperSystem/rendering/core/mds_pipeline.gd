@@ -29,6 +29,8 @@ const GROUP := &"mds_pipeline"
 ## The CanvasLayer the picture is shown on. Keep HUDs on higher layers: CanvasLayers below it
 ## are covered.
 @export var output_canvas_layer: int = 0
+## Overrides the Look's quality (a graphics option): 0 the Look's, 1 low, 2 medium, 3 high.
+@export_enum("Look's", "Low", "Medium", "High") var quality := 0
 ## Puts everything drawn on CanvasLayers (HUDs, menus) on the UI layer, and gives the parents of
 ## emissive and distortion items those bits, as nodes enter the tree.
 @export var auto_tag := true
@@ -77,6 +79,16 @@ func _ready() -> void:
 	if auto_tag:
 		get_tree().node_added.connect(_on_node_added)
 	_switch_to(asset)
+
+## [member quality] for a setting's text ("low", "medium", "high"; anything else: the Look's).
+static func quality_index(text: String) -> int:
+	return ["low", "medium", "high"].find(text.strip_edges().to_lower()) + 1
+
+## The quality the passes run at (an [enum MDSPipelineAsset.Quality]).
+func get_quality() -> int:
+	if quality > 0:
+		return quality - 1
+	return int(_active.quality) if _active else MDSPipelineAsset.Quality.HIGH
 
 ## True while it draws the game (a supported renderer and a Look).
 func is_running() -> bool:
@@ -220,7 +232,7 @@ func _process(_delta: float) -> void:
 	globals[&"time"] = Time.get_ticks_msec() / 1000.0
 	_globals.clear()
 	RenderingServer.call_on_render_thread(MDSPipeline._rt_render.bind(_ctx, sz, rids, globals, _active.passes.duplicate(),
-		bg, _background_srgb, int(_active.quality), world_def.hdr if world_def else true))
+		bg, _background_srgb, get_quality(), world_def.hdr if world_def else true))
 
 func _show_output(rid: RID) -> void:
 	if not _started or not is_instance_valid(_output_tex):

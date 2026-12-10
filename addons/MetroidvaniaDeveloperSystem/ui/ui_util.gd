@@ -229,6 +229,39 @@ static func weather_field(grid: GridContainer, text: String, value: String, plac
 
 ## A parallax background field: a preset picked from its menu, typed in, or a scene of an
 ## [MDSParallaxBackground] dropped on it. [param commit] gets the new text.
+## A Look field (MDS-SRP): a ready-made Look id (spirit_forest, ember_depths...) or an
+## MDSPipelineAsset .tres, with a menu of the Looks. Empty inherits, none turns the pipeline off.
+static func look_field(grid: GridContainer, text: String, value: String, placeholder: String, commit: Callable) -> LineEdit:
+	grid.add_child(label(text))
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var edit := LineEdit.new()
+	edit.text = value
+	edit.placeholder_text = placeholder
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.tooltip_text = "The render pipeline's Look (MDS-SRP: glow, light shafts, heat haze, color grade): a ready-made one (%s) or an MDSPipelineAsset .tres. none: no pipeline here" % ", ".join(PackedStringArray(MDSLooks.LOOKS.keys()))
+	row.add_child(edit)
+	var menu := menu_button("+", "Pick a ready-made Look")
+	var popup := menu.get_popup()
+	popup.add_separator("Looks")
+	for id: String in MDSLooks.LOOKS:
+		popup.add_item(id.capitalize())
+		popup.set_item_metadata(popup.item_count - 1, id)
+		popup.set_item_tooltip(popup.item_count - 1, MDSLooks.LOOKS[id])
+	popup.add_separator()
+	popup.add_item("None (no pipeline here)")
+	popup.set_item_metadata(popup.item_count - 1, "none")
+	popup.add_item("Clear")
+	popup.set_item_metadata(popup.item_count - 1, "")
+	popup.index_pressed.connect(func(i: int) -> void:
+		edit.text = str(popup.get_item_metadata(i))
+		edit.text_submitted.emit(edit.text))
+	row.add_child(menu)
+	grid.add_child(row)
+	path_drop(edit)
+	commit_line(edit, commit)
+	return edit
+
 static func parallax_field(grid: GridContainer, text: String, value: String, placeholder: String, commit: Callable) -> LineEdit:
 	grid.add_child(label(text))
 	var row := HBoxContainer.new()

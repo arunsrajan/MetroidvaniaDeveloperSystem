@@ -317,6 +317,24 @@ var _effect_areas := {} ## effect id -> the area a new one covers (see [method _
 var _hover := false ## the mouse is over the view: the previews at it show
 var _hover_shift := false ## ...and Shift is held (a click removes instead of placing)
 
+var _room_vp: SubViewport
+
+## Shows only the CanvasItems on render (visibility) layers [param mask] (see MDSRenderLayers):
+## what glows, what bends the picture. 0xFFFFF: everything.
+func set_render_mask(mask: int) -> void:
+	if not _room_vp:
+		return
+	if mask & MDSRenderLayers.MASKS and mask != 0xFFFFF:
+		# Godot draws an item only if its parents share the layer too (as MDSPipeline arranges in
+		# the game).
+		for n in _room_node.find_children("*", "CanvasItem", true, false):
+			if (n as CanvasItem).visibility_layer & MDSRenderLayers.MASKS:
+				MDSRenderLayers.carry_to_parents(n as CanvasItem)
+	_room_vp.canvas_cull_mask = mask
+
+func get_render_mask() -> int:
+	return _room_vp.canvas_cull_mask if _room_vp else 0xFFFFF
+
 func _init() -> void:
 	clip_contents = true
 	focus_mode = Control.FOCUS_ALL
@@ -334,7 +352,9 @@ func _init() -> void:
 	vp.gui_disable_input = true
 	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	container.add_child(vp)
+	_room_vp = vp
 	var backdrop := ColorRect.new()
+	backdrop.visibility_layer = 0xFFFFF # seen whatever render layer is shown
 	backdrop.color = Color(0.06, 0.07, 0.08)
 	backdrop.z_index = RenderingServer.CANVAS_ITEM_Z_MIN
 	backdrop.position = Vector2(-100000, -100000)

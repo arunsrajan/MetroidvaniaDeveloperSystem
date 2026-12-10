@@ -152,6 +152,14 @@ static var instance: MDSWorldGame
 ## Nodes in these groups carry a soft light in dark rooms (the player, enemies, lanterns).
 ## The world setting [code]light_groups[/code] replaces the list.
 @export var light_groups: PackedStringArray = ["player", "enemy", "lantern"]
+## The render pipeline (MDS-SRP) the rooms' Looks run on. Unassigned: the scene's MDSPipeline,
+## else one is added when a room has a Look.
+@export var render_pipeline: MDSPipeline
+## Swap the pipeline's Look as the player arrives in a room: the room's ([code]rooms[id].look[/code]),
+## else its area's ([code]areas[name].look[/code]), else the world's ([code]settings.look[/code]);
+## a ready-made Look id or an MDSPipelineAsset .tres, "none" for no pipeline. The world setting
+## [code]render_quality[/code] (low, medium, high) sets its quality.
+@export var room_look := true
 
 @export_group("Persistence")
 ## Where [method save_game] writes the game, as JSON (resting on a bench saves there). Empty:
@@ -223,6 +231,7 @@ var _arrived_frame := -100
 ## not, if the player is still in it or went through it, instead of falling out of the room.
 var _pending_gate: Dictionary = {}
 var _cinema: CanvasLayer
+var _look_value := "<unset>" ## the Look value applied ("<unset>" before the first room)
 var _stream_wanted: Array[String] = []
 var _stream_requested: Dictionary = {} ## scene paths asked for in the background
 var _stream_failed: Dictionary = {}
@@ -461,6 +470,7 @@ func _arrived(previous: String, id: String) -> void:
 	_cooldown_until = Time.get_ticks_msec() + int(gate_cooldown * 1000.0)
 	_arrived_frame = Engine.get_physics_frames()
 	changing_room = false
+	apply_look(id)
 	var area := world.get_room_area(id)
 	if previous != id:
 		room_changed.emit(previous, id)
@@ -762,6 +772,37 @@ func _apply_backdrop(room: Node2D, id: String) -> void:
 	if backdrop_view.backdrop != res or not backdrop_view.room_size.is_equal_approx(b.size):
 		backdrop_view.room_size = b.size
 		backdrop_view.backdrop = res
+
+## The Look (MDS-SRP) of room [param id]: its own, else its area's, else the world's ("none": off).
+func get_look_value(id: String) -> String:
+	var v := str(world.get_room_value(id, "look", "")).strip_edges()
+	if v.is_empty():
+		v = str(world.get_areas().get(world.get_room_area(id), {}).get("look", "")).strip_edges()
+	if v.is_empty():
+		v = str(world.get_setting("look", "")).strip_edges()
+	return v
+
+## Runs room [param id]'s Look on [member render_pipeline] (added when needed). Nothing changes
+## while the Look stays the same, so walking within an area doesn't rebuild the pipeline.
+func apply_look(id: String) -> void:
+	if not room_look or not world:
+		return
+	var v := get_look_value(id)
+	if v == _look_value:
+		return
+	_look_value = v
+	var look := MDSLooks.resolve(v)
+	if not v.is_empty() and v != "none" and look == null:
+		push_warning("MDSWorldGame: room %s's Look '%s' is neither a ready-made Look (%s) nor an MDSPipelineAsset." % [id, v, ", ".join(PackedStringArray(MDSLooks.LOOKS.keys()))])
+	if not render_pipeline:
+		render_pipeline = MDSPipeline.get_active(get_tree())
+	if not render_pipeline and look:
+		render_pipeline = MDSPipeline.new()
+		render_pipeline.name = "Pipeline"
+		add_child(render_pipeline)
+	if render_pipeline:
+		render_pipeline.quality = MDSPipeline.quality_index(str(world.get_setting("render_quality", "")))
+		render_pipeline.asset = look
 
 ## The weather of a room: its own, else its area's, else the world's ("none": off).
 func get_weather_spec(id: String) -> String:
