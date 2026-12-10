@@ -4,6 +4,17 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ## [Unreleased]
 
+### Added
+
+- **MDS-SRP, a 2D render pipeline** (`rendering/`): a Unity-style scriptable render pipeline for 2D. `MDSPipeline` runs a **Look** (`MDSPipelineAsset`): render layers (SubViewports sharing the game's World2D, each drawing one set of visibility layers) and ordered passes (GLSL compute shaders on the render thread), shown full-screen under the HUD through a `Texture2DRD`. Passes: **bloom** from the emissive layer (or a brightness threshold), **distortion** from direction maps (with color split), **god rays** from an `MDSGodRaySource` (from the emissive layer or the picture's bright parts), and a **grade** (soft-highlight or ACES tonemapping, exposure, contrast, saturation, tint, vignette). Write your own by extending `MDSRenderPass`. Forward+ and Mobile; with Compatibility or headless it turns itself off.
+  - **Looks per world, area and room**: the panel's World settings (**Look**, **Render quality**), the Areas tab and the Inspect tab have a Look field; `MDSWorldGame` swaps the Look as the player arrives (`render_pipeline`, `room_look`, `get_look_value()`, `apply_look()`). Seven ready-made Looks (`MDSLooks`): `default`, `spirit_forest`, `ember_depths`, `moonlit_caves`, `sunken_ruins`, `haunted_crypt`, `crisp_pixels`.
+  - **Render layers** (`MDSRenderLayers`): 1 World (every node's default, so games draw through unchanged), 2 Emissive, 3 Distortion, 20 UI. The pipeline puts CanvasLayer content on UI and gives glowing items' parents the emissive layer. The plugin names the layers in Project Settings.
+  - **Nodes**: `MDSDistortionMask` (heat haze, water ripple, shockwave with `pulse()`), `MDSDepthLayer` (a Parallax2D with depth fog in the Look's fog color), `MDSPipelineZone` (another Look while the player is inside), `MDSGodRaySource`.
+  - **Rendering menu** (Scenes > Rendering in the panel, and Project > Tools > MDS Rendering): name the layers, mark the selection as world, glowing, glow only or distortion (parents included), add a pipeline, a god-ray source, a distortion mask or a Look zone; undoable. The Room view's Layers section filters by render layer.
+  - Light-giving environment effects (light shafts, wisps, fireflies, embers, forge sparks, lava, lava falls, lightning) draw on the emissive layer too (`MDSEnvironmentEffect.glows()`); `MDSBackdropView` hands its distance to a running pipeline.
+  - MCP: `look` on worlds, areas and rooms, `render_quality` on worlds, `mds_catalog` kind `render_looks`.
+  - `examples/srp/srp_demo.tscn` shows it; `tools/srp/make_presets.gd` writes the Looks' .tres.
+
 ## [3.6.0] - 2026-12-09
 
 ### Changed

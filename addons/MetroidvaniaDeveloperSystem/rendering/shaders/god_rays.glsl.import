@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ckey15ul22fb1"
+path="res://.godot/imported/god_rays.glsl-29a12b9923d620e780a3b527a2017209.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/god_rays.glsl"
+dest_files=["res://.godot/imported/god_rays.glsl-29a12b9923d620e780a3b527a2017209.res"]
+
+[params]
+

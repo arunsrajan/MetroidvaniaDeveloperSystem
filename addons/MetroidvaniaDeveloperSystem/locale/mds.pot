@@ -3496,6 +3496,78 @@ msgstr ""
 msgid "MetSys plugin should be installed and enabled in project settings for the Metroidvania Developer System MetSys mode to work."
 msgstr ""
 
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Set up render layer names"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: world only"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: glowing (world + emissive)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: glow only (emissive)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: distortion mask"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add pipeline to scene"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add god-ray source"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add distortion mask"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add Look zone"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Names the 2D render layers in Project Settings: 1 World, 2 Emissive, 3 Distortion, 20 UI"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes draw in the world only (visibility layer 1)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes are seen and glow: bloom and light shafts pick them up (layers 1 + 2). Their parents get layer 2 too"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes only glow, unseen themselves (layer 2): a soft light shape"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes are direction maps that bend the picture (layer 3), never seen themselves"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSPipeline running the default Look to the open scene"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSGodRaySource: light shafts stream from it"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSDistortionMask: heat haze, water ripple or a shockwave"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSPipelineZone: another Look while the player is inside"
+msgstr ""
+
 #: ui/analysis_views.gd
 msgid "Use selected room as start"
 msgstr ""
@@ -4527,6 +4599,7 @@ msgid "After this move"
 msgstr ""
 
 #: ui/fight_panel.gd
+#: world_panel.gd
 msgid "Look"
 msgstr ""
 
@@ -5956,19 +6029,19 @@ msgid "Role"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Repair"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Untwist the selected shape: an outline that crosses itself has no fill and no collision. The largest part stays; other parts become shapes of their own; slivers go"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Repair all"
+msgid "Repair"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Untwist every shape of the room whose outline crosses itself (drawn red)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Repair all"
 msgstr ""
 
 #: ui/room_view.gd
@@ -5997,11 +6070,11 @@ msgid "Passed by"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "New..."
+msgid "Make an animated object: a file (*.animated.tres), then its animations from spritesheets, picture frames or an Aseprite file: idle loops, pass plays while the player, an enemy or a boss passes through it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Make an animated object: a file (*.animated.tres), then its animations from spritesheets, picture frames or an Aseprite file: idle loops, pass plays while the player, an enemy or a boss passes through it"
+msgid "New..."
 msgstr ""
 
 #: ui/room_view.gd
@@ -6050,11 +6123,11 @@ msgid "What the stamps placed now collide as: nothing, solid ground, or a one-wa
 msgstr ""
 
 #: ui/room_view.gd
-msgid "The room's stamps take their sprite again from their set: after the set's sheet was redrawn or its regions or anchors changed. Position, size and angle stay"
+msgid "Refresh placed"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Refresh placed"
+msgid "The room's stamps take their sprite again from their set: after the set's sheet was redrawn or its regions or anchors changed. Position, size and angle stay"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6086,11 +6159,11 @@ msgid "Place, move and turn by whole tiles, on the grid. Off: by pixels, anywher
 msgstr ""
 
 #: ui/room_view.gd
-msgid "To grid"
+msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
+msgid "To grid"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6207,11 +6280,11 @@ msgid "Erase the painted tiles that point at tiles the tileset no longer has (th
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
+msgid "Clear hidden tiles"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear hidden tiles"
+msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6223,15 +6296,11 @@ msgid "The area's next room"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Caves for the area"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate all"
+msgid "Caves for the area"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6239,7 +6308,7 @@ msgid "Generate a cave in every room shown, with the fills and options here, eac
 msgstr ""
 
 #: ui/room_view.gd
-msgid "New variation for all"
+msgid "Generate all"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6247,11 +6316,15 @@ msgid "Generate the caves of every room shown again, with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
+msgid "New variation for all"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Generate cave"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6263,27 +6336,7 @@ msgid "Generate again with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Paths"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Stamps of the set and category picked for the Stamps tool along the floors, as it places them: its Size, and its Random (off: the one sprite picked there, exactly at the Size)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "The Foreground fill in front: a solid color or a terrain darkens the rock deep in the walls; tiles hang from ceilings and edge floors"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Decorations on floors and under ceilings; most floor ones of the Decor fill"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Paint the Background fill behind the cave"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
+msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6291,7 +6344,27 @@ msgid "Merged walls"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
+msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Paint the Background fill behind the cave"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Decorations on floors and under ceilings; most floor ones of the Decor fill"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "The Foreground fill in front: a solid color or a terrain darkens the rock deep in the walls; tiles hang from ceilings and edge floors"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Stamps of the set and category picked for the Stamps tool along the floors, as it places them: its Size, and its Random (off: the one sprite picked there, exactly at the Size)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Paths"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6335,11 +6408,11 @@ msgid "Draw the room from a picture: each color of a drawing (any image file, or
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Decorate freeform..."
+msgid "Place scenery relative to the freeform rock: stamps hung under ceilings, plants along floors, background structures (columns, broken arches, garden walls, mounds, stalactites) on flat floors, and foreground leaves in free corners. Never over doorways or anything in the room; running it again replaces it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Place scenery relative to the freeform rock: stamps hung under ceilings, plants along floors, background structures (columns, broken arches, garden walls, mounds, stalactites) on flat floors, and foreground leaves in free corners. Never over doorways or anything in the room; running it again replaces it"
+msgid "Decorate freeform..."
 msgstr ""
 
 #: ui/room_view.gd
@@ -6498,11 +6571,11 @@ msgid "Make rooms on the map of the outlines selected, or of every outline drawn
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
+msgid "Clear outlines"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear outlines"
+msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6630,15 +6703,11 @@ msgid "MDSBreakable: wall that breaks on attack"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBreakable: floor that breaks on ground pound"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Cracked floor"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSSwitch: sets a flag on hit or interact"
+msgid "MDSBreakable: floor that breaks on ground pound"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6646,7 +6715,7 @@ msgid "Switch"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSHazard: spikes/thorns that hurt and respawn"
+msgid "MDSSwitch: sets a flag on hit or interact"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6654,7 +6723,7 @@ msgid "Hazard (spikes)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Checkpoint"
+msgid "MDSHazard: spikes/thorns that hurt and respawn"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6662,11 +6731,15 @@ msgid "MDSCheckpoint: respawn point in hazard rooms"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Grapple point"
+msgid "Checkpoint"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "MDSGrapplePoint: anchor for the grapple hook"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Grapple point"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6873,6 +6946,10 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Hide every layer (then tick the ones to see)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Show one MDS-SRP render layer: World (what is seen), Emissive (what glows: bloom and light shafts), or Distortion (what bends the picture). Mark nodes in Scenes > Rendering"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7255,6 +7332,18 @@ msgid "none"
 msgstr ""
 
 #: ui/ui_util.gd
+msgid "Pick a ready-made Look"
+msgstr ""
+
+#: ui/ui_util.gd
+msgid "Looks"
+msgstr ""
+
+#: ui/ui_util.gd
+msgid "None (no pipeline here)"
+msgstr ""
+
+#: ui/ui_util.gd
 msgid "Parallax background: a preset (dusk_mountains, misty_forest, ruined_city...), with a foreground in front of the room if you like (parallax(preset=misty_forest, foreground=foliage); foreground alone: parallax(preset=none, foreground=mist)), or a .tscn holding an MDSParallaxBackground with your layers. none: no background"
 msgstr ""
 
@@ -7307,11 +7396,11 @@ msgid "Sci-fi machinery (Metroid-style stations)"
 msgstr ""
 
 #: ui/ui_util.gd
-msgid "32x64"
+msgid "Player size"
 msgstr ""
 
 #: ui/ui_util.gd
-msgid "Player size"
+msgid "32x64"
 msgstr ""
 
 #: ui/ui_util.gd
@@ -7660,11 +7749,11 @@ msgid "Pick the scene folder"
 msgstr ""
 
 #: world_panel.gd
-msgid "Reload the scene list"
+msgid "Refresh"
 msgstr ""
 
 #: world_panel.gd
-msgid "Refresh"
+msgid "Reload the scene list"
 msgstr ""
 
 #: world_panel.gd
@@ -7692,11 +7781,11 @@ msgid "Create an area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
+msgid "Generate..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate..."
+msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
 msgstr ""
 
 #: world_panel.gd
@@ -7796,11 +7885,11 @@ msgid "Id your game uses for this area (Hollow Knight calls these map zones)."
 msgstr ""
 
 #: world_panel.gd
-msgid "Shown by MDSAreaTitle when the player arrives. Empty: the area's name"
+msgid "Title"
 msgstr ""
 
 #: world_panel.gd
-msgid "Title"
+msgid "Shown by MDSAreaTitle when the player arrives. Empty: the area's name"
 msgstr ""
 
 #: world_panel.gd
@@ -7824,11 +7913,11 @@ msgid "Music volume (dB)"
 msgstr ""
 
 #: world_panel.gd
-msgid "Boss music"
+msgid "MDSMusic.play_boss() starts it from silence; end_boss() returns to the area's music"
 msgstr ""
 
 #: world_panel.gd
-msgid "MDSMusic.play_boss() starts it from silence; end_boss() returns to the area's music"
+msgid "Boss music"
 msgstr ""
 
 #: world_panel.gd
@@ -7844,11 +7933,11 @@ msgid "Backdrop"
 msgstr ""
 
 #: world_panel.gd
-msgid "Parallax background behind every room of the area (MDSWorldGame adds it as each room loads; the Room view shows it): a preset like dusk_mountains or misty_forest, or a .tscn with an MDSParallaxBackground. A room can have its own, or none"
+msgid "Parallax"
 msgstr ""
 
 #: world_panel.gd
-msgid "Parallax"
+msgid "Parallax background behind every room of the area (MDSWorldGame adds it as each room loads; the Room view shows it): a preset like dusk_mountains or misty_forest, or a .tscn with an MDSParallaxBackground. A room can have its own, or none"
 msgstr ""
 
 #: world_panel.gd
@@ -7873,6 +7962,10 @@ msgstr ""
 
 #: world_panel.gd
 msgid "Weather"
+msgstr ""
+
+#: world_panel.gd
+msgid "Render pipeline Look of the area's rooms (MDS-SRP: glow, light shafts, heat haze, color grade; MDSWorldGame swaps it as the player arrives): a ready-made one like spirit_forest or ember_depths, or an MDSPipelineAsset .tres. A room can have its own, or none"
 msgstr ""
 
 #: world_panel.gd
@@ -7932,11 +8025,11 @@ msgid "Generate caves..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Select on map"
+msgid "Select the area with the Area tool, to drag it as one piece (it connects to the areas it touches)"
 msgstr ""
 
 #: world_panel.gd
-msgid "Select the area with the Area tool, to drag it as one piece (it connects to the areas it touches)"
+msgid "Select on map"
 msgstr ""
 
 #: world_panel.gd
@@ -7948,11 +8041,11 @@ msgid "Place the area name automatically again"
 msgstr ""
 
 #: world_panel.gd
-msgid "Delete area"
+msgid "Rooms keep existing but leave the area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Rooms keep existing but leave the area"
+msgid "Delete area"
 msgstr ""
 
 #: world_panel.gd
@@ -8016,6 +8109,10 @@ msgid "MDSBackdrop (.tres) drawn in the distance behind this room. Empty: the ar
 msgstr ""
 
 #: world_panel.gd
+msgid "Render pipeline Look of this room (MDS-SRP). Empty: the area's, else the world's; none: no pipeline here"
+msgstr ""
+
+#: world_panel.gd
 msgid "Weather and effects in this room (MDSWorldGame adds them as it loads). Empty: the area's, else the world's; none: no weather here (a room under cover in a stormy area)"
 msgstr ""
 
@@ -8044,11 +8141,11 @@ msgid "0 lit, 0.05 to 0.8 dimmed: a subtractive light darkens the room and the p
 msgstr ""
 
 #: world_panel.gd
-msgid "Resize the room to the scene's terrain"
+msgid "Fit to scene"
 msgstr ""
 
 #: world_panel.gd
-msgid "Fit to scene"
+msgid "Resize the room to the scene's terrain"
 msgstr ""
 
 #: world_panel.gd
@@ -8072,11 +8169,11 @@ msgid "Add gate"
 msgstr ""
 
 #: world_panel.gd
-msgid "Import from scene"
+msgid "Add/move map gates to match the scene's gate nodes (left1, right1, MDSGate...)"
 msgstr ""
 
 #: world_panel.gd
-msgid "Add/move map gates to match the scene's gate nodes (left1, right1, MDSGate...)"
+msgid "Import from scene"
 msgstr ""
 
 #: world_panel.gd
@@ -8268,11 +8365,11 @@ msgid "TileSet (.tres) the Room view paints new rooms with, e.g. an asset pack's
 msgstr ""
 
 #: world_panel.gd
-msgid "Notch fill style"
+msgid "optional .freeform.tres"
 msgstr ""
 
 #: world_panel.gd
-msgid "optional .freeform.tres"
+msgid "Notch fill style"
 msgstr ""
 
 #: world_panel.gd
@@ -8284,11 +8381,11 @@ msgid "Save distance warning"
 msgstr ""
 
 #: world_panel.gd
-msgid "Main, Dream"
+msgid "Layer names"
 msgstr ""
 
 #: world_panel.gd
-msgid "Layer names"
+msgid "Main, Dream"
 msgstr ""
 
 #: world_panel.gd
@@ -8341,6 +8438,22 @@ msgstr ""
 
 #: world_panel.gd
 msgid "Distance drawn behind every room whose area and room set none (Areas tab, Inspect tab)"
+msgstr ""
+
+#: world_panel.gd
+msgid "Render pipeline Look (MDS-SRP: glow, light shafts, heat haze, color grade) of every room whose area and room set none. MDSWorldGame adds an MDSPipeline when a room has a Look. Needs the Forward+ or Mobile renderer"
+msgstr ""
+
+#: world_panel.gd
+msgid "The Look's"
+msgstr ""
+
+#: world_panel.gd
+msgid "Render quality"
+msgstr ""
+
+#: world_panel.gd
+msgid "MDS-SRP quality in the game. Low: one bloom blur, short light shafts, no distortion; high: everything as each Look sets it"
 msgstr ""
 
 #: world_panel.gd

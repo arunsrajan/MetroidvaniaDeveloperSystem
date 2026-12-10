@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b41ibswg1sls0"
+path="res://.godot/imported/blit.glsl-db636854658add1181a695d2365d7227.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/blit.glsl"
+dest_files=["res://.godot/imported/blit.glsl-db636854658add1181a695d2365d7227.res"]
+
+[params]
+

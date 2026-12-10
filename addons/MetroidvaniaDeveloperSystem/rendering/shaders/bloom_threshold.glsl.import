@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://u0pia2ombjwn"
+path="res://.godot/imported/bloom_threshold.glsl-4248457dd01988034c09ba11b8430640.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/bloom_threshold.glsl"
+dest_files=["res://.godot/imported/bloom_threshold.glsl-4248457dd01988034c09ba11b8430640.res"]
+
+[params]
+

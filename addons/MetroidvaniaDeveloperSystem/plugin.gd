@@ -28,6 +28,7 @@ var _animation_inspector: EditorInspectorPlugin
 var _mcp: MDSMcpEditor
 var _fight_debugger: MDSFightDebugger
 var _parallax_menu: MDSParallaxContextMenu
+var _rendering_menu: PopupMenu
 
 func _enter_tree() -> void:
 	# Settings saved before 3.1 (interactive_dev_panel/...) move to their new names.
@@ -46,6 +47,13 @@ func _enter_tree() -> void:
 	# project lacks are added, and none is ever removed.
 	MDSGameplaySetup.ensure_input_actions()
 	MDSGameplaySetup.ensure_layer_names()
+	# MDS-SRP: the 2D render layer names (World, Emissive, Distortion, UI), where unnamed, and its
+	# tools in Project > Tools.
+	if MDSRenderLayers.setup_layer_names(false) > 0:
+		ProjectSettings.save()
+	MDSRenderingTools.undo = get_undo_redo()
+	_rendering_menu = MDSRenderingTools.make_menu()
+	add_tool_submenu_item("MDS Rendering", _rendering_menu)
 	_movement_inspector = MDSMovementInspectorPlugin.new()
 	add_inspector_plugin(_movement_inspector)
 	MDSAsepriteImport.register_setting()
@@ -323,6 +331,10 @@ func _clean_plugin() -> void:
 		remove_inspector_plugin(_animation_inspector)
 		_animation_inspector = null
 		MDSCharacterAnimationInspectorPlugin.free_dialog()
+	if _rendering_menu:
+		remove_tool_menu_item("MDS Rendering")
+		_rendering_menu = null
+		MDSRenderingTools.undo = null
 	if _parallax_menu:
 		_parallax_menu.free_dialogs()
 		remove_context_menu_plugin(_parallax_menu)

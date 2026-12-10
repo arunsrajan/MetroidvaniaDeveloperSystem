@@ -196,6 +196,9 @@ func _build_ui() -> void:
 	sp.add_separator()
 	sp.add_item("Create game scene (MDSWorldGame)...", ScenesItem.GAME_SCENE)
 	sp.add_item("World settings...", ScenesItem.SETTINGS)
+	# MDS-SRP's tools (the same as Project > Tools > MDS Rendering).
+	var rendering := MDSRenderingTools.make_menu(_set_status)
+	sp.add_submenu_node_item("Rendering (MDS-SRP)", rendering)
 	sp.id_pressed.connect(_on_scenes_menu)
 	export_menu = MDSUi.menu_button("Export")
 	var ep := export_menu.get_popup()
@@ -1865,6 +1868,7 @@ func _rebuild_area_editor() -> void:
 		["Animated bg", "background", "background", "world default", "Animated background behind every room of the area, soft and out of focus (MDSWorldGame adds it as each room loads; the Room view shows it): a style like bokeh, aurora, nebula or deep_water, or a .tscn with an MDSAnimatedBackground. It is drawn behind the parallax background: use one without a sky to see both. A room can have its own, or none"],
 		["Boss room bg", "boss_background", "background", "world's boss rooms", "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"],
 		["Weather", "weather", "weather", "world default", "Weather and effects in every room of the area (MDSWorldGame adds them as each room loads; the Room view shows them): presets like storm or sandstorm, effects like rain or fog(ground=1), comma-separated, or a .tscn of effect nodes. A room can have its own, or none"],
+		["Look", "look", "look", "world default", "Render pipeline Look of the area's rooms (MDS-SRP: glow, light shafts, heat haze, color grade; MDSWorldGame swaps it as the player arrives): a ready-made one like spirit_forest or ember_depths, or an MDSPipelineAsset .tres. A room can have its own, or none"],
 		["Darkness", "darkness", "float", "auto", "0 lit, 0.05 to 0.8 dimmed (lights carve pools around the player and enemies). Empty: automatic, from the world's Dark room share. A room can have its own"],
 		["Objective", "objective", "", "e.g. Find the crypt key", "Shown by MDSObjectiveBanner on arrival and on the map until done"],
 		["Done when", "objective_done_when", "", "ability:x, object:id or boss:name", "The objective completes when the player has this ability (ability:dash or just dash), this stored object (object:Room/Node) or has defeated this boss (boss:Warden)"],
@@ -1878,6 +1882,12 @@ func _rebuild_area_editor() -> void:
 				world.set_area_value(a, key, t.strip_edges())
 				_weather_changed(t))
 			weather_edit.tooltip_text = f[4]
+			continue
+		if kind == "look":
+			var look_edit := MDSUi.look_field(grid, f[0], str(data.get(key, "")), f[3], func(t: String) -> void:
+				world.checkpoint()
+				world.set_area_value(a, key, t.strip_edges()))
+			look_edit.tooltip_text = f[4]
 			continue
 		if kind == "parallax":
 			var parallax_edit := MDSUi.parallax_field(grid, f[0], str(data.get(key, "")), f[3], func(t: String) -> void:
@@ -2240,6 +2250,11 @@ func _rebuild_inspector() -> void:
 	MDSUi.commit_line(backdrop_edit, func(t: String) -> void:
 		world.checkpoint()
 		world.set_room_value(id, "backdrop", t.strip_edges()))
+	var inherited_look := str(area_data.get("look", world.get_setting("look", ""))).strip_edges()
+	var look_edit := MDSUi.look_field(grid, "Look", str(world.get_room_value(id, "look", "")), "area: %s" % inherited_look.get_file() if not inherited_look.is_empty() else "none", func(t: String) -> void:
+		world.checkpoint()
+		world.set_room_value(id, "look", t.strip_edges()))
+	look_edit.tooltip_text = "Render pipeline Look of this room (MDS-SRP). Empty: the area's, else the world's; none: no pipeline here"
 	var inherited_weather := str(area_data.get("weather", world.get_setting("weather", ""))).strip_edges()
 	var weather_edit := MDSUi.weather_field(grid, "Weather", str(world.get_room_value(id, "weather", "")), "area: %s" % MDSEnvironment.summary(inherited_weather) if not inherited_weather.is_empty() else "none", func(t: String) -> void:
 		world.checkpoint()
@@ -2843,6 +2858,14 @@ func _show_settings() -> void:
 	backdrop_edit.tooltip_text = "Distance drawn behind every room whose area and room set none (Areas tab, Inspect tab)"
 	MDSUi.path_drop(backdrop_edit)
 	MDSUi.commit_line(backdrop_edit, func(t: String) -> void: world.set_setting("backdrop", t.strip_edges()))
+	var look_edit := MDSUi.look_field(grid, "Look", str(world.get_setting("look", "")), "none", func(t: String) -> void:
+		world.set_setting("look", t.strip_edges()))
+	look_edit.tooltip_text = "Render pipeline Look (MDS-SRP: glow, light shafts, heat haze, color grade) of every room whose area and room set none. MDSWorldGame adds an MDSPipeline when a room has a Look. Needs the Forward+ or Mobile renderer"
+	var qualities := PackedStringArray(["", "low", "medium", "high"])
+	var quality_pick := MDSUi.field_option(grid, "Render quality", qualities, str(world.get_setting("render_quality", "")), "The Look's")
+	quality_pick.tooltip_text = "MDS-SRP quality in the game. Low: one bloom blur, short light shafts, no distortion; high: everything as each Look sets it"
+	quality_pick.item_selected.connect(func(i: int) -> void:
+		world.set_setting("render_quality", qualities[i]))
 	var weather_edit := MDSUi.weather_field(grid, "Weather", str(world.get_setting("weather", "")), "none", func(t: String) -> void:
 		world.set_setting("weather", t.strip_edges())
 		_weather_changed(t))

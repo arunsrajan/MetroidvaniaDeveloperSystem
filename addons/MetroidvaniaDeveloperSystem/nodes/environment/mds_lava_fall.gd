@@ -140,3 +140,6 @@ func _affect(body: Node2D, delta: float, strength: float) -> void:
 		push_body(body, global_transform.basis_xform(Vector2.DOWN).normalized() * push_down * strength, delta)
 	if damage > 0.0:
 		hurt_body(body, damage * strength, damage_interval)
+
+func glows() -> bool:
+	return true

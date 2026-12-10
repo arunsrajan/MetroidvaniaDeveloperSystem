@@ -1,0 +1,13 @@
+extends SceneTree
+## Writes every MDSLooks Look to rendering/presets/<id>.tres.
+##   godot --headless --path . --script res://tools/srp/make_presets.gd
+
+func _initialize() -> void:
+	var looks: Variant = load("res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_looks.gd")
+	DirAccess.make_dir_recursive_absolute(looks.DIR)
+	for id: String in looks.LOOKS:
+		var a: Resource = looks.build(id)
+		var p: String = looks.path_of(id)
+		var err := ResourceSaver.save(a, p)
+		print("%s: %s" % [p, error_string(err)])
+	quit()

@@ -67,3 +67,6 @@ func _update_params() -> void:
 	set_param(&"speed", speed)
 	set_param(&"trail", trail)
 	set_param(&"flicker", flicker)
+
+func glows() -> bool:
+	return true

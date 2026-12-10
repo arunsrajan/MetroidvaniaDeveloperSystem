@@ -133,3 +133,6 @@ func _apply_liquid() -> void:
 func _affect(body: Node2D, _delta: float, strength: float) -> void:
 	if damage > 0.0:
 		hurt_body(body, damage * strength, damage_interval)
+
+func glows() -> bool:
+	return true

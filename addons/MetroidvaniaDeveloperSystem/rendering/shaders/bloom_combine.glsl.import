@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bew4g0w0y72k0"
+path="res://.godot/imported/bloom_combine.glsl-9ad4d0bbc89ee478e526b7f01f44f145.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/bloom_combine.glsl"
+dest_files=["res://.godot/imported/bloom_combine.glsl-9ad4d0bbc89ee478e526b7f01f44f145.res"]
+
+[params]
+

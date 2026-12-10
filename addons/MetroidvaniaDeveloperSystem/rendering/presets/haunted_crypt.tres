@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_0uf4w"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_27fia"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="3_x5tfj"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="4_a2l33"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_god_ray_pass.gd" id="5_poe6r"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="6_pgtxd"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="7_7f3dd"]
+
+[sub_resource type="Resource" id="Resource_qdvym"]
+script = ExtResource("1_0uf4w")
+
+[sub_resource type="Resource" id="Resource_l15gt"]
+script = ExtResource("1_0uf4w")
+layer_name = &"emissive"
+cull_mask = 2
+transparent = true
+
+[sub_resource type="Resource" id="Resource_es8v1"]
+script = ExtResource("1_0uf4w")
+layer_name = &"distortion"
+cull_mask = 4
+transparent = true
+hdr = false
+
+[sub_resource type="Resource" id="Resource_2bejc"]
+script = ExtResource("3_x5tfj")
+
+[sub_resource type="Resource" id="Resource_r8eyg"]
+script = ExtResource("4_a2l33")
+intensity = 0.9
+tint = Color(0.7, 1, 0.75, 1)
+
+[sub_resource type="Resource" id="Resource_l7hd0"]
+script = ExtResource("5_poe6r")
+intensity = 0.5
+
+[sub_resource type="Resource" id="Resource_37osp"]
+script = ExtResource("6_pgtxd")
+contrast = 1.18
+tint = Color(0.92, 1, 0.9, 1)
+saturation = 0.55
+vignette = 0.6
+
+[resource]
+resource_name = "haunted_crypt"
+script = ExtResource("7_7f3dd")
+layers = Array[ExtResource("1_0uf4w")]([SubResource("Resource_qdvym"), SubResource("Resource_l15gt"), SubResource("Resource_es8v1")])
+passes = Array[ExtResource("2_27fia")]([SubResource("Resource_2bejc"), SubResource("Resource_r8eyg"), SubResource("Resource_l7hd0"), SubResource("Resource_37osp")])
+fog_color = Color(0.25, 0.3, 0.25, 1)

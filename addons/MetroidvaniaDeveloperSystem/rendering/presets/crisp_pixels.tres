@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_h1v5w"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_2t855"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="3_sxk65"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="4_ks3e4"]
+
+[sub_resource type="Resource" id="Resource_yj7cw"]
+script = ExtResource("1_h1v5w")
+
+[sub_resource type="Resource" id="Resource_r0j5h"]
+script = ExtResource("3_sxk65")
+contrast = 1.1
+tint = Color(1, 1, 1, 1)
+saturation = 1.15
+vignette = 0.0
+
+[resource]
+resource_name = "crisp_pixels"
+script = ExtResource("4_ks3e4")
+layers = Array[ExtResource("1_h1v5w")]([SubResource("Resource_yj7cw")])
+passes = Array[ExtResource("2_2t855")]([SubResource("Resource_r0j5h")])

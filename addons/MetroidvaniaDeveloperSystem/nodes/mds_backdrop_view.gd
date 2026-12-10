@@ -49,6 +49,7 @@ var _shown: CanvasLayer
 var _rect: TextureRect
 var _sky: _Sky
 var _front: Node2D
+var _pipeline: MDSPipeline ## the pipeline drawing the distance, if any
 ## [[plane, depth]]
 var planes: Array = []
 
@@ -223,7 +224,9 @@ func view_centre() -> Vector2:
 
 func _process(_delta: float) -> void:
 	if not backdrop or not _sub:
+		_hand_to_pipeline(false)
 		return
+	_hand_to_pipeline(true)
 	var vp := get_viewport()
 	var logical := vp.get_visible_rect().size
 	var pixels := Vector2(vp.get_texture().get_size()) if vp.get_texture() else logical
@@ -244,6 +247,26 @@ func _process(_delta: float) -> void:
 	if _sky:
 		var seen := _view_size()
 		_sky.cover(Rect2(cam - seen * 0.6, seen * 1.2), Rect2(cam - seen * 0.5, seen))
+
+## With an [MDSPipeline] running, the distance is drawn by it, under its world layer (the layers
+## can't see this world of its own), instead of on the CanvasLayer the pipeline would cover.
+func _hand_to_pipeline(on: bool) -> void:
+	var pipeline := MDSPipeline.get_active(get_tree())
+	var through := on and pipeline != null and pipeline.is_running()
+	if _shown:
+		_shown.visible = backdrop != null and not through
+	if through:
+		if pipeline.get_background() != _sub.get_texture():
+			pipeline.set_background(_sub.get_texture())
+		_pipeline = pipeline
+	elif is_instance_valid(_pipeline):
+		if _pipeline.get_background() == _sub.get_texture():
+			_pipeline.set_background(null)
+		_pipeline = null
+
+func _exit_tree() -> void:
+	if _sub:
+		_hand_to_pipeline(false)
 
 ## The sky gradient over the view (it is infinitely far: laid out on the view, not the room).
 class _Sky extends Node2D:

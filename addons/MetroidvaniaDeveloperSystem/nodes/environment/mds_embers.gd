@@ -109,3 +109,6 @@ func _apply_kind() -> void:
 			glow = 0.9
 			flicker = 1.0
 			mote_size = 1.5
+
+func glows() -> bool:
+	return true

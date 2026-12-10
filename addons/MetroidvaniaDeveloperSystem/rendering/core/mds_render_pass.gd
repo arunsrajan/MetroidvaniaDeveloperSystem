@@ -1,0 +1,109 @@
+@tool
+class_name MDSRenderPass
+extends Resource
+## Base of every MDS-SRP effect. A pass lists its compute kernels ([method _get_kernels]), whose
+## shader files are loaded on the main thread ([method prepare]) and made into pipelines on the
+## render thread ([method setup]). It makes its own textures when the screen size changes
+## ([method on_resize]) and records its GPU work each frame in [method execute], reading
+## [member MDSRenderContext.src] and writing [member MDSRenderContext.dst].
+##
+## To add an effect: extend this, return {"kernel": "res://.../shader.glsl"} from
+## [method _get_kernels], and call [method dispatch] in [method execute]. A pass that skips its
+## work must still fill dst ([method MDSRenderContext.copy]).
+
+## Off: the pipeline skips it (the picture passes through unchanged).
+@export var enabled: bool = true
+
+var _files: Dictionary = {} ## kernel name -> RDShaderFile (main thread)
+var _kernels: Dictionary = {} ## kernel name -> {"shader": RID, "pipeline": RID}
+var _is_set_up := false
+
+## Override: return { "kernel_name": "res://path/to/shader.glsl" }.
+func _get_kernels() -> Dictionary:
+	return {}
+
+## MAIN thread: loads the shader files.
+func prepare() -> void:
+	var k := _get_kernels()
+	for kernel_name: StringName in k:
+		_files[kernel_name] = load(k[kernel_name])
+
+## RENDER thread, once: compiles the kernels.
+func setup(ctx: MDSRenderContext) -> void:
+	for kernel_name: StringName in _files:
+		var file := _files[kernel_name] as RDShaderFile
+		if file == null:
+			push_error("MDS-SRP %s: shader file missing" % kernel_name)
+			continue
+		var spirv: RDShaderSPIRV = file.get_spirv()
+		if spirv.compile_error_compute != "":
+			push_error("MDS-SRP %s: %s" % [kernel_name, spirv.compile_error_compute])
+			continue
+		var sh := ctx.rd.shader_create_from_spirv(spirv)
+		if not sh.is_valid():
+			continue
+		_kernels[kernel_name] = {"shader": sh, "pipeline": ctx.rd.compute_pipeline_create(sh)}
+	_is_set_up = true
+
+## True once [method setup] ran (the pipeline skips a pass that isn't).
+func is_set_up() -> bool:
+	return _is_set_up
+
+## RENDER thread: the screen size changed ([member MDSRenderContext.size]).
+func on_resize(_ctx: MDSRenderContext) -> void:
+	pass
+
+## RENDER thread, every frame.
+func execute(_ctx: MDSRenderContext) -> void:
+	pass
+
+## RENDER thread: frees what [method setup] and [method on_resize] made.
+func cleanup(ctx: MDSRenderContext) -> void:
+	for k: Dictionary in _kernels.values():
+		if k["shader"].is_valid():
+			ctx.rd.free_rid(k["shader"]) # frees its pipeline too
+	_kernels.clear()
+	_is_set_up = false
+
+# ---------- helpers ----------
+
+## Runs [param kernel] over [param grid] pixels (8x8 groups) with [param uniforms] in set 0 and
+## [param params] as push constants (padded to a multiple of 16 bytes).
+func dispatch(ctx: MDSRenderContext, kernel: StringName, uniforms: Array[RDUniform],
+		params: PackedFloat32Array, grid: Vector2i) -> void:
+	if not _kernels.has(kernel):
+		return
+	var k: Dictionary = _kernels[kernel]
+	var rd := ctx.rd
+	var uset := UniformSetCacheRD.get_cache(k["shader"], 0, uniforms)
+	params = pad_params(params)
+	var cl := rd.compute_list_begin()
+	rd.compute_list_bind_compute_pipeline(cl, k["pipeline"])
+	rd.compute_list_bind_uniform_set(cl, uset, 0)
+	rd.compute_list_set_push_constant(cl, params.to_byte_array(), params.size() * 4)
+	rd.compute_list_dispatch(cl, ceili(grid.x / 8.0), ceili(grid.y / 8.0), 1)
+	rd.compute_list_end()
+
+## [param params] grown with zeros to a multiple of 4 floats (push constants: 16-byte multiple).
+static func pad_params(params: PackedFloat32Array) -> PackedFloat32Array:
+	var out := params.duplicate()
+	while out.size() % 4 != 0:
+		out.append(0.0)
+	return out
+
+## A sampled texture uniform (layer textures are only ever sampled, never written).
+static func u_tex(binding: int, ctx: MDSRenderContext, tex: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	u.binding = binding
+	u.add_id(ctx.sampler)
+	u.add_id(tex)
+	return u
+
+## A storage image uniform: only textures the context or a pass made.
+static func u_img(binding: int, img: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+	u.binding = binding
+	u.add_id(img)
+	return u

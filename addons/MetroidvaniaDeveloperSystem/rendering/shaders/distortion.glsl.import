@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://crr1u5277t7wj"
+path="res://.godot/imported/distortion.glsl-046b65c28e2b83583fe0f0e56fa3222b.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/distortion.glsl"
+dest_files=["res://.godot/imported/distortion.glsl-046b65c28e2b83583fe0f0e56fa3222b.res"]
+
+[params]
+
