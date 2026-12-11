@@ -76,6 +76,10 @@ var _next_fade := -1.0
 var _last_ticks := 0
 var _stats: Dictionary = {}
 var _stats_overlay: Node
+var _overrides: Dictionary = {} ## id -> {override, weight, target, speed, priority}
+var _bases: Dictionary = {} ## Look copy -> {key: its own value before overrides}
+var _choices: Dictionary = {} ## Look copy -> {key: true} for settings that switch (enums, flags)
+var _blend_sig := ""
 ## The gameplay screen effects drawn over the picture: see [MDSScreenEffects]
 ## ([code]MDSScreenEffects.of(node)[/code] finds them from anywhere).
 var effects := MDSScreenEffects.new()
@@ -181,6 +185,135 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k and k.pressed and not k.echo and stats_key != KEY_NONE and k.keycode == stats_key and OS.is_debug_build():
 		toggle_stats()
+
+# ------------------------------------------------------------------ overrides and volumes
+
+## Blends [param override] into the running Look under [param id], up to [param weight] (0..1),
+## over [param fade_time] real seconds: a storm rolling in, a boss phase, time of day. Calling it
+## again with the same id changes its weight (or its override). Higher [param priority] applies
+## over lower; [MDSLookVolume]s default to 0, so scripted overrides win.
+func set_override(id: StringName, override: MDSLookOverride, weight := 1.0, fade_time := 0.0, priority := 100) -> void:
+	var o: Dictionary = _overrides.get(id, {"weight": 0.0})
+	o["override"] = override
+	o["target"] = clampf(weight, 0.0, 1.0)
+	o["priority"] = priority
+	o["speed"] = INF if fade_time <= 0.0 else absf(o["target"] - float(o["weight"])) / fade_time
+	if fade_time <= 0.0:
+		o["weight"] = o["target"]
+	_overrides[id] = o
+
+## Fades override [param id] out over [param fade_time] seconds, then forgets it.
+func clear_override(id: StringName, fade_time := 0.0) -> void:
+	if not _overrides.has(id):
+		return
+	var o: Dictionary = _overrides[id]
+	if fade_time <= 0.0:
+		_overrides.erase(id)
+		return
+	o["target"] = 0.0
+	o["speed"] = float(o["weight"]) / fade_time
+
+## The weight override [param id] has now (0: none).
+func get_override_weight(id: StringName) -> float:
+	return float(_overrides.get(id, {}).get("weight", 0.0))
+
+## Where the camera looks: the middle of the screen, in the world. Volumes weigh from here.
+func get_camera_center() -> Vector2:
+	var vp := get_viewport()
+	return vp.canvas_transform.affine_inverse() * (vp.get_visible_rect().size / 2.0)
+
+## What blends into the Look now: [{override, weight, priority}], in the order applied.
+func get_contributions() -> Array:
+	var out: Array = []
+	var centre := get_camera_center()
+	var order := 0
+	for n in get_tree().get_nodes_in_group(MDSLookVolume.GROUP):
+		var v := n as MDSLookVolume
+		if v == null:
+			continue
+		var w := v.weight_at(centre)
+		if w > 0.0:
+			out.append({"override": v.override, "weight": w, "priority": v.priority, "order": order})
+			order += 1
+	for id: StringName in _overrides:
+		var o: Dictionary = _overrides[id]
+		if o["override"] and float(o["weight"]) > 0.0:
+			out.append({"override": o["override"], "weight": float(o["weight"]), "priority": int(o["priority"]), "order": order})
+			order += 1
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["priority"] < b["priority"] or (a["priority"] == b["priority"] and a["order"] < b["order"]))
+	return out
+
+func _step_overrides(delta: float) -> void:
+	for id: StringName in _overrides.keys():
+		var o: Dictionary = _overrides[id]
+		o["weight"] = move_toward(float(o["weight"]), float(o["target"]), float(o["speed"]) * delta) if o["speed"] != INF else o["target"]
+		if float(o["target"]) <= 0.0 and float(o["weight"]) <= 0.0:
+			_overrides.erase(id)
+
+## The (key, value, weight) entries an override's [param key] stands for: the grade's LUT fades
+## through its second LUT, everything else is itself.
+static func _expand(key: String, value: Variant, w: float) -> Array:
+	if key == "MDSGradePass/lut":
+		return [["MDSGradePass/lut_b", value, 1.0], ["MDSGradePass/lut_mix", 1.0, w]]
+	return [[key, value, w]]
+
+## Writes the blended overrides into [param look] (its own values kept aside, and put back when
+## nothing overrides them any more). Returns how many settings changed.
+func apply_overrides(look: MDSPipelineAsset, contributions: Array) -> int:
+	if look == null:
+		return 0
+	var bases: Dictionary = _bases.get(look, {})
+	var choices: Dictionary = _choices.get(look, {})
+	var values := {}
+	for c: Dictionary in contributions:
+		var ov: MDSLookOverride = c["override"]
+		for key: String in ov.values:
+			for e: Array in _expand(key, ov.values[key], float(c["weight"])):
+				var k: String = e[0]
+				if not bases.has(k):
+					var t := MDSLookOverride.targets(look, k)
+					if t.is_empty():
+						continue
+					var prop := MDSLookOverride.property_of(k)
+					bases[k] = (t[0] as Object).get(prop)
+					if MDSLookOverride.is_choice(t[0], prop):
+						choices[k] = true
+				values[k] = MDSLookOverride.blend(values.get(k, bases[k]), e[1], e[2], choices.has(k))
+	var changed := 0
+	for k: String in bases.keys():
+		var v: Variant = values.get(k, bases[k])
+		for t: Object in MDSLookOverride.targets(look, k):
+			var prop := MDSLookOverride.property_of(k)
+			if t.get(prop) != v:
+				t.set(prop, v)
+				changed += 1
+		if not values.has(k):
+			bases.erase(k)
+	if bases.is_empty():
+		_bases.erase(look)
+		_choices.erase(look)
+	else:
+		_bases[look] = bases
+		_choices[look] = choices
+	return changed
+
+func _apply_blends(delta: float) -> void:
+	_step_overrides(delta)
+	var contributions := get_contributions()
+	var sig := "%d|%d" % [_active.get_instance_id() if _active else 0, _fade_from.get_instance_id() if _fade_from else 0]
+	for c: Dictionary in contributions:
+		sig += "|%d:%.4f" % [(c["override"] as Object).get_instance_id(), c["weight"]]
+	if sig == _blend_sig:
+		return
+	_blend_sig = sig
+	for look: MDSPipelineAsset in _bases.keys():
+		if look != _active and look != _fade_from:
+			_bases.erase(look)
+			_choices.erase(look)
+	apply_overrides(_active, contributions)
+	if _fade_from:
+		apply_overrides(_fade_from, contributions)
 
 ## The SubViewport of render layer [param layer_name], or null.
 func get_layer_viewport(layer_name: StringName) -> SubViewport:
@@ -377,6 +510,7 @@ func _process(_delta: float) -> void:
 				return
 		else:
 			fade = smoothstep(0.0, 1.0, _fade_left / _fade_time)
+	_apply_blends(real)
 	var root_vp := get_viewport()
 	var sz := _screen_size()
 	if sz.x <= 0 or sz.y <= 0:
@@ -422,6 +556,8 @@ func _process(_delta: float) -> void:
 ## Look-level values the passes read: ambient light, fog... (see [MDSPipelineAsset]).
 static func _look_globals(look: MDSPipelineAsset, globals: Dictionary) -> void:
 	globals[&"fog_color"] = look.fog_color
+	globals[&"ambient"] = Color(look.ambient_color.r * look.ambient_level, look.ambient_color.g * look.ambient_level,
+		look.ambient_color.b * look.ambient_level, look.ambient_level)
 
 func _on_stats(stats: Dictionary) -> void:
 	_stats = stats

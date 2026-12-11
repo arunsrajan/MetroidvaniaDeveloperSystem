@@ -36,6 +36,9 @@ func _run() -> void:
 	_crossfade_parts()
 	_stages()
 	await _debugging()
+	_override_blending()
+	await _volumes()
+	_room_overrides()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -591,3 +594,124 @@ func _debugging() -> void:
 	check(p.fixed_time < 0.0, "the passes see the real clock unless a time is fixed")
 	p.queue_free()
 	await get_tree().process_frame
+
+func _override_blending() -> void:
+	check(is_equal_approx(MDSLookOverride.blend(1.0, 3.0, 0.25), 1.5), "numbers blend smoothly")
+	check(MDSLookOverride.blend(1, 4, 0.5) == 3 and MDSLookOverride.blend(1, 4, 0.5) is int, "whole numbers blend and round")
+	check((MDSLookOverride.blend(Color.BLACK, Color.WHITE, 0.5) as Color).is_equal_approx(Color(0.5, 0.5, 0.5)), "colors blend")
+	check(MDSLookOverride.blend(Vector2.ZERO, Vector2(2, 4), 0.5) == Vector2(1, 2), "vectors blend")
+	check(MDSLookOverride.blend(false, true, 0.49) == false and MDSLookOverride.blend(false, true, 0.5) == true, "on/off settings switch at half weight")
+	check(MDSLookOverride.blend(MDSGradePass.Tonemap.NONE, MDSGradePass.Tonemap.ACES, 0.4, true) == MDSGradePass.Tonemap.NONE and MDSLookOverride.blend(0, 2, 0.6, true) == 2, "choices switch at half weight")
+	check(MDSLookOverride.is_choice(MDSGradePass.new(), "tonemap") and MDSLookOverride.is_choice(MDSGradePass.new(), "convert_to_srgb") and not MDSLookOverride.is_choice(MDSGradePass.new(), "exposure"), "enums and on/off settings are choices, numbers aren't")
+	check(MDSLookOverride.blend(2.0, 5.0, 0.0) == 2.0 and MDSLookOverride.blend(2.0, 5.0, 1.0) == 5.0, "weights 0 and 1 give the ends exactly")
+	check(MDSLookVolume.falloff(0.0, 100.0) == 1.0 and MDSLookVolume.falloff(100.0, 100.0) == 0.0 and MDSLookVolume.falloff(150.0, 100.0) == 0.0, "a volume applies fully inside and not at all past its blend distance")
+	check_near(MDSLookVolume.falloff(50.0, 100.0), 0.5, 0.001, "...half way at half the distance")
+	check(MDSLookVolume.falloff(1.0, 0.0) == 0.0, "...and with no blend distance the edge is hard")
+	# Applying onto a Look.
+	var p := MDSPipeline.new()
+	var look := MDSPipeline.copy_asset(MDSLooks.build("default"))
+	var grade: MDSGradePass = look.get_pass(MDSGradePass)
+	var base_exposure := grade.exposure
+	var warm := MDSLookOverride.new().set_value("MDSGradePass", "exposure", 2.0).set_value("look", "fog_color", Color.RED)
+	var dark := MDSLookOverride.new().set_value("MDSGradePass", "exposure", 0.0)
+	check(warm.get_problems(look).is_empty(), "an override of real settings has no problems")
+	check(MDSLookOverride.new().set_value("MDSGradePass", "nope", 1).get_problems(look).size() == 1, "...one of a setting that doesn't exist has")
+	check(MDSLookOverride.new().set_value("MDSCRTPass", "curvature", 1).get_problems(look).size() == 1, "...and one of a pass the Look hasn't (it is ignored)")
+	p.apply_overrides(look, [{"override": warm, "weight": 0.5, "priority": 0}])
+	check_near(grade.exposure, lerpf(base_exposure, 2.0, 0.5), 0.0001, "half a volume: half way to its exposure")
+	check(look.fog_color.is_equal_approx(look.fog_color) and look.fog_color.r > 0.55, "...and a Look-level setting moves too")
+	p.apply_overrides(look, [{"override": warm, "weight": 1.0, "priority": 0}, {"override": dark, "weight": 0.5, "priority": 1}])
+	check_near(grade.exposure, 1.0, 0.0001, "overrides stack in priority order: 2.0, then half way to 0.0")
+	p.apply_overrides(look, [])
+	check(grade.exposure == base_exposure and look.fog_color.is_equal_approx(Color(0.55, 0.70, 0.85)), "with nothing overriding, the Look's own values come back")
+	for i in 10000:
+		p.apply_overrides(look, [{"override": warm, "weight": absf(sin(i * 0.37)), "priority": 0}])
+	p.apply_overrides(look, [])
+	check(grade.exposure == base_exposure, "no drift after 10 000 frames of changing weights")
+	var lut := load(MDSLooks.LUT_DIR + "lut_sepia.png") as Texture2D
+	var sepia := MDSLookOverride.new().set_value("MDSGradePass", "lut", lut)
+	p.apply_overrides(look, [{"override": sepia, "weight": 0.3, "priority": 0}])
+	check(grade.lut == null and grade.lut_b == lut and is_equal_approx(grade.lut_mix, 0.3), "a LUT fades in through the second LUT")
+	p.apply_overrides(look, [])
+	check(grade.lut_b == null and grade.lut_mix == 0.0, "...and goes away again")
+	var aces := MDSLookOverride.new().set_value("MDSGradePass", "tonemap", MDSGradePass.Tonemap.ACES)
+	p.apply_overrides(look, [{"override": aces, "weight": 0.4, "priority": 0}])
+	check(grade.tonemap == MDSGradePass.Tonemap.SOFT_HIGHLIGHTS, "a tonemap override below half weight keeps the Look's")
+	p.apply_overrides(look, [{"override": aces, "weight": 0.6, "priority": 0}])
+	check(grade.tonemap == MDSGradePass.Tonemap.ACES, "...and switches above it")
+	p.apply_overrides(look, [])
+	# Scripted overrides fade over time.
+	p.set_override(&"storm", warm, 1.0, 2.0)
+	check(p.get_override_weight(&"storm") == 0.0, "a scripted override fades in from nothing")
+	p._step_overrides(1.0)
+	check_near(p.get_override_weight(&"storm"), 0.5, 0.001, "...half way after half its time")
+	p._step_overrides(5.0)
+	check(p.get_override_weight(&"storm") == 1.0, "...and stops at its weight")
+	p.clear_override(&"storm", 1.0)
+	p._step_overrides(0.5)
+	check_near(p.get_override_weight(&"storm"), 0.5, 0.001, "clearing fades it out")
+	p._step_overrides(1.0)
+	check(not p._overrides.has(&"storm"), "...and forgets it at 0")
+	p.set_override(&"now", warm)
+	check(p.get_override_weight(&"now") == 1.0, "no fade time: at once")
+	p.free()
+	# Saved and loaded.
+	var path := DIR + "/warm_override.tres"
+	check(ResourceSaver.save(warm, path) == OK, "an override saves")
+	var back := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as MDSLookOverride
+	check(back != null and back.get_value("MDSGradePass/exposure") == 2.0 and back.get_value("look/fog_color") == Color.RED, "...and loads with its values")
+	# Ready-made overrides.
+	check(MDSLooks.OVERRIDES.size() == 4, "four ready-made overrides")
+	for id: String in MDSLooks.OVERRIDES:
+		var o := MDSLooks.build_override(id)
+		check(o != null and not o.values.is_empty(), "override %s builds" % id)
+		var problems := Array(o.get_problems(MDSLooks.build("default"))).filter(func(t: String) -> bool: return not t.contains("(ignored)"))
+		check(problems.is_empty(), "override %s names real settings (%s)" % [id, problems])
+		var saved := load(MDSLooks.override_path_of(id)) as MDSLookOverride
+		check(saved != null and saved.values.size() == o.values.size(), "override %s's .tres matches the code" % id)
+	check(MDSLooks.resolve_override("nightfall") != null and MDSLooks.resolve_override("none") == null and MDSLooks.resolve_override("nope") == null, "override fields resolve ids, none and unknowns")
+
+func _volumes() -> void:
+	var v := MDSLookVolume.new()
+	v.override = MDSLookOverride.new().set_value("MDSGradePass", "exposure", 2.0)
+	v.size = Vector2(200, 100)
+	v.blend_distance = 100.0
+	v.position = Vector2(1000, 500)
+	add_child(v)
+	await get_tree().process_frame
+	check(v.is_in_group(MDSLookVolume.GROUP), "a volume joins its group")
+	check(v.weight_at(Vector2(1050, 520)) == 1.0, "inside: full weight")
+	check_near(v.weight_at(Vector2(1150, 500)), 0.5, 0.001, "half way through the blend: half (smoothstep)")
+	check(v.weight_at(Vector2(1300, 500)) == 0.0, "past the blend: none")
+	v.scale = Vector2(2, 2)
+	check(v.weight_at(Vector2(1150, 500)) == 1.0, "a scaled volume covers more")
+	check_near(v.distance_to_rect(Vector2(1250, 500)), 50.0, 0.01, "...and measures distance in the world")
+	v.weight = 0.5
+	check(v.weight_at(Vector2(1000, 500)) == 0.5, "its weight caps it")
+	v.global_volume = true
+	check(v.weight_at(Vector2(-5000, -5000)) == 0.5, "a global volume applies everywhere")
+	v.override = null
+	check(v.weight_at(Vector2(1000, 500)) == 0.0, "no override: nothing")
+	v.queue_free()
+	await get_tree().process_frame
+
+func _room_overrides() -> void:
+	var world := _make_world()
+	world.set_area_value("Forest", "look", "spirit_forest")
+	world.set_area_value("Caves", "look", "moonlit_caves")
+	var game := MDSWorldGame.new()
+	game.world = world
+	check(game.get_look_override_value("Glade") == "", "no Look override anywhere: none")
+	world.set_setting("look_override", "golden_hour")
+	world.set_area_value("Caves", "look_override", "nightfall")
+	world.set_room_value("Pit", "look_override", "none")
+	check(game.get_look_override_value("Glade") == "golden_hour" and game.get_look_override_value("Grotto") == "nightfall" and game.get_look_override_value("Pit") == "none", "room, else area, else world")
+	game.apply_look("Glade")
+	var p := game.render_pipeline
+	check(p.get_override_weight(MDSWorldGame.ROOM_OVERRIDE) > 0.0 or p._overrides.has(MDSWorldGame.ROOM_OVERRIDE), "a room's Look override is blended in")
+	check((p._overrides[MDSWorldGame.ROOM_OVERRIDE]["override"] as MDSLookOverride).resource_name == "golden_hour", "...the world's here")
+	game.apply_look("Grotto")
+	check((p._overrides[MDSWorldGame.ROOM_OVERRIDE]["override"] as MDSLookOverride).resource_name == "nightfall", "another room: its area's")
+	game.apply_look("Pit")
+	check(float(p._overrides.get(MDSWorldGame.ROOM_OVERRIDE, {"target": 0.0})["target"]) == 0.0, "a room with none fades it out")
+	game.free()

@@ -233,6 +233,7 @@ var _pending_gate: Dictionary = {}
 var _cinema: CanvasLayer
 var _look_value := "<unset>" ## the Look value applied ("<unset>" before the first room)
 var _look_asset: MDSPipelineAsset ## the Look apply_look() put on the pipeline
+var _override_value := "" ## the Look override value applied
 var _own_pipeline := false ## render_pipeline was added by apply_look()
 var _scene_look: MDSPipelineAsset ## the Look of a pipeline found in the game scene, as it came
 var _stream_wanted: Array[String] = []
@@ -795,6 +796,7 @@ func apply_look(id: String) -> void:
 		return
 	var v := get_look_value(id)
 	if v == _look_value and (not render_pipeline or render_pipeline.asset == _look_asset):
+		_apply_look_override(id)
 		return
 	var first := _look_value == "<unset>"
 	_look_value = v
@@ -820,6 +822,37 @@ func apply_look(id: String) -> void:
 	if render_pipeline:
 		render_pipeline.quality = MDSPipeline.quality_index(str(world.get_setting("render_quality", "")))
 		render_pipeline.asset = look
+	_apply_look_override(id)
+
+## The Look override of room [param id] (settings changed on top of its Look, see
+## [MDSLookOverride]): its own [code]look_override[/code], else its area's, else the world's; a
+## ready-made override id ([constant MDSLooks.OVERRIDES]) or an MDSLookOverride .tres. "none" or
+## empty: none.
+func get_look_override_value(id: String) -> String:
+	var v := str(world.get_room_value(id, "look_override", "")).strip_edges()
+	if v.is_empty():
+		v = str(world.get_areas().get(world.get_room_area(id), {}).get("look_override", "")).strip_edges()
+	if v.is_empty():
+		v = str(world.get_setting("look_override", "")).strip_edges()
+	return v
+
+## The pipeline override id room Look overrides use.
+const ROOM_OVERRIDE := &"room_look_override"
+
+func _apply_look_override(id: String) -> void:
+	if not render_pipeline:
+		return
+	var v := get_look_override_value(id)
+	if v == _override_value:
+		return
+	_override_value = v
+	var ov := MDSLooks.resolve_override(v)
+	if not v.is_empty() and v != "none" and ov == null:
+		push_warning("MDSWorldGame: room %s's Look override '%s' is neither a ready-made one (%s) nor an MDSLookOverride." % [id, v, ", ".join(PackedStringArray(MDSLooks.OVERRIDES.keys()))])
+	if ov:
+		render_pipeline.set_override(ROOM_OVERRIDE, ov, 1.0, render_pipeline.transition_time)
+	else:
+		render_pipeline.clear_override(ROOM_OVERRIDE, render_pipeline.transition_time)
 
 ## The weather of a room: its own, else its area's, else the world's ("none": off).
 func get_weather_spec(id: String) -> String:

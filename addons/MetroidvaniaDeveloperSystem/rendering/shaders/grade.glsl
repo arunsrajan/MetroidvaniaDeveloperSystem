@@ -7,6 +7,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(set = 0, binding = 0) uniform sampler2D src_tex;
 layout(rgba16f, set = 0, binding = 1) uniform restrict writeonly image2D dst_img;
 layout(set = 0, binding = 2) uniform sampler2D lut_tex; // a strip of N tiles of N x N
+layout(set = 0, binding = 3) uniform sampler2D lut_b_tex; // a second LUT blended in (Look volumes)
+layout(set = 0, binding = 4) uniform sampler2D exposure_tex; // 1 x 1: the adapted exposure (MDSExposurePass)
 layout(push_constant, std430) uniform Params {
 	vec2 size;           // 0-1
 	float exposure;      // 2
@@ -17,19 +19,18 @@ layout(push_constant, std430) uniform Params {
 	float to_srgb;       // 10
 	float tonemap;       // 11  0 none, 1 soft highlights, 2 ACES
 	vec4 film;           // 12-15 x = LUT strength, y = LUT tile size N (0: none), z = grain, w = color split
-	vec4 extra;          // 16-19 x = time
+	vec4 extra;          // 16-19 x = time, y = second LUT's tile size (0: none), z = its share, w = 1: auto exposure
 } p;
 
-// Looks color c (display space, 0-1) up in the LUT strip, blending the two blue tiles.
-vec3 lut_lookup(vec3 c) {
-	float n = p.film.y;
+// Looks color c (display space, 0-1) up in a LUT strip of tiles of n, blending the two blue tiles.
+vec3 lut_lookup(sampler2D lut, float n, vec3 c) {
 	vec2 tex = vec2(n * n, n);
 	float b = c.b * (n - 1.0);
 	float b0 = floor(b);
 	float b1 = min(b0 + 1.0, n - 1.0);
 	vec2 rg = c.rg * (n - 1.0) + 0.5; // texel middles
-	vec3 lo = textureLod(lut_tex, (vec2(b0 * n, 0.0) + rg) / tex, 0.0).rgb;
-	vec3 hi = textureLod(lut_tex, (vec2(b1 * n, 0.0) + rg) / tex, 0.0).rgb;
+	vec3 lo = textureLod(lut, (vec2(b0 * n, 0.0) + rg) / tex, 0.0).rgb;
+	vec3 hi = textureLod(lut, (vec2(b1 * n, 0.0) + rg) / tex, 0.0).rgb;
 	return mix(lo, hi, b - b0);
 }
 
@@ -65,6 +66,7 @@ void main() {
 		col.b = textureLod(src_tex, uv - dir, 0.0).b;
 	}
 	col *= p.exposure;
+	if (p.extra.w > 0.5) col *= texelFetch(exposure_tex, ivec2(0), 0).r;
 	if (p.tonemap > 1.5) col = aces(col);
 	else if (p.tonemap > 0.5) col = soft_highlights(col);
 	col = clamp(col, 0.0, 1.0);
@@ -76,7 +78,13 @@ void main() {
 	float d = distance(uv, vec2(0.5));
 	col *= 1.0 - p.vignette * smoothstep(0.5 - p.vignette_soft, 0.75, d);
 	col = clamp(col, 0.0, 1.0);
-	if (p.film.y > 1.5 && p.film.x > 0.0) col = mix(col, lut_lookup(col), p.film.x);
+	vec3 graded = col;
+	if (p.film.y > 1.5 && p.film.x > 0.0) graded = mix(col, lut_lookup(lut_tex, p.film.y, col), p.film.x);
+	if (p.extra.y > 1.5 && p.extra.z > 0.0) {
+		vec3 graded_b = mix(col, lut_lookup(lut_b_tex, p.extra.y, col), p.film.x);
+		graded = mix(graded, graded_b, p.extra.z);
+	}
+	col = graded;
 	if (p.film.z > 0.0) {
 		// Grain that moves every frame, strongest in the mid-tones.
 		float l = dot(col, vec3(0.2126, 0.7152, 0.0722));

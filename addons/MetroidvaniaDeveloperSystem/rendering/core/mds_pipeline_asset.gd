@@ -26,6 +26,12 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export var fog_color: Color = Color(0.55, 0.70, 0.85)
 ## How grey far layers turn, at full depth.
 @export_range(0.0, 1.0) var fog_desaturate: float = 0.3
+@export_group("Light")
+## The light everything gets without a lamp nearby, with an [MDSLightPass] (white at 1: the art as
+## painted; lower in caves and at night). Lights add to it.
+@export var ambient_color: Color = Color.WHITE
+## How strong [member ambient_color] is (0: pitch dark except for lights and glowing things).
+@export_range(0.0, 2.0) var ambient_level: float = 1.0
 
 ## The layer named [param layer_name], or null.
 func get_layer(layer_name: StringName) -> MDSLayerDef:

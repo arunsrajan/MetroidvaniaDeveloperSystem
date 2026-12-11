@@ -21,6 +21,15 @@ const LOOKS := {
 	"retro_crt": "Arcade TV: chunky pixels, scanlines, a curved glass screen, glow",
 	"handheld_green": "Handheld console: four greens, dithered, big pixels",
 }
+## Ready-made Look overrides ([MDSLookOverride]): id -> description. A Look volume, a room's
+## look_override or [MDSLookBlendByFlag] blends one into any Look.
+const OVERRIDES := {
+	"withered": "Drained: grey, dim, cold, little glow (a region before it is healed)",
+	"restored": "Alive again: rich color, warm light, strong glow",
+	"nightfall": "Night: dark, blue, dim ambient light",
+	"golden_hour": "Low sun: warm, glowing, soft contrast",
+}
+const OVERRIDE_DIR := "res://addons/MetroidvaniaDeveloperSystem/rendering/presets/overrides/"
 ## Where the ready-made color lookup tables and palettes are.
 const LUT_DIR := "res://addons/MetroidvaniaDeveloperSystem/rendering/luts/"
 const PALETTE_DIR := "res://addons/MetroidvaniaDeveloperSystem/rendering/palettes/"
@@ -167,6 +176,69 @@ static func build(id: String) -> MDSPipelineAsset:
 	passes.append_array(after)
 	a.passes = passes
 	return a
+
+## The .tres path of override [param id].
+static func override_path_of(id: String) -> String:
+	return OVERRIDE_DIR + id + ".tres"
+
+## Ready-made override [param id] built in code (null: unknown id).
+static func build_override(id: String) -> MDSLookOverride:
+	if not OVERRIDES.has(id):
+		return null
+	var o := MDSLookOverride.new()
+	o.resource_name = id
+	match id:
+		"withered":
+			o.set_value("MDSGradePass", "saturation", 0.35)
+			o.set_value("MDSGradePass", "tint", Color(0.92, 0.95, 1.0))
+			o.set_value("MDSGradePass", "exposure", 0.85)
+			o.set_value("MDSGradePass", "contrast", 1.12)
+			o.set_value("MDSBloomPass", "intensity", 0.4)
+			o.set_value("look", "fog_color", Color(0.45, 0.47, 0.5))
+			o.set_value("look", "fog_desaturate", 0.8)
+			o.set_value("look", "ambient_level", 0.75)
+		"restored":
+			o.set_value("MDSGradePass", "saturation", 1.3)
+			o.set_value("MDSGradePass", "tint", Color(1.04, 1.0, 0.94))
+			o.set_value("MDSGradePass", "exposure", 1.08)
+			o.set_value("MDSBloomPass", "intensity", 1.8)
+			o.set_value("look", "fog_color", Color(0.55, 0.78, 0.85))
+			o.set_value("look", "fog_desaturate", 0.15)
+		"nightfall":
+			o.set_value("MDSGradePass", "exposure", 0.7)
+			o.set_value("MDSGradePass", "tint", Color(0.8, 0.9, 1.15))
+			o.set_value("MDSGradePass", "saturation", 0.8)
+			o.set_value("MDSGradePass", "vignette", 0.55)
+			o.set_value("look", "fog_color", Color(0.12, 0.16, 0.3))
+			o.set_value("look", "ambient_color", Color(0.55, 0.65, 1.0))
+			o.set_value("look", "ambient_level", 0.45)
+		"golden_hour":
+			o.set_value("MDSGradePass", "tint", Color(1.12, 0.98, 0.82))
+			o.set_value("MDSGradePass", "contrast", 0.97)
+			o.set_value("MDSGradePass", "saturation", 1.15)
+			o.set_value("MDSBloomPass", "intensity", 1.6)
+			o.set_value("MDSBloomPass", "tint", Color(1.0, 0.85, 0.6))
+			o.set_value("MDSGodRayPass", "tint", Color(1.0, 0.8, 0.5))
+			o.set_value("look", "fog_color", Color(0.85, 0.65, 0.45))
+			o.set_value("look", "ambient_color", Color(1.0, 0.88, 0.7))
+	return o
+
+## The override a field names: an override id or a path to an MDSLookOverride. Null: none, "none"
+## or not found.
+static func resolve_override(value: String) -> MDSLookOverride:
+	value = value.strip_edges()
+	if value.is_empty() or value == "none":
+		return null
+	if OVERRIDES.has(value):
+		var p := override_path_of(value)
+		if ResourceLoader.exists(p):
+			var r := load(p) as MDSLookOverride
+			if r:
+				return r
+		return build_override(value)
+	if ResourceLoader.exists(value):
+		return load(value) as MDSLookOverride
+	return null
 
 ## The Look a field names: a Look id, or a path to an MDSPipelineAsset. Null: none, "none", or
 ## not found.

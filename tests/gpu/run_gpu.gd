@@ -45,8 +45,11 @@ func _run() -> void:
 			printerr("  FAIL: %s: %s" % [c["name"], got[1]])
 			failed.append(c["name"])
 			continue
-		var golden_path: String = GOLDEN + c["name"] + ".png"
+		# A case may share another's golden: it must look exactly the same.
+		var golden_path: String = GOLDEN + c.get("golden", c["name"]) + ".png"
 		if update:
+			if c.has("golden"):
+				continue
 			img.save_png(golden_path)
 			print("  wrote %s" % golden_path)
 			continue
