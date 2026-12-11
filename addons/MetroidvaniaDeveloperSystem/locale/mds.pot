@@ -3517,6 +3517,10 @@ msgid "Selection: distortion mask"
 msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: outlined (world + outline)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
 msgid "Add pipeline to scene"
 msgstr ""
 
@@ -3533,7 +3537,11 @@ msgid "Add Look zone"
 msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
-msgid "Names the 2D render layers in Project Settings: 1 World, 2 Emissive, 3 Distortion, 20 UI"
+msgid "Add screen-effect hooks"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Names the 2D render layers in Project Settings: 1 World, 2 Emissive, 3 Distortion, 4 Outline, 20 UI"
 msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
@@ -3553,6 +3561,10 @@ msgid "The selected nodes are direction maps that bend the picture (layer 3), ne
 msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes get a line around them where the Look has an outline pass (storybook): the player, enemies, pickups (layers 1 + 4). Their parents get layer 4 too"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
 msgid "Adds an MDSPipeline running the default Look to the open scene"
 msgstr ""
 
@@ -3566,6 +3578,10 @@ msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
 msgid "Adds an MDSPipelineZone: another Look while the player is inside"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSScreenEffectsHooks to the game scene: a red pulse when the player is hurt, a heartbeat at low health, grey on death, an impact when a boss fight starts"
 msgstr ""
 
 #: ui/analysis_views.gd
@@ -6949,7 +6965,7 @@ msgid "Hide every layer (then tick the ones to see)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Show one MDS-SRP render layer: World (what is seen), Emissive (what glows: bloom and light shafts), or Distortion (what bends the picture). Mark nodes in Scenes > Rendering"
+msgid "Show one MDS-SRP render layer: World (what is seen), Emissive (what glows: bloom and light shafts), Distortion (what bends the picture) or Outline (what gets a line around it). Mark nodes in Scenes > Rendering"
 msgstr ""
 
 #: ui/room_view.gd

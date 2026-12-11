@@ -29,6 +29,11 @@ func _run() -> void:
 	_glowing_effects()
 	_look_files()
 	_menu_marks()
+	_display_passes()
+	_luts_and_palettes()
+	_screen_effects()
+	await _effect_hooks()
+	_crossfade_parts()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -56,13 +61,14 @@ func _layers() -> void:
 	check(ProjectSettings.get_setting(key) == "Emissive", "...unless asked to overwrite")
 
 func _looks() -> void:
-	check(MDSLooks.LOOKS.size() == 7, "seven ready-made Looks (%d)" % MDSLooks.LOOKS.size())
+	check(MDSLooks.LOOKS.size() == 11, "eleven ready-made Looks (%d)" % MDSLooks.LOOKS.size())
 	for id: String in MDSLooks.LOOKS:
 		var a := MDSLooks.build(id)
 		if not check(a != null, "%s builds" % id):
 			continue
 		check(a.get_problems().is_empty(), "%s has no problems (%s)" % [id, ", ".join(a.get_problems())])
-		check(a.passes.back() is MDSGradePass, "%s ends with the grade" % id)
+		var after_grade := a.passes.slice(a.passes.find(a.get_pass(MDSGradePass)) + 1)
+		check(a.get_pass(MDSGradePass) != null and after_grade.all(func(p: MDSRenderPass) -> bool: return p.is_display_space()), "%s: only display-space passes follow the grade" % id)
 		var w := a.get_layer(&"world")
 		check(w != null and w.hdr and not w.transparent and w.cull_mask == MDSRenderLayers.WORLD, "%s's world layer draws layer 1 in HDR" % id)
 		var d := a.get_layer(&"distortion")
@@ -89,7 +95,8 @@ func _looks() -> void:
 	check((copy.passes[1] as MDSBloomPass).intensity == (src.passes[1] as MDSBloomPass).intensity, "...with their settings")
 
 func _shaders() -> void:
-	var passes: Array[MDSRenderPass] = [MDSBlitPass.new(), MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new()]
+	var passes: Array[MDSRenderPass] = [MDSBlitPass.new(), MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new(),
+		MDSScreenPass.new(), MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new()]
 	for p in passes:
 		var kernels: Dictionary = p._get_kernels()
 		check(not kernels.is_empty(), "%s has kernels" % p.get_script().get_global_name())
@@ -110,7 +117,9 @@ func _params() -> void:
 	check(MDSBlitPass.params(ctx.size, true, false).size() == 4, "the blit sends 4 floats (its Params block)")
 	var grade := MDSGradePass.new()
 	var gp := grade.params(ctx)
-	check(gp.size() == 12, "the grade sends 12 floats (%d)" % gp.size())
+	check(gp.size() == 20, "the grade sends 20 floats, a multiple of 4 (%d)" % gp.size())
+	check(gp[12] == 0.0 and gp[13] == 0.0, "no LUT: its strength and size are 0")
+	check(grade.params(ctx, 32)[12] == 1.0 and grade.params(ctx, 32)[13] == 32.0, "a 1024x32 LUT: tiles of 32, full strength")
 	ctx.linear = true
 	check(grade.params(ctx)[10] == 1.0 and grade.params(ctx)[11] == float(MDSGradePass.Tonemap.SOFT_HIGHLIGHTS), "an HDR world is tonemapped and converted to sRGB")
 	ctx.linear = false
@@ -353,3 +362,168 @@ func _look_files() -> void:
 		values.append(popup.get_item_metadata(i))
 	check(mine in values and "spirit_forest" in values and "none" in values, "the Look field's menu offers the ready-made Looks, the project's files and none")
 	popup.free()
+
+func _display_passes() -> void:
+	for p: MDSRenderPass in [MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new()]:
+		check(p.is_display_space(), "%s works on the graded picture" % (p.get_script() as Script).get_global_name())
+	for p: MDSRenderPass in [MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new()]:
+		check(not p.is_display_space(), "%s works on the HDR picture" % (p.get_script() as Script).get_global_name())
+	var a := MDSLooks.build("crisp_pixels")
+	var passes: Array[MDSRenderPass] = [MDSPixelatePass.new(), MDSGradePass.new()]
+	a.passes = passes
+	check(a.get_problems().size() == 1, "a pixelate pass before the grade is a problem (%s)" % ", ".join(a.get_problems()))
+	passes = [MDSGradePass.new(), MDSBloomPass.new()]
+	a.passes = passes
+	check(a.get_problems().size() == 1, "bloom after the grade is a problem")
+	passes = [MDSBloomPass.new(), MDSGradePass.new(), MDSOutlinePass.new(), MDSCRTPass.new()]
+	a.passes = passes
+	check(a.get_problems().is_empty(), "bloom, grade, outline, CRT: fine")
+	var all := a.get_all_layers()
+	var outline := all.filter(func(l: MDSLayerDef) -> bool: return l.layer_name == &"outline")
+	check(outline.size() == 1 and outline[0].cull_mask == MDSRenderLayers.OUTLINE and not outline[0].hdr, "an outline pass brings its outline layer (LDR) into the Look")
+	check(a.layers.size() == 1, "...without changing the Look's own layer list")
+	# The Outline render layer.
+	check(MDSRenderLayers.OUTLINE == 8 and MDSRenderLayers.MASKS & MDSRenderLayers.OUTLINE, "Outline is bit 4 and travels to parents")
+	var root := Node2D.new()
+	var hero := Sprite2D.new()
+	root.add_child(hero)
+	MDSRenderLayers.mark_outline(hero)
+	check(hero.visibility_layer == 9 and root.visibility_layer & 8, "an outlined sprite is on bits 1 + 4, its parent gets bit 4")
+	MDSRenderLayers.mark_emissive(hero)
+	MDSRenderLayers.mark_outline(hero)
+	check(hero.visibility_layer == 11, "...keeping its glow")
+	root.free()
+	check(str(ProjectSettings.get_setting("layer_names/2d_render/layer_4", "")) == "Outline", "the project names render layer 4 Outline")
+	check(MDSRenderingTools.LABELS.has(MDSRenderingTools.Item.MARK_OUTLINE) and MDSRenderingTools.LABELS.has(MDSRenderingTools.Item.ADD_EFFECT_HOOKS), "the Rendering menu marks outlines and adds the effect hooks")
+	var menu := MDSRenderingTools.make_menu()
+	check(menu.get_item_index(MDSRenderingTools.Item.MARK_OUTLINE) == menu.get_item_index(MDSRenderingTools.Item.MARK_DISTORTION) + 1, "Selection: outlined comes right after the distortion mask")
+	menu.free()
+	# Pixelate does nothing at 1.
+	var pix := MDSPixelatePass.new()
+	pix.pixel_size = 1
+	check(pix.pixel_size == 1, "a pixel size of 1 copies the picture")
+
+func _luts_and_palettes() -> void:
+	check(MDSGradePass.is_lut_size(1024, 32) and MDSGradePass.is_lut_size(256, 16) and not MDSGradePass.is_lut_size(512, 32), "LUT strips are N tiles of N x N")
+	for n in ["neutral_32", "warm_sunset", "cold_night", "sepia", "bleach_bypass", "teal_orange"]:
+		var t := load(MDSLooks.LUT_DIR + "lut_%s.png" % n) as Texture2D
+		if check(t != null, "LUT %s loads" % n):
+			check(MDSGradePass.is_lut_size(t.get_width(), t.get_height()), "LUT %s is a strip (%dx%d)" % [n, t.get_width(), t.get_height()])
+	var neutral := (load(MDSLooks.LUT_DIR + "lut_neutral_32.png") as Texture2D).get_image()
+	# Tile b, red r, green g holds (r, g, b) / 31: the neutral LUT changes nothing.
+	var c := neutral.get_pixel(5 * 32 + 20, 9)
+	check(absf(c.r - 20.0 / 31.0) < 0.01 and absf(c.g - 9.0 / 31.0) < 0.01 and absf(c.b - 5.0 / 31.0) < 0.01, "the neutral LUT holds each color as itself (%s)" % c)
+	for n in ["handheld_green_4", "retro_16", "sepia_6"]:
+		var t := load(MDSLooks.PALETTE_DIR + "palette_%s.png" % n) as Texture2D
+		check(t != null and t.get_height() == 1 and t.get_width() == int(n.get_slice("_", n.get_slice_count("_") - 1)), "palette %s is one row of its colors" % n)
+	var post := MDSPosterizePass.new()
+	check(post.palette_colors() == 0, "no palette: levels per channel")
+	post.palette = load(MDSLooks.PALETTE_DIR + "palette_retro_16.png")
+	check(post.palette_colors() == 16, "a 16-color palette")
+	var old_film := MDSLooks.build("old_film")
+	var g := old_film.get_pass(MDSGradePass) as MDSGradePass
+	check(g.lut != null and g.grain > 0.0, "old_film grades with a LUT and grain")
+	var globals := {}
+	g.gather(globals)
+	check(globals.has(g.global_key("lut")), "a grade pass with a LUT hands its texture to the render thread")
+	var copy := MDSPipeline.copy_asset(old_film)
+	check((copy.get_pass(MDSGradePass) as MDSGradePass).global_key("lut") != g.global_key("lut"), "each copy of a pass has its own key")
+
+func _screen_effects() -> void:
+	var fx := MDSScreenEffects.new()
+	check(not fx.is_active() and fx.step(0.016)[3] == 0.0, "nothing until an effect plays")
+	fx.flash(Color.WHITE, 0.2, 0.8)
+	var a := fx.step(0.0)
+	check(is_equal_approx(a[3], 0.8) and a[0] == 1.0, "a flash starts at its strength")
+	var b := fx.step(0.1)
+	check(fx.step(0.0)[3] < a[3] and fx.step(0.0)[3] > 0.0, "...fades (%.2f)" % b[3])
+	fx.step(0.2)
+	check(fx.step(0.0)[3] == 0.0, "...and ends")
+	fx.flash_scale = 0.5
+	fx.flash(Color.WHITE, 0.2, 0.8)
+	check(is_equal_approx(fx.step(0.0)[3], 0.4), "flash_scale tones flashes down (reduce flashing)")
+	fx.clear()
+	fx.hurt()
+	fx.step(0.0)
+	var peak := 0.0
+	for i in 10:
+		peak = maxf(peak, fx.step(0.05)[7])
+	check(peak > 0.5, "hurt pulses a vignette in (%.2f)" % peak)
+	check(fx.step(1.0)[7] == 0.0, "...and out")
+	fx.impact(1.0, 0.3)
+	check(fx.step(0.0)[8] == 1.0, "impact splits the colors")
+	fx.clear()
+	fx.set_desaturate(1.0, 0.5)
+	fx.step(0.25)
+	check(is_equal_approx(fx.step(0.0)[9], 0.5), "desaturation eases in over its time")
+	fx.step(1.0)
+	check(fx.step(0.0)[9] == 1.0 and fx.is_active(), "...and stays")
+	fx.set_desaturate(0.0, 0.01)
+	fx.step(0.1)
+	fx.set_low_health(0.8)
+	var vmax := 0.0
+	var vmin := 1.0
+	for i in 60:
+		var v := fx.step(1.0 / 60.0)[7]
+		vmax = maxf(vmax, v)
+		vmin = minf(vmin, v)
+	check(vmax > vmin + 0.15 and vmin > 0.0, "low health beats (%.2f to %.2f)" % [vmin, vmax])
+	fx.set_low_health(0.0)
+	check(fx.step(0.0)[7] == 0.0 and not fx.is_active(), "...and stops")
+	fx.enabled = false
+	fx.flash()
+	check(fx.step(0.0)[3] == 0.0, "turned off, nothing is drawn")
+	var none := MDSScreenEffects.of(self)
+	none.flash()
+	none.hurt()
+	check(not none.is_active(), "with no pipeline the calls do nothing (and pile nothing up)")
+	check(MDSScreenPass.is_idle({}) and not MDSScreenPass.is_idle({MDSScreenPass.FADE: 0.3}), "the screen step is skipped when idle, not while fading")
+	check(not MDSScreenPass.is_idle({MDSScreenPass.FX: PackedFloat32Array([1, 1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0, 0])}), "...nor while an effect plays")
+	check(MDSScreenPass.params(Vector2i(4, 4), {}).size() == 16, "the screen step sends 16 floats")
+
+func _effect_hooks() -> void:
+	var p := MDSPipeline.new()
+	add_child(p)
+	var gp := MDSGameplay.new()
+	add_child(gp)
+	var hooks := MDSScreenEffectsHooks.new()
+	hooks.gameplay = gp
+	add_child(hooks)
+	await get_tree().process_frame
+	check(MDSScreenEffects.of(hooks) == p.effects, "the hooks reach the pipeline's effects")
+	gp.player_health_changed.emit(5, 5)
+	check(not p.effects.is_active(), "full health: nothing")
+	gp.player_health_changed.emit(4, 5)
+	p.effects.step(0.05)
+	check(p.effects.step(0.05)[7] > 0.0, "losing health pulses red")
+	p.effects.clear()
+	gp.player_health_changed.emit(1, 5)
+	check(p.effects._low_health > 0.0, "low health beats")
+	gp.player_health_changed.emit(5, 5)
+	check(p.effects._low_health == 0.0, "healed: the beat stops")
+	gp.player_died.emit()
+	check(p.effects._desat_target == 1.0, "death drains color")
+	gp.player_health_changed.emit(5, 5)
+	check(p.effects._desat_target == 0.0, "the next life brings it back")
+	gp.boss_started.emit("boss")
+	check(p.effects.step(0.0)[8] > 0.0, "a boss fight starts with an impact")
+	hooks.queue_free()
+	gp.queue_free()
+	p.queue_free()
+	await get_tree().process_frame
+
+func _crossfade_parts() -> void:
+	var look := MDSLooks.build("spirit_forest")
+	var pt := MDSPipeline.passthrough(look)
+	check(pt.get_layer(&"world") == look.get_layer(&"world"), "fading from or to none shares the Look's world layer")
+	var g := pt.passes[0] as MDSGradePass
+	check(pt.passes.size() == 1 and g.contrast == 1.0 and g.saturation == 1.0 and g.vignette == 0.0 and g.tonemap == MDSGradePass.Tonemap.NONE and g.tint == Color.WHITE, "...through a neutral grade (the picture as drawn)")
+	check(MDSPipeline.passthrough(null).get_layer(&"world") != null, "a pass-through works with no Look at all")
+	var p := MDSPipeline.new()
+	check(p.transition_time == 0.8 and not p.is_transitioning(), "Looks fade over 0.8 s by default")
+	p.switch_look(look, 0.0)
+	check(p.asset == look, "switch_look sets the Look")
+	p.free()
+	var z := MDSPipelineZone.new()
+	check(z.transition_time < 0.0, "a zone fades with the pipeline's time unless it has its own")
+	z.free()
