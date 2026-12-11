@@ -7332,11 +7332,23 @@ msgid "none"
 msgstr ""
 
 #: ui/ui_util.gd
-msgid "Pick a ready-made Look"
+msgid "Pick a Look: a ready-made one, or one of the project's Look files"
 msgstr ""
 
 #: ui/ui_util.gd
-msgid "Looks"
+msgid "Ready-made Looks"
+msgstr ""
+
+#: ui/ui_util.gd
+msgid "Your Looks"
+msgstr ""
+
+#: ui/ui_util.gd
+msgid "No Look files yet"
+msgstr ""
+
+#: ui/ui_util.gd
+msgid "Make one: in the FileSystem dock, duplicate a Look from addons/MetroidvaniaDeveloperSystem/rendering/presets/ into your own folder, or Create New > Resource > MDSPipelineAsset"
 msgstr ""
 
 #: ui/ui_util.gd
