@@ -17,6 +17,8 @@ extends Node
 
 ## Emitted after [member asset] changed (null: off).
 signal asset_changed(asset: MDSPipelineAsset)
+## Emitted when a crossfade between Looks ends.
+signal transition_finished
 
 const GROUP := &"mds_pipeline"
 
@@ -25,7 +27,11 @@ const GROUP := &"mds_pipeline"
 	set(v):
 		asset = v
 		if _started:
-			_switch_to(v)
+			_switch_to(v, _next_fade if _next_fade >= 0.0 else transition_time)
+		_next_fade = -1.0
+## Seconds a new Look takes to fade in over the old one (0: at once). The first Look of a run
+## always shows at once.
+@export_range(0.0, 5.0, 0.05) var transition_time := 0.8
 ## The CanvasLayer the picture is shown on. Keep HUDs on higher layers: CanvasLayers below it
 ## are covered.
 @export var output_canvas_layer: int = 0
@@ -48,6 +54,16 @@ var _started := false
 var _root_mask_before := -1
 var _background: Texture2D
 var _background_srgb := true
+var _screen: MDSScreenPass
+var _fade_from: MDSPipelineAsset ## the old Look, still running while the new one fades in
+var _fade_time := 0.0
+var _fade_left := 0.0
+var _off_after_fade := false
+var _next_fade := -1.0
+var _last_ticks := 0
+## The gameplay screen effects drawn over the picture: see [MDSScreenEffects]
+## ([code]MDSScreenEffects.of(node)[/code] finds them from anywhere).
+var effects := MDSScreenEffects.new()
 static var _warned := false
 
 ## The running pipeline of [param tree] (the first in the group), or null.
@@ -74,11 +90,23 @@ func _ready() -> void:
 	_ctx.output_ready = _show_output
 	_ctx.blit = MDSBlitPass.new()
 	_ctx.blit.prepare()
-	RenderingServer.call_on_render_thread(MDSPipeline._rt_init.bind(_ctx))
+	_screen = MDSScreenPass.new()
+	_screen.prepare()
+	RenderingServer.call_on_render_thread(MDSPipeline._rt_init.bind(_ctx, _screen))
 	_started = true
 	if auto_tag:
 		get_tree().node_added.connect(_on_node_added)
-	_switch_to(asset)
+	_switch_to(asset, 0.0)
+
+## Runs Look [param look], fading it in over [param fade_time] seconds (negative: the
+## [member transition_time]). Null: off (fading out to the plain picture).
+func switch_look(look: MDSPipelineAsset, fade_time := -1.0) -> void:
+	_next_fade = fade_time
+	asset = look
+
+## True while a crossfade between Looks runs.
+func is_transitioning() -> bool:
+	return _fade_from != null
 
 ## [member quality] for a setting's text ("low", "medium", "high"; anything else: the Look's).
 static func quality_index(text: String) -> int:
@@ -121,25 +149,80 @@ func get_background() -> Texture2D:
 
 # ------------------------------------------------------------------ main thread
 
-func _switch_to(v: MDSPipelineAsset) -> void:
+func _switch_to(v: MDSPipelineAsset, fade_time: float) -> void:
 	var old := _active
-	_active = copy_asset(v) if v else null
-	if _active:
-		for p in _active.passes:
+	var shown := _output_tex != null and _output_tex.texture_rd_rid.is_valid() and _output_layer.visible
+	var fade := fade_time > 0.0 and shown and (old != null or v != null)
+	var to := copy_asset(v) if v else null
+	if to:
+		for p in to.passes:
 			p.prepare()
-		for problem in _active.get_problems():
-			push_warning("MDS-SRP Look %s: %s" % [v.resource_path, problem])
+		for problem in to.get_problems():
+			push_warning("MDS-SRP Look %s: %s" % [v.resource_path if v.resource_path else v.resource_name, problem])
+	var released: Array = []
+	if _fade_from:
+		# A new Look while fading: the one fading out goes; the one fading in is the new "from".
+		released.append_array(_fade_from.passes)
+		_fade_from = null
+	if fade:
+		_fade_from = old if old else passthrough(to)
+		_active = to if to else passthrough(old)
+		_off_after_fade = to == null
+		_fade_time = fade_time
+		_fade_left = fade_time
+	else:
+		if old:
+			released.append_array(old.passes)
+		_active = to
+		_off_after_fade = false
 	_set_root_mask()
 	_rebuild_layers()
-	var old_passes: Array = old.passes.duplicate() if old else []
-	var new_passes: Array = _active.passes.duplicate() if _active else []
-	RenderingServer.call_on_render_thread(MDSPipeline._rt_switch.bind(_ctx, old_passes, new_passes))
+	var new_passes: Array = _active.passes.duplicate() if _active and _active != old else []
+	if _fade_from and _fade_from != old:
+		new_passes.append_array(_fade_from.passes) # a pass-through "from" needs setting up too
+	RenderingServer.call_on_render_thread(MDSPipeline._rt_switch.bind(_ctx, released, new_passes))
 	if _output_layer:
 		# The last picture stays up until the new Look's first one (no flash between Looks).
 		_output_layer.visible = _active != null and _output_tex.texture_rd_rid.is_valid()
 	if auto_tag and _active:
 		_tag_tree(get_tree().root)
 	asset_changed.emit(v)
+
+## A Look that shows the picture as the game draws it without a pipeline (a neutral grade), to
+## fade from or to "none". Its world layer is [param like]'s, so both share it.
+static func passthrough(like: MDSPipelineAsset) -> MDSPipelineAsset:
+	var a := MDSPipelineAsset.new()
+	a.resource_name = "passthrough"
+	var world := like.get_layer(&"world") if like else null
+	var layers: Array[MDSLayerDef] = [world if world else MDSLayerDef.make(&"world", MDSRenderLayers.WORLD, false, false)]
+	a.layers = layers
+	if like:
+		a.ui_cull_mask = like.ui_cull_mask
+	var g := MDSGradePass.new()
+	g.exposure = 1.0
+	g.contrast = 1.0
+	g.saturation = 1.0
+	g.tint = Color.WHITE
+	g.vignette = 0.0
+	g.tonemap = MDSGradePass.Tonemap.NONE
+	var passes: Array[MDSRenderPass] = [g]
+	a.passes = passes
+	g.prepare()
+	return a
+
+func _end_fade() -> void:
+	var released: Array = _fade_from.passes.duplicate()
+	_fade_from = null
+	if _off_after_fade:
+		released.append_array(_active.passes)
+		_active = null
+		_off_after_fade = false
+		_set_root_mask()
+		if _output_layer:
+			_output_layer.visible = false
+	_rebuild_layers()
+	RenderingServer.call_on_render_thread(MDSPipeline._rt_switch.bind(_ctx, released, []))
+	transition_finished.emit()
 
 ## [param v] with passes of its own (they hold GPU state; the original may be shared).
 static func copy_asset(v: MDSPipelineAsset) -> MDSPipelineAsset:
@@ -162,14 +245,27 @@ func _set_root_mask() -> void:
 		_root_mask_before = -1
 
 func _rebuild_layers() -> void:
-	for vp: SubViewport in _layers.values():
-		vp.queue_free()
-	_layers.clear()
-	if not _active:
-		return
+	var wanted: Array[MDSLayerDef] = []
+	var names := {}
+	for a in [_active, _fade_from]:
+		if a:
+			for def in (a as MDSPipelineAsset).get_all_layers():
+				if not names.has(def.layer_name):
+					names[def.layer_name] = true
+					wanted.append(def)
+	# Layers that stay the same are kept (no blank frame while Looks change).
+	var kept := {}
+	for def in wanted:
+		var vp: SubViewport = _layers.get(def.layer_name)
+		if vp and vp.canvas_cull_mask == def.cull_mask and vp.use_hdr_2d == def.hdr and vp.transparent_bg == def.transparent:
+			kept[def.layer_name] = vp
+	for layer_name: StringName in _layers:
+		if not kept.has(layer_name):
+			(_layers[layer_name] as SubViewport).queue_free()
+	_layers = kept
 	var root_vp := get_viewport()
-	for def in _active.layers:
-		if def == null or _layers.has(def.layer_name):
+	for def in wanted:
+		if _layers.has(def.layer_name):
 			continue
 		var vp := SubViewport.new()
 		vp.name = "MDSLayer_%s" % def.layer_name
@@ -209,8 +305,22 @@ func _screen_size() -> Vector2i:
 	return Vector2i(get_viewport().get_visible_rect().size)
 
 func _process(_delta: float) -> void:
+	# Effects and fades run in real time (slow motion and hit-stop don't stretch them).
+	var now := Time.get_ticks_msec()
+	var real := clampf((now - _last_ticks) / 1000.0, 0.0, 0.1) if _last_ticks > 0 else 0.0
+	_last_ticks = now
+	var fx := effects.step(real)
 	if not _started or not _active:
 		return
+	var fade := 0.0
+	if _fade_from:
+		_fade_left -= real
+		if _fade_left <= 0.0:
+			_end_fade()
+			if not _active:
+				return
+		else:
+			fade = smoothstep(0.0, 1.0, _fade_left / _fade_time)
 	var root_vp := get_viewport()
 	var sz := _screen_size()
 	if sz.x <= 0 or sz.y <= 0:
@@ -230,10 +340,19 @@ func _process(_delta: float) -> void:
 		bg = RenderingServer.texture_get_rd_texture(_background.get_rid())
 	var globals := _persistent.duplicate()
 	globals.merge(_globals, true)
-	globals[&"time"] = Time.get_ticks_msec() / 1000.0
+	globals[&"time"] = now / 1000.0
+	globals[MDSScreenPass.FADE] = fade
+	globals[MDSScreenPass.FX] = fx
 	_globals.clear()
+	var from_passes: Array = _fade_from.passes.duplicate() if _fade_from else []
+	for p in _active.passes:
+		if p:
+			p.gather(globals)
+	for p: MDSRenderPass in from_passes:
+		if p:
+			p.gather(globals)
 	RenderingServer.call_on_render_thread(MDSPipeline._rt_render.bind(_ctx, sz, rids, globals, _active.passes.duplicate(),
-		bg, _background_srgb, get_quality(), world_def.hdr if world_def else true))
+		from_passes, _screen, bg, _background_srgb, get_quality(), world_def.hdr if world_def else true))
 
 func _show_output(rid: RID) -> void:
 	if not _started or not is_instance_valid(_output_tex):
@@ -266,7 +385,12 @@ func _exit_tree() -> void:
 	if _root_mask_before >= 0:
 		get_viewport().canvas_cull_mask = _root_mask_before
 		_root_mask_before = -1
-	_release_gpu(_ctx, _active.passes.duplicate() if _active else [])
+	var passes: Array = _active.passes.duplicate() if _active else []
+	if _fade_from:
+		passes.append_array(_fade_from.passes)
+		_fade_from = null
+	passes.append(_screen)
+	_release_gpu(_ctx, passes)
 	_ctx = null
 	_active = null
 	_started = false
@@ -275,9 +399,10 @@ func _exit_tree() -> void:
 # Static, holding the context rather than the node: a callable queued for the render thread
 # stays valid if the node is freed before it runs.
 
-static func _rt_init(ctx: MDSRenderContext) -> void:
+static func _rt_init(ctx: MDSRenderContext, screen: MDSScreenPass) -> void:
 	ctx.init_gpu()
 	ctx.blit.setup(ctx)
+	screen.setup(ctx)
 
 static func _rt_switch(ctx: MDSRenderContext, old_passes: Array, new_passes: Array) -> void:
 	if ctx.rd == null:
@@ -290,13 +415,13 @@ static func _rt_switch(ctx: MDSRenderContext, old_passes: Array, new_passes: Arr
 			p.on_resize(ctx)
 
 static func _rt_render(ctx: MDSRenderContext, sz: Vector2i, layer_rids: Dictionary, globals: Dictionary,
-		passes: Array, bg: RID, bg_srgb: bool, quality: int, linear: bool) -> void:
+		passes: Array, from_passes: Array, screen: MDSScreenPass, bg: RID, bg_srgb: bool, quality: int, linear: bool) -> void:
 	if ctx.rd == null:
 		return
 	ctx.collect_garbage()
 	if sz != ctx.size:
 		ctx.resize(sz)
-		for p: MDSRenderPass in passes:
+		for p: MDSRenderPass in passes + from_passes:
 			if p.is_set_up():
 				p.on_resize(ctx)
 	ctx.layers = layer_rids
@@ -306,6 +431,20 @@ static func _rt_render(ctx: MDSRenderContext, sz: Vector2i, layer_rids: Dictiona
 	var world: RID = layer_rids.get(&"world", RID())
 	if not world.is_valid():
 		return
+	if not from_passes.is_empty():
+		# The old Look's picture, for the crossfade.
+		_rt_chain(ctx, world, from_passes, bg, bg_srgb)
+		ctx.copy(ctx.src, ctx.fade_from)
+	_rt_chain(ctx, world, passes, bg, bg_srgb)
+	if screen.is_set_up() and not MDSScreenPass.is_idle(globals):
+		screen.execute(ctx)
+		ctx.swap()
+	ctx.copy(ctx.src, ctx.output)
+	if ctx.output_ready.is_valid():
+		ctx.output_ready.call_deferred(ctx.output)
+
+## The world layer through [param passes]; the result is in [member MDSRenderContext.src].
+static func _rt_chain(ctx: MDSRenderContext, world: RID, passes: Array, bg: RID, bg_srgb: bool) -> void:
 	(ctx.blit as MDSBlitPass).run(ctx, world, ctx.a, bg, bg_srgb)
 	ctx.src = ctx.a
 	ctx.dst = ctx.b
@@ -313,9 +452,6 @@ static func _rt_render(ctx: MDSRenderContext, sz: Vector2i, layer_rids: Dictiona
 		if p.enabled and p.is_set_up():
 			p.execute(ctx)
 			ctx.swap()
-	ctx.copy(ctx.src, ctx.output)
-	if ctx.output_ready.is_valid():
-		ctx.output_ready.call_deferred(ctx.output)
 
 ## Frees the GPU state on the render thread.
 static func _release_gpu(ctx: MDSRenderContext, passes: Array) -> void:

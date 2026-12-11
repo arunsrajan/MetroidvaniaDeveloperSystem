@@ -6,7 +6,8 @@ extends Resource
 ## (its Look field) and [MDSWorldGame] swaps it as the player walks between them. An
 ## [MDSPipelineZone] swaps it inside a room.
 ##
-## Recommended pass order: Distortion, Bloom, God rays, Grade (grade always last).
+## Recommended pass order: Distortion, Bloom, God rays, Grade, then the display-space passes
+## (Outline, Pixelate, Posterize, CRT) on the graded picture.
 
 enum Quality { LOW, MEDIUM, HIGH }
 
@@ -48,11 +49,34 @@ func get_problems() -> PackedStringArray:
 	if ui_cull_mask & MDSRenderLayers.WORLD:
 		out.append("ui_cull_mask has the World bit: the world would be drawn twice")
 	var grade := -1
+	var last_world := -1 ## the last pass working on the HDR picture
 	for i in passes.size():
 		if passes[i] == null:
 			out.append("pass %d is empty" % i)
 		elif passes[i].get_script() and (passes[i].get_script() as Script).get_global_name() == &"MDSGradePass":
 			grade = i
-	if grade >= 0 and grade != passes.size() - 1:
-		out.append("the grade pass should be last")
+		elif not passes[i].is_display_space():
+			last_world = i
+	if grade >= 0 and last_world > grade:
+		out.append("the grade pass should come after the other effects (only display-space passes like pixelate, posterize, CRT and outline go after it)")
+	if grade >= 0:
+		for i in grade:
+			if passes[i] and passes[i].is_display_space():
+				out.append("pass %d (%s) works on the graded picture: put it after the grade pass" % [i, (passes[i].get_script() as Script).get_global_name()])
+	return out
+
+## The render layers the pipeline makes: [member layers] and those its passes need.
+func get_all_layers() -> Array[MDSLayerDef]:
+	var out: Array[MDSLayerDef] = []
+	var seen := {}
+	for l in layers:
+		if l and not seen.has(l.layer_name):
+			seen[l.layer_name] = true
+			out.append(l)
+	for p in passes:
+		if p:
+			for l in p.required_layers():
+				if not seen.has(l.layer_name):
+					seen[l.layer_name] = true
+					out.append(l)
 	return out

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cjyjhmfs5eijm"
+path="res://.godot/imported/screen_fx.glsl-4b2b80f686e5562b786ef8c4767362e4.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/screen_fx.glsl"
+dest_files=["res://.godot/imported/screen_fx.glsl-4b2b80f686e5562b786ef8c4767362e4.res"]
+
+[params]
+

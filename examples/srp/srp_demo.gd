@@ -3,8 +3,12 @@ extends Node2D
 ## 1-9 (Tab turns the pipeline off and on). Everything is built in code from shapes, so it needs
 ## no art.
 ##
+## Screen effects: H hurt, F flash, I impact, G grey (slow motion), L low-health heartbeat.
+## Left and Right step through every Look, crossfading.
+##
 ## For screenshots: godot --path . res://examples/srp/srp_demo.tscn -- --shot=<file.png> [--look=<id>]
-## saves one picture after a second and quits.
+## [--fx=hurt|flash|impact|grey|lowhp] [--fade=<id>] saves one picture after a second and quits
+## (--fade: half way through a crossfade to that Look).
 
 ## The Look it starts with (a Look id or a .tres path).
 @export var look := "default"
@@ -19,6 +23,11 @@ var _ids: Array = []
 var _t := 0.0
 var _shot := ""
 var _pulse_shot := false
+var _fx_shot := ""
+var _fade_shot := ""
+var _look_i := 0
+var _grey := false
+var _low := false
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -28,7 +37,12 @@ func _ready() -> void:
 			look = a.trim_prefix("--look=")
 		elif a == "--pulse":
 			_pulse_shot = true
+		elif a.begins_with("--fx="):
+			_fx_shot = a.trim_prefix("--fx=")
+		elif a.begins_with("--fade="):
+			_fade_shot = a.trim_prefix("--fade=")
 	_ids = MDSLooks.LOOKS.keys()
+	_look_i = maxi(_ids.find(look), 0)
 	_build_world()
 	camera = Camera2D.new()
 	camera.position = SIZE / 2.0
@@ -54,6 +68,14 @@ func _take_shot() -> void:
 		await get_tree().process_frame
 		if _pulse_shot and i == 45:
 			shock.pulse()
+		if i == 52 and not _fx_shot.is_empty():
+			_play_fx(_fx_shot)
+		if i == 30 and not _fade_shot.is_empty():
+			pipeline.transition_time = 1.0
+			pipeline.asset = MDSLooks.resolve(_fade_shot)
+		if i == 59 and not _fade_shot.is_empty():
+			# Half way through: wait until half the fade time has passed in real time.
+			await get_tree().create_timer(maxf(0.5 - 29.0 / 60.0, 0.0), true, false, true).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_shot)
 	print("SRP_SHOT %s %s" % [_shot, "running" if pipeline.is_running() else "off"])
@@ -70,10 +92,28 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if k.keycode == KEY_SPACE:
 		shock.pulse()
+	elif k.keycode == KEY_H:
+		_play_fx("hurt")
+	elif k.keycode == KEY_F:
+		_play_fx("flash")
+	elif k.keycode == KEY_I:
+		_play_fx("impact")
+	elif k.keycode == KEY_G:
+		_grey = not _grey
+		MDSScreenEffects.of(self).set_desaturate(0.85 if _grey else 0.0, 0.4)
+		Engine.time_scale = 0.35 if _grey else 1.0
+	elif k.keycode == KEY_L:
+		_low = not _low
+		MDSScreenEffects.of(self).set_low_health(0.8 if _low else 0.0)
+	elif k.keycode == KEY_LEFT or k.keycode == KEY_RIGHT:
+		_look_i = wrapi(_look_i + (1 if k.keycode == KEY_RIGHT else -1), 0, _ids.size())
+		look = _ids[_look_i]
+		pipeline.asset = MDSLooks.resolve(look)
 	elif k.keycode == KEY_TAB:
 		pipeline.asset = null if pipeline.asset else MDSLooks.resolve(look)
 	elif k.keycode >= KEY_1 and k.keycode <= KEY_9 and k.keycode - KEY_1 < _ids.size():
-		look = _ids[k.keycode - KEY_1]
+		_look_i = k.keycode - KEY_1
+		look = _ids[_look_i]
 		pipeline.asset = MDSLooks.resolve(look)
 	_update_hud()
 
@@ -81,7 +121,21 @@ func _update_hud() -> void:
 	var state := "off (Tab)" if not pipeline.asset else ("Look: %s" % look) if pipeline.is_running() or not MDSPipeline.is_supported() else "starting"
 	if not MDSPipeline.is_supported():
 		state += " - this renderer has no RenderingDevice, so the pipeline is off"
-	hud.text = "MDS-SRP demo   %s   [1-%d] Looks   [Tab] on/off   [Space] shockwave" % [state, _ids.size()]
+	hud.text = "MDS-SRP demo   %s   [1-9, Left/Right] Looks   [Tab] on/off   [Space] shockwave\n[H] hurt   [F] flash   [I] impact   [G] grey slow motion   [L] low health" % state
+
+func _play_fx(what: String) -> void:
+	var fx := MDSScreenEffects.of(self)
+	match what:
+		"hurt":
+			fx.hurt()
+		"flash":
+			fx.flash(Color(1.0, 0.97, 0.9))
+		"impact":
+			fx.impact(1.5, 0.6)
+		"grey":
+			fx.set_desaturate(0.85, 0.01)
+		"lowhp":
+			fx.set_low_health(0.9)
 
 # --- The glade ---------------------------------------------------------------------------------
 

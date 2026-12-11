@@ -11,6 +11,7 @@ var sampler: RID
 var a: RID ## ping
 var b: RID ## pong
 var output: RID ## stable texture shown on screen
+var fade_from: RID ## the old Look's picture while a crossfade runs
 var src: RID ## what the current pass reads
 var dst: RID ## what the current pass writes
 var layers: Dictionary = {} ## StringName -> RD texture RID (this frame)
@@ -50,10 +51,12 @@ func resize(sz: Vector2i) -> void:
 	trash(a)
 	trash(b)
 	trash(output)
+	trash(fade_from)
 	size = sz
 	a = make_texture(sz)
 	b = make_texture(sz)
 	output = make_texture(sz)
+	fade_from = make_texture(sz)
 
 ## Frees [param rid] next frame.
 func trash(rid: RID) -> void:
@@ -81,9 +84,11 @@ func free_all() -> void:
 	trash(a)
 	trash(b)
 	trash(output)
+	trash(fade_from)
 	trash(sampler)
 	collect_garbage()
 	a = RID()
 	b = RID()
 	output = RID()
+	fade_from = RID()
 	sampler = RID()
