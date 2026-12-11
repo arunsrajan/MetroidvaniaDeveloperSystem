@@ -63,6 +63,32 @@ func get_problems() -> PackedStringArray:
 		for i in grade:
 			if passes[i] and passes[i].is_display_space():
 				out.append("pass %d (%s) works on the graded picture: put it after the grade pass" % [i, (passes[i].get_script() as Script).get_global_name()])
+	# Composite passes build the picture from the layers: they come first.
+	var seen_later := false
+	for i in passes.size():
+		var p := passes[i]
+		if p == null:
+			continue
+		if p.stage() == MDSRenderPass.Stage.COMPOSITE:
+			if seen_later:
+				out.append("pass %d (%s) builds the picture from the layers: put it before the other effects" % [i, p.pass_name()])
+		else:
+			seen_later = true
+	# What a pass reads from an earlier one must be made before it.
+	for i in passes.size():
+		if passes[i] == null:
+			continue
+		for want in passes[i].consumes():
+			var before := false
+			for j in i:
+				if passes[j] and passes[j].publishes().has(want):
+					before = true
+			if before:
+				continue
+			for j in range(i + 1, passes.size()):
+				if passes[j] and passes[j].publishes().has(want):
+					out.append("pass %d (%s) uses %s from pass %d (%s): put that one first" % [i, passes[i].pass_name(), want, j, passes[j].pass_name()])
+					break
 	return out
 
 ## The render layers the pipeline makes: [member layers] and those its passes need.

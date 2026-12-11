@@ -34,6 +34,8 @@ func _run() -> void:
 	_screen_effects()
 	await _effect_hooks()
 	_crossfade_parts()
+	_stages()
+	await _debugging()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -96,7 +98,8 @@ func _looks() -> void:
 
 func _shaders() -> void:
 	var passes: Array[MDSRenderPass] = [MDSBlitPass.new(), MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new(),
-		MDSScreenPass.new(), MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new()]
+		MDSScreenPass.new(), MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new(),
+		MDSDebugPass.new()]
 	for p in passes:
 		var kernels: Dictionary = p._get_kernels()
 		check(not kernels.is_empty(), "%s has kernels" % p.get_script().get_global_name())
@@ -527,3 +530,64 @@ func _crossfade_parts() -> void:
 	var z := MDSPipelineZone.new()
 	check(z.transition_time < 0.0, "a zone fades with the pipeline's time unless it has its own")
 	z.free()
+
+## A pass made in a test: its stage, what it shares and what it reads.
+class _StagePass:
+	extends MDSRenderPass
+	var st := MDSRenderPass.Stage.HDR
+	var pub := PackedStringArray()
+	var con := PackedStringArray()
+	func stage() -> MDSRenderPass.Stage:
+		return st
+	func publishes() -> PackedStringArray:
+		return pub
+	func consumes() -> PackedStringArray:
+		return con
+
+func _stages() -> void:
+	check(MDSGradePass.new().stage() == MDSRenderPass.Stage.GRADE, "the grade pass is the GRADE stage")
+	check(MDSCRTPass.new().stage() == MDSRenderPass.Stage.DISPLAY and MDSBloomPass.new().stage() == MDSRenderPass.Stage.HDR, "display-space passes are DISPLAY, the others HDR by default")
+	check(MDSBloomPass.new().pass_name() == "MDSBloomPass", "a pass knows its class name")
+	var a := MDSLooks.build("default")
+	var composite := _StagePass.new()
+	composite.st = MDSRenderPass.Stage.COMPOSITE
+	var passes: Array[MDSRenderPass] = [a.passes[0], composite]
+	passes.append_array(a.passes.slice(1))
+	a.passes = passes
+	check(a.get_problems().size() == 1 and a.get_problems()[0].contains("builds the picture"), "a composite pass after another effect is a problem (%s)" % ", ".join(a.get_problems()))
+	passes.erase(composite)
+	passes.push_front(composite)
+	a.passes = passes
+	check(a.get_problems().is_empty(), "...not when it comes first")
+	var maker := _StagePass.new()
+	maker.pub = PackedStringArray(["thing"])
+	var user := _StagePass.new()
+	user.con = PackedStringArray(["thing"])
+	var b := MDSLooks.build("default")
+	var order: Array[MDSRenderPass] = [user, maker, b.passes[-1]]
+	b.passes = order
+	check(b.get_problems().size() == 1 and b.get_problems()[0].contains("uses thing"), "a pass reading what a later one makes is a problem")
+	order = [maker, user, b.passes[-1]]
+	b.passes = order
+	check(b.get_problems().is_empty(), "...not when the maker comes first")
+	order = [user, b.passes[-1]]
+	b.passes = order
+	check(b.get_problems().is_empty(), "...nor when nothing makes it (the pass falls back)")
+	var ctx := MDSRenderContext.new(null)
+	ctx.size = Vector2i(321, 181)
+	check(ctx.scaled_size(0.5) == Vector2i(160, 90) and ctx.scaled_size(0.001) == Vector2i(1, 1), "scaled sizes round down and stay at least 1 x 1")
+
+func _debugging() -> void:
+	var p := MDSPipeline.new()
+	p.asset = MDSLooks.build("default")
+	add_child(p)
+	await get_tree().process_frame
+	check(p.get_stats().is_empty(), "no stats while nothing runs")
+	check(MDSPipelineStats.text_of(p) == "MDS-SRP: off", "the overlay says when the pipeline is off")
+	check(p.get_debug_views() == PackedStringArray(["", "luminance"]), "without a running Look only the plain views are offered")
+	p.toggle_stats()
+	check(p.profiling and p.get_child_count() > 0, "showing the stats overlay turns profiling on")
+	p.toggle_stats()
+	check(p.fixed_time < 0.0, "the passes see the real clock unless a time is fixed")
+	p.queue_free()
+	await get_tree().process_frame

@@ -37,6 +37,9 @@ enum Tonemap { NONE, SOFT_HIGHLIGHTS, ACES }
 
 var _warned_lut := false
 
+func stage() -> MDSRenderPass.Stage:
+	return Stage.GRADE
+
 func _get_kernels() -> Dictionary:
 	return {&"grade": "res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/grade.glsl"}
 

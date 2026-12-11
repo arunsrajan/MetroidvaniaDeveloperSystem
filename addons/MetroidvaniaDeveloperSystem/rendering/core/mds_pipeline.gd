@@ -40,6 +40,19 @@ const GROUP := &"mds_pipeline"
 ## Puts everything drawn on CanvasLayers (HUDs, menus) on the UI layer, and gives the parents of
 ## emissive and distortion items those bits, as nodes enter the tree.
 @export var auto_tag := true
+@export_group("Debugging")
+## Measures what each pass costs on the GPU ([method get_stats], the [MDSPipelineStats] overlay).
+@export var profiling := false
+## Shows something other than the finished picture: "" (the picture), "layer:<name>" (a render
+## layer: layer:emissive), "shared:<name>" (what a pass made for later ones: shared:light_buffer),
+## "pass:<n>" (the picture after pass n, counted from 0), "luminance" (brightness as a heat map).
+## [method get_debug_views] lists what the running Look offers.
+@export var debug_view := ""
+## A key that shows and hides the stats overlay in debug builds (KEY_NONE: none).
+@export var stats_key: Key = KEY_F9
+## Time the passes see, in seconds (negative: the real clock). Fixed for tests and screenshots, so
+## grain, flicker and drifting fog hold still.
+@export var fixed_time := -1.0
 
 var _rd: RenderingDevice
 var _ctx: MDSRenderContext
@@ -61,6 +74,8 @@ var _fade_left := 0.0
 var _off_after_fade := false
 var _next_fade := -1.0
 var _last_ticks := 0
+var _stats: Dictionary = {}
+var _stats_overlay: Node
 ## The gameplay screen effects drawn over the picture: see [MDSScreenEffects]
 ## ([code]MDSScreenEffects.of(node)[/code] finds them from anywhere).
 var effects := MDSScreenEffects.new()
@@ -90,8 +105,11 @@ func _ready() -> void:
 	_ctx.output_ready = _show_output
 	_ctx.blit = MDSBlitPass.new()
 	_ctx.blit.prepare()
+	_ctx.stats_ready = _on_stats
 	_screen = MDSScreenPass.new()
 	_screen.prepare()
+	_ctx.debug = MDSDebugPass.new()
+	_ctx.debug.prepare()
 	RenderingServer.call_on_render_thread(MDSPipeline._rt_init.bind(_ctx, _screen))
 	_started = true
 	if auto_tag:
@@ -125,6 +143,44 @@ func is_running() -> bool:
 ## The running copy of the Look: change its passes' settings here at run time.
 func get_active_asset() -> MDSPipelineAsset:
 	return _active
+
+## What each pass cost in the last measured frame, with [member profiling] on: pass label
+## ("3 MDSBloomPass") -> milliseconds on the GPU, "total" for the whole chain, "frame" the frame it
+## was measured in. Empty while profiling is off or before the first result.
+func get_stats() -> Dictionary:
+	return _stats
+
+## The views [member debug_view] can show for the running Look.
+func get_debug_views() -> PackedStringArray:
+	var out := PackedStringArray(["", "luminance"])
+	if not _active:
+		return out
+	for def in _active.get_all_layers():
+		out.append("layer:%s" % def.layer_name)
+	for p in _active.passes:
+		if p:
+			for n in p.publishes():
+				if not out.has("shared:%s" % n):
+					out.append("shared:%s" % n)
+	for i in _active.passes.size():
+		out.append("pass:%d" % i)
+	return out
+
+## Shows or hides the [MDSPipelineStats] overlay (and turns [member profiling] on with it).
+func toggle_stats() -> void:
+	if is_instance_valid(_stats_overlay):
+		_stats_overlay.queue_free()
+		_stats_overlay = null
+		return
+	profiling = true
+	_stats_overlay = MDSPipelineStats.new()
+	(_stats_overlay as MDSPipelineStats).pipeline = self
+	add_child(_stats_overlay)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k and k.pressed and not k.echo and stats_key != KEY_NONE and k.keycode == stats_key and OS.is_debug_build():
+		toggle_stats()
 
 ## The SubViewport of render layer [param layer_name], or null.
 func get_layer_viewport(layer_name: StringName) -> SubViewport:
@@ -340,9 +396,12 @@ func _process(_delta: float) -> void:
 		bg = RenderingServer.texture_get_rd_texture(_background.get_rid())
 	var globals := _persistent.duplicate()
 	globals.merge(_globals, true)
-	globals[&"time"] = now / 1000.0
+	globals[&"time"] = fixed_time if fixed_time >= 0.0 else now / 1000.0
+	globals[&"delta"] = real
 	globals[MDSScreenPass.FADE] = fade
 	globals[MDSScreenPass.FX] = fx
+	globals[&"screen_to_world"] = root_vp.canvas_transform.affine_inverse()
+	_look_globals(_active, globals)
 	_globals.clear()
 	var from_passes: Array = _fade_from.passes.duplicate() if _fade_from else []
 	for p in _active.passes:
@@ -351,8 +410,21 @@ func _process(_delta: float) -> void:
 	for p: MDSRenderPass in from_passes:
 		if p:
 			p.gather(globals)
-	RenderingServer.call_on_render_thread(MDSPipeline._rt_render.bind(_ctx, sz, rids, globals, _active.passes.duplicate(),
-		from_passes, _screen, bg, _background_srgb, get_quality(), world_def.hdr if world_def else true))
+	var frame := {
+		"size": sz, "layers": rids, "globals": globals, "passes": _active.passes.duplicate(),
+		"from_passes": from_passes, "screen": _screen, "bg": bg, "bg_srgb": _background_srgb,
+		"quality": get_quality(), "linear": world_def.hdr if world_def else true,
+		"clear": RenderingServer.get_default_clear_color(), "profiling": profiling,
+		"debug": debug_view.strip_edges(),
+	}
+	RenderingServer.call_on_render_thread(MDSPipeline._rt_render.bind(_ctx, frame))
+
+## Look-level values the passes read: ambient light, fog... (see [MDSPipelineAsset]).
+static func _look_globals(look: MDSPipelineAsset, globals: Dictionary) -> void:
+	globals[&"fog_color"] = look.fog_color
+
+func _on_stats(stats: Dictionary) -> void:
+	_stats = stats
 
 func _show_output(rid: RID) -> void:
 	if not _started or not is_instance_valid(_output_tex):
@@ -402,6 +474,7 @@ func _exit_tree() -> void:
 static func _rt_init(ctx: MDSRenderContext, screen: MDSScreenPass) -> void:
 	ctx.init_gpu()
 	ctx.blit.setup(ctx)
+	ctx.debug.setup(ctx)
 	screen.setup(ctx)
 
 static func _rt_switch(ctx: MDSRenderContext, old_passes: Array, new_passes: Array) -> void:
@@ -414,29 +487,50 @@ static func _rt_switch(ctx: MDSRenderContext, old_passes: Array, new_passes: Arr
 		if ctx.size != Vector2i.ZERO:
 			p.on_resize(ctx)
 
-static func _rt_render(ctx: MDSRenderContext, sz: Vector2i, layer_rids: Dictionary, globals: Dictionary,
-		passes: Array, from_passes: Array, screen: MDSScreenPass, bg: RID, bg_srgb: bool, quality: int, linear: bool) -> void:
+static func _rt_render(ctx: MDSRenderContext, frame: Dictionary) -> void:
 	if ctx.rd == null:
 		return
+	var sz: Vector2i = frame["size"]
+	var passes: Array = frame["passes"]
+	var from_passes: Array = frame["from_passes"]
+	var screen: MDSScreenPass = frame["screen"]
 	ctx.collect_garbage()
 	if sz != ctx.size:
 		ctx.resize(sz)
 		for p: MDSRenderPass in passes + from_passes:
 			if p.is_set_up():
 				p.on_resize(ctx)
-	ctx.layers = layer_rids
-	ctx.globals = globals
-	ctx.quality = quality
-	ctx.linear = linear
-	var world: RID = layer_rids.get(&"world", RID())
+	ctx.layers = frame["layers"]
+	ctx.globals = frame["globals"]
+	ctx.quality = frame["quality"]
+	ctx.linear = frame["linear"]
+	ctx.background = frame["bg"]
+	ctx.background_srgb = frame["bg_srgb"]
+	ctx.delta = float(ctx.globals.get(&"delta", 0.0))
+	var clear: Color = frame["clear"]
+	ctx.clear_color = clear.srgb_to_linear() if ctx.linear else clear
+	var profiling: bool = frame["profiling"]
+	if profiling:
+		_rt_read_stats(ctx)
+	var world: RID = ctx.layers.get(&"world", RID())
 	if not world.is_valid():
 		return
+	var debug: String = frame["debug"]
+	var stop_after := -1
+	if debug.begins_with("pass:"):
+		stop_after = debug.trim_prefix("pass:").to_int()
 	if not from_passes.is_empty():
 		# The old Look's picture, for the crossfade.
-		_rt_chain(ctx, world, from_passes, bg, bg_srgb)
+		_rt_chain(ctx, world, from_passes, false, -1)
 		ctx.copy(ctx.src, ctx.fade_from)
-	_rt_chain(ctx, world, passes, bg, bg_srgb)
-	if screen.is_set_up() and not MDSScreenPass.is_idle(globals):
+	if profiling:
+		ctx.rd.capture_timestamp("mds|start")
+	_rt_chain(ctx, world, passes, profiling, stop_after)
+	if profiling:
+		ctx.rd.capture_timestamp("mds|end")
+	if debug.begins_with("layer:") or debug.begins_with("shared:") or debug == "luminance":
+		_rt_debug(ctx, debug)
+	elif screen.is_set_up() and not MDSScreenPass.is_idle(ctx.globals):
 		screen.execute(ctx)
 		ctx.swap()
 	ctx.copy(ctx.src, ctx.output)
@@ -444,14 +538,69 @@ static func _rt_render(ctx: MDSRenderContext, sz: Vector2i, layer_rids: Dictiona
 		ctx.output_ready.call_deferred(ctx.output)
 
 ## The world layer through [param passes]; the result is in [member MDSRenderContext.src].
-static func _rt_chain(ctx: MDSRenderContext, world: RID, passes: Array, bg: RID, bg_srgb: bool) -> void:
-	(ctx.blit as MDSBlitPass).run(ctx, world, ctx.a, bg, bg_srgb)
+## [param stop_after] >= 0: only the passes up to that one.
+static func _rt_chain(ctx: MDSRenderContext, world: RID, passes: Array, profiling := false, stop_after := -1) -> void:
+	ctx.shared.clear()
+	(ctx.blit as MDSBlitPass).run(ctx, world, ctx.a, ctx.background, ctx.background_srgb)
 	ctx.src = ctx.a
 	ctx.dst = ctx.b
-	for p: MDSRenderPass in passes:
+	for i in passes.size():
+		if stop_after >= 0 and i > stop_after:
+			break
+		var p: MDSRenderPass = passes[i]
 		if p.enabled and p.is_set_up():
 			p.execute(ctx)
 			ctx.swap()
+			if profiling:
+				ctx.rd.capture_timestamp("mds|%d %s" % [i, p.pass_name()])
+
+## Replaces the picture with what [param view] names (see [member debug_view]).
+static func _rt_debug(ctx: MDSRenderContext, view: String) -> void:
+	var tex := RID()
+	var mode := 0
+	if view == "luminance":
+		tex = ctx.src
+		mode = 1
+	elif view.begins_with("layer:"):
+		tex = ctx.layers.get(StringName(view.trim_prefix("layer:")), RID())
+	else:
+		var v: Variant = ctx.shared.get(StringName(view.trim_prefix("shared:")))
+		if v is Array and not (v as Array).is_empty():
+			v = (v as Array)[0]
+		if v is RID:
+			tex = v
+	if not tex.is_valid():
+		return
+	(ctx.debug as MDSDebugPass).show(ctx, tex, mode)
+	ctx.swap()
+
+## Turns the GPU timestamps of an earlier frame into [method get_stats] (on the main thread).
+static func _rt_read_stats(ctx: MDSRenderContext) -> void:
+	var n := ctx.rd.get_captured_timestamps_count()
+	if n <= 0:
+		return
+	var stats := {}
+	var prev := -1
+	var start := -1
+	for i in n:
+		var label := ctx.rd.get_captured_timestamp_name(i)
+		if not label.begins_with("mds|"):
+			continue
+		var t := ctx.rd.get_captured_timestamp_gpu_time(i)
+		label = label.trim_prefix("mds|")
+		if label == "start":
+			start = t
+		elif label == "end":
+			if start >= 0:
+				stats["total"] = (t - start) / 1000.0
+		elif prev >= 0:
+			stats[label] = (t - prev) / 1000.0
+		prev = t
+	if stats.is_empty():
+		return
+	stats["frame"] = ctx.rd.get_captured_timestamps_frame()
+	if ctx.stats_ready.is_valid():
+		ctx.stats_ready.call_deferred(stats)
 
 ## Frees the GPU state on the render thread.
 static func _release_gpu(ctx: MDSRenderContext, passes: Array) -> void:
@@ -462,6 +611,7 @@ static func _release_gpu(ctx: MDSRenderContext, passes: Array) -> void:
 		if ctx.rd == null:
 			return
 		ctx.blit.cleanup(ctx)
+		ctx.debug.cleanup(ctx)
 		for pass_res: MDSRenderPass in passes:
 			pass_res.cleanup(ctx)
 		ctx.free_all()
