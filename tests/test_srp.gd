@@ -39,6 +39,8 @@ func _run() -> void:
 	_override_blending()
 	await _volumes()
 	_room_overrides()
+	await _bands()
+	await _lights()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -102,7 +104,7 @@ func _looks() -> void:
 func _shaders() -> void:
 	var passes: Array[MDSRenderPass] = [MDSBlitPass.new(), MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new(),
 		MDSScreenPass.new(), MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new(),
-		MDSDebugPass.new()]
+		MDSDebugPass.new(), MDSDepthCompositePass.new(), MDSLightPass.new()]
 	for p in passes:
 		var kernels: Dictionary = p._get_kernels()
 		check(not kernels.is_empty(), "%s has kernels" % p.get_script().get_global_name())
@@ -715,3 +717,223 @@ func _room_overrides() -> void:
 	game.apply_look("Pit")
 	check(float(p._overrides.get(MDSWorldGame.ROOM_OVERRIDE, {"target": 0.0})["target"]) == 0.0, "a room with none fades it out")
 	game.free()
+
+func _bands() -> void:
+	check(MDSRenderLayers.FAR == 16 and MDSRenderLayers.NEAR == 32 and MDSRenderLayers.LIGHT == 64 and MDSRenderLayers.OCCLUDER == 128 and MDSRenderLayers.ACTOR == 256, "Far, Near, Light, Occluder and Actor are bits 5 to 9")
+	check(MDSRenderLayers.NAMES[5] == "Far" and MDSRenderLayers.NAMES[9] == "Actor", "...and named")
+	var room := Node2D.new()
+	var layer := Node2D.new()
+	var hill := Sprite2D.new()
+	var glow := Sprite2D.new()
+	room.add_child(layer)
+	layer.add_child(hill)
+	layer.add_child(glow)
+	MDSRenderLayers.mark_emissive(glow, false) # glow only
+	check(MDSRenderLayers.set_band(layer, MDSRenderLayers.FAR) == 2, "a band takes the layer and what it holds (%d)" % hill.visibility_layer)
+	check(layer.visibility_layer & MDSRenderLayers.FAR and not layer.visibility_layer & MDSRenderLayers.WORLD, "...replacing their World bit")
+	check(hill.visibility_layer == MDSRenderLayers.FAR, "...on every seen child")
+	check(glow.visibility_layer == MDSRenderLayers.EMISSIVE, "...but not on a glow-only one")
+	check(room.visibility_layer & MDSRenderLayers.FAR and room.visibility_layer & MDSRenderLayers.WORLD, "the parents get the band bit and keep their World bit")
+	check(MDSRenderLayers.band_of(hill) == MDSRenderLayers.FAR and MDSRenderLayers.band_of(room) == MDSRenderLayers.WORLD, "band_of tells the band")
+	var lamp := Sprite2D.new()
+	layer.add_child(lamp)
+	MDSRenderLayers.mark_emissive(lamp)
+	check(lamp.visibility_layer == MDSRenderLayers.FAR | MDSRenderLayers.EMISSIVE, "a glowing item inside a band is seen in the band, not the world")
+	MDSRenderLayers.mark_outline(lamp)
+	check(lamp.visibility_layer & MDSRenderLayers.FAR and lamp.visibility_layer & MDSRenderLayers.OUTLINE and not lamp.visibility_layer & MDSRenderLayers.WORLD, "...and so is an outlined one")
+	MDSRenderLayers.set_band(layer, MDSRenderLayers.WORLD)
+	check(hill.visibility_layer == MDSRenderLayers.WORLD and layer.visibility_layer & MDSRenderLayers.WORLD, "back to the world band")
+	MDSRenderLayers.mark_emissive(lamp, true, true)
+	check(lamp.visibility_layer & MDSRenderLayers.LIGHT and room.visibility_layer & MDSRenderLayers.LIGHT, "a glowing item can light its surroundings (bit 7), its parents carry it")
+	check(MDSRenderLayers.mark_actor(layer) == 4 and hill.visibility_layer & MDSRenderLayers.ACTOR, "an actor and everything under it get bit 9")
+	room.free()
+	# The world layer draws the bands no other layer draws.
+	var plain := MDSLooks.build("default")
+	check(not plain.has_bands(), "a ready-made Look has no bands")
+	check(plain.effective_cull_mask(plain.get_layer(&"world")) == MDSRenderLayers.WORLD | MDSRenderLayers.BANDS, "...so its world layer draws the Far and Near items too")
+	var banded := MDSLooks.build("default")
+	var passes: Array[MDSRenderPass] = [MDSDepthCompositePass.new()]
+	passes.append_array(banded.passes)
+	banded.passes = passes
+	check(banded.has_bands() and banded.get_problems().is_empty(), "a Look with the composite pass has bands and no problems")
+	check(banded.effective_cull_mask(banded.get_layer(&"world")) == MDSRenderLayers.WORLD, "...and its world layer leaves them to their own layers")
+	check(banded.get_all_layers().any(func(d: MDSLayerDef) -> bool: return d.layer_name == &"band_far" and d.cull_mask == MDSRenderLayers.FAR and d.transparent), "...a transparent Far layer")
+	passes.push_back(passes.pop_front())
+	banded.passes = passes
+	check(banded.get_problems().size() == 2, "the composite pass after the others is a problem, after the grade too (%s)" % ", ".join(banded.get_problems()))
+	# Bands from depth.
+	check(MDSDepthLayer.band_for_depth(0.7) == MDSRenderLayers.FAR and MDSDepthLayer.band_for_depth(0.1) == MDSRenderLayers.WORLD and MDSDepthLayer.band_for_depth(-0.3) == MDSRenderLayers.NEAR, "depth layers pick their band from their depth")
+	var dl := MDSDepthLayer.new()
+	dl.depth = 0.8
+	var child := Sprite2D.new()
+	dl.add_child(child)
+	add_child(dl)
+	await get_tree().process_frame
+	check(dl.visibility_layer & MDSRenderLayers.FAR and child.visibility_layer == MDSRenderLayers.FAR, "a far depth layer puts itself and its pictures in the Far band")
+	var late := Sprite2D.new()
+	dl.add_child(late)
+	await get_tree().process_frame
+	check(late.visibility_layer == MDSRenderLayers.FAR, "...and pictures added later")
+	dl.band = MDSDepthLayer.Band.NEAR
+	check(child.visibility_layer == MDSRenderLayers.NEAR, "choosing a band moves them")
+	dl.queue_free()
+	var pl := MDSParallaxLayer.new()
+	pl.scroll_scale = Vector2(0.3, 0.1)
+	check(MDSParallaxLayer.band_bit(pl, false) == MDSRenderLayers.FAR and MDSParallaxLayer.band_bit(pl, true) == MDSRenderLayers.NEAR, "a slow parallax layer is far, a foreground one near")
+	pl.scroll_scale = Vector2(0.9, 0.9)
+	check(MDSParallaxLayer.band_bit(pl, false) == MDSRenderLayers.WORLD, "...a background layer moving almost with the room stays with the world")
+	pl.band = MDSParallaxLayer.Band.NEAR
+	check(MDSParallaxLayer.band_bit(pl, false) == MDSRenderLayers.NEAR, "...unless its band says otherwise")
+	var bg := MDSParallaxBackground.new()
+	add_child(bg)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var far_quads := 0
+	for c in bg.get_children(true):
+		if c is Polygon2D and (c as CanvasItem).visibility_layer & MDSRenderLayers.FAR:
+			far_quads += 1
+	check(far_quads > 0, "a parallax background's far layers are in the Far band (%d)" % far_quads)
+	bg.queue_free()
+	# The composite pass.
+	check(MDSDepthCompositePass.rounds_at(0.0, MDSPipelineAsset.Quality.HIGH) == 0 and MDSDepthCompositePass.rounds_at(6.0, MDSPipelineAsset.Quality.LOW) == 1 and MDSDepthCompositePass.rounds_at(30.0, MDSPipelineAsset.Quality.HIGH) == 3, "blur rounds: none when sharp, one at Low, more for wide blurs")
+	var comp := MDSDepthCompositePass.new()
+	check(comp.blur_px(6.0, 2.0) == 6.0, "the blur ignores zoom unless asked")
+	comp.focus_follows_zoom = true
+	check(comp.blur_px(6.0, 2.0) == 12.0, "...and doubles at zoom 2 when the focus follows it")
+	var ctx := MDSRenderContext.new(null)
+	ctx.size = Vector2i(320, 180)
+	check(comp.params(ctx, true, true, Color.WHITE, Color.BLACK).size() == 20, "the composite sends 20 floats")
+	await get_tree().process_frame
+
+func _lights() -> void:
+	var l := MDSLight.new()
+	l.radius = 100.0
+	l.energy = 2.0
+	l.falloff = 1.0
+	l.position = Vector2(500, 300)
+	add_child(l)
+	await get_tree().process_frame
+	check(l.is_in_group(MDSLight.GROUP), "a light joins its group")
+	check_near(l.light_at(Vector2(500, 300), 0.0), 2.0, 0.0001, "full energy at its middle")
+	check_near(l.light_at(Vector2(550, 300), 0.0), 1.0, 0.0001, "a straight fade: half at half its radius")
+	check(l.light_at(Vector2(600, 300), 0.0) == 0.0 and l.light_at(Vector2(900, 300), 0.0) == 0.0, "none at and past its radius")
+	l.falloff = 2.0
+	check_near(l.light_at(Vector2(550, 300), 0.0), 0.5, 0.0001, "a soft fade: a quarter of the way down at half its radius")
+	l.flicker = 1.0
+	var lo := INF
+	var hi := -INF
+	for i in 400:
+		var e := l.energy_at(i * 0.013)
+		lo = minf(lo, e)
+		hi = maxf(hi, e)
+	check(lo >= 0.0 and hi <= 2.0 and hi - lo > 0.3, "a flickering light varies between nothing and its energy (%.2f..%.2f)" % [lo, hi])
+	check(l.energy_at(1.234) == l.energy_at(1.234), "...the same at the same time (fixed time gives still pictures)")
+	var other := MDSLight.new()
+	other.flicker = 1.0
+	other.energy = 2.0
+	other.seed = 5
+	check(other.energy_at(1.234) != l.energy_at(1.234), "...and differently with another seed")
+	other.free()
+	l.flicker = 0.0
+	l.pulse = 1.0
+	l.pulse_speed = 1.0
+	check_near(l.energy_at(0.0), 2.0, 0.0001, "a pulse starts at full")
+	check_near(l.energy_at(0.5), 0.0, 0.0001, "...and is out half a beat later")
+	l.pulse = 0.0
+	l.falloff = 1.0
+	check_near(MDSLights.light_at(get_tree(), Vector2(500, 300), 0.0), 2.0, 0.0001, "the scene's light at a point: the lights reaching it")
+	var l2 := MDSLight.new()
+	l2.radius = 100.0
+	l2.falloff = 1.0
+	l2.position = Vector2(560, 300)
+	add_child(l2)
+	await get_tree().process_frame
+	check_near(MDSLights.light_at(get_tree(), Vector2(530, 300), 0.0), 2.0 * 0.7 + 0.7, 0.0001, "...adding up")
+	l2.visible = false
+	check_near(MDSLights.light_at(get_tree(), Vector2(530, 300), 0.0), 1.4, 0.0001, "...hidden lights don't count")
+	l2.visible = true
+	l2.shadows = true
+	# Screen positions for the GPU.
+	var canvas := Transform2D(0.0, Vector2(2, 2), 0.0, Vector2(-800, -400))
+	var got := MDSLights.collect(get_tree(), canvas, Vector2(640, 360), 0.0)
+	check(got["count"] == 2 and got["shadowed"] == 1, "both lights on the screen are sent, one casting shadows")
+	var data: PackedFloat32Array = got["data"]
+	check(data.size() == 2 * MDSLights.STRIDE, "%d floats a light" % MDSLights.STRIDE)
+	check(Vector2(data[0], data[1]) == Vector2(200, 200) and data[2] == 200.0, "positions and radii in screen pixels, zoomed")
+	l.position = Vector2(5000, 300)
+	check(MDSLights.collect(get_tree(), canvas, Vector2(640, 360), 0.0)["count"] == 1, "a light off the screen is left out")
+	var many: Array[MDSLight] = []
+	for i in MDSLights.MAX + 6:
+		var m := MDSLight.new()
+		m.position = Vector2(400 + i, 200)
+		add_child(m)
+		many.append(m)
+	await get_tree().process_frame
+	check(MDSLights.collect(get_tree(), canvas, Vector2(640, 360), 0.0)["count"] == MDSLights.MAX, "no more than %d lights are sent" % MDSLights.MAX)
+	for m in many:
+		m.queue_free()
+	# The pass.
+	var lp := MDSLightPass.new()
+	lp.max_shadowed = 1
+	var three := PackedFloat32Array()
+	for i in 3:
+		three.append_array([0, 0, 10, 1, 0.5, 0.5, 0.5, 2, 1, 0, 0, 0])
+	var prepared := lp.prepare_lights(three, 3, true)
+	check(prepared[8] == 1.0 and prepared[20] == 0.0 and prepared[32] == 0.0, "only max_shadowed lights cast shadows")
+	check_near(prepared[4], Color(0.5, 0.5, 0.5).srgb_to_linear().r, 0.0001, "light colors are made linear for an HDR picture")
+	check(lp.prepare_lights(three, 3, false)[4] == 0.5, "...and kept for an LDR one")
+	check(lp.shadow_steps_at(MDSPipelineAsset.Quality.LOW) == 0 and lp.shadow_steps_at(MDSPipelineAsset.Quality.HIGH) == 24, "no shadows at Low quality")
+	check(lp.required_layers().size() == 1 and lp.required_layers()[0].cull_mask == MDSRenderLayers.LIGHT, "the pass draws the Light layer for shapes")
+	lp.occluder_layer = &"occluder"
+	check(lp.required_layers().size() == 2 and lp.required_layers()[1].cull_mask == MDSRenderLayers.OCCLUDER, "...and the occluder layer with shadows")
+	var amb := MDSLightPass.ambient_of({&"ambient": Color(1, 1, 1, 0.5)}, true)
+	check(amb.is_equal_approx(Color(0.5, 0.5, 0.5, 0.5)), "ambient: its color times its level")
+	var ctx := MDSRenderContext.new(null)
+	ctx.size = Vector2i(320, 180)
+	check(lp.params(ctx, true, true, true).size() == 12, "the apply step sends 12 floats")
+	check(lp.stage() == MDSRenderPass.Stage.COMPOSITE and lp.publishes().has("light_buffer"), "it builds the picture and shares its light buffer")
+	# Light shapes and light-sensitive things.
+	var shape := MDSLightShape.new()
+	shape.energy = 2.0
+	add_child(shape)
+	check(shape.visibility_layer == MDSRenderLayers.LIGHT and shape.self_modulate.r == 2.0, "a light shape is light only, brightened by its energy")
+	shape.queue_free()
+	l.position = Vector2(500, 300)
+	var holder := Node2D.new()
+	holder.position = Vector2(2000, 2000)
+	add_child(holder)
+	var platform := Node2D.new()
+	var col := CollisionShape2D.new()
+	platform.add_child(col)
+	holder.add_child(platform)
+	var sens := MDSLightSensitive.new()
+	sens.mode = MDSLightSensitive.Mode.SHOW_WHEN_LIT
+	sens.target = NodePath("../Platform")
+	platform.name = "Platform"
+	sens.fade_time = 0.0
+	holder.add_child(sens)
+	var events := []
+	sens.lit.connect(func() -> void: events.append("lit"))
+	sens.unlit.connect(func() -> void: events.append("unlit"))
+	await physics_frames(3)
+	check(not platform.visible and col.disabled and not sens.is_lit(), "in the dark the platform isn't there")
+	var lantern := MDSLight.new()
+	lantern.radius = 200.0
+	lantern.position = Vector2(2050, 2000)
+	add_child(lantern)
+	await physics_frames(3)
+	check(sens.is_lit() and platform.visible and not col.disabled and events == ["lit"], "a lantern brought near makes it appear (%s)" % [events])
+	lantern.position = Vector2(9000, 9000)
+	await physics_frames(3)
+	check(not sens.is_lit() and not platform.visible and events == ["lit", "unlit"], "...and taken away makes it go")
+	holder.queue_free()
+	lantern.queue_free()
+	l.queue_free()
+	l2.queue_free()
+	# The game's darkness with MDS-SRP lights.
+	check(MDSWorldGame.ambient_for_darkness(0.4) == 0.6 and MDSWorldGame.ambient_for_darkness(1.5) == 0.0, "a dark room's ambient light is the share of light left")
+	check(MDSWorldGame.light_look("player").size() == 4 and float(MDSWorldGame.light_look("player")[3]) > 100.0, "carriers' lights have a radius for MDSLights")
+	var pl := MDSPlayer.new()
+	check(pl.get_light_radius() == pl.light_radius, "the player's light radius, with nothing equipped")
+	pl.free()
+	await get_tree().process_frame

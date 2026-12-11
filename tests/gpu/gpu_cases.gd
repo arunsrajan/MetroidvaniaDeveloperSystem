@@ -25,7 +25,101 @@ static func cases() -> Array:
 	out.append({"name": "volume_far_away", "golden": "look_default", "look": "default", "setup": _volume_away})
 	out.append({"name": "override_lut_half", "look": "default", "setup": _lut_half})
 	out.append({"name": "override_withered", "look": "default", "setup": _scripted.bind("withered")})
+	# Depth bands (phase 2): sharp bands look like no bands; blurred far and near bands.
+	out.append({"name": "bands_none", "look": "default", "setup": _near})
+	out.append({"name": "bands_sharp", "golden": "bands_none", "look": _bands(0.0, 0.0, 0.0, 0.0), "setup": _near})
+	out.append({"name": "bands_blurred", "look": _bands(6.0, 10.0, 0.15, 0.6), "setup": _near})
+	out.append({"name": "bands_far_only", "look": _bands(12.0, 0.0, 0.3, 0.0)})
+	out.append({"name": "bands_low", "look": _bands(6.0, 10.0, 0.15, 0.6, MDSPipelineAsset.Quality.LOW), "setup": _near})
+	out.append({"name": "bands_backdrop", "look": _bands(6.0, 10.0, 0.15, 0.6), "setup": _backdrop})
+	# 2D lighting (phase 3): ambient 1 and no lights changes nothing; a dark room with lamps.
+	out.append({"name": "light_neutral", "golden": "look_default", "look": _lit(1.0)})
+	out.append({"name": "light_dark_lamps", "look": _lit(0.15), "setup": _lamps})
+	out.append({"name": "light_shape", "look": _lit(0.15), "setup": _shape})
+	out.append({"name": "light_shadows", "look": _lit(0.15, true), "setup": _shadowed})
+	out.append({"name": "light_bands", "look": _lit(0.2, false, true), "setup": _lamps_near})
+	out.append({"name": "light_glow_in_dark", "look": _lit(0.0)})
 	return out
+
+## The default Look with an MDSLightPass (and bands, shadows) at ambient [param level].
+static func _lit(level: float, shadows := false, bands := false) -> MDSPipelineAsset:
+	var a := _bands(6.0, 10.0, 0.15, 0.6) if bands else MDSLooks.build("default")
+	var lp := MDSLightPass.new()
+	if shadows:
+		lp.occluder_layer = &"occluder"
+	var passes: Array[MDSRenderPass] = []
+	passes.append_array(a.passes)
+	passes.insert(1 if bands else 0, lp)
+	a.passes = passes
+	a.ambient_level = level
+	if level < 1.0:
+		a.ambient_color = Color(0.7, 0.8, 1.0)
+	return a
+
+static func _light(fixture: Node, at: Vector2, radius: float, color: Color, energy := 1.2) -> MDSLight:
+	var l := MDSLight.new()
+	l.position = at
+	l.radius = radius
+	l.color = color
+	l.energy = energy
+	fixture.add_child(l)
+	return l
+
+static func _lamps(fixture: Node, _pipeline: MDSPipeline) -> void:
+	_light(fixture, Vector2(100, 125), 70.0, Color(1.0, 0.75, 0.45))
+	var f := _light(fixture, Vector2(230, 100), 90.0, Color(0.5, 0.9, 1.0))
+	f.flicker = 0.6
+	f.seed = 3
+	_light(fixture, Vector2(-500, 0), 50.0, Color.RED) # off the screen: left out
+
+static func _lamps_near(fixture: Node, pipeline: MDSPipeline) -> void:
+	fixture.add_near()
+	_lamps(fixture, pipeline)
+	_light(fixture, Vector2(25, 160), 80.0, Color(1, 0.5, 0.3), 2.0) # on the near bush: stays dark
+
+static func _shape(fixture: Node, _pipeline: MDSPipeline) -> void:
+	var s := MDSLightShape.new()
+	s.polygon = PackedVector2Array([Vector2(130, 0), Vector2(170, 0), Vector2(220, 140), Vector2(120, 140)])
+	s.color = Color(1.0, 0.9, 0.6, 0.8)
+	s.energy = 1.5
+	fixture.add_child(s)
+
+static func _shadowed(fixture: Node, _pipeline: MDSPipeline) -> void:
+	var l := _light(fixture, Vector2(160, 60), 150.0, Color(1.0, 0.9, 0.7), 1.6)
+	l.shadows = true
+	var box := Polygon2D.new()
+	box.polygon = PackedVector2Array([Vector2(140, 90), Vector2(180, 90), Vector2(180, 105), Vector2(140, 105)])
+	box.color = Color(0.3, 0.2, 0.15)
+	fixture.add_child(box)
+	MDSRenderLayers.mark_occluder(box)
+
+## The default Look with an MDSDepthCompositePass first.
+static func _bands(far_blur: float, near_blur: float, far_fog: float, silhouette: float, quality := MDSPipelineAsset.Quality.HIGH) -> MDSPipelineAsset:
+	var a := MDSLooks.build("default")
+	var c := MDSDepthCompositePass.new()
+	c.far_blur = far_blur
+	c.near_blur = near_blur
+	c.far_fog = far_fog
+	c.near_silhouette = silhouette
+	if silhouette == 0.0:
+		c.far_desaturate = 0.0
+		c.near_desaturate = 0.0
+	var passes: Array[MDSRenderPass] = [c]
+	passes.append_array(a.passes)
+	a.passes = passes
+	a.quality = quality
+	return a
+
+static func _near(fixture: Node, _pipeline: MDSPipeline) -> void:
+	fixture.add_near()
+
+## A plain backdrop texture under everything (as an MDSBackdropView sends).
+static func _backdrop(fixture: Node, pipeline: MDSPipeline) -> void:
+	fixture.add_near()
+	fixture.get_node("Sky").visible = false
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.6, 0.3, 0.5))
+	pipeline.set_background(ImageTexture.create_from_image(img))
 
 static func _tint() -> MDSLookOverride:
 	return MDSLookOverride.new().set_value("MDSGradePass", "tint", Color(1.2, 0.8, 0.6)).set_value("MDSGradePass", "saturation", 0.6)

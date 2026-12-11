@@ -13,9 +13,17 @@ var ray_source: MDSGodRaySource
 var camera: Camera2D
 
 func _ready() -> void:
+	# The sky: the farthest depth layer, without fog (so it looks the same with or without bands).
+	var sky_layer := MDSDepthLayer.new()
+	sky_layer.name = "Sky"
+	sky_layer.depth = 1.0
+	sky_layer.max_fog = 0.0
+	sky_layer.desaturate = 0.0
+	sky_layer.use_look_fog = false
+	add_child(sky_layer)
 	sky = _poly([Vector2(-200, -100), Vector2(SIZE.x + 200, -100), Vector2(SIZE.x + 200, 130), Vector2(-200, 130)],
 		[Color(0.10, 0.14, 0.32), Color(0.10, 0.14, 0.32), Color(0.45, 0.55, 0.75), Color(0.45, 0.55, 0.75)])
-	add_child(sky)
+	sky_layer.add_child(sky)
 	far = MDSDepthLayer.new()
 	far.name = "Far"
 	far.depth = 0.7
@@ -57,6 +65,17 @@ func _ready() -> void:
 	camera.position = SIZE / 2.0
 	add_child(camera)
 	camera.make_current()
+
+## Adds a foreground depth layer (bushes in front of the gameplay, depth -0.3).
+func add_near() -> MDSDepthLayer:
+	var near := MDSDepthLayer.new()
+	near.name = "Near"
+	near.depth = -0.3
+	near.use_look_fog = false
+	add_child(near)
+	near.add_child(_poly(_circle(Vector2(20, 175), 45.0, 20), [], Color(0.05, 0.22, 0.10)))
+	near.add_child(_poly(_circle(Vector2(300, 180), 38.0, 20), [], Color(0.08, 0.25, 0.12)))
+	return near
 
 static func _poly(points: PackedVector2Array, colors: Array, color := Color.WHITE) -> Polygon2D:
 	var p := Polygon2D.new()

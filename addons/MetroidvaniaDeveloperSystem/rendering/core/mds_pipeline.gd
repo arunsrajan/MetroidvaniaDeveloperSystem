@@ -441,6 +441,9 @@ func _rebuild_layers() -> void:
 			for def in (a as MDSPipelineAsset).get_all_layers():
 				if not names.has(def.layer_name):
 					names[def.layer_name] = true
+					var mask := (a as MDSPipelineAsset).effective_cull_mask(def)
+					if mask != def.cull_mask:
+						def = MDSLayerDef.make(def.layer_name, mask, def.transparent, def.hdr)
 					wanted.append(def)
 	# Layers that stay the same are kept (no blank frame while Looks change).
 	var kept := {}
@@ -523,7 +526,7 @@ func _process(_delta: float) -> void:
 			vp.size = sz
 		vp.canvas_transform = root_vp.canvas_transform # follow the Camera2D
 		if layer_name == &"world":
-			vp.transparent_bg = (world_def != null and world_def.transparent) or _background != null
+			vp.transparent_bg = (world_def != null and world_def.transparent) or _background != null or _active.has_bands()
 		rids[layer_name] = RenderingServer.texture_get_rd_texture(vp.get_texture().get_rid())
 	var bg := RID()
 	if _background:
@@ -535,6 +538,8 @@ func _process(_delta: float) -> void:
 	globals[MDSScreenPass.FADE] = fade
 	globals[MDSScreenPass.FX] = fx
 	globals[&"screen_to_world"] = root_vp.canvas_transform.affine_inverse()
+	globals[&"zoom"] = root_vp.canvas_transform.get_scale().x
+	globals[&"lights"] = MDSLights.collect(get_tree(), root_vp.canvas_transform, Vector2(sz), globals[&"time"])
 	_look_globals(_active, globals)
 	_globals.clear()
 	var from_passes: Array = _fade_from.passes.duplicate() if _fade_from else []
@@ -556,8 +561,8 @@ func _process(_delta: float) -> void:
 ## Look-level values the passes read: ambient light, fog... (see [MDSPipelineAsset]).
 static func _look_globals(look: MDSPipelineAsset, globals: Dictionary) -> void:
 	globals[&"fog_color"] = look.fog_color
-	globals[&"ambient"] = Color(look.ambient_color.r * look.ambient_level, look.ambient_color.g * look.ambient_level,
-		look.ambient_color.b * look.ambient_level, look.ambient_level)
+	# Ambient light: its color (sRGB), alpha its level.
+	globals[&"ambient"] = Color(look.ambient_color.r, look.ambient_color.g, look.ambient_color.b, look.ambient_level)
 
 func _on_stats(stats: Dictionary) -> void:
 	_stats = stats
@@ -582,7 +587,16 @@ func _tag_tree(n: Node) -> void:
 func _tag(ci: CanvasItem) -> void:
 	if MDSRenderLayers.is_on_canvas_layer(ci):
 		ci.visibility_layer |= _active.ui_cull_mask
-	elif ci.visibility_layer & MDSRenderLayers.MASKS:
+		return
+	# Something added inside a depth band (or under an actor) is in it too.
+	var parent := ci.get_parent() as CanvasItem
+	if parent:
+		var pv := parent.visibility_layer
+		if pv & MDSRenderLayers.BANDS and not pv & MDSRenderLayers.WORLD and ci.visibility_layer & MDSRenderLayers.WORLD:
+			ci.visibility_layer = (ci.visibility_layer & ~MDSRenderLayers.WORLD) | (pv & MDSRenderLayers.BANDS)
+		if pv & MDSRenderLayers.ACTOR:
+			ci.visibility_layer |= MDSRenderLayers.ACTOR
+	if ci.visibility_layer & MDSRenderLayers.MASKS:
 		MDSRenderLayers.carry_to_parents(ci)
 
 func _exit_tree() -> void:

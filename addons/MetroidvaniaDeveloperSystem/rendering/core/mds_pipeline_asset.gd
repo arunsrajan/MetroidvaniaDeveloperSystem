@@ -97,6 +97,25 @@ func get_problems() -> PackedStringArray:
 					break
 	return out
 
+## True when it draws a depth band apart (a layer of the Far or Near bit besides the world).
+func has_bands() -> bool:
+	for l in get_all_layers():
+		if l.layer_name != &"world" and l.cull_mask & MDSRenderLayers.BANDS:
+			return true
+	return false
+
+## The visibility layers [param def] really draws: the world layer also draws the depth bands no
+## other layer of this Look draws (a Look without band layers shows Far and Near items as part of
+## the world, as if there were no bands).
+func effective_cull_mask(def: MDSLayerDef) -> int:
+	if def.layer_name != &"world":
+		return def.cull_mask
+	var claimed := 0
+	for l in get_all_layers():
+		if l.layer_name != &"world":
+			claimed |= l.cull_mask
+	return def.cull_mask | (MDSRenderLayers.BANDS & ~claimed)
+
 ## The render layers the pipeline makes: [member layers] and those its passes need.
 func get_all_layers() -> Array[MDSLayerDef]:
 	var out: Array[MDSLayerDef] = []

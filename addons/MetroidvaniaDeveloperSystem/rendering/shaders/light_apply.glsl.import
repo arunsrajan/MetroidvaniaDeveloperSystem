@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bapb6nq2clk5p"
+path="res://.godot/imported/light_apply.glsl-991445b63f8c78413cee38a309e259cf.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/light_apply.glsl"
+dest_files=["res://.godot/imported/light_apply.glsl-991445b63f8c78413cee38a309e259cf.res"]
+
+[params]
+

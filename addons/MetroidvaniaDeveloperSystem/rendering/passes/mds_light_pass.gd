@@ -1,0 +1,138 @@
+@tool
+class_name MDSLightPass
+extends MDSRenderPass
+## 2D lighting: the world in the Look's ambient light ([member MDSPipelineAsset.ambient_color] x
+## [member MDSPipelineAsset.ambient_level]: white at 1 is the art as painted; low in caves and at
+## night) brightened by lights: [MDSLight]s (soft round lights, hundreds are cheap), shapes on the
+## Light render layer ([MDSLightShape], glowing things marked to light their surroundings), with
+## shadows from occluders (render layer 8) for lights that ask for them. Glowing things stay
+## bright in the dark. With depth bands, far layers get [member far_light_share] of the light and
+## the near foreground [member near_light_share].
+##
+## Goes after an [MDSDepthCompositePass] (if any), before the HDR effects. Publishes the light
+## buffer ("light_buffer") for rim light and lit fog.
+
+## How strongly lights light the world.
+@export_range(0.0, 8.0, 0.01) var strength := 1.0
+## Share of the light the far band gets (with bands).
+@export_range(0.0, 1.0, 0.01) var far_light_share := 0.3
+## Share the near band gets (0: foreground silhouettes stay dark).
+@export_range(0.0, 1.0, 0.01) var near_light_share := 0.0
+## The light buffer's size, a share of the screen's (0.5: half, cheaper and softer).
+@export_range(0.25, 1.0, 0.25) var resolution_scale := 0.5
+## Light shapes are drawn from this render layer. Empty: lights only (no extra layer).
+@export var light_layer: StringName = &"light"
+## Shadows: the occluder layer read. Empty: no shadows (and no extra layer).
+@export var occluder_layer: StringName = &""
+## Samples along each shadow ray at High quality (Medium: two thirds; Low: no shadows).
+@export_range(4, 64) var shadow_steps := 24
+## Lights that cast shadows, at most (the nearest the screen's middle).
+@export_range(0, 16) var max_shadowed := 8
+
+var _buf: RID
+var _lights: RID
+var _size := Vector2i.ONE
+
+func stage() -> MDSRenderPass.Stage:
+	return Stage.COMPOSITE
+
+func publishes() -> PackedStringArray:
+	return PackedStringArray(["light_buffer"])
+
+func consumes() -> PackedStringArray:
+	return PackedStringArray(["band_near"])
+
+func required_layers() -> Array[MDSLayerDef]:
+	var out: Array[MDSLayerDef] = []
+	if light_layer != &"":
+		out.append(MDSLayerDef.make(light_layer, MDSRenderLayers.LIGHT, true, true))
+	if occluder_layer != &"":
+		out.append(MDSLayerDef.make(occluder_layer, MDSRenderLayers.OCCLUDER, true, false))
+	return out
+
+func _get_kernels() -> Dictionary:
+	var dir := "res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/"
+	return {&"accum": dir + "light_accum.glsl", &"apply": dir + "light_apply.glsl"}
+
+func setup(ctx: MDSRenderContext) -> void:
+	super.setup(ctx)
+	_lights = ctx.make_buffer(MDSLights.MAX * MDSLights.STRIDE * 4)
+
+func on_resize(ctx: MDSRenderContext) -> void:
+	ctx.trash(_buf)
+	_size = ctx.scaled_size(resolution_scale)
+	_buf = ctx.make_texture(_size)
+
+## Shadow samples at [param quality].
+func shadow_steps_at(quality: int) -> int:
+	match quality:
+		MDSPipelineAsset.Quality.LOW:
+			return 0
+		MDSPipelineAsset.Quality.MEDIUM:
+			return maxi(shadow_steps * 2 / 3, 4)
+	return shadow_steps
+
+## The lights' data with no more than [member max_shadowed] of them casting shadows, their colors
+## made linear for an HDR (linear) picture.
+func prepare_lights(data: PackedFloat32Array, count: int, linear: bool) -> PackedFloat32Array:
+	var out := data.duplicate()
+	var left := max_shadowed
+	for i in count:
+		var base := i * MDSLights.STRIDE
+		if linear:
+			var c := Color(out[base + 4], out[base + 5], out[base + 6]).srgb_to_linear()
+			out[base + 4] = c.r
+			out[base + 5] = c.g
+			out[base + 6] = c.b
+		var k := base + 8
+		if out[k] > 0.5:
+			if left > 0:
+				left -= 1
+			else:
+				out[k] = 0.0
+	return out
+
+func execute(ctx: MDSRenderContext) -> void:
+	if not _buf.is_valid():
+		ctx.copy(ctx.src, ctx.dst)
+		return
+	var lights: Dictionary = ctx.globals.get(&"lights", {})
+	var count: int = mini(int(lights.get("count", 0)), MDSLights.MAX)
+	if count > 0:
+		ctx.update_buffer(_lights, prepare_lights(lights["data"], count, ctx.linear))
+	var shapes: RID = ctx.layers.get(light_layer, RID()) if light_layer != &"" else RID()
+	var occ: RID = ctx.layers.get(occluder_layer, RID()) if occluder_layer != &"" else RID()
+	dispatch(ctx, &"accum", [u_tex(0, ctx, shapes if shapes.is_valid() else ctx.src), u_tex(1, ctx, occ if occ.is_valid() else ctx.src),
+		u_img(2, _buf), u_buf(3, _lights)],
+		PackedFloat32Array([_size.x, _size.y, ctx.size.x, ctx.size.y, count, 1.0 if shapes.is_valid() else 0.0,
+			1.0 if occ.is_valid() else 0.0, shadow_steps_at(ctx.quality)]), _size)
+	ctx.shared[&"light_buffer"] = _buf
+	var world: RID = ctx.layers.get(&"world", RID())
+	var near: RID = ctx.shared.get(&"band_near", RID())
+	if not near.is_valid():
+		near = ctx.layers.get(MDSDepthCompositePass.NEAR_LAYER, RID())
+	var emissive: RID = ctx.layers.get(&"emissive", RID())
+	var has_bands := ctx.layers.has(MDSDepthCompositePass.FAR_LAYER) or ctx.layers.has(MDSDepthCompositePass.NEAR_LAYER)
+	dispatch(ctx, &"apply", [u_tex(0, ctx, ctx.src), u_tex(1, ctx, _buf), u_tex(2, ctx, world),
+		u_tex(3, ctx, near if near.is_valid() else world), u_tex(4, ctx, emissive if emissive.is_valid() else world), u_img(5, ctx.dst)],
+		params(ctx, has_bands, near.is_valid(), emissive.is_valid()), ctx.size)
+
+## The ambient light (rgb, linear when the picture is) from the Look's color and level.
+static func ambient_of(globals: Dictionary, linear: bool) -> Color:
+	var amb: Color = globals.get(&"ambient", Color(1, 1, 1, 1))
+	var c := Color(amb.r, amb.g, amb.b).srgb_to_linear() if linear else Color(amb.r, amb.g, amb.b)
+	return Color(c.r * amb.a, c.g * amb.a, c.b * amb.a, amb.a)
+
+## The apply step's push constants (12 floats).
+func params(ctx: MDSRenderContext, has_bands: bool, has_near: bool, has_emissive: bool) -> PackedFloat32Array:
+	var amb := ambient_of(ctx.globals, ctx.linear)
+	return PackedFloat32Array([ctx.size.x, ctx.size.y, strength, 1.0 if has_bands else 0.0,
+		amb.r, amb.g, amb.b, amb.a, far_light_share, near_light_share, 1.0 if has_near else 0.0,
+		1.0 if has_emissive else 0.0])
+
+func cleanup(ctx: MDSRenderContext) -> void:
+	ctx.trash(_buf)
+	ctx.trash(_lights)
+	_buf = RID()
+	_lights = RID()
+	super.cleanup(ctx)
