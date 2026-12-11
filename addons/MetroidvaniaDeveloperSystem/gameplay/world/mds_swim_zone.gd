@@ -19,7 +19,14 @@ func _ready() -> void:
 		add_child(cs)
 	body_entered.connect(func(b: Node) -> void:
 		if b is MDSPlayer and not (b as MDSPlayer).water_zones.has(self):
-			(b as MDSPlayer).water_zones.append(self))
+			(b as MDSPlayer).water_zones.append(self)
+			_splash(b as Node2D, 1.0))
 	body_exited.connect(func(b: Node) -> void:
 		if b is MDSPlayer:
-			(b as MDSPlayer).water_zones.erase(self))
+			(b as MDSPlayer).water_zones.erase(self)
+			_splash(b as Node2D, -0.6))
+
+## Ripples on an [MDSWaterSurface] where [param body] crosses it, by its speed.
+func _splash(body: Node2D, sign_: float) -> void:
+	var v: Vector2 = body.get("velocity") if "velocity" in body else Vector2.ZERO
+	MDSWaterSurface.splash_at(get_tree(), body.global_position, sign_ * clampf(absf(v.y) * 0.5 + 40.0, 40.0, 400.0))

@@ -576,6 +576,7 @@ func _process(_delta: float) -> void:
 	globals[&"zoom"] = root_vp.canvas_transform.get_scale().x
 	globals[&"lights"] = MDSLights.collect(get_tree(), root_vp.canvas_transform, Vector2(sz), globals[&"time"])
 	globals[&"god_rays"] = MDSGodRaySource.collect(get_tree(), root_vp.canvas_transform, Vector2(sz))
+	globals[&"water"] = MDSWaterSurface.collect(get_tree(), root_vp.canvas_transform, Vector2(sz))
 	_look_globals(_active, globals)
 	_globals.clear()
 	var from_passes: Array = _fade_from.passes.duplicate() if _fade_from else []

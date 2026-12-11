@@ -68,6 +68,11 @@ static func cases() -> Array:
 	out.append({"name": "fog_scatter", "look": _air(_lit(0.2), 0.6, 60.0, 3.0), "setup": _lamps})
 	out.append({"name": "sky_gradient", "look": _sky()})
 	out.append({"name": "dust_in_shaft", "look": _air(MDSLooks.build("default"), 0.0, 0.0), "setup": _dust})
+	# Phase 6: water.
+	out.append({"name": "water_none", "golden": "look_default", "look": _wet()})
+	out.append({"name": "water_mirror", "look": _wet(), "setup": _pool.bind(false)})
+	out.append({"name": "water_pool", "look": _wet(), "setup": _pool.bind(true)})
+	out.append({"name": "water_splash", "look": _wet(), "setup": _splash})
 	out.append({"name": "exposure_bright", "look": _exposure(MDSLooks.build("default"))})
 	return out
 
@@ -189,6 +194,39 @@ static func _dust(fixture: Node, _pipeline: MDSPipeline) -> void:
 			d.color = Color(1, 0.95, 0.85)
 			dust.add_child(d)
 			MDSRenderLayers.mark_dust(d)
+
+## The default Look with a water pass after its distortion pass.
+static func _wet() -> MDSPipelineAsset:
+	var look := MDSLooks.build("default")
+	var passes: Array[MDSRenderPass] = []
+	for p in look.passes:
+		passes.append(p)
+		if p is MDSDistortionPass:
+			passes.append(MDSWaterPass.new())
+	look.passes = passes
+	return look
+
+## A pool over the lower half; [param moving]: refraction, swell and caustics too (else a still
+## mirror).
+static func _pool(fixture: Node, _pipeline: MDSPipeline, moving: bool) -> MDSWaterSurface:
+	var w := MDSWaterSurface.new()
+	w.position = Vector2(30, 112)
+	w.size = Vector2(260, 68)
+	if not moving:
+		w.refraction = 0.0
+		w.wave_height = 0.0
+		w.caustics = 0.0
+		w.reflection = 1.0
+	fixture.add_child(w)
+	w.set_physics_process(false) # the ripples stay as set up (frame counts vary)
+	return w
+
+static func _splash(fixture: Node, pipeline: MDSPipeline) -> void:
+	var w := _pool(fixture, pipeline, true)
+	w.splash(120.0, 250.0)
+	w.splash(230.0, -150.0)
+	for i in 20:
+		w.step(1.0 / 60.0)
 
 static func _rim(look: MDSPipelineAsset, key := 0.35, back := 0.8) -> MDSPipelineAsset:
 	var rim := MDSRimLightPass.new()

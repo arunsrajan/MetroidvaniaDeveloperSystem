@@ -44,6 +44,7 @@ func _run() -> void:
 	_rim()
 	_glow_and_exposure()
 	await _atmosphere()
+	await _water()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -108,7 +109,7 @@ func _shaders() -> void:
 	var passes: Array[MDSRenderPass] = [MDSBlitPass.new(), MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new(),
 		MDSScreenPass.new(), MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new(),
 		MDSDebugPass.new(), MDSDepthCompositePass.new(), MDSLightPass.new(), MDSRimLightPass.new(),
-		MDSLensFlarePass.new(), MDSExposurePass.new(), MDSAtmospherePass.new()]
+		MDSLensFlarePass.new(), MDSExposurePass.new(), MDSAtmospherePass.new(), MDSWaterPass.new()]
 	for p in passes:
 		var kernels: Dictionary = p._get_kernels()
 		check(not kernels.is_empty(), "%s has kernels" % p.get_script().get_global_name())
@@ -1091,3 +1092,66 @@ func _atmosphere() -> void:
 	motes.area = Vector2(100, 50)
 	check((motes.process_material as ParticleProcessMaterial).emission_box_extents == Vector3(50, 25, 0), "...drifting in their area")
 	motes.free()
+
+func _water() -> void:
+	var w := MDSWaterSurface.new()
+	w.position = Vector2(100, 200)
+	w.size = Vector2(200, 80)
+	add_child(w)
+	w.set_physics_process(false)
+	check(w.heights.size() == w.columns and w.energy() == 0.0, "a still surface: %d columns, no energy" % w.columns)
+	w.splash(200.0, 300.0)
+	var mid := w.columns / 2
+	check(w.speeds[mid] > 0.0 and w.speeds[mid - 1] > 0.0 and w.speeds[0] == 0.0, "a splash kicks the columns where it lands")
+	w.step(1.0 / 60.0)
+	var last := w.energy()
+	var falling := true
+	for i in 40:
+		w.step(0.25)
+		var e := w.energy()
+		if e > last + 0.0001:
+			falling = false
+		last = e
+	check(falling, "the ripples only lose energy (stable steps)")
+	var spread := false
+	w.splash(200.0, 300.0)
+	for i in 90:
+		w.step(1.0 / 60.0)
+		if absf(w.heights[mid - 8]) > 0.01:
+			spread = true
+	check(spread, "ripples travel along the surface")
+	var peak := 0.0
+	w.splash(200.0, 100000.0)
+	for i in 10:
+		w.step(1.0 / 60.0)
+		for h in w.heights:
+			peak = maxf(peak, absf(h))
+	check(peak <= w.max_height + 0.001, "a huge splash stays within max_height")
+	for i in 120:
+		w.step(0.25)
+	check(w.energy() < 0.01, "and it settles")
+	check(MDSWaterSurface.splash_at(get_tree(), Vector2(150, 210), 50.0) == w, "splash_at finds the surface under a point")
+	check(MDSWaterSurface.splash_at(get_tree(), Vector2(150, 400), 50.0) == null, "...none deep below it")
+	# On the screen, with the camera moving and zooming.
+	var cam := Transform2D(0.0, Vector2(2, 2), 0.0, Vector2(-100, -300))
+	var d := w.surface_data(cam)
+	check(d.size() == MDSWaterSurface.STRIDE, "%d floats a surface" % MDSWaterSurface.STRIDE)
+	check(Vector2(d[0], d[1]) == Vector2(100, 100) and Vector2(d[2], d[3]) == Vector2(500, 260), "its rect follows the camera (%s)" % [d.slice(0, 4)])
+	check(d[11] == w.clarity * 2.0 and d[17] == 2.0, "distances zoom with it")
+	cam = cam.translated(Vector2(-50, 0))
+	check(w.surface_data(cam)[0] == 50.0, "...and moves with it")
+	var got := MDSWaterSurface.collect(get_tree(), Transform2D.IDENTITY, Vector2(640, 360))
+	check(got["count"] == 1 and (got["data"] as PackedFloat32Array).size() == MDSWaterSurface.MAX * MDSWaterSurface.STRIDE + MDSWaterSurface.COLS, "the pipeline sends the surfaces on the screen and their ripples")
+	check(MDSWaterSurface.collect(get_tree(), Transform2D(0.0, Vector2(5000, 0)), Vector2(640, 360))["count"] == 0, "...not those off it")
+	var pass_ := MDSWaterPass.new()
+	pass_.reflection = 0.5
+	var prep := pass_.prepare_surfaces(got["data"], 1, true)
+	check(is_equal_approx(prep[12], w.reflection * 0.5) and is_equal_approx(prep[4], w.tint.srgb_to_linear().r), "the Look scales the surfaces and makes their colors linear")
+	check(not MDSWaterPass.is_running(get_tree()), "no pipeline: MDSWater draws itself")
+	w.queue_free()
+	var water := MDSWater.new()
+	water.pipeline_water = true
+	add_child(water)
+	check(water.get_node_or_null(^"WaterSurface") is MDSWaterSurface, "an MDSWater set to pipeline water adds a surface over itself")
+	water.queue_free()
+	await get_tree().process_frame
