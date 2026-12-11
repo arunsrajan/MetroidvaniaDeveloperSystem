@@ -126,3 +126,47 @@ static func _layers(emissive: bool, distortion: bool) -> Array[MDSLayerDef]:
 	if distortion:
 		out.append(MDSLayerDef.make(&"distortion", MDSRenderLayers.DISTORTION, true, false))
 	return out
+
+## The project's own Look files (MDSPipelineAsset .tres, outside the plugin's presets), sorted. In
+## the editor from its file system, else by walking res://.
+static func find_in_project() -> PackedStringArray:
+	var out := PackedStringArray()
+	if Engine.is_editor_hint() and Engine.has_singleton(&"EditorInterface"):
+		var fs: Object = Engine.get_singleton(&"EditorInterface").get_resource_filesystem()
+		_find_in_dir(fs.get_filesystem(), out)
+	else:
+		_walk("res://", out)
+	out.sort()
+	return out
+
+static func _find_in_dir(dir: Object, out: PackedStringArray) -> void:
+	if dir == null:
+		return
+	for i in dir.get_file_count():
+		var path: String = dir.get_file_path(i)
+		if path.ends_with(".tres") and is_look_file(path):
+			out.append(path)
+	for i in dir.get_subdir_count():
+		var sub: Object = dir.get_subdir(i)
+		if not _is_presets_dir(sub.get_path()):
+			_find_in_dir(sub, out)
+
+static func _walk(path: String, out: PackedStringArray) -> void:
+	if _is_presets_dir(path) or path.begins_with("res://.godot"):
+		return
+	for f in DirAccess.get_files_at(path):
+		var p := path.path_join(f)
+		if f.ends_with(".tres") and is_look_file(p):
+			out.append(p)
+	for d in DirAccess.get_directories_at(path):
+		if not d.begins_with("."):
+			_walk(path.path_join(d), out)
+
+static func _is_presets_dir(path: String) -> bool:
+	return (path.trim_suffix("/") + "/").begins_with(DIR)
+
+## True when the .tres at [param path] is an MDSPipelineAsset (read from its first line, without
+## loading it).
+static func is_look_file(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	return f != null and f.get_line().contains('script_class="MDSPipelineAsset"')

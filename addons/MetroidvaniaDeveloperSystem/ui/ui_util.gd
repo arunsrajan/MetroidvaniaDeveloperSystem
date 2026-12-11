@@ -241,26 +241,45 @@ static func look_field(grid: GridContainer, text: String, value: String, placeho
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit.tooltip_text = "The render pipeline's Look (MDS-SRP: glow, light shafts, heat haze, color grade): a ready-made one (%s) or an MDSPipelineAsset .tres. none: no pipeline here" % ", ".join(PackedStringArray(MDSLooks.LOOKS.keys()))
 	row.add_child(edit)
-	var menu := menu_button("+", "Pick a ready-made Look")
+	var menu := menu_button("+", "Pick a Look: a ready-made one, or one of the project's Look files")
 	var popup := menu.get_popup()
-	popup.add_separator("Looks")
-	for id: String in MDSLooks.LOOKS:
-		popup.add_item(id.capitalize())
-		popup.set_item_metadata(popup.item_count - 1, id)
-		popup.set_item_tooltip(popup.item_count - 1, MDSLooks.LOOKS[id])
-	popup.add_separator()
-	popup.add_item("None (no pipeline here)")
-	popup.set_item_metadata(popup.item_count - 1, "none")
-	popup.add_item("Clear")
-	popup.set_item_metadata(popup.item_count - 1, "")
+	# Built as it opens, so Look files made meanwhile are in it.
+	popup.about_to_popup.connect(func() -> void: _fill_look_menu(popup))
 	popup.index_pressed.connect(func(i: int) -> void:
-		edit.text = str(popup.get_item_metadata(i))
+		var v: Variant = popup.get_item_metadata(i)
+		if v == null:
+			return
+		edit.text = str(v)
 		edit.text_submitted.emit(edit.text))
 	row.add_child(menu)
 	grid.add_child(row)
 	path_drop(edit)
 	commit_line(edit, commit)
 	return edit
+
+## The Look field's menu: the ready-made Looks, the project's Look files, none, clear.
+static func _fill_look_menu(popup: PopupMenu) -> void:
+	popup.clear()
+	popup.add_separator("Ready-made Looks")
+	for id: String in MDSLooks.LOOKS:
+		popup.add_item(id.capitalize())
+		popup.set_item_metadata(popup.item_count - 1, id)
+		popup.set_item_tooltip(popup.item_count - 1, MDSLooks.LOOKS[id])
+	popup.add_separator("Your Looks")
+	var files := MDSLooks.find_in_project()
+	for path in files:
+		popup.add_item(path.get_file().get_basename().capitalize())
+		popup.set_item_metadata(popup.item_count - 1, path)
+		popup.set_item_tooltip(popup.item_count - 1, path)
+	if files.is_empty():
+		popup.add_item("No Look files yet")
+		popup.set_item_disabled(popup.item_count - 1, true)
+		popup.set_item_tooltip(popup.item_count - 1, "Make one: in the FileSystem dock, duplicate a Look from addons/MetroidvaniaDeveloperSystem/rendering/presets/ into your own folder, or Create New > Resource > MDSPipelineAsset")
+	popup.add_separator()
+	popup.add_item("None (no pipeline here)")
+	popup.set_item_metadata(popup.item_count - 1, "none")
+	popup.add_item("Clear")
+	popup.set_item_metadata(popup.item_count - 1, "")
 
 static func parallax_field(grid: GridContainer, text: String, value: String, placeholder: String, commit: Callable) -> LineEdit:
 	grid.add_child(label(text))

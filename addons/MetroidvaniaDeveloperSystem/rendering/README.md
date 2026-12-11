@@ -13,8 +13,8 @@ itself off and the game draws as usual.
 
 1. **Pick a Look for the world**: MetDevSys panel > Scenes > World settings > Presentation > **Look**
    (the **+** menu lists the ready-made ones: `default`, `spirit_forest`, `ember_depths`,
-   `moonlit_caves`, `sunken_ruins`, `haunted_crypt`, `crisp_pixels`). Set **Render quality** if
-   you want low-end machines covered.
+   `moonlit_caves`, `sunken_ruins`, `haunted_crypt`, `crisp_pixels`, then your own Look files
+   under **Your Looks**). Set **Render quality** if you want low-end machines covered.
 2. **Give areas their own Look**: Areas tab > select an area > **Look**. A room can override it
    (Inspect tab > **Look**), or say `none` for no pipeline there.
 3. **Play** (Play from here, or the game scene). `MDSWorldGame` adds an `MDSPipeline` and swaps
@@ -76,6 +76,14 @@ Render thread, every frame:
 | `passes/` | blit, grade, bloom, distortion, god rays |
 | `shaders/` | the compute shaders (`*.glsl`) and canvas shaders (`*.gdshader`) |
 | `editor/mds_rendering_tools.gd` | the Rendering menu |
+
+## Your own Looks
+
+A Look is an `MDSPipelineAsset` saved as a `.tres`, in any folder of the project (not in the
+plugin's `presets/`, which an update replaces). Duplicate a ready-made one from `presets/` in the
+FileSystem dock, or Create New > Resource > MDSPipelineAsset, and change its passes in the
+Inspector. The Look fields' **+** menu lists the project's Look files under **Your Looks**; you can
+also drag one onto a field or type its path.
 
 ## Writing a pass
 

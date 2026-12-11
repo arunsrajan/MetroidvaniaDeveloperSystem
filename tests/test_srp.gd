@@ -27,6 +27,7 @@ func _run() -> void:
 	await _depth_layer()
 	await _distortion_mask()
 	_glowing_effects()
+	_look_files()
 	_menu_marks()
 
 func _layers() -> void:
@@ -332,3 +333,23 @@ func _menu_marks() -> void:
 	check(changes.size() == 2, "marking world-only touches only the items")
 	check(MDSRenderingTools.LABELS.size() == MDSRenderingTools.Item.size(), "every Rendering menu item has a label")
 	root.free()
+
+func _look_files() -> void:
+	var mine := DIR + "/marsh_look.tres"
+	var look := MDSLooks.build("spirit_forest")
+	look.resource_name = "marsh"
+	ResourceSaver.save(look, mine)
+	var other := DIR + "/not_a_look.tres"
+	ResourceSaver.save(Gradient.new(), other)
+	check(MDSLooks.is_look_file(mine) and not MDSLooks.is_look_file(other), "a Look file is told from another resource by its header")
+	var found := MDSLooks.find_in_project()
+	check(mine in found, "the project's Look files are found, in any folder (%s)" % ", ".join(found))
+	check(not other in found, "...not other resources")
+	check(not found.has(MDSLooks.path_of("spirit_forest")), "...nor the plugin's ready-made ones (the menu lists those by name)")
+	var popup := PopupMenu.new()
+	MDSUi._fill_look_menu(popup)
+	var values := []
+	for i in popup.item_count:
+		values.append(popup.get_item_metadata(i))
+	check(mine in values and "spirit_forest" in values and "none" in values, "the Look field's menu offers the ready-made Looks, the project's files and none")
+	popup.free()
