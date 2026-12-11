@@ -109,7 +109,7 @@ The map file is MetSys', painted in its editor, and no tool writes it. What chan
 |---|---|
 | Ready-made Looks and Look overrides, the project's Look files | `mds_catalog` with `render_looks` |
 | A Look's own values (ambient light, fog color, wind) and its passes' (bloom, atmosphere, water...) | `mds_srp_set_look_param`; a new Look with `mds_resource_copy` from a ready-made one |
-| Lights, Look volumes | `mds_srp_add_light`, `mds_srp_add_volume`; light shapes, water surfaces, dust, god-ray sources with `mds_node_add` |
+| Lights, Look volumes | `mds_srp_add_volume`; lights (`MDSLight`), light shapes, water surfaces, dust, god-ray sources with `mds_node_add` |
 | Depth bands and actors (the Rendering menu's Selection items) | `mds_srp_assign_bands` |
 | A running game's debug views and pass timings | `mds_srp_debug_view`, `mds_srp_stats` |
 

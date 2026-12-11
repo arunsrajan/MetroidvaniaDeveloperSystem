@@ -275,7 +275,7 @@ the Look's wind with `follow_look_wind`.
   sizes, debug views (luminance, any render layer, any texture a pass shares such as the light
   buffer or bloom mips, the picture after any pass) and profiling on and off.
   `debug_view` on `MDSPipeline` does the same from a script; F9 shows the stats on screen.
-- **MCP**: `mds_srp_set_look_param`, `mds_srp_add_light`, `mds_srp_add_volume`,
+- **MCP**: `mds_srp_set_look_param`, `mds_srp_add_volume`,
   `mds_srp_assign_bands`, `mds_srp_debug_view`, `mds_srp_stats`; `look_override` on areas and
   rooms; the `render_looks` catalog lists Looks and override keys.
 

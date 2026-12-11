@@ -17,7 +17,7 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
   - **Motion effects and wind**: `MDSScreenEffects.radial_blur()`, `zoom_pulse()`, `streak()`, `bullet_time()`, `corruption()`, `exposure_pulse()`, `motion_scale`; hooks `streak_on_dash`, `burst_on_ability`, `dip_on_darker_room`. A Look's wind (`wind_direction`, `wind_strength`, `gust`) reaches shaders as the `mds_wind` global (`MDSWind`); a sway shader, and MDS grass and moss `follow_look_wind`.
   - **Pipeline**: passes have a stage (`COMPOSITE`, `HDR`, `GRADE`, `DISPLAY`) and share textures (`publishes()`/`consumes()`, checked in the inspector); per-pass GPU timings (`profiling`), `debug_view`, an F9 stats overlay and a **Debugger > MDS-SRP** tab; `fixed_time` for repeatable pictures; GPU picture tests in `tests/gpu`.
   - **Rendering menu**: far, near and world bands, actor, sways in wind; add light, light shape, Look volume, water surface, dust motes.
-  - **MCP**: `mds_srp_set_look_param`, `mds_srp_add_light`, `mds_srp_add_volume`, `mds_srp_assign_bands`, `mds_srp_debug_view`, `mds_srp_stats`; `look_override` on areas and rooms; `render_looks` lists override keys.
+  - **MCP**: `mds_srp_set_look_param`, `mds_srp_add_volume`, `mds_srp_assign_bands`, `mds_srp_debug_view`, `mds_srp_stats`; `look_override` on areas and rooms; `render_looks` lists override keys.
 
 - **MDS-SRP crossfades:** a new Look fades in over `MDSPipeline.transition_time` (0.8 s) instead of cutting, also to and from no Look; `switch_look(look, time)`, `MDSPipelineZone.transition_time`, `transition_finished`. Layers the two Looks share are kept.
 
