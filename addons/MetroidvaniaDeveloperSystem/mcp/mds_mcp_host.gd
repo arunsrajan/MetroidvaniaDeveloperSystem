@@ -56,6 +56,16 @@ func resource_written(_path: String) -> void:
 func live_fights() -> Array:
 	return []
 
+## What the running game's MDS-SRP pipeline last reported (stats, look, debug views). Only the
+## editor hears it.
+func live_srp() -> Dictionary:
+	return {}
+
+## Sends a message to the running game's pipeline (MDSSrpDebugger). False: no game is running, or
+## this isn't the editor.
+func send_srp(_message: String, _data: Array) -> bool:
+	return false
+
 ## Starts the game at a place in a room. Returns what happened, for the agent.
 func play(_scene_path: String, _uid: String, _layer: int, _local_pos: Vector2, _game_scene: String, _world_path := "") -> String:
 	return "This needs the editor."

@@ -46,6 +46,7 @@ func _run() -> void:
 	await _atmosphere()
 	await _water()
 	await _motion_and_wind()
+	_new_menu_items()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -73,7 +74,7 @@ func _layers() -> void:
 	check(ProjectSettings.get_setting(key) == "Emissive", "...unless asked to overwrite")
 
 func _looks() -> void:
-	check(MDSLooks.LOOKS.size() == 11, "eleven ready-made Looks (%d)" % MDSLooks.LOOKS.size())
+	check(MDSLooks.LOOKS.size() == 17, "seventeen ready-made Looks (%d)" % MDSLooks.LOOKS.size())
 	for id: String in MDSLooks.LOOKS:
 		var a := MDSLooks.build(id)
 		if not check(a != null, "%s builds" % id):
@@ -1250,3 +1251,20 @@ func _motion_and_wind() -> void:
 	check(spr.material == m and m.get_shader_parameter(&"sway_amount") == 9.0, "make_sway puts it on a sprite")
 	spr.free()
 	check(ProjectSettings.has_setting("shader_globals/mds_wind"), "the project declares the wind's shader globals")
+
+func _new_menu_items() -> void:
+	for item: int in MDSRenderingTools.Item.values():
+		check(MDSRenderingTools.LABELS.has(item) and MDSRenderingTools.TIPS.has(item), "menu item %d has a label and a tip" % item)
+	var menu := MDSRenderingTools.make_menu()
+	check(menu.get_item_index(MDSRenderingTools.Item.MARK_NEAR) >= 0 and menu.get_item_index(MDSRenderingTools.Item.ADD_WATER) >= 0, "the Rendering menu lists the bands and the new nodes")
+	menu.free()
+	var parent := Node2D.new()
+	var front := Node2D.new()
+	var leaf := Sprite2D.new()
+	parent.add_child(front)
+	front.add_child(leaf)
+	var items: Array[CanvasItem] = [front]
+	var changes := MDSRenderingTools.layer_changes(items, func(ci: CanvasItem) -> void: MDSRenderLayers.set_band(ci, MDSRenderLayers.FAR))
+	check(changes.has(leaf) and changes[leaf][0] == MDSRenderLayers.WORLD and changes[leaf][1] == MDSRenderLayers.FAR, "a band change records each item's before and after, children included (for undo)")
+	check(changes.has(parent) and changes[parent][1] & MDSRenderLayers.FAR, "...and the parents given the band bit")
+	parent.free()

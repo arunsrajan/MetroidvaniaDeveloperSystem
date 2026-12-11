@@ -8,9 +8,9 @@ const SETTINGS: PackedStringArray = ["auto_gate_nodes", "backdrop", "background"
 ## Those that name a file or folder, which must stay inside the project.
 const PATH_SETTINGS: PackedStringArray = ["notch_fill_style", "play_scene", "room_tileset", "scene_folder", "scene_template"]
 ## What the panel's Inspect tab sets on a room, besides its place on the map.
-const ROOM_VALUES: PackedStringArray = ["name", "status", "boss", "grants", "notes", "parallax", "background", "backdrop", "weather", "darkness", "look"]
+const ROOM_VALUES: PackedStringArray = ["name", "status", "boss", "grants", "notes", "parallax", "background", "backdrop", "weather", "darkness", "look", "look_override"]
 ## What the panel's Areas tab sets on an area.
-const AREA_VALUES: PackedStringArray = ["map_zone", "music", "music_volume_db", "boss_music", "backdrop", "background", "boss_background", "weather", "look", "objective", "objective_done_when", "label_pos"]
+const AREA_VALUES: PackedStringArray = ["map_zone", "music", "music_volume_db", "boss_music", "backdrop", "background", "boss_background", "weather", "look", "look_override", "objective", "objective_done_when", "label_pos"]
 const AREA_PATHS: PackedStringArray = ["music", "boss_music", "backdrop"]
 const GENERATOR_SHAPES: PackedStringArray = ["rectangle", "irregular", "freeform", "hybrid"]
 const INCLUDES: PackedStringArray = ["settings", "areas", "rooms", "gates"]

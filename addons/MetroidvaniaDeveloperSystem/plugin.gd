@@ -27,6 +27,7 @@ var _movement_inspector: EditorInspectorPlugin
 var _animation_inspector: EditorInspectorPlugin
 var _mcp: MDSMcpEditor
 var _fight_debugger: MDSFightDebugger
+var _srp_debugger: MDSSrpDebugger
 var _parallax_menu: MDSParallaxContextMenu
 var _rendering_menu: PopupMenu
 
@@ -112,6 +113,8 @@ func _init_plugin() -> void:
 	_fight_debugger.fight_reported.connect(dock_instance.on_fight_reported)
 	_fight_debugger.game_stopped.connect(dock_instance.on_game_stopped)
 	add_debugger_plugin(_fight_debugger)
+	_srp_debugger = MDSSrpDebugger.new()
+	add_debugger_plugin(_srp_debugger)
 	dock_instance.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if _in_main_screen:
 		_placeholder = _build_placeholder()
@@ -344,6 +347,9 @@ func _clean_plugin() -> void:
 	if _fight_debugger:
 		remove_debugger_plugin(_fight_debugger)
 		_fight_debugger = null
+	if _srp_debugger:
+		remove_debugger_plugin(_srp_debugger)
+		_srp_debugger = null
 	if dock_instance:
 		_detach()
 		dock_instance.free()

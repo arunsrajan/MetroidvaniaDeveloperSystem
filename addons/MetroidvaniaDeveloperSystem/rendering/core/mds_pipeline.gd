@@ -88,6 +88,7 @@ var _actor_check := 0.0
 ## ([code]MDSScreenEffects.of(node)[/code] finds them from anywhere).
 var effects := MDSScreenEffects.new()
 var _wind_sent := false
+var _stats_sent_at := 0
 static var _warned := false
 
 ## The running pipeline of [param tree] (the first in the group), or null.
@@ -102,6 +103,7 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	if Engine.is_editor_hint():
 		return
+	_link_debugger()
 	_rd = RenderingServer.get_rendering_device()
 	if _rd == null:
 		if not _warned and DisplayServer.get_name() != "headless":
@@ -608,6 +610,29 @@ static func _look_globals(look: MDSPipelineAsset, globals: Dictionary) -> void:
 
 func _on_stats(stats: Dictionary) -> void:
 	_stats = stats
+	if EngineDebugger.is_active() and not Engine.is_editor_hint():
+		var now := Time.get_ticks_msec()
+		if now - _stats_sent_at > 500:
+			_stats_sent_at = now
+			EngineDebugger.send_message("mds_srp:stats", [{"look": _active.resource_name if _active else "",
+				"stats": stats, "debug_view": debug_view, "debug_views": Array(get_debug_views())}])
+
+## The editor's MCP tools reach the running pipeline through the debugger (MDSSrpDebugger).
+func _link_debugger() -> void:
+	if Engine.is_editor_hint() or not EngineDebugger.is_active() or EngineDebugger.has_capture("mds_srp"):
+		return
+	EngineDebugger.register_message_capture("mds_srp", func(message: String, data: Array) -> bool:
+		var p := MDSPipeline.get_active(get_tree()) if is_inside_tree() else null
+		if p == null or data.is_empty():
+			return false
+		match message:
+			"debug_view":
+				p.debug_view = str(data[0])
+			"profiling":
+				p.profiling = bool(data[0])
+			_:
+				return false
+		return true)
 
 func _show_output(rid: RID) -> void:
 	if not _started or not is_instance_valid(_output_tex):

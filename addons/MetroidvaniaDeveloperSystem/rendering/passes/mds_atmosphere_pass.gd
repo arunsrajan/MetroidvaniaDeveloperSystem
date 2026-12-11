@@ -33,9 +33,9 @@ extends MDSRenderPass
 @export_range(0.0, 1.0) var near_clear: float = 0.8
 @export_group("Sky gradient")
 ## Top, middle and bottom of a screen-high color ramp.
-@export var sky_top: Color = Color(0.85, 0.9, 1.1)
+@export var sky_top: Color = Color(0.82, 0.88, 1.0)
 @export var sky_mid: Color = Color(1.0, 1.0, 1.0)
-@export var sky_bottom: Color = Color(1.05, 0.95, 0.85)
+@export var sky_bottom: Color = Color(1.0, 0.92, 0.82)
 ## How much the picture is multiplied by the ramp (0 not at all).
 @export_range(0.0, 1.0) var sky_multiply: float = 0.0
 ## How much of the ramp is added (a glow over the whole picture).

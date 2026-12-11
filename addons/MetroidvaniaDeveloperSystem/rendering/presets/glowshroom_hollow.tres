@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_3h818"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_v5owd"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_depth_composite_pass.gd" id="3_ad66r"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_light_pass.gd" id="4_prt4o"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_rim_light_pass.gd" id="5_h2vls"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="6_kixcl"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="7_tojg2"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_atmosphere_pass.gd" id="8_joc11"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_exposure_pass.gd" id="9_trcyf"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="10_ipwoj"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="11_j1fd0"]
+
+[sub_resource type="Resource" id="Resource_ajn1p"]
+script = ExtResource("1_3h818")
+
+[sub_resource type="Resource" id="Resource_nny7n"]
+script = ExtResource("1_3h818")
+layer_name = &"emissive"
+cull_mask = 2
+transparent = true
+
+[sub_resource type="Resource" id="Resource_yn3kx"]
+script = ExtResource("1_3h818")
+layer_name = &"distortion"
+cull_mask = 4
+transparent = true
+hdr = false
+
+[sub_resource type="Resource" id="Resource_5inju"]
+script = ExtResource("3_ad66r")
+far_blur = 4.0
+near_silhouette = 0.8
+
+[sub_resource type="Resource" id="Resource_a7hfw"]
+script = ExtResource("4_prt4o")
+
+[sub_resource type="Resource" id="Resource_mcjhx"]
+script = ExtResource("5_h2vls")
+
+[sub_resource type="Resource" id="Resource_yb4dn"]
+script = ExtResource("6_kixcl")
+
+[sub_resource type="Resource" id="Resource_lqr72"]
+script = ExtResource("7_tojg2")
+mode = 1
+clamp_max = 16.0
+intensity = 1.8
+scatter = 0.8
+tint = Color(0.6, 1, 1, 1)
+
+[sub_resource type="Resource" id="Resource_pop2e"]
+script = ExtResource("8_joc11")
+fog_density = 0.2
+fog_height = 420.0
+fog_falloff = 260.0
+fog_color_low = Color(0.05, 0.12, 0.16, 1)
+fog_color_high = Color(0.08, 0.18, 0.22, 1)
+fog_noise = 0.6
+scatter = 2.0
+light_scatter = 1.0
+
+[sub_resource type="Resource" id="Resource_6kgqy"]
+script = ExtResource("9_trcyf")
+key = 0.12
+max_ev = 1.0
+
+[sub_resource type="Resource" id="Resource_nk8il"]
+script = ExtResource("10_ipwoj")
+tint = Color(0.9, 1, 1.08, 1)
+vignette = 0.5
+
+[resource]
+resource_name = "glowshroom_hollow"
+script = ExtResource("11_j1fd0")
+layers = Array[ExtResource("1_3h818")]([SubResource("Resource_ajn1p"), SubResource("Resource_nny7n"), SubResource("Resource_yn3kx")])
+passes = Array[ExtResource("2_v5owd")]([SubResource("Resource_5inju"), SubResource("Resource_a7hfw"), SubResource("Resource_mcjhx"), SubResource("Resource_yb4dn"), SubResource("Resource_lqr72"), SubResource("Resource_pop2e"), SubResource("Resource_6kgqy"), SubResource("Resource_nk8il")])
+fog_color = Color(0.1, 0.25, 0.35, 1)
+ambient_color = Color(0.4, 0.5, 0.85, 1)
+ambient_level = 0.12

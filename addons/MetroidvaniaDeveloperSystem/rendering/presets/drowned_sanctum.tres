@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_43wov"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_12yq4"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="3_6ul5b"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_water_pass.gd" id="4_wd2kc"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="5_cj2g7"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_god_ray_pass.gd" id="6_x3273"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_atmosphere_pass.gd" id="7_c0236"]
+[ext_resource type="Texture2D" path="res://addons/MetroidvaniaDeveloperSystem/rendering/luts/lut_teal_orange.png" id="8_6036o"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="9_fgx08"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="10_u38bq"]
+
+[sub_resource type="Resource" id="Resource_wwwnq"]
+script = ExtResource("1_43wov")
+
+[sub_resource type="Resource" id="Resource_54yji"]
+script = ExtResource("1_43wov")
+layer_name = &"emissive"
+cull_mask = 2
+transparent = true
+
+[sub_resource type="Resource" id="Resource_ln5c3"]
+script = ExtResource("1_43wov")
+layer_name = &"distortion"
+cull_mask = 4
+transparent = true
+hdr = false
+
+[sub_resource type="Resource" id="Resource_pe2g6"]
+script = ExtResource("3_6ul5b")
+strength = 0.012
+
+[sub_resource type="Resource" id="Resource_jine3"]
+script = ExtResource("4_wd2kc")
+
+[sub_resource type="Resource" id="Resource_ic5vr"]
+script = ExtResource("5_cj2g7")
+mode = 1
+clamp_max = 16.0
+tint = Color(0.6, 1, 0.95, 1)
+
+[sub_resource type="Resource" id="Resource_ulklr"]
+script = ExtResource("6_x3273")
+decay = 0.97
+tint = Color(0.7, 1, 0.95, 1)
+
+[sub_resource type="Resource" id="Resource_badis"]
+script = ExtResource("7_c0236")
+fog_density = 0.3
+fog_height = 420.0
+fog_falloff = 260.0
+fog_color_low = Color(0.08, 0.3, 0.34, 1)
+fog_color_high = Color(0.2, 0.45, 0.5, 1)
+scatter = 0.8
+
+[sub_resource type="Resource" id="Resource_pdkec"]
+script = ExtResource("9_fgx08")
+tint = Color(0.85, 1, 1, 1)
+lut = ExtResource("8_6036o")
+lut_strength = 0.3
+
+[resource]
+resource_name = "drowned_sanctum"
+script = ExtResource("10_u38bq")
+layers = Array[ExtResource("1_43wov")]([SubResource("Resource_wwwnq"), SubResource("Resource_54yji"), SubResource("Resource_ln5c3")])
+passes = Array[ExtResource("2_12yq4")]([SubResource("Resource_pe2g6"), SubResource("Resource_jine3"), SubResource("Resource_ic5vr"), SubResource("Resource_ulklr"), SubResource("Resource_badis"), SubResource("Resource_pdkec")])
+fog_color = Color(0.15, 0.4, 0.45, 1)
+wind_strength = 0.1
