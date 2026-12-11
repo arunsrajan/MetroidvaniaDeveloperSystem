@@ -32,6 +32,13 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export var ambient_color: Color = Color.WHITE
 ## How strong [member ambient_color] is (0: pitch dark except for lights and glowing things).
 @export_range(0.0, 2.0) var ambient_level: float = 1.0
+@export_group("Wind")
+## Which way the wind blows foliage ([MDSWind]: sway shaders, swaying grass, hanging moss).
+@export var wind_direction: Vector2 = Vector2(1, 0)
+## How hard (0 still air; 1 a strong wind).
+@export_range(0.0, 2.0) var wind_strength: float = 0.0
+## How gusty (0 steady).
+@export_range(0.0, 1.0) var gust: float = 0.3
 
 ## The layer named [param layer_name], or null.
 func get_layer(layer_name: StringName) -> MDSLayerDef:

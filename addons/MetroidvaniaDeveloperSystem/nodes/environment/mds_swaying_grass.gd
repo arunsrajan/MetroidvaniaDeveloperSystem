@@ -57,6 +57,8 @@ extends MDSEnvironmentEffect
 	set(v):
 		wind = v
 		_changed()
+## Leans in the running Look's wind too ([member MDSPipelineAsset.wind_strength]).
+@export var follow_look_wind := true
 @export_range(0.0, 5.0) var speed := 1.0:
 	set(v):
 		speed = v
@@ -81,6 +83,15 @@ func get_effect_id() -> String:
 
 func _build() -> void:
 	add_quad(shader("swaying_grass"), get_effect_rect())
+
+var _look_wind := Vector4.ZERO
+
+func _process(delta: float) -> void:
+	super(delta)
+	if follow_look_wind and not Engine.is_editor_hint() and MDSWind.current() != _look_wind:
+		_look_wind = MDSWind.current()
+		set_param(&"wind", clampf(wind + _look_wind.x * _look_wind.z, -1.0, 1.0))
+		set_param(&"sway", sway * (1.0 + _look_wind.z * (0.5 + _look_wind.w)))
 
 func _update_params() -> void:
 	set_param(&"color", color)

@@ -45,6 +45,7 @@ func _run() -> void:
 	_glow_and_exposure()
 	await _atmosphere()
 	await _water()
+	await _motion_and_wind()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -492,7 +493,7 @@ func _screen_effects() -> void:
 	check(not none.is_active(), "with no pipeline the calls do nothing (and pile nothing up)")
 	check(MDSScreenPass.is_idle({}) and not MDSScreenPass.is_idle({MDSScreenPass.FADE: 0.3}), "the screen step is skipped when idle, not while fading")
 	check(not MDSScreenPass.is_idle({MDSScreenPass.FX: PackedFloat32Array([1, 1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0, 0])}), "...nor while an effect plays")
-	check(MDSScreenPass.params(Vector2i(4, 4), {}).size() == 16, "the screen step sends 16 floats")
+	check(MDSScreenPass.params(Vector2i(4, 4), {}).size() == 4 + MDSScreenEffects.FLOATS, "the screen step sends %d floats" % (4 + MDSScreenEffects.FLOATS))
 
 func _effect_hooks() -> void:
 	var p := MDSPipeline.new()
@@ -1155,3 +1156,97 @@ func _water() -> void:
 	check(water.get_node_or_null(^"WaterSurface") is MDSWaterSurface, "an MDSWater set to pipeline water adds a surface over itself")
 	water.queue_free()
 	await get_tree().process_frame
+
+func _motion_and_wind() -> void:
+	var fx := MDSScreenEffects.new()
+	check(fx.step(0.0).size() == MDSScreenEffects.FLOATS, "the effects send %d floats" % MDSScreenEffects.FLOATS)
+	fx.radial_blur(Vector2(200, 100), 1.0, 0.4)
+	var a := fx.step(0.0, Transform2D(0.0, Vector2(100, 0)), Vector2(400, 200))
+	check(is_equal_approx(a[14], 1.0) and is_equal_approx(a[12], 0.75) and is_equal_approx(a[13], 0.5), "a radial blur starts at its world point, on the screen (%s)" % [a.slice(12, 15)])
+	fx.step(0.2)
+	check(is_equal_approx(fx.step(0.0)[14], 0.5), "...fades")
+	fx.step(0.3)
+	check(fx.step(0.0)[14] == 0.0, "...and ends")
+	fx.radial_blur()
+	check(fx.step(0.0)[12] == 0.5, "no point: the screen's middle")
+	fx.clear()
+	fx.zoom_pulse(0.1, 0.5)
+	var peak := 0.0
+	for i in 12:
+		peak = maxf(peak, fx.step(0.05)[10])
+	check(peak > 0.04 and peak <= 0.1 and fx.step(0.0)[10] == 0.0, "a zoom punches in and eases out (%.3f)" % peak)
+	fx.streak(Vector2(3, 4), 1.0, 0.2)
+	var st := fx.step(0.0)
+	check(is_equal_approx(st[16], 0.6) and is_equal_approx(st[17], 0.8) and st[18] == 1.0, "a streak runs along its direction")
+	fx.streak(Vector2.ZERO)
+	fx.clear()
+	fx.exposure_pulse(1.0, 0.5)
+	fx.exposure_pulse(-0.5, 0.5)
+	check(is_equal_approx(fx.step(0.0)[11], 0.5), "exposure pulses add up")
+	fx.clear()
+	fx.bullet_time(1.0, 0.5)
+	fx.step(0.25)
+	check(is_equal_approx(fx.step(0.0)[15], 0.5), "slowed time eases in")
+	fx.step(1.0)
+	check(fx.step(0.0)[15] == 1.0 and fx.is_active(), "...and stays")
+	fx.bullet_time(0.0, 0.01)
+	fx.corruption(0.8, 0.001)
+	fx.step(0.1)
+	var c := fx.step(0.0)
+	check(c[15] == 0.0 and is_equal_approx(c[19], 0.8) and is_equal_approx(c[20], fx.corruption_color.r), "corruption creeps in, in its color")
+	fx.corruption(0.0, 0.001)
+	fx.step(0.1)
+	check(not fx.is_active(), "both gone: nothing active")
+	fx.motion_scale = 0.0
+	fx.radial_blur()
+	fx.zoom_pulse(0.1, 1.0)
+	fx.streak(Vector2.RIGHT)
+	fx.flash()
+	fx.step(0.1)
+	var still := fx.step(0.0)
+	check(still[14] == 0.0 and still[10] == 0.0 and still[18] == 0.0 and still[3] > 0.0, "motion_scale 0: no blur, zoom or streak, but the flash plays")
+	fx.clear()
+	fx.time_scale = 0.0
+	fx.flash(Color.WHITE, 0.2, 0.8)
+	fx.step(1.0)
+	check(is_equal_approx(fx.step(1.0)[3], 0.8), "time_scale 0 holds the effects")
+	var g := {MDSScreenPass.FX: PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.5, 0, 0, 0, 0, 0, 0.3, 0, 0, 0, 1])}
+	check(not MDSScreenPass.is_idle(g), "the screen pass runs for corruption alone")
+	check(MDSScreenPass.params(Vector2i(4, 4), g).size() == 4 + MDSScreenEffects.FLOATS, "...with every effect's parameter")
+	# Hooks.
+	var p := MDSPipeline.new()
+	add_child(p)
+	var hooks := MDSScreenEffectsHooks.new()
+	add_child(hooks)
+	await get_tree().process_frame
+	hooks._on_state(&"Run", &"Dash")
+	check(p.effects.step(0.0)[18] > 0.0, "a dash streaks")
+	p.effects.clear()
+	hooks._on_ability("double_jump")
+	var b := p.effects.step(0.0)
+	check(b[14] > 0.0 and b[11] > 0.0 and b[3] > 0.0, "a new ability: radial blur, light and a flash")
+	hooks.queue_free()
+	# Wind.
+	var look := MDSLooks.build("default")
+	check(MDSWind.of_look(look) == Vector4.ZERO, "Looks start without wind")
+	look.wind_strength = 0.8
+	look.wind_direction = Vector2(0, 2)
+	look.gust = 0.5
+	check(MDSWind.of_look(look) == Vector4(0, 1, 0.8, 0.5), "a Look's wind: direction, strength, gust")
+	var o := MDSLookOverride.new()
+	o.set_value("look", "wind_strength", 1.5)
+	check(o.get_problems(look).is_empty(), "a Look volume can blend the wind")
+	p._active = look
+	p._publish_wind()
+	check(MDSWind.current() == Vector4(0, 1, 0.8, 0.5), "the pipeline sends the Look's wind to the shaders")
+	p._active = null
+	p.queue_free()
+	await get_tree().process_frame
+	check(MDSWind.current() == Vector4.ZERO, "...and clears it when it stops")
+	var sh := load(MDSWind.SWAY_SHADER) as Shader
+	check(sh != null and sh.get_mode() == Shader.MODE_CANVAS_ITEM, "the sway shader is a canvas shader")
+	var spr := Sprite2D.new()
+	var m := MDSWind.make_sway(spr, 9.0)
+	check(spr.material == m and m.get_shader_parameter(&"sway_amount") == 9.0, "make_sway puts it on a sprite")
+	spr.free()
+	check(ProjectSettings.has_setting("shader_globals/mds_wind"), "the project declares the wind's shader globals")

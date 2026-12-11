@@ -49,7 +49,9 @@ func _enter_tree() -> void:
 	MDSGameplaySetup.ensure_layer_names()
 	# MDS-SRP: the 2D render layer names (World, Emissive, Distortion, UI), where unnamed, and its
 	# tools in Project > Tools.
-	if MDSRenderLayers.setup_layer_names(false) > 0:
+	# The wind's global shader parameters (MDSWind) too.
+	var wrote := MDSRenderLayers.setup_layer_names(false) > 0
+	if MDSWind.write_project_settings() or wrote:
 		ProjectSettings.save()
 	MDSRenderingTools.undo = get_undo_redo()
 	_rendering_menu = MDSRenderingTools.make_menu()

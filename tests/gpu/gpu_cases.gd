@@ -73,6 +73,14 @@ static func cases() -> Array:
 	out.append({"name": "water_mirror", "look": _wet(), "setup": _pool.bind(false)})
 	out.append({"name": "water_pool", "look": _wet(), "setup": _pool.bind(true)})
 	out.append({"name": "water_splash", "look": _wet(), "setup": _splash})
+	# Phase 8: motion and gameplay screen effects (held still with time_scale 0).
+	out.append({"name": "fx_radial", "look": "default", "setup": _fx.bind("radial")})
+	out.append({"name": "fx_zoom", "look": "default", "setup": _fx.bind("zoom")})
+	out.append({"name": "fx_streak", "look": "default", "setup": _fx.bind("streak")})
+	out.append({"name": "fx_bullet_time", "look": "default", "setup": _fx.bind("bullet")})
+	out.append({"name": "fx_corruption", "look": "default", "setup": _fx.bind("corruption")})
+	out.append({"name": "fx_exposure", "look": "default", "setup": _fx.bind("exposure")})
+	out.append({"name": "fx_motion_off", "golden": "look_default", "look": "default", "setup": _fx.bind("motion_off")})
 	out.append({"name": "exposure_bright", "look": _exposure(MDSLooks.build("default"))})
 	return out
 
@@ -227,6 +235,33 @@ static func _splash(fixture: Node, pipeline: MDSPipeline) -> void:
 	w.splash(230.0, -150.0)
 	for i in 20:
 		w.step(1.0 / 60.0)
+
+static func _fx(_fixture: Node, pipeline: MDSPipeline, kind: String) -> void:
+	var fx := pipeline.effects
+	fx.clear()
+	match kind:
+		"radial":
+			fx.radial_blur(Vector2(250, 30), 1.0, 1.0)
+		"zoom":
+			fx.zoom_pulse(0.1, 1.0)
+			fx.step(0.15)
+		"streak":
+			fx.streak(Vector2(1, -0.3), 1.0, 1.0)
+		"bullet":
+			fx.bullet_time(1.0, 0.001)
+			fx.step(0.1)
+		"corruption":
+			fx.corruption(0.7, 0.001)
+			fx.step(0.1)
+		"exposure":
+			fx.exposure_pulse(1.0, 1.0)
+		"motion_off":
+			fx.motion_scale = 0.0
+			fx.radial_blur(Vector2(250, 30), 1.0, 1.0)
+			fx.zoom_pulse(0.1, 1.0)
+			fx.streak(Vector2.RIGHT, 1.0, 1.0)
+			fx.step(0.15)
+	fx.time_scale = 0.0
 
 static func _rim(look: MDSPipelineAsset, key := 0.35, back := 0.8) -> MDSPipelineAsset:
 	var rim := MDSRimLightPass.new()

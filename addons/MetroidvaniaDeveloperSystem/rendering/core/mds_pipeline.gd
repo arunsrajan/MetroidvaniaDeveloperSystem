@@ -87,6 +87,7 @@ var _actor_check := 0.0
 ## The gameplay screen effects drawn over the picture: see [MDSScreenEffects]
 ## ([code]MDSScreenEffects.of(node)[/code] finds them from anywhere).
 var effects := MDSScreenEffects.new()
+var _wind_sent := false
 static var _warned := false
 
 ## The running pipeline of [param tree] (the first in the group), or null.
@@ -532,8 +533,11 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	var real := clampf((now - _last_ticks) / 1000.0, 0.0, 0.1) if _last_ticks > 0 else 0.0
 	_last_ticks = now
-	var fx := effects.step(real)
+	var fx := effects.step(real, get_viewport().canvas_transform, Vector2(_screen_size()))
 	if not _started or not _active:
+		if _wind_sent:
+			_wind_sent = false
+			MDSWind.clear()
 		return
 	var fade := 0.0
 	if _fade_from:
@@ -545,6 +549,7 @@ func _process(_delta: float) -> void:
 		else:
 			fade = smoothstep(0.0, 1.0, _fade_left / _fade_time)
 	_apply_blends(real)
+	_publish_wind()
 	_actor_check -= real
 	if _actor_check <= 0.0:
 		_actor_check = 0.5
@@ -636,7 +641,22 @@ func _tag(ci: CanvasItem) -> void:
 	if ci.visibility_layer & MDSRenderLayers.MASKS:
 		MDSRenderLayers.carry_to_parents(ci)
 
+## Sends the Look's wind and the player's place to foliage shaders ([MDSWind]).
+func _publish_wind() -> void:
+	var w := MDSWind.of_look(_active)
+	if w != MDSWind.current() or not _wind_sent:
+		MDSWind.publish(w)
+		_wind_sent = true
+	if w != Vector4.ZERO:
+		var p := get_tree().get_first_node_in_group(&"player") as Node2D
+		if p:
+			var v: Vector2 = p.get("velocity") if "velocity" in p else Vector2.ZERO
+			MDSWind.publish_player(p.global_position, v)
+
 func _exit_tree() -> void:
+	if _wind_sent:
+		_wind_sent = false
+		MDSWind.clear()
 	if not _started:
 		return
 	if get_tree().node_added.is_connected(_on_node_added):

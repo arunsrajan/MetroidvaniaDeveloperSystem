@@ -185,3 +185,14 @@ placement=0
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+
+[shader_globals]
+
+mds_wind={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mds_player={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
