@@ -478,6 +478,8 @@ func _arrived(previous: String, id: String) -> void:
 	apply_look(id)
 	var area := world.get_room_area(id)
 	if previous != id:
+		if render_pipeline:
+			render_pipeline.room_changed()
 		room_changed.emit(previous, id)
 	if area != current_area:
 		var old_area := current_area

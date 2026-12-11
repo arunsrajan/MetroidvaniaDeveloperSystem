@@ -54,7 +54,7 @@ const GROUP := &"mds_pipeline"
 ## A key that shows and hides the stats overlay in debug builds (KEY_NONE: none).
 @export var stats_key: Key = KEY_F9
 ## Time the passes see, in seconds (negative: the real clock). Fixed for tests and screenshots, so
-## grain, flicker and drifting fog hold still.
+## grain, flicker and drifting fog hold still (and every frame steps 1/60 s, for eye adaptation).
 @export var fixed_time := -1.0
 
 var _rd: RenderingDevice
@@ -515,6 +515,15 @@ func _create_output() -> void:
 	_rect.visibility_layer = MDSRenderLayers.UI | MDSRenderLayers.WORLD
 	_output_layer.add_child(_rect)
 
+## The player went into another room: passes that start afresh there do
+## ([member MDSExposurePass.reset_on_room_change]).
+func room_changed() -> void:
+	if not _active:
+		return
+	for p in _active.passes:
+		if p is MDSExposurePass and (p as MDSExposurePass).reset_on_room_change:
+			(p as MDSExposurePass).reset_adaptation()
+
 func _screen_size() -> Vector2i:
 	return Vector2i(get_viewport().get_visible_rect().size)
 
@@ -560,7 +569,7 @@ func _process(_delta: float) -> void:
 	var globals := _persistent.duplicate()
 	globals.merge(_globals, true)
 	globals[&"time"] = fixed_time if fixed_time >= 0.0 else now / 1000.0
-	globals[&"delta"] = real
+	globals[&"delta"] = 1.0 / 60.0 if fixed_time >= 0.0 else real # a fixed time steps evenly too
 	globals[MDSScreenPass.FADE] = fade
 	globals[MDSScreenPass.FX] = fx
 	globals[&"screen_to_world"] = root_vp.canvas_transform.affine_inverse()

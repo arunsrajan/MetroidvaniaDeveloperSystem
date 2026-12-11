@@ -45,9 +45,68 @@ static func cases() -> Array:
 	out.append({"name": "rim_key_only", "look": _rim(MDSLooks.build("default"), 1.5, 0.0), "setup": _actor})
 	out.append({"name": "rim_backlight", "look": _rim(MDSLooks.build("default"), 0.0, 2.0), "setup": _actor_dark})
 	out.append({"name": "outline_actor", "look": _outline_actor(), "setup": _actor})
+	# Phase 7: glow and exposure.
+	out.append({"name": "bloom_classic", "golden": "look_default", "look": _bloom()})
+	out.append({"name": "bloom_wide", "look": _bloom(MDSBloomPass.Mode.WIDE)})
+	out.append({"name": "bloom_wide_tight", "look": _bloom(MDSBloomPass.Mode.WIDE, 0.2)})
+	out.append({"name": "bloom_wide_low", "look": _bloom(MDSBloomPass.Mode.WIDE, 0.7, 0.0, MDSPipelineAsset.Quality.LOW)})
+	out.append({"name": "bloom_anamorphic", "look": _bloom(MDSBloomPass.Mode.WIDE, 0.7, 1.0)})
+	out.append({"name": "bloom_wide_shared", "look": _bloom(MDSBloomPass.Mode.WIDE), "setup": _view.bind("shared:bloom")})
+	out.append({"name": "lens_flare_none", "look": _bloom(MDSBloomPass.Mode.WIDE), "setup": _bright_spot})
+	out.append({"name": "lens_flare", "look": _flare(), "setup": _bright_spot})
+	out.append({"name": "exposure_dark", "look": _exposure(_lit(0.15)), "setup": _lamps})
+	out.append({"name": "exposure_clamped", "look": _exposure(_lit(0.0), 0.5)})
+	out.append({"name": "exposure_bright", "look": _exposure(MDSLooks.build("default"))})
 	return out
 
 ## [param look] with an MDSRimLightPass after its light pass (or first).
+static func _bloom(mode := MDSBloomPass.Mode.CLASSIC, scatter := 0.7, anamorphic := 0.0, quality := MDSPipelineAsset.Quality.HIGH) -> MDSPipelineAsset:
+	var look := MDSLooks.build("default")
+	look.quality = quality
+	for p in look.passes:
+		if p is MDSBloomPass:
+			p.mode = mode
+			p.scatter = scatter
+			p.anamorphic = anamorphic
+	return look
+
+static func _flare() -> MDSPipelineAsset:
+	var look := _bloom(MDSBloomPass.Mode.WIDE)
+	var passes: Array[MDSRenderPass] = []
+	for p in look.passes:
+		passes.append(p)
+		if p is MDSBloomPass:
+			var f := MDSLensFlarePass.new()
+			f.intensity = 0.6
+			passes.append(f)
+	look.passes = passes
+	return look
+
+## A very bright emissive spot off centre, for the flare's ghosts.
+static func _bright_spot(fixture: Node, _pipeline: MDSPipeline) -> void:
+	var spot := Polygon2D.new()
+	spot.polygon = PackedVector2Array([Vector2(-6, -6), Vector2(6, -6), Vector2(6, 6), Vector2(-6, 6)])
+	spot.position = Vector2(70, 40)
+	spot.color = Color(6, 5, 3)
+	fixture.add_child(spot)
+	MDSRenderLayers.mark_emissive(spot)
+
+## [param look] with an exposure pass before its grade.
+## Adapts at once (the frames before the capture vary in number), so the golden is the settled exposure.
+static func _exposure(look: MDSPipelineAsset, max_ev := 1.5, speed := 1000.0) -> MDSPipelineAsset:
+	var passes: Array[MDSRenderPass] = []
+	for p in look.passes:
+		if p is MDSGradePass:
+			var e := MDSExposurePass.new()
+			e.max_ev = max_ev
+			if speed > 0.0:
+				e.speed_up = speed
+				e.speed_down = speed
+			passes.append(e)
+		passes.append(p)
+	look.passes = passes
+	return look
+
 static func _rim(look: MDSPipelineAsset, key := 0.35, back := 0.8) -> MDSPipelineAsset:
 	var rim := MDSRimLightPass.new()
 	rim.key_strength = key

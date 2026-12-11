@@ -42,6 +42,7 @@ func _run() -> void:
 	await _bands()
 	await _lights()
 	_rim()
+	_glow_and_exposure()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -105,7 +106,8 @@ func _looks() -> void:
 func _shaders() -> void:
 	var passes: Array[MDSRenderPass] = [MDSBlitPass.new(), MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new(),
 		MDSScreenPass.new(), MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new(),
-		MDSDebugPass.new(), MDSDepthCompositePass.new(), MDSLightPass.new(), MDSRimLightPass.new()]
+		MDSDebugPass.new(), MDSDepthCompositePass.new(), MDSLightPass.new(), MDSRimLightPass.new(),
+		MDSLensFlarePass.new(), MDSExposurePass.new()]
 	for p in passes:
 		var kernels: Dictionary = p._get_kernels()
 		check(not kernels.is_empty(), "%s has kernels" % p.get_script().get_global_name())
@@ -964,4 +966,55 @@ func _rim() -> void:
 	check(lit.get_problems().size() == 1 and lit.get_problems()[0].contains("light_buffer"), "rim before the light pass is a problem")
 	var pipe := MDSPipeline.new()
 	check(pipe.actor_groups.has("player"), "the pipeline puts the player on the Actor layer")
+	pipe.free()
+
+func _glow_and_exposure() -> void:
+	var bloom := MDSBloomPass.new()
+	check(bloom.mode == MDSBloomPass.Mode.CLASSIC, "bloom stays Classic unless a Look asks for Wide (old Looks look the same)")
+	check(bloom.publishes().has("bloom") and bloom.publishes().has("bloom_mips"), "bloom shares its glow and its mip chain")
+	var sum := 0.0
+	for w: float in MDSBloomPass.DOWN_WEIGHTS:
+		sum += w
+	check(is_equal_approx(sum, 1.0), "the step down keeps the glow's energy (weights sum to 1)")
+	sum = 0.0
+	for w: float in MDSBloomPass.UP_WEIGHTS:
+		sum += w
+	check(is_equal_approx(sum, 1.0), "so does the step up")
+	var sizes := MDSBloomPass.chain_sizes(Vector2i(1920, 1080), 6)
+	check(sizes.size() == 6 and sizes[0] == Vector2i(960, 540) and sizes[5] == Vector2i(30, 16), "a 1080p chain: half, then halving, six copies (%s)" % [sizes])
+	sizes = MDSBloomPass.chain_sizes(Vector2i(16, 8), 6)
+	check(sizes.size() == 2 and sizes[1] == Vector2i(4, 2), "a tiny screen: the chain stops at 2 x 2")
+	bloom.mips = 6
+	check(bloom.mips_at(MDSPipelineAsset.Quality.LOW) == 4 and bloom.mips_at(MDSPipelineAsset.Quality.HIGH) == 6, "Low quality uses a shorter chain")
+	bloom.anamorphic = 1.0
+	check(bloom.stretch().x > 1.0 and bloom.stretch().y < 1.0, "anamorphic streaks stretch sideways")
+	var flare := MDSLensFlarePass.new()
+	check(flare.consumes().has("bloom_mips"), "the lens flare reads the bloom chain")
+	var a := RID()
+	check(not flare.pick([]).is_valid(), "...nothing without one")
+	flare.mip = 5
+	check(flare.pick([a, a]) == a, "...a mip past the chain's end: the smallest there is")
+	var look := MDSLooks.build("default")
+	var passes: Array[MDSRenderPass] = [flare]
+	passes.append_array(look.passes)
+	look.passes = passes
+	check(look.get_problems().size() == 1 and look.get_problems()[0].contains("bloom_mips"), "a flare before the bloom is a problem")
+	var ex := MDSExposurePass.new()
+	check(ex.publishes().has("exposure") and MDSGradePass.new().consumes().has("exposure"), "the exposure pass shares what the grade pass reads")
+	ex.key = 0.3
+	check(absf(ex.target_ev(0.3)) < 0.001, "a picture as bright as the key needs no change")
+	check(is_equal_approx(ex.target_ev(0.15), 1.0), "half as bright: one stop up")
+	check(ex.target_ev(0.0001) == ex.max_ev and ex.target_ev(100.0) == ex.min_ev, "it stays within min_ev and max_ev")
+	ex.compensation = 0.5
+	check(is_equal_approx(ex.target_ev(0.15), 1.5), "compensation adds stops")
+	var cur := 0.0
+	for i in 600:
+		cur = ex.adapt(cur, 1.0, 1.0 / 60.0)
+	check(absf(cur - 1.0) < 0.01, "it converges on the target (%.3f)" % cur)
+	var up := ex.adapt(0.0, 1.0, 0.1)
+	var down := ex.adapt(1.0, 0.0, 0.1)
+	check(up < 1.0 - down, "into the dark is slower than into the light (%.3f vs %.3f)" % [up, 1.0 - down])
+	check(ex.adapt(0.5, 0.5, 1.0) == 0.5, "at the target it stays")
+	var pipe := MDSPipeline.new()
+	pipe.room_changed() # no Look: nothing to do, no error
 	pipe.free()
