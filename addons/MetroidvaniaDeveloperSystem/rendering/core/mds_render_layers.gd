@@ -16,7 +16,8 @@ extends RefCounted
 ## [method set_band]); a Look without band layers draws them in its world layer as before.
 ## [b]Light[/b] (bit 7) is light, not picture: shapes an [MDSLightPass] adds to the light falling
 ## on the world. [b]Occluder[/b] (bit 8) casts shadows from lights. [b]Actor[/b] (bit 9) marks the
-## player, enemies and NPCs for rim light ([MDSRimLightPass]). [b]UI[/b]
+## player, enemies and NPCs for rim light ([MDSRimLightPass]). [b]Dust[/b] (bit 10) is motes in
+## the air an [MDSAtmospherePass] shows only where light falls (shafts, lamps). [b]UI[/b]
 ## (bit 20) is what the screen still draws over the pipeline's picture: [MDSPipeline] puts every
 ## CanvasItem inside a [CanvasLayer] on it for you.
 ##
@@ -34,15 +35,16 @@ const NEAR := 1 << 5
 const LIGHT := 1 << 6
 const OCCLUDER := 1 << 7
 const ACTOR := 1 << 8
+const DUST := 1 << 9
 const UI := 1 << 19
 ## The depth bands: each replaces the World bit of what is in it.
 const BANDS := FAR | NEAR
 ## The bits that travel up to a node's parents.
-const MASKS := EMISSIVE | DISTORTION | OUTLINE | FAR | NEAR | LIGHT | OCCLUDER | ACTOR
+const MASKS := EMISSIVE | DISTORTION | OUTLINE | FAR | NEAR | LIGHT | OCCLUDER | ACTOR | DUST
 
 ## Project Settings > Layer Names > 2D Render: index (1-based) -> name.
 const NAMES := {1: "World", 2: "Emissive", 3: "Distortion", 4: "Outline", 5: "Far", 6: "Near", 7: "Light",
-	8: "Occluder", 9: "Actor", 20: "UI"}
+	8: "Occluder", 9: "Actor", 10: "Dust", 20: "UI"}
 
 ## Writes [constant NAMES] into the project's 2D render layer names (empty ones only, unless
 ## [param overwrite]). Returns how many were written.
@@ -70,6 +72,12 @@ static func mark_light(item: CanvasItem) -> void:
 ## Casts shadows from lights with shadows on (bit 8), keeping its other bits (it is still seen).
 static func mark_occluder(item: CanvasItem) -> void:
 	item.visibility_layer |= OCCLUDER
+	carry_to_parents(item)
+
+## Dust in the air (bit 10 alone): not seen itself, but an [MDSAtmospherePass] shows it where
+## light falls on it ([MDSDustMotes]).
+static func mark_dust(item: CanvasItem) -> void:
+	item.visibility_layer = DUST
 	carry_to_parents(item)
 
 ## An actor (the player, an enemy, an NPC): it and every CanvasItem under it get bit 9, for rim

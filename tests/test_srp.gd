@@ -43,6 +43,7 @@ func _run() -> void:
 	await _lights()
 	_rim()
 	_glow_and_exposure()
+	await _atmosphere()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -107,7 +108,7 @@ func _shaders() -> void:
 	var passes: Array[MDSRenderPass] = [MDSBlitPass.new(), MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new(),
 		MDSScreenPass.new(), MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new(),
 		MDSDebugPass.new(), MDSDepthCompositePass.new(), MDSLightPass.new(), MDSRimLightPass.new(),
-		MDSLensFlarePass.new(), MDSExposurePass.new()]
+		MDSLensFlarePass.new(), MDSExposurePass.new(), MDSAtmospherePass.new()]
 	for p in passes:
 		var kernels: Dictionary = p._get_kernels()
 		check(not kernels.is_empty(), "%s has kernels" % p.get_script().get_global_name())
@@ -763,7 +764,7 @@ func _bands() -> void:
 	check(banded.get_all_layers().any(func(d: MDSLayerDef) -> bool: return d.layer_name == &"band_far" and d.cull_mask == MDSRenderLayers.FAR and d.transparent), "...a transparent Far layer")
 	passes.push_back(passes.pop_front())
 	banded.passes = passes
-	check(banded.get_problems().size() == 2, "the composite pass after the others is a problem, after the grade too (%s)" % ", ".join(banded.get_problems()))
+	check(banded.get_problems().size() == 3, "the composite pass after the others is a problem, after the grade too, and the light shafts read its near band (%s)" % ", ".join(banded.get_problems()))
 	# Bands from depth.
 	check(MDSDepthLayer.band_for_depth(0.7) == MDSRenderLayers.FAR and MDSDepthLayer.band_for_depth(0.1) == MDSRenderLayers.WORLD and MDSDepthLayer.band_for_depth(-0.3) == MDSRenderLayers.NEAR, "depth layers pick their band from their depth")
 	var dl := MDSDepthLayer.new()
@@ -1018,3 +1019,75 @@ func _glow_and_exposure() -> void:
 	var pipe := MDSPipeline.new()
 	pipe.room_changed() # no Look: nothing to do, no error
 	pipe.free()
+
+func _atmosphere() -> void:
+	var air := MDSAtmospherePass.new()
+	air.fog_density = 0.5
+	air.fog_height = 100.0
+	air.fog_falloff = 50.0
+	check_near(air.fog_at(300.0), 0.5, 0.0001, "below its top the fog is at full density")
+	check_near(air.fog_at(100.0), 0.5, 0.0001, "...and at its top")
+	check_near(air.fog_at(50.0), 0.5 * exp(-1.0), 0.0001, "one falloff above, it thins by e")
+	check(air.fog_at(-1000.0) < 0.0001 and air.fog_at(60.0) > air.fog_at(40.0), "it keeps thinning upward")
+	air.fog_density = 3.0
+	check(air.fog_at(300.0) == 1.0, "never more than opaque")
+	var prm := air.params(Vector2i(320, 180), 2.0, Transform2D(0.0, Vector2(2, 2), 0.0, Vector2(10, 20)), true, {"far": true, "dust": true})
+	check(prm.size() == MDSAtmospherePass.FLOATS, "it sends %d floats" % MDSAtmospherePass.FLOATS)
+	check(prm[13] == 1.0 and prm[14] == 0.0 and prm[48] == 1.0, "...saying which textures are there")
+	check(prm[16] == 2.0 and prm[20] == 10.0 and prm[21] == 20.0, "...and the screen-to-world transform")
+	check(is_equal_approx(prm[24], air.fog_color_low.srgb_to_linear().r), "fog colors are made linear for an HDR picture")
+	check(air.consumes().has("bloom_mips") and air.consumes().has("light_buffer") and air.consumes().has("shafts"), "the fog is lit by the glow, the lights and the shafts")
+	check(air.required_layers().size() == 1 and air.required_layers()[0].cull_mask == MDSRenderLayers.DUST, "it draws the Dust layer")
+	air.dust_layer = &""
+	check(air.required_layers().is_empty(), "...or none")
+	var o := MDSLookOverride.new()
+	o.set_value("MDSAtmospherePass", "fog_density", 0.9)
+	var foggy := MDSLooks.build("default")
+	var fp: Array[MDSRenderPass] = []
+	fp.append_array(foggy.passes)
+	fp.insert(fp.size() - 1, MDSAtmospherePass.new())
+	foggy.passes = fp
+	check(foggy.get_problems().is_empty() and o.get_problems(foggy).is_empty(), "atmosphere before the grade: fine, and a Look volume can blend its fog")
+	# Light shafts: sources.
+	var rays := MDSGodRayPass.new()
+	check(rays.publishes().has("shafts") and rays.consumes().has("band_near"), "light shafts share themselves and read the near band (foreground blocks them)")
+	rays.occluder = &"occluder"
+	check(rays.consumes().is_empty(), "...or an occluder layer")
+	var fallback := MDSGodRayPass.sources_of({&"god_ray_uv": Vector2(0.2, 0.3), &"god_ray_strength": 2.0})
+	check(fallback["count"] == 1 and is_equal_approx(fallback["data"][0], 0.2) and fallback["data"][5] == 2.0, "a source set by hand (set_global god_ray_uv) still works")
+	check(MDSGodRayPass.sources_of({})["count"] == 0, "no source: nothing")
+	var lin := MDSGodRayPass.linear_colors(PackedFloat32Array([0, 0, 0.5, 1, 0, 1, 0, 0]), 1)
+	check(is_equal_approx(lin[2], Color(0.5, 0, 0).srgb_to_linear().r) and lin[3] == 1.0 and lin[0] == 0.0, "source colors are made linear, positions kept")
+	var holder := Node2D.new()
+	add_child(holder)
+	var made: Array[MDSGodRaySource] = []
+	for i in 6:
+		var src := MDSGodRaySource.new()
+		src.position = Vector2(160 + 20 * i, 90)
+		holder.add_child(src)
+		made.append(src)
+	made[5].directional = true
+	made[5].direction = Vector2(0, 1)
+	made[1].color = Color.RED
+	await get_tree().process_frame
+	var got := MDSGodRaySource.collect(get_tree(), Transform2D.IDENTITY, Vector2(320, 180))
+	var d: PackedFloat32Array = got["data"]
+	check(got["count"] == MDSGodRaySource.MAX and d.size() == MDSGodRaySource.MAX * MDSGodRaySource.STRIDE, "no more than %d sources" % MDSGodRaySource.MAX)
+	check(d[7] == 1.0 and Vector2(d[0], d[1]).is_equal_approx(Vector2(0, 1)), "a directional source comes first, sending its direction")
+	check(is_equal_approx(d[8], 0.5) and is_equal_approx(d[9], 0.5), "...then the nearest the middle")
+	check(d[2 * 8 + 2] == 1.0 and d[2 * 8 + 3] == 0.0, "each with its color (%s)" % [d.slice(16, 24)])
+	made[0].visible = false
+	check(MDSGodRaySource.collect(get_tree(), Transform2D.IDENTITY, Vector2(320, 180))["data"][8] != 0.5, "hidden sources are left out")
+	holder.queue_free()
+	# Dust.
+	var dot := Sprite2D.new()
+	MDSRenderLayers.mark_dust(dot)
+	check(dot.visibility_layer == MDSRenderLayers.DUST, "dust is on the Dust layer alone (not seen without light)")
+	dot.free()
+	check(MDSRenderLayers.NAMES[10] == "Dust" and MDSRenderLayers.MASKS & MDSRenderLayers.DUST, "Dust is bit 10 and travels to parents")
+	var motes := MDSDustMotes.new()
+	add_child(motes)
+	check(motes.visibility_layer == MDSRenderLayers.DUST and motes.process_material is ParticleProcessMaterial, "dust motes are particles on the Dust layer")
+	motes.area = Vector2(100, 50)
+	check((motes.process_material as ParticleProcessMaterial).emission_box_extents == Vector3(50, 25, 0), "...drifting in their area")
+	motes.free()

@@ -56,6 +56,18 @@ static func cases() -> Array:
 	out.append({"name": "lens_flare", "look": _flare(), "setup": _bright_spot})
 	out.append({"name": "exposure_dark", "look": _exposure(_lit(0.15)), "setup": _lamps})
 	out.append({"name": "exposure_clamped", "look": _exposure(_lit(0.0), 0.5)})
+	# Phase 5: atmosphere and light shafts.
+	out.append({"name": "rays_colored", "look": "default", "setup": _rays_colored})
+	out.append({"name": "rays_directional", "look": "default", "setup": _rays_directional})
+	out.append({"name": "rays_radius", "look": "default", "setup": _rays_radius})
+	out.append({"name": "rays_unoccluded", "look": _rays_bands(0.0), "setup": _near_bar})
+	out.append({"name": "rays_occluded", "look": _rays_bands(1.0), "setup": _near_bar})
+	out.append({"name": "fog_low", "look": _air(MDSLooks.build("default"), 0.7, 110.0)})
+	out.append({"name": "fog_none", "golden": "look_default", "look": _air(MDSLooks.build("default"), 0.0, 110.0)})
+	out.append({"name": "fog_bands", "look": _air(_bands(6.0, 10.0, 0.0, 0.6), 0.5, 60.0), "setup": _near})
+	out.append({"name": "fog_scatter", "look": _air(_lit(0.2), 0.6, 60.0, 3.0), "setup": _lamps})
+	out.append({"name": "sky_gradient", "look": _sky()})
+	out.append({"name": "dust_in_shaft", "look": _air(MDSLooks.build("default"), 0.0, 0.0), "setup": _dust})
 	out.append({"name": "exposure_bright", "look": _exposure(MDSLooks.build("default"))})
 	return out
 
@@ -106,6 +118,77 @@ static func _exposure(look: MDSPipelineAsset, max_ev := 1.5, speed := 1000.0) ->
 		passes.append(p)
 	look.passes = passes
 	return look
+
+static func _rays_colored(fixture: Node, _pipeline: MDSPipeline) -> void:
+	fixture.ray_source.color = Color(1.0, 0.6, 0.3)
+	var s := MDSGodRaySource.new()
+	s.position = Vector2(60, 30)
+	s.color = Color(0.4, 0.8, 1.0)
+	s.strength = 1.5
+	fixture.add_child(s)
+
+static func _rays_directional(fixture: Node, _pipeline: MDSPipeline) -> void:
+	fixture.ray_source.directional = true
+	fixture.ray_source.direction = Vector2(0.5, 1.0)
+
+static func _rays_radius(fixture: Node, _pipeline: MDSPipeline) -> void:
+	fixture.ray_source.radius = 40.0
+
+## Bands with light shafts the near band blocks by [param occlusion].
+static func _rays_bands(occlusion: float) -> MDSPipelineAsset:
+	var a := _bands(0.0, 0.0, 0.0, 0.0)
+	for p in a.passes:
+		if p is MDSGodRayPass:
+			p.occlusion = occlusion
+	return a
+
+## A near-band bar across the shafts below the god-ray source.
+static func _near_bar(fixture: Node, _pipeline: MDSPipeline) -> void:
+	var bar := Polygon2D.new()
+	bar.polygon = PackedVector2Array([Vector2(200, 50), Vector2(300, 50), Vector2(300, 58), Vector2(200, 58)])
+	bar.color = Color(0.1, 0.15, 0.1)
+	fixture.add_child(bar)
+	MDSRenderLayers.set_band(bar, MDSRenderLayers.NEAR)
+
+## [param look] with an atmosphere pass before its grade.
+static func _air(look: MDSPipelineAsset, density: float, height: float, scatter := 0.6) -> MDSPipelineAsset:
+	var passes: Array[MDSRenderPass] = []
+	for p in look.passes:
+		if p is MDSGodRayPass:
+			p.occlusion = 0.0
+		if p is MDSGradePass:
+			var air := MDSAtmospherePass.new()
+			air.fog_density = density
+			air.fog_height = height
+			air.fog_falloff = 40.0
+			air.scatter = scatter
+			passes.append(air)
+		passes.append(p)
+	look.passes = passes
+	return look
+
+static func _sky() -> MDSPipelineAsset:
+	var look := _air(MDSLooks.build("default"), 0.0, 0.0)
+	for p in look.passes:
+		if p is MDSAtmospherePass:
+			p.sky_top = Color(0.6, 0.7, 1.3)
+			p.sky_bottom = Color(1.3, 0.9, 0.6)
+			p.sky_multiply = 1.0
+			p.sky_add = 0.05
+	return look
+
+## Dust dots over the whole screen: only those in the light shaft show.
+static func _dust(fixture: Node, _pipeline: MDSPipeline) -> void:
+	var dust := Node2D.new()
+	fixture.add_child(dust)
+	for y in range(8, 180, 12):
+		for x in range(6, 320, 14):
+			var d := Polygon2D.new()
+			d.polygon = PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(2, 2), Vector2(0, 2)])
+			d.position = Vector2(x + (y % 24) * 0.3, y)
+			d.color = Color(1, 0.95, 0.85)
+			dust.add_child(d)
+			MDSRenderLayers.mark_dust(d)
 
 static func _rim(look: MDSPipelineAsset, key := 0.35, back := 0.8) -> MDSPipelineAsset:
 	var rim := MDSRimLightPass.new()
