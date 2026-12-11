@@ -40,6 +40,9 @@ const GROUP := &"mds_pipeline"
 ## Puts everything drawn on CanvasLayers (HUDs, menus) on the UI layer, and gives the parents of
 ## emissive and distortion items those bits, as nodes enter the tree.
 @export var auto_tag := true
+## Nodes of these groups are put on the Actor render layer (rim light, outlines that read it) while
+## the Look draws that layer. A node in the group "mds_no_actor" is left alone.
+@export var actor_groups: PackedStringArray = ["player", "enemy", "enemies", "npc"]
 @export_group("Debugging")
 ## Measures what each pass costs on the GPU ([method get_stats], the [MDSPipelineStats] overlay).
 @export var profiling := false
@@ -80,6 +83,7 @@ var _overrides: Dictionary = {} ## id -> {override, weight, target, speed, prior
 var _bases: Dictionary = {} ## Look copy -> {key: its own value before overrides}
 var _choices: Dictionary = {} ## Look copy -> {key: true} for settings that switch (enums, flags)
 var _blend_sig := ""
+var _actor_check := 0.0
 ## The gameplay screen effects drawn over the picture: see [MDSScreenEffects]
 ## ([code]MDSScreenEffects.of(node)[/code] finds them from anywhere).
 var effects := MDSScreenEffects.new()
@@ -185,6 +189,24 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k and k.pressed and not k.echo and stats_key != KEY_NONE and k.keycode == stats_key and OS.is_debug_build():
 		toggle_stats()
+
+## Puts the members of [member actor_groups] on the Actor layer when the running Look draws it.
+## Returns how many CanvasItems changed. Runs twice a second by itself.
+func tag_actors() -> int:
+	if not _active or not is_inside_tree():
+		return 0
+	var wanted := false
+	for def in _active.get_all_layers():
+		if def.cull_mask & MDSRenderLayers.ACTOR:
+			wanted = true
+	if not wanted:
+		return 0
+	var n := 0
+	for g in actor_groups:
+		for node in get_tree().get_nodes_in_group(g):
+			if node is CanvasItem and not node.is_in_group(&"mds_no_actor") and not MDSRenderLayers.is_on_canvas_layer(node):
+				n += MDSRenderLayers.mark_actor(node)
+	return n
 
 # ------------------------------------------------------------------ overrides and volumes
 
@@ -514,6 +536,10 @@ func _process(_delta: float) -> void:
 		else:
 			fade = smoothstep(0.0, 1.0, _fade_left / _fade_time)
 	_apply_blends(real)
+	_actor_check -= real
+	if _actor_check <= 0.0:
+		_actor_check = 0.5
+		tag_actors()
 	var root_vp := get_viewport()
 	var sz := _screen_size()
 	if sz.x <= 0 or sz.y <= 0:

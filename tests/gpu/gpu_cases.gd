@@ -39,7 +39,48 @@ static func cases() -> Array:
 	out.append({"name": "light_shadows", "look": _lit(0.15, true), "setup": _shadowed})
 	out.append({"name": "light_bands", "look": _lit(0.2, false, true), "setup": _lamps_near})
 	out.append({"name": "light_glow_in_dark", "look": _lit(0.0)})
+	# Rim light (phase 4): with no actors it changes nothing.
+	out.append({"name": "rim_no_actors", "golden": "light_dark_lamps", "look": _rim(_lit(0.15)), "setup": _lamps})
+	out.append({"name": "rim_lamps", "look": _rim(_lit(0.15)), "setup": _actor_lamps})
+	out.append({"name": "rim_key_only", "look": _rim(MDSLooks.build("default"), 1.5, 0.0), "setup": _actor})
+	out.append({"name": "rim_backlight", "look": _rim(MDSLooks.build("default"), 0.0, 2.0), "setup": _actor_dark})
+	out.append({"name": "outline_actor", "look": _outline_actor(), "setup": _actor})
 	return out
+
+## [param look] with an MDSRimLightPass after its light pass (or first).
+static func _rim(look: MDSPipelineAsset, key := 0.35, back := 0.8) -> MDSPipelineAsset:
+	var rim := MDSRimLightPass.new()
+	rim.key_strength = key
+	rim.backlight = back
+	rim.width = 2.0
+	var passes: Array[MDSRenderPass] = []
+	passes.append_array(look.passes)
+	var at := 0
+	for i in passes.size():
+		if passes[i] is MDSLightPass or passes[i] is MDSDepthCompositePass:
+			at = i + 1
+	passes.insert(at, rim)
+	look.passes = passes
+	return look
+
+static func _outline_actor() -> MDSPipelineAsset:
+	var a := MDSLooks.build("storybook")
+	(a.get_pass(MDSOutlinePass) as MDSOutlinePass).mask_layer = &"actor"
+	return a
+
+static func _actor(fixture: Node, _pipeline: MDSPipeline) -> void:
+	fixture.figure.add_to_group(&"player")
+
+static func _actor_lamps(fixture: Node, pipeline: MDSPipeline) -> void:
+	_actor(fixture, pipeline)
+	_lamps(fixture, pipeline)
+
+## A dark figure against the bright sky.
+static func _actor_dark(fixture: Node, pipeline: MDSPipeline) -> void:
+	_actor(fixture, pipeline)
+	var body: Polygon2D = fixture.figure.get_child(0)
+	body.color = Color(0.08, 0.07, 0.1)
+	fixture.figure.position = Vector2(60, -70)
 
 ## The default Look with an MDSLightPass (and bands, shadows) at ambient [param level].
 static func _lit(level: float, shadows := false, bands := false) -> MDSPipelineAsset:

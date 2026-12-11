@@ -41,6 +41,7 @@ func _run() -> void:
 	_room_overrides()
 	await _bands()
 	await _lights()
+	_rim()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -104,7 +105,7 @@ func _looks() -> void:
 func _shaders() -> void:
 	var passes: Array[MDSRenderPass] = [MDSBlitPass.new(), MDSGradePass.new(), MDSBloomPass.new(), MDSDistortionPass.new(), MDSGodRayPass.new(),
 		MDSScreenPass.new(), MDSPixelatePass.new(), MDSPosterizePass.new(), MDSCRTPass.new(), MDSOutlinePass.new(),
-		MDSDebugPass.new(), MDSDepthCompositePass.new(), MDSLightPass.new()]
+		MDSDebugPass.new(), MDSDepthCompositePass.new(), MDSLightPass.new(), MDSRimLightPass.new()]
 	for p in passes:
 		var kernels: Dictionary = p._get_kernels()
 		check(not kernels.is_empty(), "%s has kernels" % p.get_script().get_global_name())
@@ -937,3 +938,30 @@ func _lights() -> void:
 	check(pl.get_light_radius() == pl.light_radius, "the player's light radius, with nothing equipped")
 	pl.free()
 	await get_tree().process_frame
+
+func _rim() -> void:
+	var rim := MDSRimLightPass.new()
+	check(rim.stage() == MDSRenderPass.Stage.COMPOSITE and rim.consumes().has("light_buffer"), "rim light builds the picture, from the light pass's buffer")
+	check(rim.required_layers().size() == 1 and rim.required_layers()[0].cull_mask == MDSRenderLayers.ACTOR, "it draws the Actor layer")
+	var ctx := MDSRenderContext.new(null)
+	ctx.size = Vector2i(320, 180)
+	var prm := rim.params(ctx, true)
+	check(prm.size() == 16, "it sends 16 floats")
+	check(is_equal_approx(Vector2(prm[8], prm[9]).length(), 1.0), "its key direction is sent as a unit vector")
+	rim.key_direction = Vector2.ZERO
+	check(rim.params(ctx, false)[8] == 0.0 and rim.params(ctx, false)[11] == 0.0, "...none, and no light buffer")
+	var outline := MDSOutlinePass.new()
+	outline.mask_layer = &"actor"
+	check(outline.required_layers()[0].cull_mask == MDSRenderLayers.ACTOR, "an outline can go around the actors instead of its own layer")
+	var lit := MDSLooks.build("default")
+	var passes: Array[MDSRenderPass] = [MDSLightPass.new(), rim]
+	passes.append_array(lit.passes)
+	lit.passes = passes
+	check(lit.get_problems().is_empty(), "light then rim: no problems")
+	passes = [rim, MDSLightPass.new()]
+	passes.append_array(MDSLooks.build("default").passes)
+	lit.passes = passes
+	check(lit.get_problems().size() == 1 and lit.get_problems()[0].contains("light_buffer"), "rim before the light pass is a problem")
+	var pipe := MDSPipeline.new()
+	check(pipe.actor_groups.has("player"), "the pipeline puts the player on the Actor layer")
+	pipe.free()

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cjutwmwdrox01"
+path="res://.godot/imported/rim.glsl-17dd5eb56f0c634b320a3f413cf85f0b.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/rim.glsl"
+dest_files=["res://.godot/imported/rim.glsl-17dd5eb56f0c634b320a3f413cf85f0b.res"]
+
+[params]
+
