@@ -47,6 +47,7 @@ func _run() -> void:
 	await _water()
 	await _motion_and_wind()
 	_new_menu_items()
+	await _painted_demo()
 
 func _layers() -> void:
 	check(MDSRenderLayers.WORLD == 1, "World is bit 1, where every CanvasItem starts")
@@ -1268,3 +1269,14 @@ func _new_menu_items() -> void:
 	check(changes.has(leaf) and changes[leaf][0] == MDSRenderLayers.WORLD and changes[leaf][1] == MDSRenderLayers.FAR, "a band change records each item's before and after, children included (for undo)")
 	check(changes.has(parent) and changes[parent][1] & MDSRenderLayers.FAR, "...and the parents given the band bit")
 	parent.free()
+
+func _painted_demo() -> void:
+	var demo: Node2D = (load("res://examples/srp/srp_painted_demo.tscn") as PackedScene).instantiate()
+	add_child(demo)
+	await get_tree().process_frame
+	check(demo.find_children("*", "MDSLookVolume", true, false).size() == 2 and demo.find_children("*", "MDSWaterSurface", true, false).size() == 1, "the painted demo builds its marsh and hollow volumes and its pool")
+	check(demo.find_children("*", "MDSLight", true, false).size() >= 9 and demo.get_node(^"Wisp").is_in_group(&"player"), "...its lamps and the wisp carrying a light")
+	var look: MDSPipelineAsset = demo.look()
+	check(look.get_problems().is_empty() and look.passes.any(func(p: MDSRenderPass) -> bool: return p is MDSWaterPass), "...and its Look (luminous_grove with water) has no problems")
+	demo.queue_free()
+	await get_tree().process_frame
