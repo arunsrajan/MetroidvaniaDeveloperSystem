@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_eunfl"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_perjq"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="3_ddopj"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="4_ofmu0"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_pixelate_pass.gd" id="5_5fael"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_crt_pass.gd" id="6_d2obe"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="7_us7ky"]
+
+[sub_resource type="Resource" id="Resource_vls0f"]
+script = ExtResource("1_eunfl")
+
+[sub_resource type="Resource" id="Resource_phabf"]
+script = ExtResource("1_eunfl")
+layer_name = &"emissive"
+cull_mask = 2
+transparent = true
+
+[sub_resource type="Resource" id="Resource_p8bib"]
+script = ExtResource("3_ddopj")
+
+[sub_resource type="Resource" id="Resource_nykek"]
+script = ExtResource("4_ofmu0")
+contrast = 1.08
+saturation = 1.2
+vignette = 0.0
+
+[sub_resource type="Resource" id="Resource_q8dr5"]
+script = ExtResource("5_5fael")
+
+[sub_resource type="Resource" id="Resource_mg5tq"]
+script = ExtResource("6_d2obe")
+
+[resource]
+resource_name = "retro_crt"
+script = ExtResource("7_us7ky")
+layers = Array[ExtResource("1_eunfl")]([SubResource("Resource_vls0f"), SubResource("Resource_phabf")])
+passes = Array[ExtResource("2_perjq")]([SubResource("Resource_p8bib"), SubResource("Resource_nykek"), SubResource("Resource_q8dr5"), SubResource("Resource_mg5tq")])

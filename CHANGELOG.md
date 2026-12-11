@@ -6,6 +6,14 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Added
 
+- **MDS-SRP crossfades:** a new Look fades in over `MDSPipeline.transition_time` (0.8 s) instead of cutting, also to and from no Look; `switch_look(look, time)`, `MDSPipelineZone.transition_time`, `transition_finished`. Layers the two Looks share are kept.
+
+- **MDS-SRP gameplay screen effects:** `MDSScreenEffects.of(node)`: `flash()`, `hurt()`, `impact()`, `set_desaturate()`, `set_low_health()` (a heartbeat), with `flash_scale` for a reduce-flashing option. `MDSScreenEffectsHooks` plays them from the Gameplay Kit (hurt, low health, death, boss start); **Scenes > Rendering > Add screen-effect hooks**.
+
+- **MDS-SRP color lookup tables, grain and color split:** `MDSGradePass.lut` (a strip of N tiles of N x N, graded in any image editor from `luts/lut_neutral_32.png`), `lut_strength`, `grain`, `aberration`. Ready-made LUTs in `rendering/luts/`.
+
+- **MDS-SRP retro and style passes**, after the grade: `MDSOutlinePass` (a line around the new **Outline** render layer, bit 4; **Selection: outlined** in the Rendering menu, an Outline filter in the Room view), `MDSPixelatePass`, `MDSPosterizePass` (levels or a palette, ordered dithering; palettes in `rendering/palettes/`) and `MDSCRTPass`. New Looks: **storybook**, **old_film**, **retro_crt**, **handheld_green**. The SRP demo plays the effects (H, F, I, G, L) and steps through every Look (Left/Right).
+
 - **Your own Looks in the Look fields' menu:** the **+** menu of a Look field (World settings, Areas tab, room inspector) lists the project's `MDSPipelineAsset` files under **Your Looks**, from any folder, rebuilt each time it opens so a Look made meanwhile is there (`MDSLooks.find_in_project()`, `MDSLooks.is_look_file()`). It listed only the ready-made Looks, so a new Look file had to be dragged in or typed.
 
 - **MDS-SRP, a 2D render pipeline** (`rendering/`): a Unity-style scriptable render pipeline for 2D. `MDSPipeline` runs a **Look** (`MDSPipelineAsset`): render layers (SubViewports sharing the game's World2D, each drawing one set of visibility layers) and ordered passes (GLSL compute shaders on the render thread), shown full-screen under the HUD through a `Texture2DRD`. Passes: **bloom** from the emissive layer (or a brightness threshold), **distortion** from direction maps (with color split), **god rays** from an `MDSGodRaySource` (from the emissive layer or the picture's bright parts), and a **grade** (soft-highlight or ACES tonemapping, exposure, contrast, saturation, tint, vignette). Write your own by extending `MDSRenderPass`. Forward+ and Mobile; with Compatibility or headless it turns itself off.

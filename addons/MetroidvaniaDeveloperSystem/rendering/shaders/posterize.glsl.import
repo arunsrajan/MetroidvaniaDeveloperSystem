@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://d1x2g5337ado3"
+path="res://.godot/imported/posterize.glsl-d9310a165df3747c1e79d5f8d2f0bfd5.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/posterize.glsl"
+dest_files=["res://.godot/imported/posterize.glsl-d9310a165df3747c1e79d5f8d2f0bfd5.res"]
+
+[params]
+

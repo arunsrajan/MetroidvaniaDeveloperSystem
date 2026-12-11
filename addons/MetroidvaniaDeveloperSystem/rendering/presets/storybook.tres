@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_60n2a"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_x2xwx"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="3_xwvxg"]
+[ext_resource type="Texture2D" path="res://addons/MetroidvaniaDeveloperSystem/rendering/luts/lut_warm_sunset.png" id="4_knpkl"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="5_2rqjj"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_outline_pass.gd" id="6_7053j"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="7_sea7d"]
+
+[sub_resource type="Resource" id="Resource_d3yc5"]
+script = ExtResource("1_60n2a")
+
+[sub_resource type="Resource" id="Resource_5s5yt"]
+script = ExtResource("1_60n2a")
+layer_name = &"emissive"
+cull_mask = 2
+transparent = true
+
+[sub_resource type="Resource" id="Resource_5bn7n"]
+script = ExtResource("3_xwvxg")
+intensity = 0.9
+tint = Color(1, 0.9, 0.75, 1)
+
+[sub_resource type="Resource" id="Resource_ai5sr"]
+script = ExtResource("5_2rqjj")
+saturation = 1.15
+vignette = 0.3
+lut = ExtResource("4_knpkl")
+lut_strength = 0.7
+
+[sub_resource type="Resource" id="Resource_ppnw3"]
+script = ExtResource("6_7053j")
+color = Color(0.13, 0.08, 0.06, 1)
+width = 2.5
+
+[resource]
+resource_name = "storybook"
+script = ExtResource("7_sea7d")
+layers = Array[ExtResource("1_60n2a")]([SubResource("Resource_d3yc5"), SubResource("Resource_5s5yt")])
+passes = Array[ExtResource("2_x2xwx")]([SubResource("Resource_5bn7n"), SubResource("Resource_ai5sr"), SubResource("Resource_ppnw3")])
+fog_color = Color(0.85, 0.72, 0.55, 1)

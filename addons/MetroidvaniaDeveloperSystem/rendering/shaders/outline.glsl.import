@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dh0kg2y8m1mwl"
+path="res://.godot/imported/outline.glsl-7c2f3fb77b2e67af09bdd7b4139d51df.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/outline.glsl"
+dest_files=["res://.godot/imported/outline.glsl-7c2f3fb77b2e67af09bdd7b4139d51df.res"]
+
+[params]
+

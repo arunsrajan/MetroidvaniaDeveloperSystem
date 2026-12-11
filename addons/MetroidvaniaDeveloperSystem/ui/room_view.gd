@@ -2413,11 +2413,11 @@ func _build_layers(parent: Control) -> void:
 	MDSSidePanel.row(_layers_box, [all, none])
 	# MDS-SRP render layers: see what glows (bloom, light shafts) or bends the picture.
 	var render := OptionButton.new()
-	render.tooltip_text = "Show one MDS-SRP render layer: World (what is seen), Emissive (what glows: bloom and light shafts), or Distortion (what bends the picture). Mark nodes in Scenes > Rendering"
-	for t in ["Render layers: all", "World only", "Emissive (glow)", "Distortion"]:
+	render.tooltip_text = "Show one MDS-SRP render layer: World (what is seen), Emissive (what glows: bloom and light shafts), Distortion (what bends the picture) or Outline (what gets a line around it). Mark nodes in Scenes > Rendering"
+	for t in ["Render layers: all", "World only", "Emissive (glow)", "Distortion", "Outline"]:
 		render.add_item(t)
 	render.item_selected.connect(func(i: int) -> void:
-		canvas.set_render_mask([0xFFFFF, MDSRenderLayers.WORLD, MDSRenderLayers.EMISSIVE, MDSRenderLayers.DISTORTION][i]))
+		canvas.set_render_mask([0xFFFFF, MDSRenderLayers.WORLD, MDSRenderLayers.EMISSIVE, MDSRenderLayers.DISTORTION, MDSRenderLayers.OUTLINE][i]))
 	render.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_layers_box.add_child(render)
 	for id in MDSRoomLayers.IDS:

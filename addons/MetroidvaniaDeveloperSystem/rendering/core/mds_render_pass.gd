@@ -22,6 +22,28 @@ var _is_set_up := false
 func _get_kernels() -> Dictionary:
 	return {}
 
+## MAIN thread, every frame: put what the render thread can't fetch itself (the RD texture of a
+## Texture2D, say) into [param globals], under a key of this pass ([method global_key]).
+func gather(_globals: Dictionary) -> void:
+	pass
+
+## A key of [param what] in the globals that no other pass uses.
+func global_key(what: String) -> StringName:
+	return StringName("%s_%d" % [what, get_instance_id()])
+
+## The RD texture of [param tex] for the render thread (call in [method gather]). Invalid: none.
+static func rd_texture(tex: Texture2D) -> RID:
+	return RenderingServer.texture_get_rd_texture(tex.get_rid()) if tex else RID()
+
+## True for passes that work on the finished, graded picture (pixelate, posterize, CRT, outline):
+## they go after the grade pass.
+func is_display_space() -> bool:
+	return false
+
+## Render layers this pass needs whatever the Look lists (an outline pass, its outline layer).
+func required_layers() -> Array[MDSLayerDef]:
+	return []
+
 ## MAIN thread: loads the shader files.
 func prepare() -> void:
 	var k := _get_kernels()

@@ -14,6 +14,8 @@ extends Area2D
 @export var trigger_groups: PackedStringArray = ["player"]
 ## Put the previous Look back on exit.
 @export var restore_on_exit := true
+## Seconds the Looks take to fade into each other (negative: the pipeline's transition_time).
+@export_range(-1.0, 5.0, 0.05) var transition_time := -1.0
 
 var _previous: MDSPipelineAsset
 var _applied: MDSPipelineAsset
@@ -58,13 +60,13 @@ func enter() -> void:
 		return
 	_previous = pipeline.asset
 	_applied = get_look()
-	pipeline.asset = _applied
+	pipeline.switch_look(_applied, transition_time)
 
 ## Puts the previous Look back (called when the player leaves), unless something else changed it
 ## meanwhile.
 func exit() -> void:
 	var pipeline := MDSPipeline.get_active(get_tree())
 	if pipeline and restore_on_exit and pipeline.asset == _applied:
-		pipeline.asset = _previous
+		pipeline.switch_look(_previous, transition_time)
 	_previous = null
 	_applied = null

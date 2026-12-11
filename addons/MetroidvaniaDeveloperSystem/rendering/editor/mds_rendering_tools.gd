@@ -6,7 +6,7 @@ extends RefCounted
 ## a pipeline, a god-ray source or a distortion mask to the open scene. Scene changes undo with
 ## Ctrl+Z.
 
-enum Item { SETUP_LAYER_NAMES, MARK_WORLD, MARK_EMISSIVE, MARK_GLOW_ONLY, MARK_DISTORTION, ADD_PIPELINE, ADD_GOD_RAYS, ADD_DISTORTION_MASK, ADD_ZONE }
+enum Item { SETUP_LAYER_NAMES, MARK_WORLD, MARK_EMISSIVE, MARK_GLOW_ONLY, MARK_DISTORTION, ADD_PIPELINE, ADD_GOD_RAYS, ADD_DISTORTION_MASK, ADD_ZONE, MARK_OUTLINE, ADD_EFFECT_HOOKS }
 
 # l10n: text
 const LABELS := {
@@ -15,22 +15,26 @@ const LABELS := {
 	Item.MARK_EMISSIVE: "Selection: glowing (world + emissive)",
 	Item.MARK_GLOW_ONLY: "Selection: glow only (emissive)",
 	Item.MARK_DISTORTION: "Selection: distortion mask",
+	Item.MARK_OUTLINE: "Selection: outlined (world + outline)",
 	Item.ADD_PIPELINE: "Add pipeline to scene",
 	Item.ADD_GOD_RAYS: "Add god-ray source",
 	Item.ADD_DISTORTION_MASK: "Add distortion mask",
 	Item.ADD_ZONE: "Add Look zone",
+	Item.ADD_EFFECT_HOOKS: "Add screen-effect hooks",
 }
 # l10n: text
 const TIPS := {
-	Item.SETUP_LAYER_NAMES: "Names the 2D render layers in Project Settings: 1 World, 2 Emissive, 3 Distortion, 20 UI",
+	Item.SETUP_LAYER_NAMES: "Names the 2D render layers in Project Settings: 1 World, 2 Emissive, 3 Distortion, 4 Outline, 20 UI",
 	Item.MARK_WORLD: "The selected nodes draw in the world only (visibility layer 1)",
 	Item.MARK_EMISSIVE: "The selected nodes are seen and glow: bloom and light shafts pick them up (layers 1 + 2). Their parents get layer 2 too",
 	Item.MARK_GLOW_ONLY: "The selected nodes only glow, unseen themselves (layer 2): a soft light shape",
 	Item.MARK_DISTORTION: "The selected nodes are direction maps that bend the picture (layer 3), never seen themselves",
+	Item.MARK_OUTLINE: "The selected nodes get a line around them where the Look has an outline pass (storybook): the player, enemies, pickups (layers 1 + 4). Their parents get layer 4 too",
 	Item.ADD_PIPELINE: "Adds an MDSPipeline running the default Look to the open scene",
 	Item.ADD_GOD_RAYS: "Adds an MDSGodRaySource: light shafts stream from it",
 	Item.ADD_DISTORTION_MASK: "Adds an MDSDistortionMask: heat haze, water ripple or a shockwave",
 	Item.ADD_ZONE: "Adds an MDSPipelineZone: another Look while the player is inside",
+	Item.ADD_EFFECT_HOOKS: "Adds an MDSScreenEffectsHooks to the game scene: a red pulse when the player is hurt, a heartbeat at low health, grey on death, an impact when a boss fight starts",
 }
 
 ## Set by the plugin.
@@ -41,9 +45,14 @@ static func make_menu(on_done := Callable()) -> PopupMenu:
 	var menu := PopupMenu.new()
 	menu.name = "MDSRendering"
 	for item: int in LABELS:
+		if item == Item.MARK_OUTLINE:
+			continue # listed after the distortion mask
 		if item == Item.MARK_WORLD or item == Item.ADD_PIPELINE:
 			menu.add_separator()
 		menu.add_item(LABELS[item], item)
+		if item == Item.MARK_DISTORTION:
+			menu.add_item(LABELS[Item.MARK_OUTLINE], Item.MARK_OUTLINE)
+			menu.set_item_tooltip(menu.get_item_index(Item.MARK_OUTLINE), TIPS[Item.MARK_OUTLINE])
 		menu.set_item_tooltip(menu.get_item_index(item), TIPS[item])
 	menu.id_pressed.connect(func(id: int) -> void:
 		var said := run(id)
@@ -67,6 +76,14 @@ static func run(item: int) -> String:
 			said = _mark(MDSRenderLayers.EMISSIVE, "glow only")
 		Item.MARK_DISTORTION:
 			said = _mark(MDSRenderLayers.DISTORTION, "distortion masks")
+		Item.MARK_OUTLINE:
+			said = _mark(MDSRenderLayers.WORLD | MDSRenderLayers.OUTLINE, "outlined")
+		Item.ADD_EFFECT_HOOKS:
+			var root := EditorInterface.get_edited_scene_root()
+			if root and not root.find_children("*", "MDSScreenEffectsHooks", true, false).is_empty():
+				said = "The scene has screen-effect hooks already."
+			else:
+				said = _add(MDSScreenEffectsHooks.new(), "an MDSScreenEffectsHooks", "ScreenEffectsHooks")
 		Item.ADD_PIPELINE:
 			var p := MDSPipeline.new()
 			p.name = "Pipeline"
