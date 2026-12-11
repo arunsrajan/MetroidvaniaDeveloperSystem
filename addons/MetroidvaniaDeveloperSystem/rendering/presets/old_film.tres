@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_gcfy6"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_mj158"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="3_onyll"]
+[ext_resource type="Texture2D" path="res://addons/MetroidvaniaDeveloperSystem/rendering/luts/lut_sepia.png" id="4_oeweq"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="5_h7151"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="6_ceejt"]
+
+[sub_resource type="Resource" id="Resource_su4lg"]
+script = ExtResource("1_gcfy6")
+
+[sub_resource type="Resource" id="Resource_fjpl0"]
+script = ExtResource("1_gcfy6")
+layer_name = &"emissive"
+cull_mask = 2
+transparent = true
+
+[sub_resource type="Resource" id="Resource_00hl8"]
+script = ExtResource("3_onyll")
+intensity = 0.7
+
+[sub_resource type="Resource" id="Resource_ximi5"]
+script = ExtResource("5_h7151")
+contrast = 1.1
+vignette = 0.6
+vignette_softness = 0.4
+lut = ExtResource("4_oeweq")
+grain = 0.12
+aberration = 0.6
+
+[resource]
+resource_name = "old_film"
+script = ExtResource("6_ceejt")
+layers = Array[ExtResource("1_gcfy6")]([SubResource("Resource_su4lg"), SubResource("Resource_fjpl0")])
+passes = Array[ExtResource("2_mj158")]([SubResource("Resource_00hl8"), SubResource("Resource_ximi5")])
+fog_color = Color(0.55, 0.45, 0.35, 1)
+fog_desaturate = 0.8

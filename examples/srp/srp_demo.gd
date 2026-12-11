@@ -153,6 +153,24 @@ func _build_world() -> void:
 	add_child(ground)
 	for i in 7:
 		_tree(Vector2(80 + i * 170, 540), 120.0 + (i % 3) * 40.0)
+	# A hero on the outline layer too (bits 1 + 4): looks with an outline pass draw a line around it.
+	var hero := Node2D.new()
+	hero.name = "Hero"
+	hero.position = Vector2(330, 540)
+	add_child(hero)
+	var body := Polygon2D.new()
+	body.polygon = PackedVector2Array([Vector2(-14, 0), Vector2(14, 0), Vector2(11, -40), Vector2(-11, -40)])
+	body.color = Color(0.85, 0.82, 0.95)
+	hero.add_child(body)
+	var head := Polygon2D.new()
+	var hp := PackedVector2Array()
+	for i in 16:
+		hp.append(Vector2.from_angle(TAU * i / 16.0) * 13.0 + Vector2(0, -54))
+	head.polygon = hp
+	head.color = Color(0.95, 0.95, 1.0)
+	hero.add_child(head)
+	MDSRenderLayers.mark_outline(body)
+	MDSRenderLayers.mark_outline(head)
 	# Glowing things: on the world and the emissive layers (bits 1 + 2), brighter than white.
 	for i in 6:
 		var orb := _circle(Vector2(140 + i * 175, 300 + sin(i * 1.7) * 90.0), 10.0 + (i % 3) * 4.0, Color(0.5, 0.9, 1.0) * 3.0)

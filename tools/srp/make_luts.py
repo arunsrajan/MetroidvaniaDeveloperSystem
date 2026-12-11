@@ -1,4 +1,5 @@
-"""Writes MDS-SRP's color lookup tables (LUTs) to addons/MetroidvaniaDeveloperSystem/rendering/luts/.
+"""Writes MDS-SRP's color lookup tables (LUTs) to addons/MetroidvaniaDeveloperSystem/rendering/luts/
+and its palettes (rows of colors for MDSPosterizePass) to rendering/palettes/.
 
 A LUT is a strip of N tiles of N x N pixels (N = 32: 1024 x 32): tile b holds blue = b / (N - 1),
 and in each tile red grows to the right and green downwards. lut_neutral_32.png changes nothing:
@@ -13,7 +14,9 @@ import os
 from PIL import Image
 
 N = 32
-OUT = os.path.join(os.path.dirname(__file__), "..", "..", "addons", "MetroidvaniaDeveloperSystem", "rendering", "luts")
+RENDERING = os.path.join(os.path.dirname(__file__), "..", "..", "addons", "MetroidvaniaDeveloperSystem", "rendering")
+OUT = os.path.join(RENDERING, "luts")
+PALETTES_OUT = os.path.join(RENDERING, "palettes")
 
 
 def clamp(x):
@@ -84,6 +87,21 @@ LUTS = {
 }
 
 
+def hexes(*codes):
+    return [tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in codes]
+
+
+PALETTES = {
+    # Four greens, darkest first: a handheld console's screen.
+    "palette_handheld_green_4": hexes("1f2b1a", "3f5a2c", "8aa04a", "cfdc8f"),
+    # Sixteen colors for a home computer of the 80s look (MDS's own pick).
+    "palette_retro_16": hexes("0d0b14", "2b2440", "52466e", "8a7fa8", "e8e1f2", "6e2b34", "b8453a", "e88a4a",
+                              "f2d27a", "3a6b3a", "6aa84f", "2f5e8f", "5fa3d6", "a35d8c", "7a5a3a", "c9a27a"),
+    # Six browns: an old photograph.
+    "palette_sepia_6": hexes("1e140d", "4a3423", "7a5a3e", "a8835c", "d1b48a", "f2e2c4"),
+}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, f in LUTS.items():
@@ -95,6 +113,12 @@ def main():
                     c = f(ri / (N - 1), gi / (N - 1), bi / (N - 1))
                     px[bi * N + ri, gi] = tuple(int(round(clamp(x) * 255)) for x in c)
         img.save(os.path.join(OUT, name + ".png"))
+        print("wrote", name)
+    os.makedirs(PALETTES_OUT, exist_ok=True)
+    for name, colors in PALETTES.items():
+        img = Image.new("RGB", (len(colors), 1))
+        img.putdata(colors)
+        img.save(os.path.join(PALETTES_OUT, name + ".png"))
         print("wrote", name)
 
 

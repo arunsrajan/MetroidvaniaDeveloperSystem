@@ -16,7 +16,14 @@ const LOOKS := {
 	"sunken_ruins": "Underwater: rippling water with split colors, teal, soft glow",
 	"haunted_crypt": "Dread: washed-out greens, hard contrast, dark corners",
 	"crisp_pixels": "Pixel art: grade only, no blur, punchy colors",
+	"storybook": "Picture book: warm graded colors, soft glow, dark outlines around outlined characters",
+	"old_film": "Old film: sepia, grain, lens color split, dark corners",
+	"retro_crt": "Arcade TV: chunky pixels, scanlines, a curved glass screen, glow",
+	"handheld_green": "Handheld console: four greens, dithered, big pixels",
 }
+## Where the ready-made color lookup tables and palettes are.
+const LUT_DIR := "res://addons/MetroidvaniaDeveloperSystem/rendering/luts/"
+const PALETTE_DIR := "res://addons/MetroidvaniaDeveloperSystem/rendering/palettes/"
 
 ## The .tres path of Look [param id].
 static func path_of(id: String) -> String:
@@ -34,6 +41,7 @@ static func build(id: String) -> MDSPipelineAsset:
 	a.resource_name = id
 	var passes: Array[MDSRenderPass] = []
 	var grade := MDSGradePass.new()
+	var after: Array[MDSRenderPass] = [] ## display-space passes, after the grade
 	match id:
 		"crisp_pixels":
 			a.layers = _layers(false, false)
@@ -41,6 +49,63 @@ static func build(id: String) -> MDSPipelineAsset:
 			grade.saturation = 1.15
 			grade.vignette = 0.0
 			grade.tint = Color.WHITE
+		"storybook":
+			a.layers = _layers(true, false)
+			var bloom := MDSBloomPass.new()
+			bloom.intensity = 0.9
+			bloom.tint = Color(1.0, 0.9, 0.75)
+			passes.append(bloom)
+			grade.lut = load(LUT_DIR + "lut_warm_sunset.png")
+			grade.lut_strength = 0.7
+			grade.saturation = 1.15
+			grade.vignette = 0.3
+			var outline := MDSOutlinePass.new()
+			outline.color = Color(0.13, 0.08, 0.06)
+			outline.width = 2.5
+			after.append(outline)
+			a.fog_color = Color(0.85, 0.72, 0.55)
+		"old_film":
+			a.layers = _layers(true, false)
+			var bloom := MDSBloomPass.new()
+			bloom.intensity = 0.7
+			passes.append(bloom)
+			grade.lut = load(LUT_DIR + "lut_sepia.png")
+			grade.grain = 0.12
+			grade.aberration = 0.6
+			grade.contrast = 1.1
+			grade.vignette = 0.6
+			grade.vignette_softness = 0.4
+			a.fog_color = Color(0.55, 0.45, 0.35)
+			a.fog_desaturate = 0.8
+		"retro_crt":
+			a.layers = _layers(true, false)
+			var bloom := MDSBloomPass.new()
+			bloom.intensity = 1.2
+			bloom.radius = 1.5
+			passes.append(bloom)
+			grade.saturation = 1.2
+			grade.contrast = 1.08
+			grade.vignette = 0.0
+			var pix := MDSPixelatePass.new()
+			pix.pixel_size = 3
+			var crt := MDSCRTPass.new()
+			crt.line_height = 3.0
+			after.append(pix)
+			after.append(crt)
+		"handheld_green":
+			a.layers = _layers(false, false)
+			grade.saturation = 1.0
+			grade.contrast = 1.15
+			grade.vignette = 0.0
+			grade.tint = Color.WHITE
+			var pix := MDSPixelatePass.new()
+			pix.pixel_size = 4
+			var post := MDSPosterizePass.new()
+			post.palette = load(PALETTE_DIR + "palette_handheld_green_4.png")
+			post.dither = 0.6
+			post.dither_cell = 4
+			after.append(pix)
+			after.append(post)
 		_:
 			a.layers = _layers(true, true)
 			var distortion := MDSDistortionPass.new()
@@ -99,6 +164,7 @@ static func build(id: String) -> MDSPipelineAsset:
 			passes.append(bloom)
 			passes.append(rays)
 	passes.append(grade)
+	passes.append_array(after)
 	a.passes = passes
 	return a
 

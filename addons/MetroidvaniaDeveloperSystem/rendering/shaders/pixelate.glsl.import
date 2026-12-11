@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dkrt6a0mcjyi7"
+path="res://.godot/imported/pixelate.glsl-a79777715abd9066cd5e332a2c9e7f50.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/pixelate.glsl"
+dest_files=["res://.godot/imported/pixelate.glsl-a79777715abd9066cd5e332a2c9e7f50.res"]
+
+[params]
+
