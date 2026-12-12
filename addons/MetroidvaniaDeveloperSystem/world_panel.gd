@@ -332,12 +332,13 @@ func _build_ui() -> void:
 	MDSSidePanel.field(display, "Style", style_picker)
 	color_picker = OptionButton.new()
 	# l10n: text
-	var modes := [[MDSMapCanvas.ColorMode.AREA, "Area"], [MDSMapCanvas.ColorMode.ROOM_TYPE, "Room type"], [MDSMapCanvas.ColorMode.PROGRESSION, "Progression"], [MDSMapCanvas.ColorMode.SAVE_DISTANCE, "Save distance"], [MDSMapCanvas.ColorMode.STATUS, "Build status"]]
+	var modes := [[MDSMapCanvas.ColorMode.AREA, "Area"], [MDSMapCanvas.ColorMode.ROOM_TYPE, "Room type"], [MDSMapCanvas.ColorMode.PROGRESSION, "Progression"], [MDSMapCanvas.ColorMode.SAVE_DISTANCE, "Save distance"], [MDSMapCanvas.ColorMode.STATUS, "Build status"], [MDSMapCanvas.ColorMode.PLAYTEST, "Playtest (time and deaths)"]]
 	for m in modes:
 		color_picker.add_item(m[1], m[0])
 	color_picker.item_selected.connect(func(idx: int) -> void:
-		canvas.color_mode = color_picker.get_item_id(idx)
-		canvas.redraw())
+		canvas.set_color_mode(color_picker.get_item_id(idx))
+		if canvas.color_mode == MDSMapCanvas.ColorMode.PLAYTEST and world:
+			_set_status(canvas.playtest_summary()))
 	MDSSidePanel.field(display, "Color", color_picker)
 
 	view_menu = MDSUi.menu_button("Show on map...")
@@ -3158,6 +3159,8 @@ func _export_png(p: String) -> void:
 	clone.show.previews = false
 	clone.marker_filters = canvas.marker_filters
 	clone.issue_rooms = canvas.issue_rooms
+	clone.explored = canvas.explored
+	clone.exploration_dir = canvas.exploration_dir
 	clone.route = canvas.route.duplicate()
 	clone.layer = canvas.layer
 	var margin := Vector2(260, 60)

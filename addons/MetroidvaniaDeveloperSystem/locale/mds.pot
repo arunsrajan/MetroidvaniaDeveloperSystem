@@ -8127,6 +8127,10 @@ msgid "Tileset used to draw rooms (also used by the in-game MDSWorldMapView)"
 msgstr ""
 
 #: world_panel.gd
+msgid "Playtest (time and deaths)"
+msgstr ""
+
+#: world_panel.gd
 msgid "Area names"
 msgstr ""
 
@@ -8163,11 +8167,11 @@ msgid "Pick the scene folder"
 msgstr ""
 
 #: world_panel.gd
-msgid "Reload the scene list"
+msgid "Refresh"
 msgstr ""
 
 #: world_panel.gd
-msgid "Refresh"
+msgid "Reload the scene list"
 msgstr ""
 
 #: world_panel.gd
@@ -8447,19 +8451,19 @@ msgid "Move the selected room into this area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate a cave in every room of the area (with the Room view's fills), every room's gates joined both ways so the area can be crossed and backtracked. Rooms without a scene get one"
-msgstr ""
-
-#: world_panel.gd
 msgid "Generate caves..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Select on map"
+msgid "Generate a cave in every room of the area (with the Room view's fills), every room's gates joined both ways so the area can be crossed and backtracked. Rooms without a scene get one"
 msgstr ""
 
 #: world_panel.gd
 msgid "Select the area with the Area tool, to drag it as one piece (it connects to the areas it touches)"
+msgstr ""
+
+#: world_panel.gd
+msgid "Select on map"
 msgstr ""
 
 #: world_panel.gd
@@ -8751,11 +8755,11 @@ msgid "optional .tscn used by Create scene"
 msgstr ""
 
 #: world_panel.gd
-msgid "auto: game scene hosting the room"
+msgid "Play scene"
 msgstr ""
 
 #: world_panel.gd
-msgid "Play scene"
+msgid "auto: game scene hosting the room"
 msgstr ""
 
 #: world_panel.gd
@@ -8799,11 +8803,11 @@ msgid "TileSet (.tres) the Room view paints new rooms with, e.g. an asset pack's
 msgstr ""
 
 #: world_panel.gd
-msgid "Notch fill style"
+msgid "optional .freeform.tres"
 msgstr ""
 
 #: world_panel.gd
-msgid "optional .freeform.tres"
+msgid "Notch fill style"
 msgstr ""
 
 #: world_panel.gd
@@ -8843,11 +8847,11 @@ msgid "Walls, floors and platforms get the side faces of solid blocks running ba
 msgstr ""
 
 #: world_panel.gd
-msgid "2.5D style"
+msgid "optional MDSDepthStyle .tres"
 msgstr ""
 
 #: world_panel.gd
-msgid "optional MDSDepthStyle .tres"
+msgid "2.5D style"
 msgstr ""
 
 #: world_panel.gd

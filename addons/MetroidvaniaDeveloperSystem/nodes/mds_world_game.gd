@@ -182,7 +182,9 @@ static var instance: MDSWorldGame
 ## the room the player is in, written as each room is entered: dying or quitting without saving
 ## never forgets the map, and a restarted game shows it as far as the player got. The editor's
 ## World map shows it too (Show on map > Explored in the last playtest, see
-## [method read_exploration]). Empty: off.
+## [method read_exploration]). It also counts the deaths and the time in each room
+## ([member room_deaths], [member room_seconds]), which the World map's Playtest colours show.
+## Empty: off.
 @export var exploration_file := "user://mds_exploration.json"
 ## Nodes in this group that are near the gate the player leaves through (a guard giving
 ## chase) come along into the next room, and stay where they end up.
@@ -220,6 +222,13 @@ var save_points: Dictionary = {}
 var map_pins: Dictionary = {}
 ## Areas whose map was found ([method map_area]). Kept in the exploration file and the save.
 var mapped_areas: Dictionary = {}
+## How many times the player died in each room: room id -> count (see [method note_death]). Kept
+## in the exploration file (not the save) for the editor's Playtest colours.
+var room_deaths: Dictionary = {}
+## Seconds played in each room (a paused game counts none): room id -> seconds. Kept in the
+## exploration file (not the save) for the editor's Playtest colours; a new game starts them
+## again.
+var room_seconds: Dictionary = {}
 ## Darkness of the current room (0 = lit).
 var darkness := 0.0
 ## The current room's weather node (null: none), see [method get_weather_spec].
@@ -253,6 +262,7 @@ var _stream_requested: Dictionary = {} ## scene paths asked for in the backgroun
 var _stream_failed: Dictionary = {}
 var _neighbours: Dictionary = {} ## room id -> get_stream_neighbours()
 var _camera_bounds: Dictionary = {} ## room id -> get_camera_bounds() with stream_rooms
+var _exploration_timer: Timer
 
 func _enter_tree() -> void:
 	instance = self
@@ -260,6 +270,10 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if instance == self:
 		instance = null
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and world:
+		_save_exploration()
 
 func _ready() -> void:
 	if _inside_another_game():
@@ -299,6 +313,14 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	apply_brightness()
 	_load_exploration()
+	if not exploration_file.is_empty():
+		# The time in a room is written now and then too: a playtest stopped from the editor
+		# (F8) closes the game without warning.
+		_exploration_timer = Timer.new()
+		_exploration_timer.wait_time = 10.0
+		_exploration_timer.timeout.connect(_save_exploration)
+		add_child(_exploration_timer)
+		_exploration_timer.start()
 	if not _pending_save.is_empty():
 		_apply_save(_pending_save)
 		_pending_save = {}
@@ -341,7 +363,10 @@ func _auto_start() -> void:
 		room = world.get_room_ids()[0]
 	load_room(room, starting_gate)
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if world and not changing_room and not current_room.is_empty() and not exploration_file.is_empty():
+		# Time played in the room (a paused game counts none).
+		room_seconds[current_room] = float(room_seconds.get(current_room, 0.0)) + delta
 	if not world or changing_room or not player or current_room.is_empty():
 		return
 	if map_view:
@@ -1655,6 +1680,14 @@ func _load_exploration() -> void:
 		if map_view:
 			map_view.mark_visited(id)
 	_merge_save_points(data.get("save_points", {}))
+	for key in ["deaths", "seconds"]:
+		var counts: Variant = data.get(key, {})
+		if not counts is Dictionary:
+			continue
+		var into := room_deaths if key == "deaths" else room_seconds
+		for id: String in counts:
+			if typeof(counts[id]) in [TYPE_INT, TYPE_FLOAT]:
+				into[id] = int(counts[id]) if key == "deaths" else float(counts[id])
 	var mapped: Array = data.get("mapped_areas", []) if data.get("mapped_areas", []) is Array else []
 	if data.get("map", {}) is Dictionary:
 		mapped.append_array(data.get("map", {}).get("mapped_areas", []))
@@ -1669,7 +1702,9 @@ func _load_exploration() -> void:
 func _save_exploration() -> void:
 	if exploration_file.is_empty():
 		return
-	var data := {"world": world_file, "visited": visited_rooms.keys(), "save_points": save_points.duplicate(true), "pins": map_pins.duplicate(true), "mapped_areas": mapped_areas.keys()}
+	var data := {"world": world_file, "visited": visited_rooms.keys(), "save_points": save_points.duplicate(true), "pins": map_pins.duplicate(true), "mapped_areas": mapped_areas.keys(), "deaths": room_deaths.duplicate(), "seconds": {}}
+	for id: String in room_seconds:
+		data.seconds[id] = snappedf(float(room_seconds[id]), 0.01)
 	if map_view:
 		data.map = map_view.get_save_data()
 	if not current_room.is_empty() and player and world and world.has_room(current_room):
@@ -1677,8 +1712,18 @@ func _save_exploration() -> void:
 		data.last = {"room": current_room, "position": [at.x, at.y]}
 	_write_json(exploration_file, data)
 
+## One more death in [param room] (empty: the room the player is in), kept in the exploration
+## file at once. [method MDSGameplay.on_player_died] calls it.
+func note_death(room := "") -> void:
+	if room.is_empty():
+		room = current_room
+	if room.is_empty():
+		return
+	room_deaths[room] = int(room_deaths.get(room, 0)) + 1
+	_save_exploration()
+
 ## What a game of [param world] explored last: its exploration file (see [member exploration_file])
-## read, {world, visited, save_points, map, last}, with [code]file[/code] (its path) and
+## read, {world, visited, save_points, map, last, deaths, seconds}, with [code]file[/code] (its path) and
 ## [code]time[/code] (when it was written, Unix seconds) added; empty when there is none. The
 ## newest file in [param dir] named [code]*exploration.json[/code] that says it is
 ## [param world]'s wins; a file written before files said whose they are counts when it is
@@ -1914,6 +1959,8 @@ func reset_exploration() -> void:
 	save_points.clear()
 	map_pins.clear()
 	mapped_areas.clear()
+	room_deaths.clear()
+	room_seconds.clear()
 	if map_view:
 		map_view.set_save_data({})
 	if not exploration_file.is_empty() and FileAccess.file_exists(exploration_file):
