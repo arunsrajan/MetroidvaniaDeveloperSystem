@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MDSLookOverride" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_look_override.gd" id="1_dys8v"]
+
+[resource]
+resource_name = "restored"
+script = ExtResource("1_dys8v")
+values = {
+"MDSBloomPass/intensity": 1.8,
+"MDSGradePass/exposure": 1.08,
+"MDSGradePass/saturation": 1.3,
+"MDSGradePass/tint": Color(1.04, 1, 0.94, 1),
+"look/fog_color": Color(0.55, 0.78, 0.85, 1),
+"look/fog_desaturate": 0.15
+}

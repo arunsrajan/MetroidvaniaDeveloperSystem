@@ -485,7 +485,7 @@ func _layer_editor() -> void:
 	check(ed.is_draft() and ed.ok_button_text == "Create" and ed.all_layers().size() == 4 and not FileAccess.file_exists(out), "on layers not saved yet")
 	var panel := ed._panel
 	var missing := MDSParallaxLayerPanel.layer_properties().filter(func(p: Dictionary) -> bool: return panel.control(p.name) == null)
-	check(missing.is_empty() and MDSParallaxLayerPanel.layer_properties().size() == 25, "every layer property has a control (%d)" % MDSParallaxLayerPanel.layer_properties().size())
+	check(missing.is_empty() and MDSParallaxLayerPanel.layer_properties().size() == 26, "every layer property has a control (%d)" % MDSParallaxLayerPanel.layer_properties().size())
 	check((panel.control("alpha") as SpinBox).editable == false, "none selected: nothing to edit")
 	# The panel's controls change the selected layers and the preview.
 	ed.select_layers("1, 2")

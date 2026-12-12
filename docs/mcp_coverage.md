@@ -103,6 +103,16 @@ The map file is MetSys', painted in its editor, and no tool writes it. What chan
 | Export | `mds_metsys_export` |
 | Play from here | `mds_play` with `map` |
 
+## Rendering: MDS-SRP
+
+| What | Tool |
+|---|---|
+| Ready-made Looks and Look overrides, the project's Look files | `mds_catalog` with `render_looks` |
+| A Look's own values (ambient light, fog color, wind) and its passes' (bloom, atmosphere, water...) | `mds_srp_set_look_param`; a new Look with `mds_resource_copy` from a ready-made one |
+| Lights, Look volumes | `mds_srp_add_volume`; lights (`MDSLight`), light shapes, water surfaces, dust, god-ray sources with `mds_node_add` |
+| Depth bands and actors (the Rendering menu's Selection items) | `mds_srp_assign_bands` |
+| A running game's debug views and pass timings | `mds_srp_debug_view`, `mds_srp_stats` |
+
 ## The server itself
 
 | What | Tool |
@@ -118,6 +128,7 @@ These answer with an error when the server runs on its own, with the editor clos
 
 - `mds_play`, `mds_stop`: running a game is the editor's.
 - `mds_fight_live`: the running game reports to the editor.
+- `mds_srp_debug_view`, `mds_srp_stats`: the running game's pipeline talks to the editor.
 - `mds_editor_open`, `mds_editor_save_scenes`.
 
 `mds_export` with `png` draws the map as the panel does only in the editor with a window, since Godot has no drawing headless. Otherwise it draws a plain map from the rooms, areas and gates, and says so in its result. Both have the sidecar, so `mds_map_import` reads either back exactly.

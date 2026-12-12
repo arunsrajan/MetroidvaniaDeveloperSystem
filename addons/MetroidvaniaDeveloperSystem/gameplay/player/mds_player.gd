@@ -40,6 +40,9 @@ const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch",
 ## Health, mana and defense (its [MDSHealth] uses them). Empty: the game's ([MDSGameplay]), else
 ## 5 health.
 @export var stats: MDSCombatStats
+## How far the player's own light reaches in dark rooms, in pixels (with MDS-SRP lighting: a Look
+## with an MDSLightPass). Equipment and buffs with the stat "light_radius" add to it.
+@export_range(0.0, 2048.0, 1.0) var light_radius := 170.0
 ## The size of the body standing (its collision rectangle; the origin is its middle).
 @export var body_size := Vector2(28, 60)
 ## Its art: an animation for each of its states and attacks. Empty: the project setting
@@ -523,6 +526,10 @@ func add_buff(stat: String, amount: float, duration: float) -> void:
 	_refresh_config()
 
 ## Extra damage of attacks: equipment, buffs and levels.
+## The player's light radius with equipment and buffs ("light_radius").
+func get_light_radius() -> float:
+	return maxf(light_radius + float(_all_mods().get("light_radius", 0.0)), 0.0)
+
 func get_damage_bonus() -> int:
 	var bonus := float(_all_mods().get("damage", 0.0))
 	if gameplay:

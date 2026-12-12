@@ -40,7 +40,7 @@ var _client := ""
 
 func _init(host: MDSMcpHost = null, tier: MDSMcpGuard.Tier = MDSMcpGuard.Tier.AUTHOR, data_dir := MDSMcpGuard.DATA_DIR) -> void:
 	ctx = MDSMcpContext.new(host if host else MDSMcpHost.new(), MDSMcpGuard.new(tier, data_dir))
-	groups.assign([MDSMcpToolsCore.new(), MDSMcpToolsWorld.new(), MDSMcpToolsRoom.new(), MDSMcpToolsGame.new(), MDSMcpToolsCheck.new(), MDSMcpToolsObjects.new(), MDSMcpToolsFight.new(), MDSMcpToolsMap.new(), MDSMcpToolsTerrain.new(), MDSMcpToolsMetSys.new()])
+	groups.assign([MDSMcpToolsCore.new(), MDSMcpToolsWorld.new(), MDSMcpToolsRoom.new(), MDSMcpToolsGame.new(), MDSMcpToolsCheck.new(), MDSMcpToolsObjects.new(), MDSMcpToolsFight.new(), MDSMcpToolsMap.new(), MDSMcpToolsTerrain.new(), MDSMcpToolsMetSys.new(), MDSMcpToolsSrp.new()])
 	for group in groups:
 		group.register(self)
 	resources = MDSMcpResources.new(self)

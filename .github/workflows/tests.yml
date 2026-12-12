@@ -34,3 +34,41 @@ jobs:
 
       - name: Run the tests
         run: timeout 1800 ./godot --headless --path . res://tests/run_all.tscn
+
+  gpu:
+    # MDS-SRP's passes on a real RenderingDevice: Mesa's software Vulkan driver (lavapipe) under a
+    # virtual display renders tests/gpu's cases and compares them with the golden pictures. Not
+    # required yet (continue-on-error) while it proves itself; failures upload the pictures.
+    name: GPU (lavapipe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install lavapipe and a virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers xvfb
+
+      - name: Download Godot 4.6.1
+        run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/4.6.1-stable/Godot_v4.6.1-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v4.6.1-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import the project
+        run: timeout 600 ./godot --headless --path . --import
+
+      - name: Run the GPU tests
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver vulkan --resolution 320x180 res://tests/gpu/run_gpu.tscn
+
+      - name: Upload the pictures of failed cases
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-test-pictures
+          path: tests/gpu/out/

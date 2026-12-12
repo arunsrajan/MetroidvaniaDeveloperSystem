@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MDSLookOverride" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_look_override.gd" id="1_m5mji"]
+
+[resource]
+resource_name = "golden_hour"
+script = ExtResource("1_m5mji")
+values = {
+"MDSBloomPass/intensity": 1.6,
+"MDSBloomPass/tint": Color(1, 0.85, 0.6, 1),
+"MDSGodRayPass/tint": Color(1, 0.8, 0.5, 1),
+"MDSGradePass/contrast": 0.97,
+"MDSGradePass/saturation": 1.15,
+"MDSGradePass/tint": Color(1.12, 0.98, 0.82, 1),
+"look/ambient_color": Color(1, 0.88, 0.7, 1),
+"look/fog_color": Color(0.85, 0.65, 0.45, 1)
+}

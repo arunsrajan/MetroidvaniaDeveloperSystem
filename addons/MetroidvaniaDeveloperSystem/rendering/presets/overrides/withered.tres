@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MDSLookOverride" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_look_override.gd" id="1_xxhdb"]
+
+[resource]
+resource_name = "withered"
+script = ExtResource("1_xxhdb")
+values = {
+"MDSBloomPass/intensity": 0.4,
+"MDSGradePass/contrast": 1.12,
+"MDSGradePass/exposure": 0.85,
+"MDSGradePass/saturation": 0.35,
+"MDSGradePass/tint": Color(0.92, 0.95, 1, 1),
+"look/ambient_level": 0.75,
+"look/fog_color": Color(0.45, 0.47, 0.5, 1),
+"look/fog_desaturate": 0.8
+}

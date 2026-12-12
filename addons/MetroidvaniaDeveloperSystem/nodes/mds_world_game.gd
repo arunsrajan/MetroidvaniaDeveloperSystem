@@ -233,6 +233,8 @@ var _pending_gate: Dictionary = {}
 var _cinema: CanvasLayer
 var _look_value := "<unset>" ## the Look value applied ("<unset>" before the first room)
 var _look_asset: MDSPipelineAsset ## the Look apply_look() put on the pipeline
+var _override_value := "" ## the Look override value applied
+var _srp_lights := false ## the current room's Look lights it (MDSLightPass)
 var _own_pipeline := false ## render_pipeline was added by apply_look()
 var _scene_look: MDSPipelineAsset ## the Look of a pipeline found in the game scene, as it came
 var _stream_wanted: Array[String] = []
@@ -476,6 +478,8 @@ func _arrived(previous: String, id: String) -> void:
 	apply_look(id)
 	var area := world.get_room_area(id)
 	if previous != id:
+		if render_pipeline:
+			render_pipeline.room_changed()
 		room_changed.emit(previous, id)
 	if area != current_area:
 		var old_area := current_area
@@ -795,6 +799,7 @@ func apply_look(id: String) -> void:
 		return
 	var v := get_look_value(id)
 	if v == _look_value and (not render_pipeline or render_pipeline.asset == _look_asset):
+		_apply_look_override(id)
 		return
 	var first := _look_value == "<unset>"
 	_look_value = v
@@ -820,6 +825,38 @@ func apply_look(id: String) -> void:
 	if render_pipeline:
 		render_pipeline.quality = MDSPipeline.quality_index(str(world.get_setting("render_quality", "")))
 		render_pipeline.asset = look
+	_apply_look_override(id)
+	_apply_darkness_override()
+
+## The Look override of room [param id] (settings changed on top of its Look, see
+## [MDSLookOverride]): its own [code]look_override[/code], else its area's, else the world's; a
+## ready-made override id ([constant MDSLooks.OVERRIDES]) or an MDSLookOverride .tres. "none" or
+## empty: none.
+func get_look_override_value(id: String) -> String:
+	var v := str(world.get_room_value(id, "look_override", "")).strip_edges()
+	if v.is_empty():
+		v = str(world.get_areas().get(world.get_room_area(id), {}).get("look_override", "")).strip_edges()
+	if v.is_empty():
+		v = str(world.get_setting("look_override", "")).strip_edges()
+	return v
+
+## The pipeline override id room Look overrides use.
+const ROOM_OVERRIDE := &"room_look_override"
+
+func _apply_look_override(id: String) -> void:
+	if not render_pipeline:
+		return
+	var v := get_look_override_value(id)
+	if v == _override_value:
+		return
+	_override_value = v
+	var ov := MDSLooks.resolve_override(v)
+	if not v.is_empty() and v != "none" and ov == null:
+		push_warning("MDSWorldGame: room %s's Look override '%s' is neither a ready-made one (%s) nor an MDSLookOverride." % [id, v, ", ".join(PackedStringArray(MDSLooks.OVERRIDES.keys()))])
+	if ov:
+		render_pipeline.set_override(ROOM_OVERRIDE, ov, 1.0, render_pipeline.transition_time)
+	else:
+		render_pipeline.clear_override(ROOM_OVERRIDE, render_pipeline.transition_time)
 
 ## The weather of a room: its own, else its area's, else the world's ("none": off).
 func get_weather_spec(id: String) -> String:
@@ -921,10 +958,12 @@ func get_darkness(id: String) -> float:
 
 ## A dark room gets a subtractive [DirectionalLight2D] (it dims the room's canvas only: the
 ## HUD and the backdrop are on canvas layers of their own), and the light carriers' lights
-## turn on.
+## turn on. A room whose Look lights the world itself (an [MDSLightPass]: see
+## [method uses_srp_lights]) gets the Look's ambient light lowered instead, and [MDSLight]s.
 func _apply_darkness(room: Node2D, id: String) -> void:
 	darkness = get_darkness(id) if room_darkness else 0.0
-	if darkness > 0.0:
+	_srp_lights = uses_srp_lights(id)
+	if darkness > 0.0 and not _srp_lights:
 		var dl := DirectionalLight2D.new()
 		dl.name = "MDSDarkness"
 		dl.blend_mode = Light2D.BLEND_MODE_SUB
@@ -932,20 +971,48 @@ func _apply_darkness(room: Node2D, id: String) -> void:
 		dl.color = Color(1.0, 0.95, 0.8)
 		dl.energy = darkness
 		room.add_child(dl)
+	_apply_darkness_override()
 	update_lights()
+
+## The pipeline override id room darkness uses with MDS-SRP lighting.
+const DARKNESS_OVERRIDE := &"room_darkness"
+
+## True when room [param id]'s Look has an [MDSLightPass]: the Look then does the room's darkness
+## (its ambient light) and light carriers get [MDSLight]s.
+func uses_srp_lights(id: String) -> bool:
+	if not world or not MDSPipeline.is_supported():
+		return false
+	var v := get_look_value(id)
+	var look: MDSPipelineAsset = _scene_look if v.is_empty() else MDSLooks.resolve(v)
+	if v.is_empty() and not look and render_pipeline:
+		look = render_pipeline.asset
+	return look != null and look.get_pass(MDSLightPass) != null
+
+## The Look ambient a room of [param p_darkness] gets (the share of light left).
+static func ambient_for_darkness(p_darkness: float) -> float:
+	return clampf(1.0 - p_darkness, 0.0, 1.0)
+
+func _apply_darkness_override() -> void:
+	if not render_pipeline:
+		return
+	if _srp_lights and darkness > 0.0:
+		var o := MDSLookOverride.new().set_value("look", "ambient_level", ambient_for_darkness(darkness))
+		render_pipeline.set_override(DARKNESS_OVERRIDE, o, 1.0, render_pipeline.transition_time, 10)
+	else:
+		render_pipeline.clear_override(DARKNESS_OVERRIDE, render_pipeline.transition_time)
 
 func _light_groups() -> PackedStringArray:
 	var s: Variant = world.get_setting("light_groups", null) if world else null
 	return PackedStringArray(s) if s is Array else light_groups
 
-## How a group's light looks: [texture scale, color, energy].
+## How a group's light looks: [texture scale, color, energy, radius in pixels (MDSLight)].
 static func light_look(group: String) -> Array:
 	match group:
 		"player":
-			return [1.7, Color(1.0, 0.94, 0.82), 0.95]
+			return [1.7, Color(1.0, 0.94, 0.82), 0.95, 170.0]
 		"enemy", "enemies":
-			return [0.7, Color(1.0, 0.62, 0.45), 0.55]
-	return [1.1, Color(1.0, 0.78, 0.5), 0.7]
+			return [0.7, Color(1.0, 0.62, 0.45), 0.55, 70.0]
+	return [1.1, Color(1.0, 0.78, 0.5), 0.7, 110.0]
 
 ## Gives the light carriers of the current room (and the player) their lights, on in dark
 ## rooms and off in lit ones.
@@ -958,24 +1025,48 @@ func update_lights() -> void:
 				_give_light(n, g)
 
 func _give_light(n: Node2D, group: String) -> void:
-	var light := n.get_node_or_null(^"MDSLight") as PointLight2D
-	if not light:
+	var existing := n.get_node_or_null(^"MDSLight")
+	if existing and (existing is MDSLight) != _srp_lights:
+		# The other kind (the room before lit the other way): replace it.
+		n.remove_child(existing)
+		existing.queue_free()
+		existing = null
+	if not existing:
 		for c in n.get_children():
-			if c is PointLight2D:
+			if c is PointLight2D or c is MDSLight:
 				return # it brings its own
 		if darkness <= 0.0:
 			return
-		var look := light_look(group)
-		light = PointLight2D.new()
-		light.name = "MDSLight"
-		light.texture = radial_light_texture()
-		light.texture_scale = look[0]
-		light.color = look[1]
-		light.energy = look[2]
-		var s := n.global_scale.abs() if n.is_inside_tree() else n.scale.abs()
-		light.scale = Vector2(1.0 / maxf(s.x, 0.01), 1.0 / maxf(s.y, 0.01))
-		n.add_child(light)
-	light.enabled = darkness > 0.0
+		existing = _make_light(n, group)
+		n.add_child(existing)
+	if existing is MDSLight:
+		var ml := existing as MDSLight
+		ml.visible = darkness > 0.0
+		if n.has_method(&"get_light_radius"):
+			ml.radius = maxf(float(n.call(&"get_light_radius")), 1.0)
+	elif existing is PointLight2D:
+		(existing as PointLight2D).enabled = darkness > 0.0
+
+func _make_light(n: Node2D, group: String) -> Node2D:
+	var look := light_look(group)
+	var s := n.global_scale.abs() if n.is_inside_tree() else n.scale.abs()
+	var unscale := Vector2(1.0 / maxf(s.x, 0.01), 1.0 / maxf(s.y, 0.01))
+	if _srp_lights:
+		var ml := MDSLight.new()
+		ml.name = "MDSLight"
+		ml.radius = look[3]
+		ml.color = look[1]
+		ml.energy = look[2] * 1.3
+		ml.scale = unscale
+		return ml
+	var light := PointLight2D.new()
+	light.name = "MDSLight"
+	light.texture = radial_light_texture()
+	light.texture_scale = look[0]
+	light.color = look[1]
+	light.energy = look[2]
+	light.scale = unscale
+	return light
 
 func _on_node_added(n: Node) -> void:
 	if darkness <= 0.0 or not n is Node2D or not room_node or not room_node.is_ancestor_of(n):

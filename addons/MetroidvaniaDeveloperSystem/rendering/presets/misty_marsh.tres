@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_yu17g"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_qtvoa"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_depth_composite_pass.gd" id="3_dfcmg"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="4_6quyk"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="5_mct16"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_god_ray_pass.gd" id="6_uncio"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_atmosphere_pass.gd" id="7_swvqx"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="8_lhc0t"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="9_ucssn"]
+
+[sub_resource type="Resource" id="Resource_gkmcq"]
+script = ExtResource("1_yu17g")
+
+[sub_resource type="Resource" id="Resource_gpn5c"]
+script = ExtResource("1_yu17g")
+layer_name = &"emissive"
+cull_mask = 2
+transparent = true
+
+[sub_resource type="Resource" id="Resource_yqiky"]
+script = ExtResource("1_yu17g")
+layer_name = &"distortion"
+cull_mask = 4
+transparent = true
+hdr = false
+
+[sub_resource type="Resource" id="Resource_6dwmi"]
+script = ExtResource("3_dfcmg")
+far_blur = 7.0
+far_fog = 0.3
+near_silhouette = 0.5
+
+[sub_resource type="Resource" id="Resource_jkn32"]
+script = ExtResource("4_6quyk")
+
+[sub_resource type="Resource" id="Resource_afpwa"]
+script = ExtResource("5_mct16")
+mode = 1
+clamp_max = 16.0
+intensity = 0.9
+
+[sub_resource type="Resource" id="Resource_tlsoj"]
+script = ExtResource("6_uncio")
+intensity = 0.7
+tint = Color(0.95, 0.97, 0.85, 1)
+
+[sub_resource type="Resource" id="Resource_thxdt"]
+script = ExtResource("7_swvqx")
+fog_density = 0.6
+fog_height = 380.0
+fog_falloff = 300.0
+fog_color_low = Color(0.58, 0.64, 0.6, 1)
+fog_color_high = Color(0.75, 0.8, 0.78, 1)
+fog_noise = 0.8
+fog_wind = Vector2(10, 0)
+
+[sub_resource type="Resource" id="Resource_ambvq"]
+script = ExtResource("8_lhc0t")
+tint = Color(0.97, 1.02, 0.96, 1)
+saturation = 0.8
+
+[resource]
+resource_name = "misty_marsh"
+script = ExtResource("9_ucssn")
+layers = Array[ExtResource("1_yu17g")]([SubResource("Resource_gkmcq"), SubResource("Resource_gpn5c"), SubResource("Resource_yqiky")])
+passes = Array[ExtResource("2_qtvoa")]([SubResource("Resource_6dwmi"), SubResource("Resource_jkn32"), SubResource("Resource_afpwa"), SubResource("Resource_tlsoj"), SubResource("Resource_thxdt"), SubResource("Resource_ambvq")])
+fog_color = Color(0.62, 0.7, 0.66, 1)
+wind_strength = 0.15

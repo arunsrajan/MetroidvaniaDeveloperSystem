@@ -5,7 +5,7 @@ extends MDSRenderPass
 ## gameplay screen effects of [MDSScreenEffects]. [MDSPipeline] runs it after the Look's passes.
 
 ## Global keys: the crossfade amount (float) and the effects' parameters (PackedFloat32Array of
-## 12: flash rgba, vignette rgba, color split, desaturation, 0, 0).
+## [constant MDSScreenEffects.FLOATS], see [method MDSScreenEffects.step]).
 const FADE := &"screen_fade"
 const FX := &"screen_fx"
 
@@ -17,14 +17,20 @@ static func is_idle(globals: Dictionary) -> bool:
 	if float(globals.get(FADE, 0.0)) > 0.0:
 		return false
 	var fx: PackedFloat32Array = globals.get(FX, PackedFloat32Array())
-	return fx.size() < 10 or (fx[3] <= 0.0 and fx[7] <= 0.0 and fx[8] <= 0.0 and fx[9] <= 0.0)
+	if fx.size() < 10:
+		return true
+	if fx[3] > 0.0 or fx[7] > 0.0 or fx[8] > 0.0 or fx[9] > 0.0:
+		return false
+	if fx.size() < MDSScreenEffects.FLOATS:
+		return true
+	return fx[10] <= 0.0 and fx[11] == 0.0 and fx[14] <= 0.0 and fx[15] <= 0.0 and fx[18] <= 0.0 and fx[19] <= 0.0
 
-## Its push constants for [param globals] (16 floats).
+## Its push constants for [param globals] (4 + [constant MDSScreenEffects.FLOATS] floats).
 static func params(sz: Vector2i, globals: Dictionary) -> PackedFloat32Array:
 	var out := PackedFloat32Array([sz.x, sz.y, float(globals.get(FADE, 0.0)), float(globals.get(&"time", 0.0))])
 	var fx: PackedFloat32Array = globals.get(FX, PackedFloat32Array())
 	fx = fx.duplicate()
-	fx.resize(12)
+	fx.resize(MDSScreenEffects.FLOATS)
 	out.append_array(fx)
 	return out
 

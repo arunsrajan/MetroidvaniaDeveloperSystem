@@ -187,6 +187,9 @@ func _build() -> void:
 		var q := _quads[_quads.size() - 1] as Polygon2D
 		if front and Engine.is_editor_hint():
 			q.modulate.a = EDITOR_FOREGROUND_ALPHA
+		if not Engine.is_editor_hint():
+			# Its MDS-SRP depth band (a Look without bands draws it with the world).
+			MDSRenderLayers.set_band(q, MDSParallaxLayer.band_bit(all[i], front))
 		_layer_mats.append(m)
 		_layer_quads.append(q)
 	_tick(0.0)

@@ -77,6 +77,12 @@ func resource_written(path: String) -> void:
 func live_fights() -> Array:
 	return MDSFightDebugger.recent()
 
+func live_srp() -> Dictionary:
+	return MDSSrpDebugger.latest()
+
+func send_srp(message: String, data: Array) -> bool:
+	return MDSSrpDebugger.send(message, data)
+
 func play(scene_path: String, uid: String, layer: int, local_pos: Vector2, game_scene: String, world_path := "") -> String:
 	return MDSPlayHere.play(scene_path, uid, layer, local_pos, game_scene, world_path)
 

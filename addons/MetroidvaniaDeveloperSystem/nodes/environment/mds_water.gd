@@ -54,6 +54,12 @@ extends MDSEnvironmentEffect
 ## The Gameplay Kit's player swims in it ([code]swim[/code] ability; without it, it sinks): an
 ## [MDSSwimZone] over the water is added when the game runs. Off by default.
 @export var swimmable := false
+@export_group("MDS-SRP")
+## With a pipeline Look that has an [MDSWaterPass], the pipeline draws this water instead
+## (reflections, ripples that splash, caustics): an [MDSWaterSurface] over the rectangle is added
+## when the game runs, and this effect's own drawing hides while that Look runs. Without one it
+## draws as before.
+@export var pipeline_water := false
 
 func _init() -> void:
 	z_index = 3
@@ -64,6 +70,17 @@ func get_effect_id() -> String:
 
 func _ready() -> void:
 	super()
+	if pipeline_water and not Engine.is_editor_hint() and not get_node_or_null(^"WaterSurface"):
+		var ws := MDSWaterSurface.new()
+		ws.name = "WaterSurface"
+		ws.size = size
+		ws.tint = Color(shallow_color.r, shallow_color.g, shallow_color.b, shallow_color.a)
+		ws.deep_color = Color(deep_color.r, deep_color.g, deep_color.b)
+		ws.surface_color = Color(surface_color.r, surface_color.g, surface_color.b)
+		ws.caustics = caustics
+		ws.wave_height = wave_height * 0.5
+		ws.refraction = refraction * 6.0
+		add_child(ws)
 	if swimmable and not Engine.is_editor_hint() and not get_node_or_null(^"SwimZone"):
 		var r := get_body_rect()
 		var zone := MDSSwimZone.new()
@@ -71,6 +88,14 @@ func _ready() -> void:
 		zone.size = r.size
 		zone.position = r.get_center()
 		add_child(zone)
+
+func _process(delta: float) -> void:
+	super(delta)
+	if pipeline_water and not Engine.is_editor_hint():
+		var by_pipeline := MDSWaterPass.is_running(get_tree())
+		for q in _quads:
+			if is_instance_valid(q):
+				q.visible = not by_pipeline
 
 func _build() -> void:
 	var above := wave_height * 2.0 + 2.0

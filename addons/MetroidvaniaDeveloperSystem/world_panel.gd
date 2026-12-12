@@ -1896,6 +1896,7 @@ func _rebuild_area_editor() -> void:
 		["Boss room bg", "boss_background", "background", "world's boss rooms", "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"],
 		["Weather", "weather", "weather", "world default", "Weather and effects in every room of the area (MDSWorldGame adds them as each room loads; the Room view shows them): presets like storm or sandstorm, effects like rain or fog(ground=1), comma-separated, or a .tscn of effect nodes. A room can have its own, or none"],
 		["Look", "look", "look", "world default", "Render pipeline Look of the area's rooms (MDS-SRP: glow, light shafts, heat haze, color grade; MDSWorldGame swaps it as the player arrives): a ready-made one like spirit_forest or ember_depths, or an MDSPipelineAsset .tres. A room can have its own, or none"],
+		["Look override", "look_override", "", "none", "A Look override blended over the area's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. A room can have its own"],
 		["Darkness", "darkness", "float", "auto", "0 lit, 0.05 to 0.8 dimmed (lights carve pools around the player and enemies). Empty: automatic, from the world's Dark room share. A room can have its own"],
 		["Objective", "objective", "", "e.g. Find the crypt key", "Shown by MDSObjectiveBanner on arrival and on the map until done"],
 		["Done when", "objective_done_when", "", "ability:x, object:id or boss:name", "The objective completes when the player has this ability (ability:dash or just dash), this stored object (object:Room/Node) or has defeated this boss (boss:Warden)"],
@@ -2282,6 +2283,11 @@ func _rebuild_inspector() -> void:
 		world.checkpoint()
 		world.set_room_value(id, "look", t.strip_edges()))
 	look_edit.tooltip_text = "Render pipeline Look of this room (MDS-SRP). Empty: the area's, else the world's; none: no pipeline here"
+	var override_edit := MDSUi.field_line(grid, "Look override", str(world.get_room_value(id, "look_override", "")), "area: %s" % area_data.look_override if area_data.has("look_override") else "none")
+	override_edit.tooltip_text = "A Look override blended over this room's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. Empty: the area's; none: no override here"
+	MDSUi.commit_line(override_edit, func(t: String) -> void:
+		world.checkpoint()
+		world.set_room_value(id, "look_override", t.strip_edges()))
 	var inherited_weather := str(area_data.get("weather", world.get_setting("weather", ""))).strip_edges()
 	var weather_edit := MDSUi.weather_field(grid, "Weather", str(world.get_room_value(id, "weather", "")), "area: %s" % MDSEnvironment.summary(inherited_weather) if not inherited_weather.is_empty() else "none", func(t: String) -> void:
 		world.checkpoint()

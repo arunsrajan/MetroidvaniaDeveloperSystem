@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c7l1pjooi1bea"
+path="res://.godot/imported/atmosphere.glsl-dc13e1be88b3eb20d410e483bd3ea8a4.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/atmosphere.glsl"
+dest_files=["res://.godot/imported/atmosphere.glsl-dc13e1be88b3eb20d410e483bd3ea8a4.res"]
+
+[params]
+

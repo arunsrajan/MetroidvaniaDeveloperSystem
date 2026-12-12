@@ -3544,6 +3544,46 @@ msgid "Add screen-effect hooks"
 msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: far band (depth of field)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: near band (foreground)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: back to the world band"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: actor (rim light)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: sways in wind"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add light"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add light shape"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add Look volume"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add water surface"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Add dust motes"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
 msgid "Names the 2D render layers in Project Settings: 1 World, 2 Emissive, 3 Distortion, 4 Outline, 20 UI"
 msgstr ""
 
@@ -3584,7 +3624,47 @@ msgid "Adds an MDSPipelineZone: another Look while the player is inside"
 msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
-msgid "Adds an MDSScreenEffectsHooks to the game scene: a red pulse when the player is hurt, a heartbeat at low health, grey on death, an impact when a boss fight starts"
+msgid "Adds an MDSScreenEffectsHooks to the game scene: a red pulse when the player is hurt, a heartbeat at low health, grey on death, an impact when a boss fight starts, a streak on a dash, a burst when an ability is gained"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes and everything under them are distant background (layer 5): a Look with a depth composite pass blurs and fogs them"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes and everything under them are foreground in front of the gameplay (layer 6): blurred, darkened to silhouettes, blocking light shafts"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes leave the far / near band and draw with the world again (layer 1)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "The selected nodes and everything under them are actors (layer 9): rim light and actor outlines. The player, enemies and NPCs are tagged by the pipeline anyway"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Puts the wind sway shader on the selected sprites and shapes: their top sways in the Look's wind and bends away from the player"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSLight: lights the world with a Look that has a light pass; a lantern, a glowing seed"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSLightShape: a polygon of light (a window's glow, a beam)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSLookVolume: blends a Look override in as the camera comes near (a misty marsh, a withered grove)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSWaterSurface: reflection, refraction, ripples and caustics with a Look that has a water pass"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds MDSDustMotes: dust that sparkles only where light falls on it (needs an atmosphere pass)"
 msgstr ""
 
 #: ui/analysis_views.gd
@@ -7867,11 +7947,11 @@ msgid "Pick the scene folder"
 msgstr ""
 
 #: world_panel.gd
-msgid "Reload the scene list"
+msgid "Refresh"
 msgstr ""
 
 #: world_panel.gd
-msgid "Refresh"
+msgid "Reload the scene list"
 msgstr ""
 
 #: world_panel.gd
@@ -7899,11 +7979,11 @@ msgid "Create an area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
+msgid "Generate..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate..."
+msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
 msgstr ""
 
 #: world_panel.gd
@@ -8007,11 +8087,11 @@ msgid "Id your game uses for this area (Hollow Knight calls these map zones)."
 msgstr ""
 
 #: world_panel.gd
-msgid "Shown by MDSAreaTitle when the player arrives. Empty: the area's name"
+msgid "Title"
 msgstr ""
 
 #: world_panel.gd
-msgid "Title"
+msgid "Shown by MDSAreaTitle when the player arrives. Empty: the area's name"
 msgstr ""
 
 #: world_panel.gd
@@ -8063,11 +8143,15 @@ msgid "Parallax"
 msgstr ""
 
 #: world_panel.gd
+msgid "Animated bg"
+msgstr ""
+
+#: world_panel.gd
 msgid "Animated background behind every room of the area, soft and out of focus (MDSWorldGame adds it as each room loads; the Room view shows it): a style like bokeh, aurora, nebula or deep_water, or a .tscn with an MDSAnimatedBackground. It is drawn behind the parallax background: use one without a sky to see both. A room can have its own, or none"
 msgstr ""
 
 #: world_panel.gd
-msgid "Animated bg"
+msgid "Boss room bg"
 msgstr ""
 
 #: world_panel.gd
@@ -8079,15 +8163,19 @@ msgid "world's boss rooms"
 msgstr ""
 
 #: world_panel.gd
-msgid "Boss room bg"
-msgstr ""
-
-#: world_panel.gd
 msgid "Weather"
 msgstr ""
 
 #: world_panel.gd
 msgid "Render pipeline Look of the area's rooms (MDS-SRP: glow, light shafts, heat haze, color grade; MDSWorldGame swaps it as the player arrives): a ready-made one like spirit_forest or ember_depths, or an MDSPipelineAsset .tres. A room can have its own, or none"
+msgstr ""
+
+#: world_panel.gd
+msgid "Look override"
+msgstr ""
+
+#: world_panel.gd
+msgid "A Look override blended over the area's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. A room can have its own"
 msgstr ""
 
 #: world_panel.gd
@@ -8099,7 +8187,7 @@ msgid "0 lit, 0.05 to 0.8 dimmed (lights carve pools around the player and enemi
 msgstr ""
 
 #: world_panel.gd
-msgid "Shown by MDSObjectiveBanner on arrival and on the map until done"
+msgid "Objective"
 msgstr ""
 
 #: world_panel.gd
@@ -8107,11 +8195,11 @@ msgid "e.g. Find the crypt key"
 msgstr ""
 
 #: world_panel.gd
-msgid "Objective"
+msgid "Shown by MDSObjectiveBanner on arrival and on the map until done"
 msgstr ""
 
 #: world_panel.gd
-msgid "Done when"
+msgid "The objective completes when the player has this ability (ability:dash or just dash), this stored object (object:Room/Node) or has defeated this boss (boss:Warden)"
 msgstr ""
 
 #: world_panel.gd
@@ -8119,7 +8207,7 @@ msgid "ability:x, object:id or boss:name"
 msgstr ""
 
 #: world_panel.gd
-msgid "The objective completes when the player has this ability (ability:dash or just dash), this stored object (object:Room/Node) or has defeated this boss (boss:Warden)"
+msgid "Done when"
 msgstr ""
 
 #: world_panel.gd
@@ -8131,11 +8219,11 @@ msgid "Use for new rooms"
 msgstr ""
 
 #: world_panel.gd
-msgid "Assign selected room"
+msgid "Move the selected room into this area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Move the selected room into this area"
+msgid "Assign selected room"
 msgstr ""
 
 #: world_panel.gd
@@ -8203,11 +8291,11 @@ msgid "Progression is computed from the start room"
 msgstr ""
 
 #: world_panel.gd
-msgid "Open the Room view to paint this room's terrain, background and decorations"
+msgid "Paint room"
 msgstr ""
 
 #: world_panel.gd
-msgid "Paint room"
+msgid "Open the Room view to paint this room's terrain, background and decorations"
 msgstr ""
 
 #: world_panel.gd
@@ -8232,6 +8320,10 @@ msgstr ""
 
 #: world_panel.gd
 msgid "Render pipeline Look of this room (MDS-SRP). Empty: the area's, else the world's; none: no pipeline here"
+msgstr ""
+
+#: world_panel.gd
+msgid "A Look override blended over this room's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. Empty: the area's; none: no override here"
 msgstr ""
 
 #: world_panel.gd
@@ -8567,11 +8659,11 @@ msgid "Render pipeline Look (MDS-SRP: glow, light shafts, heat haze, color grade
 msgstr ""
 
 #: world_panel.gd
-msgid "Render quality"
+msgid "The Look's"
 msgstr ""
 
 #: world_panel.gd
-msgid "The Look's"
+msgid "Render quality"
 msgstr ""
 
 #: world_panel.gd
@@ -8607,11 +8699,11 @@ msgid "0 to 1: this share of the rooms with automatic darkness (no darkness on t
 msgstr ""
 
 #: world_panel.gd
-msgid "player, enemy, lantern"
+msgid "Light groups"
 msgstr ""
 
 #: world_panel.gd
-msgid "Light groups"
+msgid "player, enemy, lantern"
 msgstr ""
 
 #: world_panel.gd
@@ -8651,11 +8743,11 @@ msgid "Fade to black, cut, slide the view to the new room (player waits), or ble
 msgstr ""
 
 #: world_panel.gd
-msgid "Glide, or cut and never glide: zone changes, room slides and blends, follow smoothing and the camera director's moves all cut (a camera that eases late makes the parallax late too)."
+msgid "Camera motion"
 msgstr ""
 
 #: world_panel.gd
-msgid "Camera motion"
+msgid "Glide, or cut and never glide: zone changes, room slides and blends, follow smoothing and the camera director's moves all cut (a camera that eases late makes the parallax late too)."
 msgstr ""
 
 #: world_panel.gd

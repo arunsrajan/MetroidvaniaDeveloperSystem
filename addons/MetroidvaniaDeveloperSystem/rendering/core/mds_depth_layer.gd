@@ -8,13 +8,35 @@ extends Parallax2D
 ## new area's Look recolors every layer. Works with or without a pipeline (it is a canvas shader),
 ## and shows in the editor.
 ##
-## Typical depths: far background 0.6 to 0.8, middle 0.35, the gameplay layer 0. Its CanvasItem
-## children draw with its material (Use Parent Material is set on those without one of their own).
+## Typical depths: far background 0.6 to 0.8, middle 0.35, the gameplay layer 0, a foreground in
+## front of the player below 0 (-0.3). Its CanvasItem children draw with its material (Use Parent
+## Material is set on those without one of their own).
+##
+## With MDS-SRP it is also drawn in a depth band ([member band]): a Look with an
+## [MDSDepthCompositePass] blurs the Far band (soft distance) and darkens the Near one (foreground
+## silhouettes). Without a pipeline, [member blur] softens the layer's pictures instead.
 
-## 0: no fog (the gameplay layer). 1: as far as it gets.
-@export_range(0.0, 1.0, 0.01) var depth := 0.5:
+## Which depth band it is in: Auto from [member depth] (from [constant FAR_DEPTH] Far, below 0
+## Near, else the world).
+enum Band { AUTO, FAR, WORLD, NEAR }
+## Depths from this are in the Far band (Auto).
+const FAR_DEPTH := 0.25
+
+## 0: no fog (the gameplay layer). 1: as far as it gets. Below 0: in front of the gameplay.
+@export_range(-1.0, 1.0, 0.01) var depth := 0.5:
 	set(v):
 		depth = v
+		_apply()
+## The MDS-SRP depth band it is drawn in.
+@export var band: Band = Band.AUTO:
+	set(v):
+		band = v
+		_apply_band()
+## Softens its pictures (0 sharp), for when there is no pipeline doing depth of field: blurs the
+## pictures' own mipmaps (turn on Mipmaps in their import settings).
+@export_range(0.0, 6.0, 0.1) var blur := 0.0:
+	set(v):
+		blur = v
 		_apply()
 ## The most fog a layer at depth 1 gets.
 @export_range(0.0, 1.0, 0.01) var max_fog := 0.7:
@@ -57,6 +79,31 @@ func _ready() -> void:
 	for c in get_children():
 		_share_material(c)
 	_apply()
+	_apply_band()
+
+## The render-layer bit of its band.
+func band_bit() -> int:
+	match band:
+		Band.FAR:
+			return MDSRenderLayers.FAR
+		Band.WORLD:
+			return MDSRenderLayers.WORLD
+		Band.NEAR:
+			return MDSRenderLayers.NEAR
+	return band_for_depth(depth)
+
+## The band Auto picks at [param p_depth].
+static func band_for_depth(p_depth: float) -> int:
+	if p_depth >= FAR_DEPTH:
+		return MDSRenderLayers.FAR
+	if p_depth < 0.0:
+		return MDSRenderLayers.NEAR
+	return MDSRenderLayers.WORLD
+
+## Puts it and what it holds in its band (in the game only: the editor keeps the layers as saved).
+func _apply_band() -> void:
+	if is_inside_tree() and not Engine.is_editor_hint():
+		MDSRenderLayers.set_band(self, band_bit())
 
 ## The fog a layer at [param p_depth] gets with [param p_max_fog]: 0..1.
 static func fog_at(p_depth: float, p_max_fog: float) -> float:
@@ -65,6 +112,9 @@ static func fog_at(p_depth: float, p_max_fog: float) -> float:
 func _share_material(n: Node) -> void:
 	if n is CanvasItem and (n as CanvasItem).material == null:
 		(n as CanvasItem).use_parent_material = true
+	if n is CanvasItem and n.get_parent() == self and not Engine.is_editor_hint() and is_inside_tree():
+		# Added later: in the band too (after its own _ready, which may set its layers).
+		MDSRenderLayers.set_band.call_deferred(n, band_bit())
 	for c in n.get_children():
 		_share_material(c)
 
@@ -79,6 +129,8 @@ func _process(_delta: float) -> void:
 		_set_fog(c, d)
 
 func _apply() -> void:
+	if blur > 0.0 and texture_filter == TEXTURE_FILTER_PARENT_NODE:
+		texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # blur reads the pictures' mipmaps
 	if scroll_from_depth:
 		var s := 1.0 - clampf(depth, 0.0, 0.95)
 		scroll_scale = Vector2(s, s)
@@ -91,6 +143,7 @@ func _set_fog(c: Color, d: float) -> void:
 	_mat.set_shader_parameter("fog_color", c)
 	_mat.set_shader_parameter("fog_amount", fog_at(depth, max_fog))
 	_mat.set_shader_parameter("desaturate", clampf(depth, 0.0, 1.0) * d)
+	_mat.set_shader_parameter("blur", blur)
 
 ## The fog color in use (for tests and tools).
 func get_fog_color() -> Color:

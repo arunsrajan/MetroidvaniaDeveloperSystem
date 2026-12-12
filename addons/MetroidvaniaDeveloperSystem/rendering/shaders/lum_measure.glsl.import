@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dxt80lbmv517v"
+path="res://.godot/imported/lum_measure.glsl-c945b8f8877029d162d73ed84f05d4a0.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/lum_measure.glsl"
+dest_files=["res://.godot/imported/lum_measure.glsl-c945b8f8877029d162d73ed84f05d4a0.res"]
+
+[params]
+

@@ -13,7 +13,8 @@ itself off and the game draws as usual.
 
 1. **Pick a Look for the world**: MetDevSys panel > Scenes > World settings > Presentation > **Look**
    (the **+** menu lists the ready-made ones: `default`, `spirit_forest`, `ember_depths`,
-   `moonlit_caves`, `sunken_ruins`, `haunted_crypt`, `crisp_pixels`, then your own Look files
+   `moonlit_caves`, `sunken_ruins`, `haunted_crypt`, `crisp_pixels`, the painted ones such as
+   `luminous_grove` (see below), then your own Look files
    under **Your Looks**). Set **Render quality** if you want low-end machines covered.
 2. **Give areas their own Look**: Areas tab > select an area > **Look**. A room can override it
    (Inspect tab > **Look**), or say `none` for no pipeline there.
@@ -82,7 +83,12 @@ Render thread, every frame:
 | `passes/` | blit, grade, bloom, distortion, god rays, outline, pixelate, posterize, CRT, and the screen step (effects and crossfades) |
 | `luts/`, `palettes/` | color lookup tables and palettes |
 | `shaders/` | the compute shaders (`*.glsl`) and canvas shaders (`*.gdshader`) |
+| `core/mds_look_override.gd`, `core/mds_look_volume.gd`, `core/mds_look_blend_by_flag.gd` | overrides and what blends them in |
+| `core/mds_light.gd`, `core/mds_light_shape.gd`, `core/mds_light_sensitive.gd`, `core/mds_lights.gd` | 2D lights and light as gameplay |
+| `core/mds_water_surface.gd`, `core/mds_dust_motes.gd`, `core/mds_wind.gd` | water, dust, wind |
+| `core/mds_pipeline_stats.gd` | the stats overlay (F9) |
 | `editor/mds_rendering_tools.gd` | the Rendering menu |
+| `editor/mds_srp_debugger.gd` | the Debugger tab |
 
 ## Changing Looks: crossfades
 
@@ -136,6 +142,151 @@ Ready-made Looks that use them: **storybook** (warm LUT, soft glow, outlines), *
 grain, color split), **retro_crt** (pixels and a curved TV), **handheld_green** (four greens,
 dithered).
 
+## The painted look: depth, light, air and water
+
+Six Looks put these together: **luminous_grove** (a glowing forest), **glowshroom_hollow** (a dark
+cave lit by mushrooms), **misty_marsh** (thick lit fog), **drowned_sanctum** (water and caustics),
+**ashen_heights** (warm haze, wide glow) and **stormy_ridge** (cold, windy, high contrast).
+`examples/srp/srp_painted_demo.tscn` walks through a grove, a foggy marsh, a dark hollow with a
+bridge that only exists in light, and a pool.
+
+### Render layers
+
+| Bit | Name | What draws there | Used by |
+|---|---|---|---|
+| 1 | World | everything, by default | every Look |
+| 2 | Emissive | glowing things | bloom, god rays, atmosphere |
+| 3 | Distortion | direction maps | distortion |
+| 4 | Outline | outlined characters | outline |
+| 5 | Far | distant background | depth composite (blur, fog) |
+| 6 | Near | foreground in front of the gameplay | depth composite (blur, silhouette), god-ray occluders |
+| 7 | Light | light shapes (`MDSLightShape`) | light pass |
+| 8 | Occluder | what casts shadows | light pass |
+| 9 | Actor | the player, enemies, NPCs | rim light |
+| 10 | Dust | floating dust (`MDSDustMotes`) | atmosphere |
+| 20 | UI | CanvasLayers | the screen |
+
+A layer's SubViewport exists only while the running Look has a pass that needs it, so a Look
+without a light pass costs nothing for lights. Nodes in `actor_groups` (player, enemy, npc) are put
+on the Actor layer by the pipeline (`auto_tag`).
+
+### Volumes and overrides: changing part of a Look
+
+An `MDSLookOverride` lists only the settings to change (`"MDSGradePass/tint"`,
+`"MDSAtmospherePass/fog_density"`, `"look/ambient_level"`), like ticking "override" on a Unity
+Volume. Three things blend one in:
+
+- **`MDSLookVolume`** (Scenes > Rendering > **Add Look volume**): a box in the level. Its override
+  fades in over `blend_distance` as the camera comes near; `global_volume` covers everywhere.
+  Higher `priority` wins where volumes overlap.
+- **`MDSLookBlendByFlag`**: follows a progress flag (a forest that heals as the story goes on), with
+  `weight_when_on`/`weight_when_off` and `fade_time`.
+- **A room's or an area's `look_override`** (Inspect tab and Areas tab, and over MCP).
+- Scripts: `pipeline.set_override(&"night", override, 1.0, 2.0)` and `clear_override(&"night", 2.0)`.
+
+Numbers, colors and vectors blend smoothly; on/off settings and choices switch at half weight.
+**Volumes or zones?** An `MDSPipelineZone` swaps the whole Look (a crossfade, both Looks run while
+it fades); a volume changes a few settings of the same Look, smoothly and for free. Use zones for a
+different world, volumes for a different mood.
+
+### Depth bands and depth of field (`MDSDepthCompositePass`)
+
+Put distant backgrounds on **Far** and foreground plants and pillars on **Near** (Scenes >
+Rendering > **Selection: far band** / **near band**, or set an `MDSDepthLayer`'s `band`; with AUTO,
+a `depth` above 0.25 is Far and below 0 is Near). The pass blurs the far band (`far_blur`) and
+fogs and desaturates it, and blurs and darkens the near band to a silhouette (`near_blur`,
+`near_silhouette`, `silhouette_color`). `focus_follows_zoom` blurs less when the camera zooms in.
+
+Checklist when a band looks wrong: the node **and every parent** must share the band's bit (the
+menu items set the parents too); a Parallax2D draws all its children with one band, so split far
+and near art into separate MDSDepthLayers; the Look must have a depth composite pass, which comes
+first.
+
+### 2D lighting (`MDSLightPass`)
+
+A Look's `ambient_color` x `ambient_level` lights the whole world (1: the art as painted; 0.1 in a
+dark cave). On top, **`MDSLight`** (Add light) is a round light with `radius`, `color`, `energy`,
+`falloff`, `flicker` and `pulse`, and `shadows` (casts shadows from the **Occluder** layer, up to
+`max_shadowed` lights, fewer steps at Low). **`MDSLightShape`** (Add light shape) is any polygon of
+light: a window's glow, a beam. Glowing things on the emissive layer light their surroundings too.
+
+Light can be gameplay: **`MDSLightSensitive`** measures the light at its place (`get_light()`,
+`is_lit()`, `lit`/`unlit` signals) and can show or hide its `target`, or make it solid only when
+lit (a bridge made of light). Put it **under** the node it controls: with no target it controls its
+parent. `MDSLights.light_at(tree, point)` gives the light anywhere, on the CPU.
+
+### Rim and back light (`MDSRimLightPass`)
+
+Characters on the **Actor** layer get a thin line of light on the side facing the key light
+(`key_direction`, `key_strength`) and a glow around them when they stand in front of something
+bright (`backlight`). `color_from_lights` takes the color of nearby lights, so the player picks up
+the orange of a lantern.
+
+### Atmosphere (`MDSAtmospherePass`) and light shafts
+
+Height fog in world space (`fog_density`, `fog_height`, `fog_falloff`, two colors, drifting
+`fog_noise` moved by `fog_wind`), thicker on the far band and clearer on the near band. The fog is
+lit: it picks up the glow (`scatter`, from the bloom) and the lights (`light_scatter`), so a lantern
+in mist makes a halo. A sky gradient (`sky_top`, `sky_mid`, `sky_bottom`) can tint the picture.
+**`MDSDustMotes`** (Add dust motes) are floating specks that only show where light is.
+
+`MDSGodRaySource` now does up to four sources at once, each with a `color` and `radius`, or
+`directional` (sunlight through a canopy from one `direction`). The near band blocks the shafts
+(`occlusion`), so leaves in front cut them into beams.
+
+### Water (`MDSWaterPass`)
+
+**`MDSWaterSurface`** (Add water surface; an `MDSWater` with `pipeline_water` on makes one by itself) is
+a rectangle of water: it reflects what is above it (`reflection`), bends what is behind it
+(`refraction`), gets darker with depth (`clarity`, `deep_color`), and has a glowing surface line and
+moving caustics. Its surface is a row of springs: `splash(x, strength)` makes ripples that travel
+and fade (`stiffness`, `damping`, `spread`); `MDSSwimZone` splashes when something enters or
+leaves. Up to 8 surfaces on screen. Put the pass after the distortion pass.
+
+### Glow and exposure
+
+- **`MDSBloomPass`** `mode = WIDE` is a mip-chain glow: wide, soft halos (`scatter`, `mips`, `knee`,
+  `clamp_max` against fireflies, `anamorphic` for a horizontal stretch, `lens_dirt`). CLASSIC is
+  the old one and stays the default.
+- **`MDSLensFlarePass`**: ghosts and a halo from bright spots (off at Low quality).
+- **`MDSExposurePass`**: eye adaptation. Going from a dark cave into daylight the picture is too
+  bright for a moment, then settles (`key`, `compensation`, `min_ev`/`max_ev`, `speed_up`,
+  `speed_down`, `center_weight`). `reset_on_room_change` skips the adaptation on a room change.
+
+### Motion effects and wind
+
+`MDSScreenEffects` has more: `radial_blur(at, strength)`, `zoom_pulse(amount)`, `streak(direction)`
+(a dash), `bullet_time(amount)`, `corruption(amount)` (a decay tint at the edges, its color from
+`corruption_color`) and `exposure_pulse(stops)`. `motion_scale` tones the moving ones down for a
+reduce-motion option, as `flash_scale` does flashes. `MDSScreenEffectsHooks` can streak on dashes
+(`streak_on_dash`), burst on ability use (`burst_on_ability`) and dip when entering a darker room
+(`dip_on_darker_room`).
+
+**Wind**: a Look's `wind_direction`, `wind_strength` and `gust` reach every shader through the
+global shader parameter `mds_wind` (`MDSWind`). **Selection: sways in wind** puts the sway shader on
+sprites so grass and leaves move with it and bend away from the player; MDS grass and moss follow
+the Look's wind with `follow_look_wind`.
+
+### Tools
+
+- **Rendering menu**: far, near and world bands, actor, sways in wind; add light, light shape, Look
+  volume, water surface, dust motes. All undoable.
+- **Debugger tab** (Godot's Debugger > MDS-SRP while the game runs): per-pass GPU times, layer
+  sizes, debug views (luminance, any render layer, any texture a pass shares such as the light
+  buffer or bloom mips, the picture after any pass) and profiling on and off.
+  `debug_view` on `MDSPipeline` does the same from a script; F9 shows the stats on screen.
+- **MCP**: `mds_srp_set_look_param`, `mds_srp_add_volume`,
+  `mds_srp_assign_bands`, `mds_srp_debug_view`, `mds_srp_stats`; `look_override` on areas and
+  rooms; the `render_looks` catalog lists Looks and override keys.
+
+### What it costs
+
+Each feature runs only while the Look has its pass, and its layers exist only then. Rough order,
+cheapest first: rim light, exposure, water (only where water is on screen), depth composite (blurs
+at half size), atmosphere, light pass (more with shadowed lights), wide bloom, lens flare. Turn
+**profiling** on and read the Debugger tab for numbers on your machine; Low quality lowers sample
+counts and drops shadows, flare and dust.
+
 ## Your own Looks
 
 A Look is an `MDSPipelineAsset` saved as a `.tres`, in any folder of the project (not in the
@@ -184,3 +335,10 @@ globals in `gather(globals)` (`globals[global_key("lut")] = rd_texture(lut)`) an
 | Too dark or washed out | Toggle the grade pass's `convert_to_srgb`; try another `tonemap`. |
 | A sprite should glow but doesn't | It, or a parent, lacks layer 2: use Selection: glowing. |
 | Distortion pushes everything one way | The distortion layer has `hdr` on; it must be off. |
+| A far or near band item isn't blurred | A parent lacks the band's bit (use the menu items, which set parents), or the Look has no depth composite pass. |
+| Everything is dark with a light pass | The Look's `ambient_level` is low and no lights are near; that is the point in a cave, raise it elsewhere. |
+| A light-sensitive node hides the whole level | `MDSLightSensitive` with no target controls its parent: put it under the node it should control. |
+| The picture slowly brightens or darkens | The exposure pass adapting; lower `max_ev`/raise `min_ev`, or remove it. |
+| Volumes have no effect | Its override's keys name a pass the running Look doesn't have (the inspector lists such problems). |
+| Grass doesn't sway | The Look's `wind_strength` is 0, or the plugin has not written the `mds_wind` shader globals (re-enable the plugin). |
+| Inspector says a pass consumes something before it's published | Move the pass after the one that publishes it (bloom before atmosphere and lens flare, light before rim light). |
