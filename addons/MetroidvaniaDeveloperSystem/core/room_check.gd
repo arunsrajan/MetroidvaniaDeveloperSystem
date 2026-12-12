@@ -12,7 +12,9 @@ extends RefCounted
 ## - [b]standing objects[/b] (save points, shops, NPCs...): ground under them, not buried;
 ## - [b]climbs[/b]: a player-sized body jumps from floor to floor, and every exit up out of the
 ##   room is reached from where the player comes in. The floors it reaches make the
-##   reachability overlay of the Room view.
+##   reachability overlay of the Room view. Platform nodes count where they can be stood on
+##   ([code]room_check_floors()[/code]: a moving platform along its route, an elevator at its stops
+##   and between them), and a spring ([code]room_check_launch()[/code]) is an extra jump.
 ## The player is described by the world's [code]settings.player[/code] (size, jump velocity,
 ## gravity, run speed, head clearance), see [constant PLAYER_DEFAULTS].
 ##
@@ -55,6 +57,8 @@ var surfaces: Array = []
 var platforms: Array = []
 ## Objects that stand on the floor: [{name, feet}].
 var standing: Array = []
+## Springs: [{feet (scene-local), height}], extra jumps from where they stand.
+var launchers: Array = []
 
 var proxy: Node2D
 ## Nodes (keys) whose bodies are left out of the physics copy (the dressing tools leave out the
@@ -154,6 +158,7 @@ func _begin() -> void:
 	free_proxy()
 	platforms.clear()
 	standing.clear()
+	launchers.clear()
 	proxy = Node2D.new()
 	proxy.name = "MDSRoomCheckProxy"
 	_ground = StaticBody2D.new()
@@ -197,12 +202,46 @@ func _add_node(node: Node, root: Node, skip_painted: bool, painter: MDSRoomPaint
 		if not skip_painted:
 			_add_freeform(node, MDSRoomObjects.local_transform(node, root))
 		return
+	if node.has_method(&"room_check_floors") and node.process_mode != Node.PROCESS_MODE_DISABLED:
+		var xf := MDSRoomObjects.local_transform(node, root)
+		for f: Dictionary in _spaced_floors(node.room_check_floors(), xf):
+			_add_polygon(f.outline, bool(f.get("one_way", true)))
+		return
+	if node.has_method(&"room_check_launch") and node.process_mode != Node.PROCESS_MODE_DISABLED:
+		var l: Dictionary = node.room_check_launch()
+		launchers.append({"feet": MDSRoomObjects.local_transform(node, root) * (l.feet as Vector2), "height": float(l.height)})
+		return
 	if (node is StaticBody2D or node is AnimatableBody2D) and node.process_mode != Node.PROCESS_MODE_DISABLED:
 		for c in node.get_children():
 			if c is CollisionShape2D or c is CollisionPolygon2D:
 				_add_shape(c, MDSRoomObjects.local_transform(c, root), String(node.name))
 	for c in node.get_children():
 		_add_node(c, root, skip_painted, painter)
+
+## A platform node's floors (scene-local), dropping the ones stacked closer than the player's
+## height over another (a moving platform's route upward), which would leave no room to stand on
+## either; the ends of the route are kept first.
+func _spaced_floors(floors: Array, xf: Transform2D) -> Array:
+	var order: Array = []
+	if floors.size() > 2:
+		order = [floors[0], floors[floors.size() - 1]] + floors.slice(1, floors.size() - 1)
+	else:
+		order = floors
+	var kept: Array = []
+	var boxes: Array[Rect2] = []
+	for f: Dictionary in order:
+		var poly: PackedVector2Array = xf * (f.outline as PackedVector2Array)
+		var b := MDSGeometry.bounds(poly)
+		var crowded := false
+		for k in boxes:
+			var dy := absf(k.position.y - b.position.y)
+			if dy >= 4.0 and dy < player_size.y + 8.0 and b.position.x < k.end.x and k.position.x < b.end.x:
+				crowded = true
+				break
+		if not crowded:
+			boxes.append(b)
+			kept.append({"outline": poly, "one_way": f.get("one_way", true)})
+	return kept
 
 func _add_polygon(poly: PackedVector2Array, one_way: bool, solids := true) -> void:
 	var cp := CollisionPolygon2D.new()
@@ -513,10 +552,11 @@ func _reachability(prefix: String) -> void:
 	var h := get_max_jump_height()
 	while not queue.is_empty() and _jumps < MAX_JUMPS:
 		var s: Dictionary = queue.pop_front()
+		var springs := _launchers_on(s)
 		for t in surfaces:
-			if t.reachable or not _may_reach(s, t, h):
+			if t.reachable:
 				continue
-			if _jump_between(s, t):
+			if (_may_reach(s, t, h) and _jump_between(s, t)) or _launch_to(springs, t):
 				t.reachable = true
 				queue.append(t)
 	# Exits up out of the room.
@@ -525,7 +565,7 @@ func _reachability(prefix: String) -> void:
 			continue
 		var out := false
 		for s in surfaces:
-			if s.reachable and _may_exit(s, p, h) and _jump_out(s, p):
+			if s.reachable and ((_may_exit(s, p, h) and _jump_out(s, p)) or _launch_out(_launchers_on(s), p)):
 				out = true
 				break
 		if not out:
@@ -585,18 +625,54 @@ func _jump_between(s: Dictionary, t: Dictionary) -> bool:
 				return true
 	return false
 
+## The springs that stand on surface [param s].
+func _launchers_on(s: Dictionary) -> Array:
+	var out: Array = []
+	if launchers.is_empty():
+		return out
+	var a := _span(s)
+	for l in launchers:
+		var f: Vector2 = l.feet
+		if f.x >= a.x - 16.0 and f.x <= a.y + 16.0 and absf(_point_toward(s, f.x).y - f.y) <= 20.0:
+			out.append(l)
+	return out
+
+## Whether a spring of [param springs] launches the player onto surface [param t].
+func _launch_to(springs: Array, t: Dictionary) -> bool:
+	var tb := _span(t)
+	for l in springs:
+		var f: Vector2 = l.feet
+		if f.y - _top(t) > float(l.height) + player_size.y * 0.5:
+			continue
+		var tx := clampf(f.x, tb.x + 8.0, tb.y - 8.0) if tb.y - tb.x > 16.0 else (tb.x + tb.y) / 2.0
+		var r := simulate_jump(_point_toward_y(f), tx, -INF, sqrt(2.0 * gravity * float(l.height)))
+		if r.landed and r.pos.x >= tb.x - 12.0 and r.pos.x <= tb.y + 12.0 and absf(r.pos.y - _point_toward(t, r.pos.x).y) <= 14.0:
+			return true
+	return false
+
+## Whether a spring of [param springs] launches the player out through exit [param p].
+func _launch_out(springs: Array, p: Dictionary) -> bool:
+	for l in springs:
+		if simulate_jump(_point_toward_y(l.feet), p.pos.x, p.pos.y, sqrt(2.0 * gravity * float(l.height))).exited:
+			return true
+	return false
+
+## A spring's feet, just above the floor it stands on (so the jump starts clear of it).
+func _point_toward_y(f: Vector2) -> Vector2:
+	return f + Vector2(0, -0.5)
+
 func _jump_out(s: Dictionary, p: Dictionary) -> bool:
 	var from := _point_toward(s, p.pos.x)
 	return simulate_jump(from, p.pos.x, p.pos.y).exited
 
 ## Jumps a player-sized body from a floor point toward [param target_x], steering in the
-## air. Returns {landed, exited (passed above [param exit_y]), pos (feet), peak (highest
-## feet y)}.
-func simulate_jump(from: Vector2, target_x: float, exit_y := -INF) -> Dictionary:
+## air, at [param up] px/s (default: the jump velocity). Returns {landed, exited (passed above
+## [param exit_y]), pos (feet), peak (highest feet y)}.
+func simulate_jump(from: Vector2, target_x: float, exit_y := -INF, up := -1.0) -> Dictionary:
 	_jumps += 1
 	var half := player_size.y / 2.0
 	_probe.global_position = from + Vector2(0, -half - 1.0)
-	var vel := Vector2(0, -jump_velocity)
+	var vel := Vector2(0, -(jump_velocity if up < 0.0 else up))
 	var peak := from.y
 	var floor_y := room_bounds().end.y + 400.0
 	for i in 300:

@@ -230,6 +230,8 @@ const GAMEPLAY_OBJECTS := {
 	"switch": "MDSSwitch", "hazard": "MDSHazard", "checkpoint": "MDSCheckpoint", "grapple_point": "MDSGrapplePoint", "enemy_walker": "MDSWalker", "enemy_flyer": "MDSFlyer",
 	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
 	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
+	"moving_platform": "MDSMovingPlatform", "crumbling_platform": "MDSCrumblingPlatform", "timed_platform": "MDSTimedPlatform", "falling_platform": "MDSFallingPlatform",
+	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor",
 }
 
 ## A new gameplay object of a kind in [constant GAMEPLAY_OBJECTS], placed for a floor at
@@ -307,6 +309,23 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 			node = MDSMapStation.new()
 			node.name = "MapStation"
 			node.position = Vector2(at.x, floor_y)
+		"moving_platform", "crumbling_platform", "timed_platform", "falling_platform":
+			var cls: Dictionary = {"moving_platform": MDSMovingPlatform, "crumbling_platform": MDSCrumblingPlatform, "timed_platform": MDSTimedPlatform, "falling_platform": MDSFallingPlatform}
+			node = (cls[kind] as GDScript).new()
+			node.name = kind.to_pascal_case()
+			node.position = Vector2(at.x, floor_y - 120)
+		"elevator":
+			node = MDSElevator.new()
+			node.name = "Elevator"
+			node.position = Vector2(at.x, floor_y - 8)
+		"spring":
+			node = MDSSpring.new()
+			node.name = "Spring"
+			node.position = Vector2(at.x, floor_y)
+		"conveyor":
+			node = MDSConveyor.new()
+			node.name = "Conveyor"
+			node.position = Vector2(at.x, floor_y - 12)
 	if node:
 		node.add_to_group(&"mds_gameplay_placed")
 	return node

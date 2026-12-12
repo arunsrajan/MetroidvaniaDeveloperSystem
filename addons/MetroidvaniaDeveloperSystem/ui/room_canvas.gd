@@ -240,6 +240,8 @@ var _effect_checkpointed := false ## the press already took an undo step
 var _effect_cycle := false ## a click without dragging picks the next effect under it
 var _effect_handle := -1 ## the handle a resize drags (see [constant HANDLES])
 var _effect_rect0 := Rect2() ## the effect's area when the press started (its own coordinates)
+var _route_point := -1 ## the point of a moving platform's route (or an elevator's stop) a press drags
+var _route_orig := Vector2.ZERO ## that point when the press started
 ## Last Check room result: {issues, surfaces} (see MDSRoomCheck), drawn over the room until
 ## the next edit.
 var check_result: Dictionary = {}
@@ -2458,6 +2460,44 @@ func delete_selected_effect() -> void:
 		painted.emit()
 		status_message.emit("Removed %s." % n)
 
+# --- Routes of moving platforms and elevators -----------------------------------------------------
+
+## The property holding [param e]'s route (a moving platform's points, an elevator's stops), or "".
+static func route_property(e: Variant) -> StringName:
+	if e is MDSMovingPlatform:
+		return &"points"
+	if e is MDSElevator:
+		return &"stops"
+	return &""
+
+## [param e]'s route: offsets from where it is placed (empty when it has none).
+static func route_of(e: Variant) -> PackedVector2Array:
+	var prop := route_property(e)
+	return (e.get(prop) as PackedVector2Array).duplicate() if prop != &"" else PackedVector2Array()
+
+## The point of [param e]'s route under [param at] (screen), -1 when none.
+func route_point_at(e: Variant, at: Vector2) -> int:
+	if not e is Node2D:
+		return -1
+	var pts := route_of(e)
+	for i in range(pts.size() - 1, -1, -1):
+		if local_to_screen((e as Node2D).position + pts[i]).distance_to(at) <= HANDLE_GRAB:
+			return i
+	return -1
+
+func _draw_route(ci: CanvasItem, e: Node2D) -> void:
+	var pts := route_of(e)
+	if pts.size() < 1:
+		return
+	var screen := PackedVector2Array()
+	for q in pts:
+		screen.append(local_to_screen(e.position + q))
+	if screen.size() >= 2:
+		ci.draw_polyline(screen, Color(1.0, 0.85, 0.4, 0.8), 1.5)
+	for i in screen.size():
+		ci.draw_circle(screen[i], 5.0, Color(1.0, 0.85, 0.4))
+		ci.draw_circle(screen[i], 3.0, Color(0.15, 0.12, 0.08))
+
 ## An effect's area on screen.
 func _effect_screen_rect(e: Node2D) -> Rect2:
 	var r := MDSRoomPainter.node_effect_rect(e)
@@ -2514,6 +2554,12 @@ func _effect_input(mb: InputEventMouseButton) -> void:
 		_effect_drag = 0
 		_effect_cycle = false
 		return
+	var rp := route_point_at(selected_effect, mb.position) if _is_room_effect(selected_effect) else -1
+	if rp >= 0:
+		_begin_effect_drag(3, p, false)
+		_route_point = rp
+		_route_orig = MDSRoomCanvas.route_of(selected_effect)[rp]
+		return
 	var h := handle_at(_effect_screen_rect(selected_effect), mb.position) if _is_room_effect(selected_effect) else -1
 	if h >= 0:
 		_begin_effect_drag(2, p, false)
@@ -2557,6 +2603,11 @@ func _effect_motion(mm: InputEventMouseMotion) -> void:
 	_effect_moved = true
 	if _effect_drag == 1:
 		selected_effect.position = (_effect_orig.position + d).round()
+	elif _effect_drag == 3:
+		var pts := MDSRoomCanvas.route_of(selected_effect)
+		if _route_point < pts.size():
+			pts[_route_point] = (_route_orig + d).round()
+			selected_effect.set(MDSRoomCanvas.route_property(selected_effect), pts)
 	else:
 		# The handle's sides follow the mouse, the others stay (Shift: a corner keeps the shape).
 		var along := selected_effect.transform.affine_inverse().basis_xform(d)
@@ -2581,6 +2632,7 @@ func _draw_effects(ci: CanvasItem, font: Font) -> void:
 			ci.draw_string(font, r.position + Vector2(4, 14), String(e.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, c)
 		if sel:
 			_draw_handles(ci, r, Color(0.55, 0.85, 1.0))
+			_draw_route(ci, e)
 	if active and _hover and get_rect().has_point(_mouse) and not effect_id.is_empty() and _effect_drag == 0:
 		var icon: Texture2D = null
 		if effect_id.begins_with("gameplay:"):

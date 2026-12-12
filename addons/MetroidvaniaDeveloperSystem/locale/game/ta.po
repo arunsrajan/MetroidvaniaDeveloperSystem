@@ -268,6 +268,12 @@ msgstr "வரைபடம் புதுப்பிக்கப்பட்�
 msgid "Look"
 msgstr "பார்"
 
+msgid "Ride"
+msgstr "ஏறு"
+
+msgid "Call"
+msgstr "அழை"
+
 msgid "Health Fragment"
 msgstr "ஆரோக்கியத் துண்டு"
 

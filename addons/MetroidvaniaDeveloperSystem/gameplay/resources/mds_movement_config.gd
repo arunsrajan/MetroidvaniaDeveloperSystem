@@ -70,6 +70,11 @@ func jump_height() -> float:
 	# Up to the apex band at full gravity, through it at the apex gravity.
 	return (v * v - a * a) / (2.0 * gravity) + (a * a) / (2.0 * gravity * maxf(apex_gravity_multiplier, 0.01))
 
+## The upward speed (px/s) that rises [param height] px under [member gravity] (jump not held):
+## what an [MDSSpring] launches with.
+func launch_velocity(height: float) -> float:
+	return sqrt(2.0 * gravity * maxf(height, 0.0))
+
 ## Seconds from take-off to the apex of a full jump.
 func rise_time() -> float:
 	var a := clampf(apex_threshold, 0.0, jump_velocity)
