@@ -95,7 +95,7 @@ func _options() -> void:
 	check(lang != null, "the Options have a Language row")
 	var vol: Label = null
 	for c in menu.find_children("*", "Label", true, false):
-		if (c as Label).text.ends_with("Master") or (c as Label).text.begins_with("Громкость"):
+		if (c as Label).text.ends_with("Master"):
 			vol = c
 	check(vol != null and vol.text == "Громкость: Master", "a row put together in code shows in Russian (%s)" % (vol.text if vol else "none"))
 	if lang:
