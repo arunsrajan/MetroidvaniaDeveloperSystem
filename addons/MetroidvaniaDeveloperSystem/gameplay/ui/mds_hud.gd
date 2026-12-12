@@ -16,6 +16,9 @@ extends Control
 @export var mana_px := 1.6
 @export var margin := Vector2(24, 20)
 @export var boss_bar_size := Vector2(560, 14)
+## Show the player's statuses ([MDSStatusEffect]) under the mana bar, each with its time left.
+@export var show_statuses := true
+@export var status_icon_size := 22.0
 
 var currency_label: Label
 var level_label: Label
@@ -26,6 +29,8 @@ var _mana := Vector2i(-1, -1)
 var _kit: MDSGameplay
 var _game: MDSWorldGame
 var _boss_box: VBoxContainer
+var _statuses: Array[Dictionary] = []
+var _statuses_shown: Array = []
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -74,14 +79,29 @@ func get_mana() -> Vector2i:
 func is_boss_bar_shown() -> bool:
 	return _boss_box.visible
 
+## The player's statuses as the HUD shows them: [{id, name, left (seconds, rounded up), stacks}].
+func get_statuses() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var h := MDSHealth.of(_game.player) if _game and is_instance_valid(_game.player) else null
+	if not h or not show_statuses:
+		return out
+	for e in h.statuses:
+		var fx: MDSStatusEffect = e.effect
+		out.append({"id": fx.id, "name": fx.get_display_name(), "left": ceili(float(e.left)), "stacks": int(e.stacks), "effect": fx})
+	return out
+
 func _process(_delta: float) -> void:
 	if not _kit:
 		return
 	var h := get_health()
 	var m := get_mana()
-	if h != _health or m != _mana:
+	var st := get_statuses()
+	var shown := st.map(func(e: Dictionary) -> String: return "%s:%d:%d" % [e.id, e.left, e.stacks])
+	if h != _health or m != _mana or shown != _statuses_shown:
 		_health = h
 		_mana = m
+		_statuses_shown = shown
+		_statuses = st
 		queue_redraw()
 	if _boss_box.visible:
 		var b := MDSHealth.of(_kit.boss_node) if is_instance_valid(_kit.boss_node) else null
@@ -123,6 +143,23 @@ func _draw() -> void:
 		var r := Rect2(margin.x, margin.y + mask_size + 6.0, m.y * mana_px, 8.0)
 		draw_rect(r, empty_color)
 		draw_rect(Rect2(r.position, Vector2(r.size.x * float(m.x) / m.y, r.size.y)), mana_color)
+	_draw_statuses(Vector2(margin.x, margin.y + mask_size + (22.0 if m.y > 0 else 8.0)))
+
+func _draw_statuses(at: Vector2) -> void:
+	var font := get_theme_default_font()
+	var s := status_icon_size
+	for e in _statuses:
+		var fx: MDSStatusEffect = e.effect
+		var r := Rect2(at, Vector2(s, s))
+		if fx.icon:
+			draw_texture_rect(fx.icon, r, false)
+		else:
+			draw_rect(r, Color(fx.tint, 0.9))
+			draw_rect(r, Color(0, 0, 0, 0.5), false, 1.0)
+		var label := str(e.left) + ("×%d" % e.stacks if int(e.stacks) > 1 else "")
+		if font:
+			draw_string(font, at + Vector2(s + 3.0, s * 0.78), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, full_color)
+		at.x += s + 30.0
 
 func _draw_mask(c: Vector2, full: bool) -> void:
 	var s := mask_size * 0.5

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MDSStatusEffect" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_status_effect.gd" id="1_8lj6k"]
+
+[resource]
+script = ExtResource("1_8lj6k")
+id = "freeze"
+display_name = "Freeze"
+damage_type = "ice"
+damage_per_tick = 0
+duration = 1.5
+speed_factor = 0.0
+freeze = true
+stacking = 3
+tint = Color(0.6, 0.85, 1, 0.75)

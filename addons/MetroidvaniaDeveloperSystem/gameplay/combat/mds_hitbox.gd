@@ -124,4 +124,6 @@ func make_info(target: Node2D) -> MDSDamageInfo:
 	info.breaks = a.breaks.duplicate()
 	info.breaks.append_array(extra_breaks)
 	info.respawn = respawn
+	info.status = a.status
+	info.status_chance = a.status_chance
 	return info

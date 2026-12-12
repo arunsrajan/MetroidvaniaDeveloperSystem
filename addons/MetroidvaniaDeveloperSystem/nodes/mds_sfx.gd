@@ -270,7 +270,10 @@ func _hook_player(p: MDSPlayer) -> void:
 		if to == &"Dash" or to == &"AirDash":
 			play_event(&"player_dash", p))
 	if p.health:
-		p.health.damaged.connect(func(_info: MDSDamageInfo) -> void: play_event(&"player_hurt", p))
+		p.health.damaged.connect(func(info: MDSDamageInfo) -> void:
+			if not info.status_tick:
+				play_event(&"player_hurt", p))
+		p.health.status_applied.connect(func(effect: MDSStatusEffect) -> void: play_event(effect.get_sound_event(), p))
 	p.died.connect(func() -> void: play_event(&"player_death", p))
 
 func _physics_process(delta: float) -> void:

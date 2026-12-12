@@ -253,7 +253,20 @@ func halt(delta: float, decel := 1800.0) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, decel * delta)
 
 func move() -> void:
+	# Statuses: a slow scales the move, a freeze holds it still (the velocity the state set is kept).
+	var f := health.get_speed_factor() if health else 1.0
+	if f >= 1.0:
+		move_and_slide()
+		return
+	var wanted := velocity
+	velocity.x *= f
+	if not uses_gravity or velocity.y < 0.0:
+		velocity.y *= f
 	move_and_slide()
+	if f > 0.0:
+		velocity = Vector2(velocity.x / f, velocity.y / f if not uses_gravity or wanted.y < 0.0 else velocity.y)
+	else:
+		velocity = wanted
 
 func turn() -> void:
 	facing = -facing
@@ -311,12 +324,18 @@ func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	stunned_left = maxf(0.0, stunned_left - delta)
+	# A freeze stops its state machine (its moves, its attacks) until it thaws.
+	if machine and health and not dying:
+		var frozen := health.is_frozen()
+		var mode := Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
+		if machine.process_mode != mode:
+			machine.process_mode = mode
 
 # --- Hits and death -------------------------------------------------------------------------------
 
 func _on_damaged(info: MDSDamageInfo) -> void:
 	hurt.emit(info)
-	if dying or health.is_dead():
+	if dying or health.is_dead() or info.status_tick:
 		return
 	if machine.has_state(&"Hurt") and knockback.is_stunned():
 		machine.force(&"Hurt")

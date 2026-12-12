@@ -22,6 +22,7 @@ const RESOURCE_TEXT := {
 	"MDSDialogueLine": ["speaker", "text"],
 	"MDSQuestData": ["title", "description"],
 	"MDSQuestStep": ["text", "marker_title"],
+	"MDSStatusEffect": ["display_name"],
 }
 ## Properties of the kit's nodes that the player reads, as set in a scene.
 const NODE_TEXT := ["npc_name", "prompt", "prompt_text", "saved_text", "title", "text"]
