@@ -82,6 +82,11 @@ static func cases() -> Array:
 	out.append({"name": "fx_exposure", "look": "default", "setup": _fx.bind("exposure")})
 	out.append({"name": "fx_motion_off", "golden": "look_default", "look": "default", "setup": _fx.bind("motion_off")})
 	out.append({"name": "exposure_bright", "look": _exposure(MDSLooks.build("default"))})
+	# A boss fight in a real window (the boss moves demo's Showman), at two moments. Last: it
+	# loads a whole game. Only with --fixed-fps 60, so the fight takes the same steps on each run.
+	# Its code is loaded only when it runs, so the other cases start exactly as before.
+	out.append({"name": "boss_fight_start", "look": "none", "frames": 2, "fixed_fps": true, "setup": _boss_fight.bind(45), "check": _check_boss})
+	out.append({"name": "boss_fight_later", "look": "none", "frames": 2, "fixed_fps": true, "setup": _boss_fight.bind(240), "check": _check_boss})
 	return out
 
 ## [param look] with an MDSRimLightPass after its light pass (or first).
@@ -423,3 +428,11 @@ static func _check_stats(_fixture: Node, pipeline: MDSPipeline) -> String:
 	if not MDSPipelineStats.text_of(pipeline).contains("total"):
 		return "the overlay doesn't show the total"
 	return ""
+
+const BOSS_FIGHT := "res://tests/gpu/gpu_boss_fight.gd"
+
+static func _boss_fight(fixture: Node, pipeline: Object, ticks: int) -> void:
+	await load(BOSS_FIGHT).call(&"play", fixture, pipeline, ticks)
+
+static func _check_boss(fixture: Node, pipeline: Object) -> String:
+	return await load(BOSS_FIGHT).call(&"check", fixture, pipeline)

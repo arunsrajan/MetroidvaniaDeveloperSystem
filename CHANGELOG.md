@@ -6,6 +6,8 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Added
 
+- **A boss fight checked in a real window**: two GPU cases (`boss_fight_start`, `boss_fight_later`) play the boss moves demo's Showman fight on a real RenderingDevice, check that the fight started and the boss is on screen, and compare the frames with golden pictures. They run on their own with `--fixed-fps 60` (a second CI step), so the fight takes the same steps on each run; `run_gpu`'s `--print-pictures` prints failed pictures into the log.
+
 - **Playtest heatmap**: the game counts the deaths and the time played in each room into its exploration file (`MDSWorldGame.room_deaths`, `room_seconds`, `note_death`, written every room change, every death and every 10 seconds), and the World map's new **Playtest (time and deaths)** colour mode shows them: rooms from blue to red by their time, deaths as a number in each room's corner, a legend and a summary in the status bar.
 
 - **Enemies find a way round walls** (`MDSRoomNavigation`): rooms with enemies or spawners get a navigation built from their collision when they load (`MDSWorldGame.room_navigation`), and flyers (swoop and return) and walkers (chase) steer along it with `MDSEnemy.steer_toward` instead of heading straight for the player; a chasing walker also steps off a ledge when the player is below. Each enemy can turn it off (`use_navigation`). `MDSRoomCheck.solid_polygons` gives a room's solids as outlines.

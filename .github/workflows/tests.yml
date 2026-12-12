@@ -66,6 +66,14 @@ jobs:
           VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
         run: timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver vulkan --resolution 320x180 res://tests/gpu/run_gpu.tscn
 
+      - name: Run the GPU boss fight
+        # A game played frame by frame: every frame a sixtieth of a second, so it takes the same
+        # steps on each run. A failed picture is also printed into the log.
+        if: success() || failure()
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver vulkan --resolution 320x180 --fixed-fps 60 res://tests/gpu/run_gpu.tscn -- boss_fight --print-pictures
+
       - name: Upload the pictures of failed cases
         if: failure()
         uses: actions/upload-artifact@v4
