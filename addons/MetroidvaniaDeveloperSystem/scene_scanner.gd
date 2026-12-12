@@ -442,7 +442,11 @@ func _collect_solids(node: Node, root: Node, metadata: Dictionary, solids: Array
 			polygons.append(xform * outline)
 		elif f.is_platform():
 			metadata.platforms.append({"name": String(node.name), "path": String(root.get_path_to(node)), "rect": xform * MDSGeometry.bounds(outline), "one_way": f.is_one_way()})
-	elif node is CollisionShape2D and node.get_parent() is StaticBody2D:
+	elif node.has_method(&"platform_kind") and node is Node2D:
+		# Platform nodes (moving, crumbling, springs...): listed with their kind, never the room's shape.
+		var r: Rect2 = node.get_effect_rect() if node.has_method(&"get_effect_rect") else Rect2()
+		metadata.platforms.append({"name": String(node.name), "path": String(root.get_path_to(node)), "rect": _local_transform(node, root) * r, "one_way": bool(node.get(&"one_way")) if &"one_way" in node else false, "kind": String(node.platform_kind())})
+	elif node is CollisionShape2D and node.get_parent() is StaticBody2D and not node.get_parent().has_method(&"platform_kind"):
 		var cs := node as CollisionShape2D
 		var shape := cs.shape
 		if shape is RectangleShape2D and not cs.disabled:
@@ -452,7 +456,7 @@ func _collect_solids(node: Node, root: Node, metadata: Dictionary, solids: Array
 				metadata.platforms.append({"name": String(node.get_parent().name), "path": String(root.get_path_to(node)), "rect": r, "one_way": true})
 			else:
 				solids.append(r)
-	elif node is CollisionPolygon2D and node.get_parent() is StaticBody2D:
+	elif node is CollisionPolygon2D and node.get_parent() is StaticBody2D and not node.get_parent().has_method(&"platform_kind"):
 		var cp := node as CollisionPolygon2D
 		var poly := cp.polygon
 		if poly.size() >= 3 and not cp.disabled:

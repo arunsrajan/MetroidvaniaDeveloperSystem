@@ -1874,6 +1874,13 @@ func _fill_effect_list(cat: int) -> void:
 			["Boss arena", "gameplay:boss_arena", "mds_boss_arena.svg", "MDSBossArena: locks doors during boss fight"],
 			["NPC", "gameplay:npc", "mds_npc.svg", "MDSNPC: dialogue and interaction"],
 			["Dialogue trigger", "gameplay:dialogue_trigger", "mds_dialogue_trigger.svg", "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"],
+			["Moving platform", "gameplay:moving_platform", "mds_moving_platform.svg", "MDSMovingPlatform: rides along a route of points, back and forth or round; drag its points"],
+			["Crumbling platform", "gameplay:crumbling_platform", "mds_crumbling_platform.svg", "MDSCrumblingPlatform: shakes when stood on, breaks, comes back"],
+			["Timed platform", "gameplay:timed_platform", "mds_timed_platform.svg", "MDSTimedPlatform: appears and vanishes on a cycle, or follows a flag"],
+			["Falling platform", "gameplay:falling_platform", "mds_falling_platform.svg", "MDSFallingPlatform: drops a moment after the player lands on it"],
+			["Elevator", "gameplay:elevator", "mds_elevator.svg", "MDSElevator: rides between stops in the room, with a call switch at each"],
+			["Spring", "gameplay:spring", "mds_spring.svg", "MDSSpring: launches the player to a set height"],
+			["Conveyor", "gameplay:conveyor", "mds_conveyor.svg", "MDSConveyor: a belt that carries what stands on it"],
 		]
 		for item in GAMEPLAY_ITEMS:
 			var icon_path: String = "res://addons/MetroidvaniaDeveloperSystem/icons/gameplay/" + str(item[2])

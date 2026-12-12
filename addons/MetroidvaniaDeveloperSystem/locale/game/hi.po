@@ -268,6 +268,12 @@ msgstr "नक्शा अपडेट हुआ"
 msgid "Look"
 msgstr "देखें"
 
+msgid "Ride"
+msgstr "चढ़ें"
+
+msgid "Call"
+msgstr "बुलाएँ"
+
 msgid "Health Fragment"
 msgstr "स्वास्थ्य टुकड़ा"
 

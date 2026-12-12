@@ -268,6 +268,12 @@ msgstr "Карта обновлена"
 msgid "Look"
 msgstr "Осмотреть"
 
+msgid "Ride"
+msgstr "Ехать"
+
+msgid "Call"
+msgstr "Вызвать"
+
 msgid "Health Fragment"
 msgstr "Осколок здоровья"
 

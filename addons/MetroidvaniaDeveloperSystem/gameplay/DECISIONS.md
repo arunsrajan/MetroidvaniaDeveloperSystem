@@ -334,3 +334,24 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   shows no percent on the title screen until it is saved again, so nothing needs rewriting.
 - **Item marks are off on an existing map view.** Turning them on would change games already made;
   Create game scene turns them on for new ones. Secret walls never show before they are found.
+
+## Platforms and movers
+
+- **One base, `MDSPlatform`, an `AnimatableBody2D`.** Synced to physics, it carries a
+  `CharacterBody2D` standing on it with no code in the player, so every moving kind
+  (route, falling, elevator) rides the same way. Its collision shape is made at run time from
+  `size` and never saved, so resizing in the Room view is the only edit needed.
+- **A route is points, or a `Path2D` when curves are wanted.** Points are drawn and dragged in the
+  Room view without another node; a `Path2D` stays possible for designers who want curves.
+- **Starting on a flag is a condition.** `start` ON_CONDITION takes any MDS condition, so a switch's
+  `flag:lever_1`, an ability or an item all work, with no separate flag mode.
+- **Nothing about platforms is saved.** A crumbled or fallen platform comes back after
+  `respawn_time`, or when the room loads again; it never blocks progress for good.
+- **The room check asks the node.** A node with `room_check_floors()` gives the outlines it can be
+  stood on (a moving platform samples its route every 32 px, an elevator its stops) and one with
+  `room_check_launch()` gives a spring's height; floors stacked closer than the player's height
+  are dropped, since no one fits between them. So new kinds join the check without changing it.
+- **A spring's height comes from the movement config.** `launch_velocity(height)` is √(2·g·h), the
+  same gravity the jump uses, so a spring of 320 lifts the player 320 px whatever the config.
+- **Elevators stay inside one room.** A shaft across rooms keeps using vertical gates, which the
+  world map and the room check already understand.

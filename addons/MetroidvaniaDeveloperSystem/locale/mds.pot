@@ -6265,11 +6265,11 @@ msgid "New..."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Set up the animations of the animated object picked (its spritesheets and frames). The objects placed change with it"
+msgid "Edit..."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit..."
+msgid "Set up the animations of the animated object picked (its spritesheets and frames). The objects placed change with it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6383,11 +6383,11 @@ msgid "No effect: click an effect in the room to select, move or resize it."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Make a parallax background from a folder of numbered pictures (1.png, 2.png ... 44.png): one layer each, 1 the farthest, each moving a little more than the one behind it. It is saved as a scene and listed under Parallax backgrounds"
+msgid "Import parallax folder..."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Import parallax folder..."
+msgid "Make a parallax background from a folder of numbered pictures (1.png, 2.png ... 44.png): one layer each, 1 the farthest, each moving a little more than the one behind it. It is saved as a scene and listed under Parallax backgrounds"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6459,11 +6459,11 @@ msgid "Mirror the curve along the side (ramps rise the other way)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove broken tiles"
+msgid "Erase the painted tiles that point at tiles the tileset no longer has (their sheet was removed, or its tile size was made bigger so fewer tiles fit). They draw nothing and have no collision, and Godot logs \"The TileSetAtlasSource atlas has no tile at ...\" for them. Saving also rewrites the tileset without the tiles it can no longer load. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Erase the painted tiles that point at tiles the tileset no longer has (their sheet was removed, or its tile size was made bigger so fewer tiles fit). They draw nothing and have no collision, and Godot logs \"The TileSetAtlasSource atlas has no tile at ...\" for them. Saving also rewrites the tileset without the tiles it can no longer load. Ctrl+Z undoes it"
+msgid "Remove broken tiles"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6483,15 +6483,11 @@ msgid "The area's next room"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Caves for the area"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate a cave in every room shown, with the fills and options here, each joined to its neighbours at their doors. Ctrl+Z undoes it room by room (in the room edited); Save writes them all"
+msgid "Generate a cave in every room of the area, with the fills and options here. Rooms without a scene get one. Every room's gates are joined by paths a player can walk, jump and climb both ways, so the whole area can be crossed and backtracked"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6499,7 +6495,7 @@ msgid "Generate all"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate the caves of every room shown again, with another random layout"
+msgid "Generate a cave in every room shown, with the fills and options here, each joined to its neighbours at their doors. Ctrl+Z undoes it room by room (in the room edited); Save writes them all"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6507,11 +6503,15 @@ msgid "New variation for all"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate cave"
+msgid "Generate the caves of every room shown again, with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Generate cave"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6523,27 +6523,7 @@ msgid "Generate again with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Merged walls"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Paint the Background fill behind the cave"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Decorations on floors and under ceilings; most floor ones of the Decor fill"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "The Foreground fill in front: a solid color or a terrain darkens the rock deep in the walls; tiles hang from ceilings and edge floors"
+msgid "Paths"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6551,7 +6531,27 @@ msgid "Stamps of the set and category picked for the Stamps tool along the floor
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Paths"
+msgid "The Foreground fill in front: a solid color or a terrain darkens the rock deep in the walls; tiles hang from ceilings and edge floors"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Decorations on floors and under ceilings; most floor ones of the Decor fill"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Paint the Background fill behind the cave"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Every gate reaches every other one and back: tunnels and shafts with ledges are carved where the cave doesn't allow it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Merged walls"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6611,11 +6611,11 @@ msgid "Cover the cells of the room's box that are outside its shape on the map (
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Load the room's terrain into an off-screen physics space and check it like a player would: every gate open, platforms landed on with headroom, objects on the ground, exits up reachable by jumping (World settings > Player). Problems are marked in the view"
+msgid "Check room"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Check room"
+msgid "Load the room's terrain into an off-screen physics space and check it like a player would: every gate open, platforms landed on with headroom, objects on the ground, exits up reachable by jumping (World settings > Player). Problems are marked in the view"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6627,11 +6627,11 @@ msgid "After Check room, draw the floors the player can reach from the gates in 
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Stand every object that stands (save points, shops, NPCs, benches, spawn points: see the mds_stands group) on the floor under it, or lift it out of the ground it is sunk in, then step it along its floor out of any platform. Ctrl+Z undoes it"
+msgid "Fit props to floor"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Fit props to floor"
+msgid "Stand every object that stands (save points, shops, NPCs, benches, spawn points: see the mds_stands group) on the floor under it, or lift it out of the ground it is sunk in, then step it along its floor out of any platform. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6858,11 +6858,11 @@ msgid "Place nothing: click an object in the room to select it, drag it to move 
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Ability pickup"
+msgid "MDSAbilityPickup: grants an ability on touch and persists"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSAbilityPickup: grants an ability on touch and persists"
+msgid "Ability pickup"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6930,11 +6930,11 @@ msgid "Grapple point"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Walker)"
+msgid "Walker template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Walker template enemy"
+msgid "Enemy (Walker)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6991,6 +6991,62 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "Dialogue trigger"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Moving platform"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSMovingPlatform: rides along a route of points, back and forth or round; drag its points"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Crumbling platform"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSCrumblingPlatform: shakes when stood on, breaks, comes back"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Timed platform"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSTimedPlatform: appears and vanishes on a cycle, or follows a flag"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSFallingPlatform: drops a moment after the player lands on it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Falling platform"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSElevator: rides between stops in the room, with a call switch at each"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Elevator"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSSpring: launches the player to a set height"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Spring"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSConveyor: a belt that carries what stands on it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Conveyor"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7155,7 +7211,7 @@ msgid "%s is drawn %s now."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "in front of the tiles"
+msgid "at its own depth"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7163,7 +7219,7 @@ msgid "behind the tiles"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "at its own depth"
+msgid "in front of the tiles"
 msgstr ""
 
 #: ui/room_view.gd

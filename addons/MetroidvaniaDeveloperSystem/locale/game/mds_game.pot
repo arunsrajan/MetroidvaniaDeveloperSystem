@@ -360,6 +360,14 @@ msgstr ""
 msgid "Look"
 msgstr ""
 
+#: gameplay/world/mds_elevator.gd
+msgid "Ride"
+msgstr ""
+
+#: gameplay/world/mds_elevator.gd
+msgid "Call"
+msgstr ""
+
 #: gameplay/world/mds_health_upgrade.gd
 msgid "Health Fragment"
 msgstr ""
