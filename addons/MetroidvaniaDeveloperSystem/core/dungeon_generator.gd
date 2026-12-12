@@ -39,6 +39,13 @@ var attempts := 12
 var set_start := true
 ## The new area's color; TRANSPARENT picks a free one (a hue far from the world's other areas).
 var area_color := Color.TRANSPARENT
+## Write the area as its own undo step. [MDSWorldGenerator] turns it off to make several areas
+## one step.
+var own_undo_step := true
+## Paint cells the area's start room has to touch (empty: anywhere the style likes). The world
+## generator ([MDSWorldGenerator]) passes the rooms of the area a new one opens off, so the door
+## between them leads into the new area's start.
+var entrance_near: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
 
@@ -110,7 +117,8 @@ func layout(world: MDSWorld, plan: MDSProgressionGraph, area: String, at := Vect
 		report.issues.append("No layout fits the plan (%d nodes) in %d attempts." % [plan.nodes.size(), attempts])
 		return report
 	report.attempts = best.attempts
-	world.checkpoint()
+	if own_undo_step:
+		world.checkpoint()
 	var written := _write(world, best.plan, area, best)
 	report.ok = true
 	report.rooms = written.rooms
@@ -350,7 +358,11 @@ func _embed(plan: MDSProgressionGraph, rooms: Array, adj: Array, strict := false
 		centers.append(_center(r))
 	# The entrance: the leftmost room for a flowing style, else a room on the edge.
 	var starts: Array = range(rooms.size())
-	if profile.is_flowing():
+	if not entrance_near.is_empty():
+		starts = starts.filter(func(r: int) -> bool: return _touches(rooms[r], entrance_near))
+		if starts.is_empty():
+			return {}
+	elif profile.is_flowing():
 		starts.sort_custom(func(a: int, b: int) -> bool: return centers[a].x < centers[b].x)
 		starts = starts.slice(0, mini(4, starts.size()))
 	else:
@@ -363,6 +375,13 @@ func _embed(plan: MDSProgressionGraph, rooms: Array, adj: Array, strict := false
 		if _place(plan, order, parent, 1, rooms, adj, centers, root, state):
 			return state.assign
 	return {}
+
+## Whether a cell of [param cells] is next to one of [param others].
+static func _touches(cells: Dictionary, others: Dictionary) -> bool:
+	for c: Vector2i in cells:
+		if others.has(c + Vector2i.LEFT) or others.has(c + Vector2i.RIGHT) or others.has(c + Vector2i.UP) or others.has(c + Vector2i.DOWN):
+			return true
+	return false
 
 ## How much a layout wants edge [param e], walked from [param from], in its tree (lower first).
 static func _edge_cost(e: Dictionary, from: String) -> float:

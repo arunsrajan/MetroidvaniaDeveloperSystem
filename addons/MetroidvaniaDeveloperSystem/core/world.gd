@@ -111,6 +111,15 @@ func checkpoint() -> void:
 		_undo.pop_front()
 	_redo.clear()
 
+## Takes back every edit since the last [method checkpoint] and forgets that checkpoint, with
+## nothing kept for redo: for a step that failed half way.
+func discard_since_checkpoint() -> bool:
+	if _undo.is_empty():
+		return false
+	data = _undo.pop_back()
+	_touch()
+	return true
+
 func can_undo() -> bool:
 	return not _undo.is_empty()
 
