@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://d1j2jka15rpjy"
+path="res://.godot/imported/resample.glsl-6e3d5dbe65dd2fd4597b8e068cd88926.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/resample.glsl"
+dest_files=["res://.godot/imported/resample.glsl-6e3d5dbe65dd2fd4597b8e068cd88926.res"]
+
+[params]
+

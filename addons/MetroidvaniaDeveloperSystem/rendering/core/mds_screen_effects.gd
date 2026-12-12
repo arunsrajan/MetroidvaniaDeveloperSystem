@@ -9,6 +9,12 @@ extends RefCounted
 ## MDSScreenEffects.of(self).flash(Color.WHITE)      # a lightning strike, a parry
 ## MDSScreenEffects.of(self).set_desaturate(0.8)     # slow motion; 0 to end it
 ## MDSScreenEffects.of(self).set_low_health(0.7)     # heartbeat; 0 to stop
+## MDSScreenEffects.of(self).radial_blur(global_position) # a burst, an ability picked up
+## MDSScreenEffects.of(self).zoom_pulse(0.05)        # a punch-in
+## MDSScreenEffects.of(self).streak(Vector2.RIGHT)   # a dash
+## MDSScreenEffects.of(self).bullet_time(1.0)        # slowed-time aiming; 0 to end it
+## MDSScreenEffects.of(self).corruption(0.6)         # a corrupted place creeping in; 0 to end it
+## MDSScreenEffects.of(self).exposure_pulse(0.8)     # a burst of light (negative: a dip)
 ## [/codeblock]
 ## [method of] always returns something: with no pipeline running the calls do nothing. Effects
 ## run in real time, so slow motion and hit-stop don't stretch them. [MDSScreenEffectsHooks]
@@ -18,6 +24,16 @@ extends RefCounted
 var enabled := true
 ## Scales every flash (0.0 to 1.0): a "reduce flashing" option.
 var flash_scale := 1.0
+## Scales motion on the screen: blurs, zooms and streaks (0 none, for players who get motion
+## sick; flashes and colors still play).
+var motion_scale := 1.0
+## How fast the effects play (0 holds them where they are: screenshots, tests).
+var time_scale := 1.0
+## Color of [method corruption]'s tendrils.
+var corruption_color := Color(0.22, 0.04, 0.30)
+
+## Floats [method step] returns (the screen pass's effect parameters).
+const FLOATS := 24
 
 var _flashes: Array[Dictionary] = [] ## {color, strength, time, left}
 var _pulses: Array[Dictionary] = [] ## {color, strength, time, left}
@@ -27,6 +43,16 @@ var _desat_target := 0.0
 var _desat_speed := 0.0
 var _low_health := 0.0
 var _beat := 0.0
+var _radials: Array[Dictionary] = [] ## {at (world; INF: the screen's middle), strength, time, left}
+var _zooms: Array[Dictionary] = [] ## {amount, time, left}
+var _streaks: Array[Dictionary] = [] ## {dir, strength, time, left}
+var _exposures: Array[Dictionary] = [] ## {stops, time, left}
+var _bullet := 0.0
+var _bullet_target := 0.0
+var _bullet_speed := 4.0
+var _corrupt := 0.0
+var _corrupt_target := 0.0
+var _corrupt_speed := 2.0
 
 var _inert := false ## the stand-in of no pipeline: calls do nothing
 static var _none: MDSScreenEffects
@@ -76,22 +102,79 @@ func set_low_health(amount: float) -> void:
 		return
 	_low_health = clampf(amount, 0.0, 1.0)
 
+## A blur rushing out from world point [param at] (default: the screen's middle) for
+## [param duration] seconds: a burst, a launch, an ability picked up.
+func radial_blur(at := Vector2.INF, strength := 1.0, duration := 0.35) -> void:
+	if _inert:
+		return
+	_radials.append({"at": at, "strength": strength, "time": maxf(duration, 0.01), "left": maxf(duration, 0.01)})
+
+## A quick punch-in of [param amount] (0.05: 5% closer) easing back over [param duration].
+func zoom_pulse(amount := 0.05, duration := 0.25) -> void:
+	if _inert:
+		return
+	_zooms.append({"amount": amount, "time": maxf(duration, 0.01), "left": maxf(duration, 0.01)})
+
+## Motion blur along [param direction] (screen space) for [param duration]: a dash.
+func streak(direction: Vector2, strength := 1.0, duration := 0.22) -> void:
+	if _inert or direction == Vector2.ZERO:
+		return
+	_streaks.append({"dir": direction.normalized(), "strength": strength, "time": maxf(duration, 0.01), "left": maxf(duration, 0.01)})
+
+## Slowed-time look at [param amount] (0 off, 1 full): color drained, the edges dark and a soft
+## blur toward them, eased in over [param fade_time]; stays until set back to 0.
+func bullet_time(amount: float, fade_time := 0.25) -> void:
+	if _inert:
+		return
+	_bullet_target = clampf(amount, 0.0, 1.0)
+	_bullet_speed = 1.0 / maxf(fade_time, 0.001)
+
+## Dark tendrils creeping in from the screen's edges, at [param amount] (0 off, 1 halfway to
+## the middle), eased over [param fade_time]; stays until set back to 0.
+func corruption(amount: float, fade_time := 0.5) -> void:
+	if _inert:
+		return
+	_corrupt_target = clampf(amount, 0.0, 1.0)
+	_corrupt_speed = 1.0 / maxf(fade_time, 0.001)
+
+## The picture brightened by [param stops] (negative: darkened) fading back over
+## [param duration]: a burst of light, stepping into the dark.
+func exposure_pulse(stops: float, duration := 0.6) -> void:
+	if _inert:
+		return
+	_exposures.append({"stops": stops, "time": maxf(duration, 0.01), "left": maxf(duration, 0.01)})
+
 ## Ends every effect at once.
 func clear() -> void:
 	_flashes.clear()
 	_pulses.clear()
 	_splits.clear()
+	_radials.clear()
+	_zooms.clear()
+	_streaks.clear()
+	_exposures.clear()
 	_desat = 0.0
 	_desat_target = 0.0
 	_low_health = 0.0
+	_bullet = 0.0
+	_bullet_target = 0.0
+	_corrupt = 0.0
+	_corrupt_target = 0.0
 
 ## True while something is drawn.
 func is_active() -> bool:
-	return enabled and (not _flashes.is_empty() or not _pulses.is_empty() or not _splits.is_empty() or _desat > 0.0 or _desat_target > 0.0 or _low_health > 0.0)
+	return enabled and (not _flashes.is_empty() or not _pulses.is_empty() or not _splits.is_empty()
+		or not _radials.is_empty() or not _zooms.is_empty() or not _streaks.is_empty() or not _exposures.is_empty()
+		or _desat > 0.0 or _desat_target > 0.0 or _low_health > 0.0 or _bullet > 0.0 or _bullet_target > 0.0
+		or _corrupt > 0.0 or _corrupt_target > 0.0)
 
 ## Advances the effects by [param delta] real seconds; returns the screen pass's parameters
-## (flash rgba, vignette rgba, color split, desaturation, 0, 0).
-func step(delta: float) -> PackedFloat32Array:
+## ([constant FLOATS]): flash rgba, vignette rgba, color split, desaturation, zoom, exposure
+## (stops), radial blur centre (uv) and strength, bullet time, streak direction and strength,
+## corruption, corruption rgb, 0. [param canvas] and [param screen] place a radial blur's world
+## point on the screen.
+func step(delta: float, canvas := Transform2D.IDENTITY, screen := Vector2.ONE) -> PackedFloat32Array:
+	delta *= time_scale
 	var flash_c := Color(0, 0, 0, 0)
 	for f in _flashes:
 		var k: float = f.left / f.time * f.strength * flash_scale
@@ -120,10 +203,50 @@ func step(delta: float) -> PackedFloat32Array:
 		s.left -= delta
 	_splits = _splits.filter(func(s: Dictionary) -> bool: return s.left > 0.0)
 	_desat = move_toward(_desat, _desat_target, _desat_speed * delta)
+	var zoom := 0.0
+	for z in _zooms:
+		var t: float = 1.0 - z.left / z.time
+		zoom = maxf(zoom, z.amount * smoothstep(0.0, 0.12, t) * pow(1.0 - t, 2.0))
+		z.left -= delta
+	_zooms = _zooms.filter(func(z: Dictionary) -> bool: return z.left > 0.0)
+	var radial := 0.0
+	var center := Vector2(0.5, 0.5)
+	for r in _radials:
+		var k: float = r.strength * r.left / r.time
+		if k > radial:
+			radial = k
+			var at: Vector2 = r.at
+			center = Vector2(0.5, 0.5) if at == Vector2.INF else (canvas * at) / screen
+		r.left -= delta
+	_radials = _radials.filter(func(r: Dictionary) -> bool: return r.left > 0.0)
+	var streak_k := 0.0
+	var streak_dir := Vector2.ZERO
+	for st in _streaks:
+		var k: float = st.strength * st.left / st.time
+		if k > streak_k:
+			streak_k = k
+			streak_dir = st.dir
+		st.left -= delta
+	_streaks = _streaks.filter(func(st: Dictionary) -> bool: return st.left > 0.0)
+	var stops := 0.0
+	for e in _exposures:
+		stops += e.stops * e.left / e.time
+		e.left -= delta
+	_exposures = _exposures.filter(func(e: Dictionary) -> bool: return e.left > 0.0)
+	_bullet = move_toward(_bullet, _bullet_target, _bullet_speed * delta)
+	_corrupt = move_toward(_corrupt, _corrupt_target, _corrupt_speed * delta)
+	var out := PackedFloat32Array()
+	out.resize(FLOATS)
 	if not enabled:
-		return PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-	return PackedFloat32Array([flash_c.r, flash_c.g, flash_c.b, flash_c.a, vig.r, vig.g, vig.b, vig.a,
-		split, _desat, 0.0, 0.0])
+		return out
+	var m := clampf(motion_scale, 0.0, 1.0)
+	var vals := [flash_c.r, flash_c.g, flash_c.b, flash_c.a, vig.r, vig.g, vig.b, vig.a,
+		split, _desat, zoom * m, stops, center.x, center.y, radial * m, _bullet,
+		streak_dir.x, streak_dir.y, streak_k * m, _corrupt,
+		corruption_color.r, corruption_color.g, corruption_color.b, m]
+	for i in FLOATS:
+		out[i] = vals[i]
+	return out
 
 static func _pulse_at(t: float, at: float) -> float:
 	var d := t - at

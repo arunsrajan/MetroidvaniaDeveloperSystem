@@ -27,6 +27,7 @@ var _movement_inspector: EditorInspectorPlugin
 var _animation_inspector: EditorInspectorPlugin
 var _mcp: MDSMcpEditor
 var _fight_debugger: MDSFightDebugger
+var _srp_debugger: MDSSrpDebugger
 var _parallax_menu: MDSParallaxContextMenu
 var _rendering_menu: PopupMenu
 
@@ -49,7 +50,9 @@ func _enter_tree() -> void:
 	MDSGameplaySetup.ensure_layer_names()
 	# MDS-SRP: the 2D render layer names (World, Emissive, Distortion, UI), where unnamed, and its
 	# tools in Project > Tools.
-	if MDSRenderLayers.setup_layer_names(false) > 0:
+	# The wind's global shader parameters (MDSWind) too.
+	var wrote := MDSRenderLayers.setup_layer_names(false) > 0
+	if MDSWind.write_project_settings() or wrote:
 		ProjectSettings.save()
 	MDSRenderingTools.undo = get_undo_redo()
 	_rendering_menu = MDSRenderingTools.make_menu()
@@ -110,6 +113,8 @@ func _init_plugin() -> void:
 	_fight_debugger.fight_reported.connect(dock_instance.on_fight_reported)
 	_fight_debugger.game_stopped.connect(dock_instance.on_game_stopped)
 	add_debugger_plugin(_fight_debugger)
+	_srp_debugger = MDSSrpDebugger.new()
+	add_debugger_plugin(_srp_debugger)
 	dock_instance.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if _in_main_screen:
 		_placeholder = _build_placeholder()
@@ -342,6 +347,9 @@ func _clean_plugin() -> void:
 	if _fight_debugger:
 		remove_debugger_plugin(_fight_debugger)
 		_fight_debugger = null
+	if _srp_debugger:
+		remove_debugger_plugin(_srp_debugger)
+		_srp_debugger = null
 	if dock_instance:
 		_detach()
 		dock_instance.free()

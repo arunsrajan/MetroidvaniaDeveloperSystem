@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cw3jurr8bnxt"
+path="res://.godot/imported/lens_flare.glsl-1e03da7bf035b43ccc3dc3f1382d20d1.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/lens_flare.glsl"
+dest_files=["res://.godot/imported/lens_flare.glsl-1e03da7bf035b43ccc3dc3f1382d20d1.res"]
+
+[params]
+

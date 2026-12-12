@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cfia22c3td482"
+path="res://.godot/imported/band_composite.glsl-13f40af86e156a5f65c0582702c491cc.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/band_composite.glsl"
+dest_files=["res://.godot/imported/band_composite.glsl-13f40af86e156a5f65c0582702c491cc.res"]
+
+[params]
+

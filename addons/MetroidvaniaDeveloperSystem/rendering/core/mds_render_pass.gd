@@ -11,6 +11,12 @@ extends Resource
 ## [method _get_kernels], and call [method dispatch] in [method execute]. A pass that skips its
 ## work must still fill dst ([method MDSRenderContext.copy]).
 
+## Where in the chain a pass belongs, in order: [b]COMPOSITE[/b] builds the picture from the
+## layers (depth bands, lights, rim light), [b]HDR[/b] works on the linear HDR picture
+## (distortion, water, bloom, atmosphere, light shafts), [b]GRADE[/b] turns it into the screen's
+## colors, [b]DISPLAY[/b] works on the finished picture (outline, pixelate, posterize, CRT).
+enum Stage { COMPOSITE, HDR, GRADE, DISPLAY }
+
 ## Off: the pipeline skips it (the picture passes through unchanged).
 @export var enabled: bool = true
 
@@ -39,6 +45,24 @@ static func rd_texture(tex: Texture2D) -> RID:
 ## they go after the grade pass.
 func is_display_space() -> bool:
 	return false
+
+## Where it goes in the chain ([enum Stage]). By default HDR, or DISPLAY for a display-space pass.
+func stage() -> Stage:
+	return Stage.DISPLAY if is_display_space() else Stage.HDR
+
+## Names of what it puts in [member MDSRenderContext.shared] for later passes.
+func publishes() -> PackedStringArray:
+	return PackedStringArray()
+
+## Names of what it reads from [member MDSRenderContext.shared] (it falls back when missing).
+## The Look reports a problem when a later pass publishes one of them.
+func consumes() -> PackedStringArray:
+	return PackedStringArray()
+
+## The pass's class name (its script's), for messages and stats.
+func pass_name() -> String:
+	var sc := get_script() as Script
+	return String(sc.get_global_name()) if sc and sc.get_global_name() != &"" else "MDSRenderPass"
 
 ## Render layers this pass needs whatever the Look lists (an outline pass, its outline layer).
 func required_layers() -> Array[MDSLayerDef]:
@@ -120,6 +144,14 @@ static func u_tex(binding: int, ctx: MDSRenderContext, tex: RID) -> RDUniform:
 	u.binding = binding
 	u.add_id(ctx.sampler)
 	u.add_id(tex)
+	return u
+
+## A storage buffer uniform ([method MDSRenderContext.make_buffer]).
+static func u_buf(binding: int, buffer: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+	u.binding = binding
+	u.add_id(buffer)
 	return u
 
 ## A storage image uniform: only textures the context or a pass made.

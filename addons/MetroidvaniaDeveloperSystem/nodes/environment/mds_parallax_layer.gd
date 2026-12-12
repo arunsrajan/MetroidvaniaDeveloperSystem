@@ -9,7 +9,19 @@ extends Resource
 ## How a [member collision] outline collides: solid ground, a ledge jumped up through, or not at all.
 enum Collide { SOLID, ONE_WAY, OFF }
 enum Kind { SKY, MOUNTAINS, HILLS, FOREST, CITY, RUINS, CAVE, DUNES, CLOUDS, FOG, STARS, PICTURE }
+## The MDS-SRP depth band the layer is drawn in (see [MDSDepthCompositePass]): Auto puts
+## foreground layers in Near and background layers moving at under [constant FAR_SCROLL] of the
+## room's speed in Far; the rest stay with the world.
+enum Band { AUTO, FAR, WORLD, NEAR }
+## Background layers scrolling slower than this are in the Far band (Auto).
+const FAR_SCROLL := 0.75
 
+## The depth band it is drawn in with MDS-SRP (blurred and fogged apart from the world by a Look
+## with an [MDSDepthCompositePass]); see [enum Band].
+@export var band: Band = Band.AUTO:
+	set(v):
+		band = v
+		emit_changed()
 @export var kind: Kind = Kind.MOUNTAINS:
 	set(v):
 		kind = v
@@ -199,3 +211,16 @@ static func make(p_kind: Kind, settings: Dictionary = {}) -> MDSParallaxLayer:
 	for k in settings:
 		l.set(k, settings[k])
 	return l
+
+## The render-layer bit of [param layer]'s band ([member band]); [param front]: a foreground layer.
+static func band_bit(layer: MDSParallaxLayer, front: bool) -> int:
+	match layer.band:
+		Band.FAR:
+			return MDSRenderLayers.FAR
+		Band.WORLD:
+			return MDSRenderLayers.WORLD
+		Band.NEAR:
+			return MDSRenderLayers.NEAR
+	if front:
+		return MDSRenderLayers.NEAR
+	return MDSRenderLayers.FAR if layer.scroll_scale.x < FAR_SCROLL else MDSRenderLayers.WORLD

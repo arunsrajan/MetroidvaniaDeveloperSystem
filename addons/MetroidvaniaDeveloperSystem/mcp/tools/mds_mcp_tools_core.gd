@@ -89,8 +89,11 @@ func _catalog(args: Dictionary, _report: Callable) -> Dictionary:
 		"render_looks":
 			# MDS-SRP Looks: the ready-made ids, then the project's own MDSPipelineAsset files.
 			for id: String in MDSLooks.LOOKS:
-				items.append({"id": id, "name": id.capitalize(), "description": MDSLooks.LOOKS[id]})
+				items.append({"id": id, "name": id.capitalize(), "description": MDSLooks.LOOKS[id], "kind": "look"})
 			items.append_array(_resources_of("MDSPipelineAsset"))
+			# Look overrides, for Look volumes, rooms' look_override and flag blends.
+			for id: String in MDSLooks.OVERRIDES:
+				items.append({"id": id, "name": id.capitalize(), "description": MDSLooks.OVERRIDES[id], "kind": "override"})
 		"abilities":
 			items = _resources_of("MDSAbilityData")
 		"recipes":

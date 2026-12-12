@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://buh1ohr64qdma"
+path="res://.godot/imported/bloom_up.glsl-ef5a78e763046d695447be20db609ede.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/bloom_up.glsl"
+dest_files=["res://.godot/imported/bloom_up.glsl-ef5a78e763046d695447be20db609ede.res"]
+
+[params]
+

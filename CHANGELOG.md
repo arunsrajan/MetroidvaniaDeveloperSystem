@@ -6,6 +6,19 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Added
 
+- **MDS-SRP, the painted look** (see the rendering README's "The painted look"): six new Looks, **luminous_grove**, **glowshroom_hollow**, **misty_marsh**, **drowned_sanctum**, **ashen_heights** and **stormy_ridge**, and `examples/srp/srp_painted_demo.tscn`.
+  - **Look volumes and overrides**: `MDSLookOverride` (only the settings it lists), blended in by `MDSLookVolume` (a box with `blend_distance`, `priority`, `global_volume`), `MDSLookBlendByFlag` (follows a progress flag), a room's or area's `look_override`, or `MDSPipeline.set_override()`/`clear_override()`.
+  - **Depth bands and depth of field**: new render layers 5 Far and 6 Near; `MDSDepthCompositePass` blurs and fogs the far band and blurs the near band into a silhouette. `MDSDepthLayer.band` (AUTO from `depth`).
+  - **2D lighting**: the Look's `ambient_color`/`ambient_level`, `MDSLight` (flicker, pulse, shadows from the new Occluder layer 8), `MDSLightShape` (Light layer 7), `MDSLightPass`; `MDSLightSensitive` makes light gameplay (signals, show/hide, solid only when lit), `MDSLights.light_at()`.
+  - **Rim and back light** on the new Actor layer 9 (`MDSRimLightPass`); the pipeline tags `actor_groups` by itself.
+  - **Atmosphere**: `MDSAtmospherePass` (lit height fog with drifting noise, sky gradient, dust), `MDSDustMotes` on the new Dust layer 10; `MDSGodRaySource` up to four at once, colored, with a radius or directional, blocked by the near band.
+  - **Water**: `MDSWaterSurface` and `MDSWaterPass` (reflection, refraction, depth color, surface glow, caustics, spring ripples with `splash()`); `MDSWater.pipeline_water`, `MDSSwimZone` splashes.
+  - **Glow and exposure**: `MDSBloomPass.mode` WIDE (a mip chain, `knee`, `clamp_max`, `scatter`, `anamorphic`, `lens_dirt`), `MDSLensFlarePass`, `MDSExposurePass` (eye adaptation; `MDSPipeline.room_changed()`).
+  - **Motion effects and wind**: `MDSScreenEffects.radial_blur()`, `zoom_pulse()`, `streak()`, `bullet_time()`, `corruption()`, `exposure_pulse()`, `motion_scale`; hooks `streak_on_dash`, `burst_on_ability`, `dip_on_darker_room`. A Look's wind (`wind_direction`, `wind_strength`, `gust`) reaches shaders as the `mds_wind` global (`MDSWind`); a sway shader, and MDS grass and moss `follow_look_wind`.
+  - **Pipeline**: passes have a stage (`COMPOSITE`, `HDR`, `GRADE`, `DISPLAY`) and share textures (`publishes()`/`consumes()`, checked in the inspector); per-pass GPU timings (`profiling`), `debug_view`, an F9 stats overlay and a **Debugger > MDS-SRP** tab; `fixed_time` for repeatable pictures; GPU picture tests in `tests/gpu`.
+  - **Rendering menu**: far, near and world bands, actor, sways in wind; add light, light shape, Look volume, water surface, dust motes.
+  - **MCP**: `mds_srp_set_look_param`, `mds_srp_add_volume`, `mds_srp_assign_bands`, `mds_srp_debug_view`, `mds_srp_stats`; `look_override` on areas and rooms; `render_looks` lists override keys.
+
 - **MDS-SRP crossfades:** a new Look fades in over `MDSPipeline.transition_time` (0.8 s) instead of cutting, also to and from no Look; `switch_look(look, time)`, `MDSPipelineZone.transition_time`, `transition_finished`. Layers the two Looks share are kept.
 
 - **MDS-SRP gameplay screen effects:** `MDSScreenEffects.of(node)`: `flash()`, `hurt()`, `impact()`, `set_desaturate()`, `set_low_health()` (a heartbeat), with `flash_scale` for a reduce-flashing option. `MDSScreenEffectsHooks` plays them from the Gameplay Kit (hurt, low health, death, boss start); **Scenes > Rendering > Add screen-effect hooks**.

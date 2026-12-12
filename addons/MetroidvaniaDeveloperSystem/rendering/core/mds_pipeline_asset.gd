@@ -26,6 +26,19 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export var fog_color: Color = Color(0.55, 0.70, 0.85)
 ## How grey far layers turn, at full depth.
 @export_range(0.0, 1.0) var fog_desaturate: float = 0.3
+@export_group("Light")
+## The light everything gets without a lamp nearby, with an [MDSLightPass] (white at 1: the art as
+## painted; lower in caves and at night). Lights add to it.
+@export var ambient_color: Color = Color.WHITE
+## How strong [member ambient_color] is (0: pitch dark except for lights and glowing things).
+@export_range(0.0, 2.0) var ambient_level: float = 1.0
+@export_group("Wind")
+## Which way the wind blows foliage ([MDSWind]: sway shaders, swaying grass, hanging moss).
+@export var wind_direction: Vector2 = Vector2(1, 0)
+## How hard (0 still air; 1 a strong wind).
+@export_range(0.0, 2.0) var wind_strength: float = 0.0
+## How gusty (0 steady).
+@export_range(0.0, 1.0) var gust: float = 0.3
 
 ## The layer named [param layer_name], or null.
 func get_layer(layer_name: StringName) -> MDSLayerDef:
@@ -63,7 +76,52 @@ func get_problems() -> PackedStringArray:
 		for i in grade:
 			if passes[i] and passes[i].is_display_space():
 				out.append("pass %d (%s) works on the graded picture: put it after the grade pass" % [i, (passes[i].get_script() as Script).get_global_name()])
+	# Composite passes build the picture from the layers: they come first.
+	var seen_later := false
+	for i in passes.size():
+		var p := passes[i]
+		if p == null:
+			continue
+		if p.stage() == MDSRenderPass.Stage.COMPOSITE:
+			if seen_later:
+				out.append("pass %d (%s) builds the picture from the layers: put it before the other effects" % [i, p.pass_name()])
+		else:
+			seen_later = true
+	# What a pass reads from an earlier one must be made before it.
+	for i in passes.size():
+		if passes[i] == null:
+			continue
+		for want in passes[i].consumes():
+			var before := false
+			for j in i:
+				if passes[j] and passes[j].publishes().has(want):
+					before = true
+			if before:
+				continue
+			for j in range(i + 1, passes.size()):
+				if passes[j] and passes[j].publishes().has(want):
+					out.append("pass %d (%s) uses %s from pass %d (%s): put that one first" % [i, passes[i].pass_name(), want, j, passes[j].pass_name()])
+					break
 	return out
+
+## True when it draws a depth band apart (a layer of the Far or Near bit besides the world).
+func has_bands() -> bool:
+	for l in get_all_layers():
+		if l.layer_name != &"world" and l.cull_mask & MDSRenderLayers.BANDS:
+			return true
+	return false
+
+## The visibility layers [param def] really draws: the world layer also draws the depth bands no
+## other layer of this Look draws (a Look without band layers shows Far and Near items as part of
+## the world, as if there were no bands).
+func effective_cull_mask(def: MDSLayerDef) -> int:
+	if def.layer_name != &"world":
+		return def.cull_mask
+	var claimed := 0
+	for l in get_all_layers():
+		if l.layer_name != &"world":
+			claimed |= l.cull_mask
+	return def.cull_mask | (MDSRenderLayers.BANDS & ~claimed)
 
 ## The render layers the pipeline makes: [member layers] and those its passes need.
 func get_all_layers() -> Array[MDSLayerDef]:

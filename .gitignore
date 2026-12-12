@@ -16,3 +16,6 @@ tests/tmp/
 # Agent and knowledge graph artifacts
 .agents/
 graphify-out/
+
+# Pictures the GPU tests write on failure
+tests/gpu/out/

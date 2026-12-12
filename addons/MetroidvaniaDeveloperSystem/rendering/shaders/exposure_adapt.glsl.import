@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dxup78euvejs8"
+path="res://.godot/imported/exposure_adapt.glsl-606dc051ec9ee9d864546ea74e3c8743.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/exposure_adapt.glsl"
+dest_files=["res://.godot/imported/exposure_adapt.glsl-606dc051ec9ee9d864546ea74e3c8743.res"]
+
+[params]
+

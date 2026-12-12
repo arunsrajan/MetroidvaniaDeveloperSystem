@@ -21,7 +21,18 @@ var linear := true ## the world layer holds linear (HDR) color
 var output_texture: Texture2DRD ## shows [member output] on screen (set from the main thread)
 var blit: MDSRenderPass ## the pass that copies the world layer in
 var output_ready: Callable ## main thread: shows the output (deferred)
+var debug: MDSRenderPass ## the pass that draws a debug view
+var stats_ready: Callable ## main thread: receives the pass timings (deferred)
+## Textures (or Arrays of them) a pass publishes for later passes of the same frame, by name
+## ([method MDSRenderPass.publishes]): "bloom", "bloom_mips", "light_buffer", "exposure"...
+## Cleared at the start of every frame; a pass reading a missing entry falls back.
+var shared: Dictionary = {}
+var background: RID ## the backdrop drawn under the world layer this frame (invalid: none)
+var background_srgb := true ## [member background] holds sRGB color
+var clear_color := Color(0, 0, 0, 1) ## the game's clear color, linear when [member linear]
+var delta := 0.0 ## real seconds since the last frame
 var _garbage: Array[RID] = []
+var _buffer_sizes: Dictionary = {}
 
 func _init(p_rd: RenderingDevice) -> void:
 	rd = p_rd
@@ -35,10 +46,11 @@ func init_gpu() -> void:
 	s.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	sampler = rd.sampler_create(s)
 
-## A 16-bit float RGBA texture passes can sample, write, and copy.
-func make_texture(sz: Vector2i) -> RID:
+## A texture passes can sample, write, and copy: 16-bit float RGBA unless [param format] says
+## otherwise (DATA_FORMAT_R16_SFLOAT for a mask, R16G16_SFLOAT for two values).
+func make_texture(sz: Vector2i, format := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT) -> RID:
 	var f := RDTextureFormat.new()
-	f.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+	f.format = format
 	f.width = maxi(sz.x, 1)
 	f.height = maxi(sz.y, 1)
 	f.usage_bits = (RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
@@ -46,6 +58,32 @@ func make_texture(sz: Vector2i) -> RID:
 		| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 		| RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT)
 	return rd.texture_create(f, RDTextureView.new())
+
+## A storage buffer of [param bytes] bytes (zeros), for lists sent to a shader (lights, water
+## surfaces, light sources). Free it with [method trash].
+func make_buffer(bytes: int) -> RID:
+	var data := PackedByteArray()
+	data.resize(maxi(bytes, 16))
+	var rid := rd.storage_buffer_create(data.size(), data)
+	_buffer_sizes[rid] = data.size()
+	return rid
+
+## Writes [param values] at the start of [param buffer] (no more than it holds).
+func update_buffer(buffer: RID, values: PackedFloat32Array) -> void:
+	if not buffer.is_valid() or values.is_empty():
+		return
+	var bytes := values.to_byte_array()
+	var cap: int = _buffer_sizes.get(buffer, bytes.size())
+	if bytes.size() > cap:
+		bytes.resize(cap)
+	rd.buffer_update(buffer, 0, bytes.size(), bytes)
+
+## [member size] scaled by [param scale] (0.5: half resolution), at least 1 x 1.
+func scaled_size(scale: float) -> Vector2i:
+	return scaled(size, scale)
+
+static func scaled(sz: Vector2i, scale: float) -> Vector2i:
+	return Vector2i(maxi(int(sz.x * scale), 1), maxi(int(sz.y * scale), 1))
 
 func resize(sz: Vector2i) -> void:
 	trash(a)
@@ -68,6 +106,7 @@ func collect_garbage() -> void:
 	for rid in _garbage:
 		if rid.is_valid():
 			rd.free_rid(rid)
+			_buffer_sizes.erase(rid)
 	_garbage.clear()
 
 func swap() -> void:

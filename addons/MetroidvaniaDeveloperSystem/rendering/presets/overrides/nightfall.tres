@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MDSLookOverride" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_look_override.gd" id="1_c2mib"]
+
+[resource]
+resource_name = "nightfall"
+script = ExtResource("1_c2mib")
+values = {
+"MDSGradePass/exposure": 0.7,
+"MDSGradePass/saturation": 0.8,
+"MDSGradePass/tint": Color(0.8, 0.9, 1.15, 1),
+"MDSGradePass/vignette": 0.55,
+"look/ambient_color": Color(0.55, 0.65, 1, 1),
+"look/ambient_level": 0.45,
+"look/fog_color": Color(0.12, 0.16, 0.3, 1)
+}

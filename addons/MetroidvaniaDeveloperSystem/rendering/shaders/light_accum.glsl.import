@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b4buqh3dxw0ko"
+path="res://.godot/imported/light_accum.glsl-6a3e972f172ad3a0839ddbb8a2938d08.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/light_accum.glsl"
+dest_files=["res://.godot/imported/light_accum.glsl-6a3e972f172ad3a0839ddbb8a2938d08.res"]
+
+[params]
+

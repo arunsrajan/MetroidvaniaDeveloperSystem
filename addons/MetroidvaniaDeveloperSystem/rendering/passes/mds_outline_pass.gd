@@ -6,7 +6,8 @@ extends MDSRenderPass
 ## Scenes > Rendering > Selection: outlined (or [method MDSRenderLayers.mark_outline]). The Look
 ## gets the outline layer by itself. Goes after the grade pass, so the color is exact.
 
-## The layer read: what the line goes around.
+## The layer read: what the line goes around ("actor": the player, enemies and NPCs the pipeline
+## puts on the Actor layer, the same as rim light).
 @export var mask_layer: StringName = &"outline"
 @export var color: Color = Color(0.05, 0.04, 0.06)
 ## Line width in screen pixels.
@@ -21,7 +22,7 @@ func is_display_space() -> bool:
 	return true
 
 func required_layers() -> Array[MDSLayerDef]:
-	return [MDSLayerDef.make(mask_layer, MDSRenderLayers.OUTLINE, true, false)]
+	return [MDSLayerDef.make(mask_layer, MDSRenderLayers.ACTOR if mask_layer == &"actor" else MDSRenderLayers.OUTLINE, true, false)]
 
 func execute(ctx: MDSRenderContext) -> void:
 	var mask: RID = ctx.layers.get(mask_layer, RID())

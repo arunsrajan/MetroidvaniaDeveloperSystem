@@ -3,10 +3,14 @@ class_name MDSRenderingTools
 extends RefCounted
 ## The editor's Rendering menu for MDS-SRP (Project > Tools > MDS Rendering, and the MetDevSys
 ## panel's Scenes > Rendering): layer names, putting the selection on the render layers, and adding
-## a pipeline, a god-ray source or a distortion mask to the open scene. Scene changes undo with
+## a pipeline, a god-ray source, a distortion mask, lights, Look volumes, water and dust to the
+## open scene; depth bands, actors and wind sway for the selection. Scene changes undo with
 ## Ctrl+Z.
 
-enum Item { SETUP_LAYER_NAMES, MARK_WORLD, MARK_EMISSIVE, MARK_GLOW_ONLY, MARK_DISTORTION, ADD_PIPELINE, ADD_GOD_RAYS, ADD_DISTORTION_MASK, ADD_ZONE, MARK_OUTLINE, ADD_EFFECT_HOOKS }
+enum Item { SETUP_LAYER_NAMES, MARK_WORLD, MARK_EMISSIVE, MARK_GLOW_ONLY, MARK_DISTORTION, ADD_PIPELINE, ADD_GOD_RAYS, ADD_DISTORTION_MASK, ADD_ZONE, MARK_OUTLINE, ADD_EFFECT_HOOKS,
+	MARK_FAR, MARK_NEAR, MARK_BAND_WORLD, MARK_ACTOR, MARK_SWAY, ADD_LIGHT, ADD_LIGHT_SHAPE, ADD_VOLUME, ADD_WATER, ADD_DUST }
+## Items that change the selection, listed together after the first marks.
+const SELECTION_ITEMS := [Item.MARK_FAR, Item.MARK_NEAR, Item.MARK_BAND_WORLD, Item.MARK_ACTOR, Item.MARK_SWAY]
 
 # l10n: text
 const LABELS := {
@@ -21,6 +25,16 @@ const LABELS := {
 	Item.ADD_DISTORTION_MASK: "Add distortion mask",
 	Item.ADD_ZONE: "Add Look zone",
 	Item.ADD_EFFECT_HOOKS: "Add screen-effect hooks",
+	Item.MARK_FAR: "Selection: far band (depth of field)",
+	Item.MARK_NEAR: "Selection: near band (foreground)",
+	Item.MARK_BAND_WORLD: "Selection: back to the world band",
+	Item.MARK_ACTOR: "Selection: actor (rim light)",
+	Item.MARK_SWAY: "Selection: sways in wind",
+	Item.ADD_LIGHT: "Add light",
+	Item.ADD_LIGHT_SHAPE: "Add light shape",
+	Item.ADD_VOLUME: "Add Look volume",
+	Item.ADD_WATER: "Add water surface",
+	Item.ADD_DUST: "Add dust motes",
 }
 # l10n: text
 const TIPS := {
@@ -34,7 +48,17 @@ const TIPS := {
 	Item.ADD_GOD_RAYS: "Adds an MDSGodRaySource: light shafts stream from it",
 	Item.ADD_DISTORTION_MASK: "Adds an MDSDistortionMask: heat haze, water ripple or a shockwave",
 	Item.ADD_ZONE: "Adds an MDSPipelineZone: another Look while the player is inside",
-	Item.ADD_EFFECT_HOOKS: "Adds an MDSScreenEffectsHooks to the game scene: a red pulse when the player is hurt, a heartbeat at low health, grey on death, an impact when a boss fight starts",
+	Item.ADD_EFFECT_HOOKS: "Adds an MDSScreenEffectsHooks to the game scene: a red pulse when the player is hurt, a heartbeat at low health, grey on death, an impact when a boss fight starts, a streak on a dash, a burst when an ability is gained",
+	Item.MARK_FAR: "The selected nodes and everything under them are distant background (layer 5): a Look with a depth composite pass blurs and fogs them",
+	Item.MARK_NEAR: "The selected nodes and everything under them are foreground in front of the gameplay (layer 6): blurred, darkened to silhouettes, blocking light shafts",
+	Item.MARK_BAND_WORLD: "The selected nodes leave the far / near band and draw with the world again (layer 1)",
+	Item.MARK_ACTOR: "The selected nodes and everything under them are actors (layer 9): rim light and actor outlines. The player, enemies and NPCs are tagged by the pipeline anyway",
+	Item.MARK_SWAY: "Puts the wind sway shader on the selected sprites and shapes: their top sways in the Look's wind and bends away from the player",
+	Item.ADD_LIGHT: "Adds an MDSLight: lights the world with a Look that has a light pass; a lantern, a glowing seed",
+	Item.ADD_LIGHT_SHAPE: "Adds an MDSLightShape: a polygon of light (a window's glow, a beam)",
+	Item.ADD_VOLUME: "Adds an MDSLookVolume: blends a Look override in as the camera comes near (a misty marsh, a withered grove)",
+	Item.ADD_WATER: "Adds an MDSWaterSurface: reflection, refraction, ripples and caustics with a Look that has a water pass",
+	Item.ADD_DUST: "Adds MDSDustMotes: dust that sparkles only where light falls on it (needs an atmosphere pass)",
 }
 
 ## Set by the plugin.
@@ -49,10 +73,17 @@ static func make_menu(on_done := Callable()) -> PopupMenu:
 			continue # listed after the distortion mask
 		if item == Item.MARK_WORLD or item == Item.ADD_PIPELINE:
 			menu.add_separator()
+		if item in SELECTION_ITEMS:
+			continue # listed after the outline
+		if item == Item.ADD_LIGHT:
+			menu.add_separator()
 		menu.add_item(LABELS[item], item)
 		if item == Item.MARK_DISTORTION:
 			menu.add_item(LABELS[Item.MARK_OUTLINE], Item.MARK_OUTLINE)
 			menu.set_item_tooltip(menu.get_item_index(Item.MARK_OUTLINE), TIPS[Item.MARK_OUTLINE])
+			for extra: int in SELECTION_ITEMS:
+				menu.add_item(LABELS[extra], extra)
+				menu.set_item_tooltip(menu.get_item_index(extra), TIPS[extra])
 		menu.set_item_tooltip(menu.get_item_index(item), TIPS[item])
 	menu.id_pressed.connect(func(id: int) -> void:
 		var said := run(id)
@@ -93,6 +124,30 @@ static func run(item: int) -> String:
 			said = _add(MDSGodRaySource.new(), "an MDSGodRaySource", "GodRays")
 		Item.ADD_DISTORTION_MASK:
 			said = _add(MDSDistortionMask.new(), "an MDSDistortionMask", "DistortionMask")
+		Item.MARK_FAR:
+			said = _change_selection(func(ci: CanvasItem) -> void: MDSRenderLayers.set_band(ci, MDSRenderLayers.FAR), "in the far band")
+		Item.MARK_NEAR:
+			said = _change_selection(func(ci: CanvasItem) -> void: MDSRenderLayers.set_band(ci, MDSRenderLayers.NEAR), "in the near band")
+		Item.MARK_BAND_WORLD:
+			said = _change_selection(func(ci: CanvasItem) -> void: MDSRenderLayers.set_band(ci, MDSRenderLayers.WORLD), "back in the world")
+		Item.MARK_ACTOR:
+			said = _change_selection(func(ci: CanvasItem) -> void: MDSRenderLayers.mark_actor(ci), "actors")
+		Item.MARK_SWAY:
+			said = _sway_selection()
+		Item.ADD_LIGHT:
+			said = _add(MDSLight.new(), "an MDSLight", "Light")
+		Item.ADD_LIGHT_SHAPE:
+			var ls := MDSLightShape.new()
+			ls.polygon = PackedVector2Array([Vector2(-40, -60), Vector2(40, -60), Vector2(80, 60), Vector2(-80, 60)])
+			said = _add(ls, "an MDSLightShape", "LightShape")
+		Item.ADD_VOLUME:
+			var v := MDSLookVolume.new()
+			v.override = MDSLooks.resolve_override("withered")
+			said = _add(v, "an MDSLookVolume (withered)", "LookVolume")
+		Item.ADD_WATER:
+			said = _add(MDSWaterSurface.new(), "an MDSWaterSurface", "Water")
+		Item.ADD_DUST:
+			said = _add(MDSDustMotes.new(), "MDSDustMotes", "DustMotes")
 		Item.ADD_ZONE:
 			var z := MDSPipelineZone.new()
 			var shape := CollisionShape2D.new()
@@ -124,6 +179,70 @@ static func _mark(bits: int, what: String) -> String:
 		for ci: CanvasItem in changes:
 			ci.visibility_layer = changes[ci]
 	return "%d node(s) %s; %d parent(s) given the mask layers." % [items.size(), what, changes.size() - items.size()]
+
+## Runs [param change] on each selected CanvasItem (it may change the visibility layers of the
+## item, its children and its parents), as one undoable action.
+static func _change_selection(change: Callable, what: String) -> String:
+	var items: Array[CanvasItem] = []
+	for n in EditorInterface.get_selection().get_selected_nodes():
+		if n is CanvasItem:
+			items.append(n)
+	if items.is_empty():
+		return "Select CanvasItems (sprites, shapes) first."
+	var changes := layer_changes(items, change)
+	if undo:
+		undo.create_action("MDS Rendering: %s" % what)
+		for ci: CanvasItem in changes:
+			undo.add_do_property(ci, &"visibility_layer", changes[ci][1])
+			undo.add_undo_property(ci, &"visibility_layer", changes[ci][0])
+		undo.commit_action()
+	return "%d node(s) %s (%d visibility layer(s) changed)." % [items.size(), what, changes.size()]
+
+## Runs [param change] on [param items] and returns what changed: CanvasItem -> [before, after]
+## for every CanvasItem under them and above them whose visibility layer moved.
+static func layer_changes(items: Array[CanvasItem], change: Callable) -> Dictionary:
+	var watched: Array[CanvasItem] = []
+	for ci in items:
+		for n in [ci] + ci.find_children("*", "CanvasItem", true, false):
+			if not watched.has(n):
+				watched.append(n)
+		var p := ci.get_parent()
+		while p is CanvasItem:
+			if not watched.has(p):
+				watched.append(p)
+			p = p.get_parent()
+	var before := {}
+	for ci in watched:
+		before[ci] = ci.visibility_layer
+	for ci in items:
+		change.call(ci)
+	var out := {}
+	for ci in watched:
+		if ci.visibility_layer != before[ci]:
+			out[ci] = [before[ci], ci.visibility_layer]
+	return out
+
+static func _sway_selection() -> String:
+	var items: Array[CanvasItem] = []
+	for n in EditorInterface.get_selection().get_selected_nodes():
+		if n is CanvasItem:
+			items.append(n)
+	if items.is_empty():
+		return "Select sprites or shapes first."
+	if undo:
+		undo.create_action("MDS Rendering: sway in wind")
+	for ci in items:
+		var old := ci.material
+		var m := MDSWind.make_sway(ci)
+		ci.material = old
+		if undo:
+			undo.add_do_property(ci, &"material", m)
+			undo.add_undo_property(ci, &"material", old)
+		else:
+			ci.material = m
+	if undo:
+		undo.commit_action()
+	return "%d node(s) sway in the Look's wind (their own material was replaced)." % items.size()
 
 ## What [method _mark] sets: CanvasItem -> visibility_layer, for [param items] and the parents
 ## that need the mask bits. Stops at the edited scene's root.

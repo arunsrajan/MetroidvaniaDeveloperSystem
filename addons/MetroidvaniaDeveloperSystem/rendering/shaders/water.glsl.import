@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cl0ttwuctaq6e"
+path="res://.godot/imported/water.glsl-95bad11cbe0b3d73267b581e569987df.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/water.glsl"
+dest_files=["res://.godot/imported/water.glsl-95bad11cbe0b3d73267b581e569987df.res"]
+
+[params]
+

@@ -74,6 +74,16 @@ func get_effect_id() -> String:
 func _build() -> void:
 	add_quad(shader("hanging_moss"), get_effect_rect())
 
+## Sways harder in the running Look's wind ([member MDSPipelineAsset.wind_strength]).
+@export var follow_look_wind := true
+var _look_wind := Vector4.ZERO
+
+func _process(delta: float) -> void:
+	super(delta)
+	if follow_look_wind and not Engine.is_editor_hint() and MDSWind.current() != _look_wind:
+		_look_wind = MDSWind.current()
+		set_param(&"sway", sway * (1.0 + _look_wind.z * (1.0 + _look_wind.w)))
+
 func _update_params() -> void:
 	set_param(&"color", color)
 	set_param(&"tip_color", tip_color)
