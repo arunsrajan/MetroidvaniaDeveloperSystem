@@ -78,6 +78,7 @@ func _generate_flowing() -> void:
 	d.generated.connect(func(r: Dictionary) -> void: got.append(r))
 	var r := d.generate_now()
 	check(r.ok and got.size() == 1 and got[0].area == "The Spirit Grove", "Generate makes the area and says so")
+	check(not d.get_make_scenes() and r.make_scenes == false, "room scenes are not made unless asked")
 	check(world.has_area("The Spirit Grove") and world.get_area_rooms("The Spirit Grove").size() == r.rooms.size() and r.rooms.size() >= 8, "its %d rooms are in the world" % r.rooms.size())
 	check(world.get_start_room() in r.rooms, "a world with no start room starts in it")
 	var a := MDSAnalysis.new(MDSGraph.from_world(world, {}), world, {}).run()
@@ -89,6 +90,10 @@ func _generate_flowing() -> void:
 	d.set_area_name("Taken")
 	r = d.generate_now()
 	check(r.ok and r.area != "Taken" and world.get_area_rooms("Taken").is_empty(), "a taken name is swapped for a new one (%s)" % r.area)
+	d.set_make_scenes(true)
+	world.undo()
+	r = d.generate_now()
+	check(r.ok and r.make_scenes == true, "Create room scenes is passed on with the report, for the panel to build them")
 	d.queue_free()
 
 func _cells(world: MDSWorld) -> Dictionary:

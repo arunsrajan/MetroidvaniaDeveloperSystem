@@ -41,6 +41,7 @@ var _held: Dictionary = {} ## ability -> CheckBox "already has"
 var _rooms: SpinBox
 var _seed: SpinBox
 var _start: CheckBox
+var _scenes: CheckBox
 var _info: Label
 var _plan_text := ""
 var _plan_ok := false
@@ -143,6 +144,10 @@ func _init() -> void:
 	_start.text = "Start the game here if the world has no start room"
 	_start.button_pressed = true
 	content.add_child(_start)
+	_scenes = CheckBox.new()
+	_scenes.text = "Create room scenes: a cave in each room, with its bench, pickups, levers, boss arena and door barriers"
+	_scenes.tooltip_text = "After the map rooms are written, each gets a scene in the scene folder, a cave painted with the Room view's fills, and the objects its place in the plan calls for. Then every room is checked, as the Issues tab's Geometry check does. Scenes can't be taken back with Ctrl+Z."
+	content.add_child(_scenes)
 	_info = MDSUi.hint("")
 	_info.custom_minimum_size.x = 380 * MDSUi.editor_scale()
 	content.add_child(_info)
@@ -257,6 +262,14 @@ func get_plan() -> MDSProgressionGraph:
 
 func set_seed(value: int) -> void:
 	_seed.value = value
+
+## Whether Generate also makes the rooms' scenes ([MDSGeneratedScenes]); the report says it as
+## [code]make_scenes[/code].
+func set_make_scenes(on: bool) -> void:
+	_scenes.button_pressed = on
+
+func get_make_scenes() -> bool:
+	return _scenes.button_pressed
 
 func set_room_count(value: int) -> void:
 	_rooms.value = value
@@ -601,6 +614,7 @@ static func _room_center(cells: Dictionary) -> Vector2:
 func generate_now() -> Dictionary:
 	if not world:
 		return {}
+	var make_scenes := _scenes.button_pressed
 	var name := get_area_name()
 	if name.is_empty() or world.has_area(name):
 		var names := MDSAreaGenerator.new()
@@ -611,6 +625,7 @@ func generate_now() -> Dictionary:
 	if not report.ok:
 		_info.text = "Could not lay it out: %s Try another seed, fewer rooms or the other style." % " ".join(report.issues)
 		return report
+	report["make_scenes"] = make_scenes
 	hide()
 	generated.emit(report)
 	return report
