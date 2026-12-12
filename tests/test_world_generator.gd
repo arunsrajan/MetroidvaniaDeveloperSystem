@@ -124,9 +124,9 @@ func _dialog() -> void:
 	add_child(d)
 	d.setup(world, Vector2i(0, 0), 0)
 	await get_tree().process_frame
-	check(d.get_area_count() == 3 and d.get_info().split("\n").size() == 3, "the dialog starts on three areas and says what each hands out")
+	check(d.get_area_count() == 3 and _area_lines(d) == 3, "the dialog starts on three areas and says what each hands out")
 	d.set_area_count(4)
-	check(d.get_info().split("\n").size() == 4 and d.get_area_style(3) == "interlocked", "more areas add rows, alternating the styles")
+	check(_area_lines(d) == 4 and d.get_area_style(3) == "interlocked", "more areas add rows, alternating the styles")
 	d.set_area_count(2)
 	d.set_area_style(1, "flowing")
 	d.set_area_name(0, "The Low Road")
@@ -145,3 +145,7 @@ func _dialog() -> void:
 	check(r.ok and r.areas[0].name == "The Low Road" and world.get_area_rooms("The Low Road").size() > 0, "the first area takes the name given")
 	check(r.ok and r.areas[1].found.is_empty() and r.check.unreached.is_empty(), "an area with no ability of its own, only keys and levers, still makes a world that can be finished")
 	d.queue_free()
+
+## The info's lines about the areas ("1. Flowing, hands out ..."), not those about the preview.
+func _area_lines(d: MDSWorldGenerateDialog) -> int:
+	return Array(d.get_info().split("\n")).filter(func(l: String) -> bool: return l.length() > 1 and l[0].is_valid_int() and l[1] == ".").size()

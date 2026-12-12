@@ -37,7 +37,9 @@ const GATE_WINDOW := 256.0
 ## The most physics steps a climb may try, per room.
 const MAX_JUMPS := 500
 # l10n: text
-const KINDS := {"passage": "Passage blocked", "headroom": "No headroom", "landing": "Platform can't be landed on", "floating": "Floating", "buried": "Buried", "climb": "Exit out of reach"}
+const KINDS := {"passage": "Passage blocked", "headroom": "No headroom", "landing": "Platform can't be landed on", "floating": "Floating", "buried": "Buried", "climb": "Exit out of reach", "route": "No way through", "unreachable": "Out of reach", "pit": "Dead end"}
+## The most jumps the route check ([member check_routes]) may try, per room.
+const MAX_ROUTE_JUMPS := 6000
 
 var player_size := Vector2(32, 64)
 var jump_velocity := 700.0
@@ -51,7 +53,9 @@ var room_rects: Array[Rect2] = []
 var passages: Array = []
 ## Found by [method run]: [{kind, message, pos}].
 var issues: Array = []
-## Floors found by [method run]: [{points: PackedVector2Array, reachable: bool}].
+## Floors found by [method run]: [{points: PackedVector2Array, reachable: bool}]; with
+## [member check_routes], those reached from a way in also have round_trip (the player gets back
+## out of the room from there).
 var surfaces: Array = []
 ## Platforms of the room: [{name, outline (scene-local)}].
 var platforms: Array = []
@@ -59,6 +63,12 @@ var platforms: Array = []
 var standing: Array = []
 ## Springs: [{feet (scene-local), height}], extra jumps from where they stand.
 var launchers: Array = []
+## Also check the routes through the room ([method run]): from where the player comes in through
+## each passage, every other passage is reached and gone out through, every standing object is
+## reached and left again, and no floor the player can get to (falling into a pit) leaves them
+## with no way back to a passage. The way the player moves (walking, jumping, falling, at the
+## size and jump set here) is all that counts: no abilities.
+var check_routes := false
 
 var proxy: Node2D
 ## Nodes (keys) whose bodies are left out of the physics copy (the dressing tools leave out the
@@ -90,6 +100,20 @@ static func max_jump_height(velocity: float, grav: float) -> float:
 
 func get_max_jump_height() -> float:
 	return max_jump_height(jump_velocity, gravity)
+
+## The player description (see [constant PLAYER_DEFAULTS]) of a player that moves by
+## [param movement] ([MDSMovementConfig]) with a body of [param body] px: one jump speed and
+## gravity that rise as high as its full jump ([method MDSMovementConfig.jump_height]) and stay in
+## the air as long (its rise and fall, the heavier fall gravity included), its run speed, and the
+## headroom its ceiling check needs. With no [param movement]: an [MDSPlayer] as it comes.
+static func player_from_movement(movement: MDSMovementConfig = null, body := Vector2(28, 60)) -> Dictionary:
+	var m := movement if movement else MDSMovementConfig.new()
+	var height := maxf(1.0, m.jump_height())
+	var air := maxf(0.05, m.rise_time() + m.fall_time())
+	# H = v² / 2g and T = 2v / g give v = 4H / T and g = 8H / T².
+	var v := 4.0 * height / air
+	var g := 8.0 * height / (air * air)
+	return {"size": [body.x, body.y], "jump_velocity": v, "gravity": g, "run_speed": m.max_run_speed, "head_clearance": body.y + 30.0}
 
 # --- Passages ------------------------------------------------------------------------------------
 
@@ -411,6 +435,8 @@ func run(room_name := "") -> Array:
 		_check_standing(s, prefix)
 	if not room_rects.is_empty():
 		_reachability(prefix)
+		if check_routes:
+			_routes(prefix)
 	return issues
 
 func _issue(kind: String, message: String, pos: Vector2) -> void:
@@ -511,7 +537,8 @@ func _floors_in_column(x: float, b: Rect2) -> PackedFloat32Array:
 		if solid and not was_solid:
 			var hit := ray(Vector2(x + 0.31, y - 5.0), Vector2(x + 0.31, y + 1.0))
 			var top: float = hit.position.y if not hit.is_empty() else y
-			if in_room(Vector2(x, top - 4.0)) and box_free(Vector2(x, top - player_size.y / 2.0 - 1.5), Vector2(player_size.x * 0.6, player_size.y - 2.0)):
+			# A floor a little under the room's outline counts while the body stands in the room.
+			if (in_room(Vector2(x, top - 4.0)) or in_room(Vector2(x, top - player_size.y * 0.5))) and box_free(Vector2(x, top - player_size.y / 2.0 - 1.5), Vector2(player_size.x * 0.6, player_size.y - 2.0)):
 				out.append(top)
 		was_solid = solid
 	return out
@@ -698,17 +725,22 @@ func _jump_out(s: Dictionary, p: Dictionary) -> bool:
 	return simulate_jump(from, p.pos.x, p.pos.y).exited
 
 ## Jumps a player-sized body from a floor point toward [param target_x], steering in the
-## air, at [param up] px/s (default: the jump velocity). Returns {landed, exited (passed above
-## [param exit_y]), pos (feet), peak (highest feet y)}.
-func simulate_jump(from: Vector2, target_x: float, exit_y := -INF, up := -1.0) -> Dictionary:
+## air, at [param up] px/s (default: the jump velocity); with [param steer_above], straight up
+## until the feet rise above that height. Returns {landed, exited (passed above [param exit_y]),
+## pos (feet), peak (highest feet y)}.
+func simulate_jump(from: Vector2, target_x: float, exit_y := -INF, up := -1.0, steer_above := INF) -> Dictionary:
 	_jumps += 1
 	var half := player_size.y / 2.0
 	_probe.global_position = from + Vector2(0, -half - 1.0)
 	var vel := Vector2(0, -(jump_velocity if up < 0.0 else up))
 	var peak := from.y
 	var floor_y := room_bounds().end.y + 400.0
+	var steering := steer_above == INF
 	for i in 300:
-		vel.x = clampf((target_x - _probe.global_position.x) * 6.0, -run_speed, run_speed)
+		# With [param steer_above]: straight up until the feet are above it (or the jump tops out).
+		if not steering and (_probe.global_position.y + half < steer_above - 2.0 or vel.y >= 0.0):
+			steering = true
+		vel.x = clampf((target_x - _probe.global_position.x) * 6.0, -run_speed, run_speed) if steering else 0.0
 		vel.y = minf(vel.y + gravity * DT, 2000.0)
 		var motion := vel * DT
 		for k in 3:
@@ -729,3 +761,292 @@ func simulate_jump(from: Vector2, target_x: float, exit_y := -INF, up := -1.0) -
 		if feet > floor_y:
 			break
 	return {"landed": false, "exited": false, "pos": _probe.global_position + Vector2(0, half), "peak": peak}
+
+# --- Routes ---------------------------------------------------------------------------------------
+
+## What [method run] found of the routes ([member check_routes]): {from (passage name -> the
+## passage names gone out through from where it comes in), objects (standing object name ->
+## {reached, back})}.
+var routes: Dictionary = {}
+var _edges: Dictionary = {} ## surface index -> [surface index] jumped or fallen to
+var _route_jumps := 0
+
+func _routes(prefix: String) -> void:
+	routes = {"from": {}, "objects": {}}
+	_edges.clear()
+	_route_jumps = 0
+	if surfaces.is_empty():
+		return
+	var h := get_max_jump_height()
+	var arrive: Dictionary = {} ## passage name -> surface index
+	for p in passages:
+		var s := _arrival(p)
+		if not s.is_empty():
+			arrive[p.name] = surfaces.find(s)
+	# The surfaces each passage is gone out through from.
+	var exits: Dictionary = {} ## passage name -> {surface index: true}
+	var any_exit: Dictionary = {}
+	for p in passages:
+		exits[p.name] = {}
+		for i in surfaces.size():
+			if _exit_from(surfaces[i], p, h):
+				exits[p.name][i] = true
+				any_exit[i] = true
+	# Every passage to every other.
+	var reached: Dictionary = {} ## every surface reached from a way in
+	for p in passages:
+		var gone: PackedStringArray = []
+		routes.from[p.name] = gone
+		if not arrive.has(p.name):
+			_issue("route", "%sthe player coming in through %s has no floor to land on" % [prefix, p.name], p.pos)
+			continue
+		var reach := _reach_from([arrive[p.name]], h)
+		reached.merge(reach)
+		for q in passages:
+			if q.name == p.name:
+				continue
+			var out := false
+			for i: int in exits[q.name]:
+				if reach.has(i):
+					out = true
+					break
+			if out:
+				gone.append(q.name)
+			else:
+				_issue("route", "%sno way from %s to %s: walking, jumping and falling, the player coming in through %s never gets out through %s" % [prefix, p.name, q.name, p.name, q.name], q.pos)
+		routes.from[p.name] = gone
+	# Pits: a floor reached with no way back out of the room from it. Each surface reached is
+	# marked round_trip when the player gets back out from it.
+	for i: int in reached:
+		var back := passages.is_empty()
+		if not back:
+			for j: int in _reach_from([i], h):
+				if any_exit.has(j):
+					back = true
+					break
+		surfaces[i]["round_trip"] = back
+		if not back:
+			var at := _point_toward(surfaces[i], (_span(surfaces[i]).x + _span(surfaces[i]).y) / 2.0)
+			if not _has_issue_near("pit", at):
+				_issue("pit", "%sthe player can drop onto the floor at (%d, %d) and not get back out of the room from there" % [prefix, int(at.x), int(at.y)], at)
+	# Standing objects: reached from a passage, and left again.
+	for o in standing:
+		var f: Vector2 = o.feet
+		var hit := ray(f + Vector2(0, -24.0), f + Vector2(0, 64.0))
+		var s := _surface_near(hit.position) if not hit.is_empty() else {}
+		var idx := surfaces.find(s) if not s.is_empty() else -1
+		var got := idx >= 0 and reached.has(idx)
+		var back: bool = got and surfaces[idx].get("round_trip", false)
+		routes.objects[o.name] = {"reached": got, "back": back}
+		if not got and not arrive.is_empty():
+			_issue("unreachable", "%s%s can't be reached from any way into the room" % [prefix, o.name], f)
+		elif got and not back:
+			_issue("pit", "%sthe player who reaches %s can't get back out of the room" % [prefix, o.name], f)
+
+func _has_issue_near(kind: String, at: Vector2) -> bool:
+	for i in issues:
+		if i.kind == kind and (i.pos as Vector2).distance_to(at) < 64.0:
+			return true
+	return false
+
+## Surfaces jumped or fallen to from surface [param i] (worked out once each).
+func _edges_of(i: int, h: float) -> Array:
+	if _edges.has(i):
+		return _edges[i]
+	var out: Array = []
+	var s: Dictionary = surfaces[i]
+	var springs := _launchers_on(s)
+	for j in surfaces.size():
+		if j == i or _route_jumps >= MAX_ROUTE_JUMPS:
+			continue
+		var t: Dictionary = surfaces[j]
+		if _may_reach(s, t, h) or not springs.is_empty():
+			_route_jumps += 1
+			if (_may_reach(s, t, h) and (_walk_off(s, t) or _jump_between(s, t) or _jump_around(s, t))) or _launch_to(springs, t):
+				out.append(j)
+	for j in _drops_through(s):
+		if j != i and not out.has(j):
+			out.append(j)
+	_edges[i] = out
+	return out
+
+## The surfaces the player lands on dropping through [param s] where it is a one-way platform
+## (down and jump, as [method MDSPlayer.try_drop_through] does): straight down from a few points
+## of it, the body's width clear.
+func _drops_through(s: Dictionary) -> Array:
+	var out: Array = []
+	var pts: PackedVector2Array = s.points
+	if pts.is_empty():
+		return out
+	var picks: Array[Vector2] = [pts[pts.size() / 2]]
+	if pts.size() > 2:
+		picks.append_array([pts[1], pts[pts.size() - 2]])
+	var b := room_bounds()
+	for q in picks:
+		var below := q + Vector2(0, 3)
+		if not solid_at(below, PLATFORM) or solid_at(below, GROUND):
+			continue
+		# Through the platform (no thicker than the player is tall) to the next floor down.
+		var land := INF
+		for dx in [-player_size.x * 0.5 + 2.0, 0.0, player_size.x * 0.5 - 2.0]:
+			var y := q.y + 3.0
+			while y < q.y + player_size.y and solid_at(Vector2(q.x + dx, y), PLATFORM):
+				y += 2.0
+			var hit := ray(Vector2(q.x + dx, y + 1.0), Vector2(q.x + dx, b.end.y + 200.0))
+			if hit.is_empty():
+				land = INF
+				break
+			land = minf(land, hit.position.y)
+		if land == INF or not box_free(Vector2(q.x, land - player_size.y * 0.5 - 1.0), player_size - Vector2(4, 4)):
+			continue
+		var t := _surface_near(Vector2(q.x, land))
+		var j := surfaces.find(t)
+		if j >= 0 and not out.has(j):
+			out.append(j)
+	return out
+
+## Every surface reached from [param from] (surface indices), as a set.
+func _reach_from(from: Array, h: float) -> Dictionary:
+	var seen: Dictionary = {}
+	var queue: Array = []
+	for i: int in from:
+		if i >= 0 and not seen.has(i):
+			seen[i] = true
+			queue.append(i)
+	while not queue.is_empty():
+		var i: int = queue.pop_front()
+		for j: int in _edges_of(i, h):
+			if not seen.has(j):
+				seen[j] = true
+				queue.append(j)
+	return seen
+
+## A wider search for a jump from [param s] onto [param t] than [method _jump_between] tries:
+## taking off from either end of [param s] and from beside either end of [param t] (so a ledge
+## overhead is jumped past, not into), aiming at either end of [param t] or its middle, and
+## jumping straight up first and steering only once above it.
+func _jump_around(s: Dictionary, t: Dictionary) -> bool:
+	var a := _span(s)
+	var b := _span(t)
+	# Take-off points every 16 px along the part of [param s] under and beside [param t], nearest
+	# first, then the ends.
+	var reach := player_size.x * 4.0 + 64.0
+	var takeoffs: Array[float] = []
+	var x := maxf(a.x, b.x - reach)
+	while x <= minf(a.y, b.y + reach):
+		takeoffs.append(x)
+		x += 16.0
+	var mid := (b.x + b.y) / 2.0
+	takeoffs.sort_custom(func(p: float, q: float) -> bool: return absf(p - mid) < absf(q - mid))
+	takeoffs.append_array([a.x, a.y])
+	var aims: Array[float] = [mid]
+	if b.y - b.x > 16.0:
+		aims.append_array([b.x + 8.0, b.y - 8.0])
+	var tried: Dictionary = {}
+	var budget := 48
+	for x0 in takeoffs:
+		var from := _point_toward(s, x0)
+		for tx in aims:
+			for hold in [true, false]:
+				var key := Vector3(from.x, tx, 1.0 if hold else 0.0)
+				if tried.has(key):
+					continue
+				tried[key] = true
+				budget -= 1
+				if budget < 0:
+					return false
+				var r := simulate_jump(from, tx, -INF, -1.0, _top(t) if hold else INF)
+				if r.landed and r.pos.x >= b.x - 12.0 and r.pos.x <= b.y + 12.0 and absf(r.pos.y - _point_toward(t, r.pos.x).y) <= 14.0:
+					return true
+	return false
+
+## Whether walking off an end of [param s] (no jump) lands on [param t], below it.
+func _walk_off(s: Dictionary, t: Dictionary) -> bool:
+	if _top(t) <= _top(s):
+		return false
+	var a := _span(s)
+	var b := _span(t)
+	for end in [[a.x, -1.0], [a.y, 1.0]]:
+		var x: float = end[0]
+		var dir: float = end[1]
+		var target := x + dir * maxf(player_size.x * 2.0, 48.0)
+		if (dir < 0.0 and b.x > x) or (dir > 0.0 and b.y < x):
+			continue
+		var r := simulate_jump(_point_toward(s, x), clampf(target, b.x, b.y) if b.y - b.x > 1.0 else target, -INF, 0.01)
+		if r.landed and r.pos.x >= b.x - 12.0 and r.pos.x <= b.y + 12.0 and absf(r.pos.y - _point_toward(t, r.pos.x).y) <= 14.0:
+			return true
+	return false
+
+## Whether the player standing on [param s] gets out through passage [param p]: up through a top
+## exit, sideways through a left or right one, down through a bottom one, or into a door.
+func _exit_from(s: Dictionary, p: Dictionary, h: float) -> bool:
+	var pos: Vector2 = p.pos
+	var a := _span(s)
+	match str(p.side):
+		"top":
+			return (_may_exit(s, p, h) and _jump_out(s, p)) or _launch_out(_launchers_on(s), p)
+		"left", "right":
+			var out_dir := -1.0 if p.side == "left" else 1.0
+			var gap := maxf(0.0, maxf(pos.x - a.y, a.x - pos.x))
+			if gap > run_speed * (2.0 * jump_velocity / gravity) + player_size.x * 2.0:
+				return false
+			if pos.y < _top(s) - get_max_jump_height() - player_size.y:
+				return false
+			var from := _point_toward(s, pos.x)
+			# Out once the body is in the gate's box across the doorway (the game moves the
+			# player on from there), even where rock lies beyond the room's outline.
+			var edge := pos.x - out_dir * (MDSWorldSceneTools.GATE_SIZE_ACROSS * 0.5 + player_size.x * 0.5 - 2.0)
+			for up in [0.01, -1.0]:
+				var r := simulate_side(from, pos.x + out_dir * player_size.x * 2.0, edge, out_dir, up)
+				if r:
+					return true
+			return false
+		"bot":
+			var gap := maxf(0.0, maxf(pos.x - a.y, a.x - pos.x))
+			if gap > run_speed * (2.0 * jump_velocity / gravity) + player_size.x * 2.0 or _top(s) > pos.y + 8.0:
+				return false
+			var r := simulate_jump(_point_toward(s, pos.x), pos.x, -INF, 0.01)
+			if not r.landed and r.pos.y > pos.y:
+				return true
+			# Down through a one-way floor over the opening (down and jump).
+			var q := _point_toward(s, pos.x)
+			if absf(q.x - pos.x) > maxf(player_size.x, 32.0) or not solid_at(q + Vector2(0, 3), PLATFORM) or solid_at(q + Vector2(0, 3), GROUND):
+				return false
+			var y := q.y + 3.0
+			while y < q.y + player_size.y and solid_at(Vector2(q.x, y), PLATFORM):
+				y += 2.0
+			var hit := ray(Vector2(q.x, y + 1.0), Vector2(q.x, pos.y + player_size.y))
+			return hit.is_empty()
+		_:
+			for q in s.points:
+				if absf(q.x - pos.x) <= maxf(player_size.x, 32.0) and absf(q.y - pos.y) <= player_size.y + 8.0:
+					return true
+			return false
+
+## Jumps (at [param up] px/s; -1: a full jump) or walks off from [param from] toward
+## [param target_x]; true once the body's middle passes [param edge_x] going [param dir].
+func simulate_side(from: Vector2, target_x: float, edge_x: float, dir: float, up := -1.0) -> bool:
+	_jumps += 1
+	var half := player_size.y / 2.0
+	_probe.global_position = from + Vector2(0, -half - 1.0)
+	var vel := Vector2(0, -(jump_velocity if up < 0.0 else up))
+	for i in 300:
+		vel.x = clampf((target_x - _probe.global_position.x) * 6.0, -run_speed, run_speed)
+		vel.y = minf(vel.y + gravity * DT, 2000.0)
+		var motion := vel * DT
+		for k in 3:
+			var col := _probe.move_and_collide(motion)
+			if not col:
+				break
+			var n := col.get_normal()
+			if n.y < -0.65:
+				vel.y = minf(vel.y, 0.0)
+			elif n.y > 0.65:
+				vel.y = maxf(vel.y, 0.0)
+			motion = col.get_remainder().slide(n)
+			vel = vel.slide(n)
+		if (_probe.global_position.x - edge_x) * dir > 0.0:
+			return true
+		if _probe.global_position.y > room_bounds().end.y + 200.0:
+			break
+	return false

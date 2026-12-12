@@ -55,6 +55,14 @@ const DOOR_DEPTH := 7
 ## Generate cave's fills key: how many tiles a room's shape is widened (generated again wider
 ## when its paths couldn't be made in it).
 const WIDEN_KEY := "_widen"
+## A fill key of [method generate_cave]: extra room kept for the player (tiles), see
+## [method climb_params]. [MDSGeneratedScenes] raises it for a cave its route check finds fault with.
+const MARGIN_KEY := "_margin"
+## A fill key of [method generate_cave]: where a check of the room as painted before (same seed)
+## found the player stuck, {stuck: [Vector2], good: [Vector2]} (floor points, local px: floors
+## the player drops onto and can't get out from, and floors they get out from). Ledges are put up
+## from the stuck floors to the good ones (see [method climb_out]), and the room gets no hazards.
+const HINTS_KEY := "_climb_hints"
 ## The alternative-tile bits that flip and turn a cell's tile.
 const TRANSFORM_FLAGS := TileSetAtlasSource.TRANSFORM_FLIP_H | TileSetAtlasSource.TRANSFORM_FLIP_V | TileSetAtlasSource.TRANSFORM_TRANSPOSE
 ## Metadata of the stamps Generate cave scattered (New variation replaces them).
@@ -93,8 +101,20 @@ var gate_openings: Dictionary = {}
 ## Whether the last Generate cave joined every gate to every other one and back (false: the room
 ## is too thin on the map somewhere for a path a player can climb).
 var paths_joined := true
+## The player the cave is made for ([method generate_cave]'s fill "player", see
+## [constant MDSRoomCheck.PLAYER_DEFAULTS]); empty: the world's [code]settings.player[/code].
+var player_settings: Dictionary = {}
+## Tiles of extra room kept for the player ([constant MARGIN_KEY]).
+var climb_margin := 0
 ## The hazards the last Generate cave placed: [{kind, rect (scene-local)}] (see [MDSRoomHazards]).
 var hazards_placed: Array = []
+## The cells the last Generate cave put one-way planks in (cell -> true): a player whose jump is
+## low for the tunnels it needs ([method climb_params]: step shorter than the tunnels are tall)
+## climbs shafts and floor and ceiling doorways on planks jumped through from below, every
+## [code]step[/code] rows across, in place of rock ledges on alternate sides (which would leave
+## them no room to get past one to the next). [MDSPlatform] nodes, see [method _spawn_planks].
+var plank_cells: Dictionary = {}
+const PLANK_META := &"mds_generated_plank"
 
 const COLOR_SOURCE_NAME := "MDS colors"
 const MAX_UNDO := 60
@@ -2051,11 +2071,16 @@ func clear_layer(layer_name: String) -> void:
 ## - "paths" (default true): every gate reaches every other one and back, walking, jumping and
 ##   falling (see [method climb_reach]); where the cave doesn't allow it, tunnels and shafts
 ##   with ledges to climb are carved, so a player can always go back the way they came.
+## - "player": the player the paths are made for (size, jump, gravity, see
+##   [constant MDSRoomCheck.PLAYER_DEFAULTS]); default the world's [code]settings.player[/code].
 ## - "parts" (default true): a merged room (see [method MDSWorld.merge_rooms]) keeps walls where
 ##   its old rooms met, with openings where their doors were, each old room reached through
 ##   them, instead of one big open cave.
 func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 0, terrain := 0, background: Dictionary = {}, fills: Dictionary = {}) -> void:
 	paths_joined = true
+	player_settings = fills.get("player", {})
+	climb_margin = maxi(0, int(fills.get(MARGIN_KEY, 0)))
+	plank_cells = {}
 	var rock: Dictionary = fills.get("terrain", {})
 	if not has_terrains() and (rock.is_empty() or str(rock.get("type", "")) == "terrain"):
 		return
@@ -2298,9 +2323,35 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		paths_joined = joined
 		for c in ladder:
 			solid[c] = true
-	# Hazards last, where they can't cut the paths just made (see MDSRoomHazards).
+		# Nowhere the player drops into and can't climb out of: ledges up from such floors.
+		var climb := climb_params(world)
+		var out_ends: Array = part_ends.duplicate()
+		for g in world.get_gates(id):
+			var e := gate_end(world, id, g, inside)
+			if not e.is_empty():
+				out_ends.append(e)
+		var out_keep: Dictionary = open.duplicate()
+		for c in ladder:
+			out_keep[c] = true
+		for c in part_ground:
+			out_keep[c] = true
+		# Gentler steps, unless a tile of them closes a way the doors had (a doorway's floor).
+		var joined_before := gates_joined(inside, solid, out_ends, int(climb.reach), MDSCaveShapes.wall_climb(cave))
+		var smoothed := smooth_floors(inside, solid, out_keep, int(climb.reach), int(climb.tall))
+		if joined_before and not smoothed.is_empty() and not gates_joined(inside, solid, out_ends, int(climb.reach), MDSCaveShapes.wall_climb(cave)):
+			for c in smoothed:
+				solid.erase(c)
+		var hints: Dictionary = fills.get(HINTS_KEY, {})
+		var hint_cell := func(p: Variant) -> Vector2i: return cell_at("Terrain", Vector2(p) - Vector2(0, ts.y * 0.5))
+		# Without wall jumps: the player may not have them yet.
+		climb_out(inside, solid, out_ends, out_keep, int(climb.reach), int(climb.step), int(climb.tall), false,
+			hints.get("stuck", []).map(hint_cell), hints.get("good", []).map(hint_cell), plank_cells, plank_cells)
+		open_pinches(inside, solid, out_keep, maxi(2, int(climb.tall) - 1))
+	# Hazards last, where they can't cut the paths just made (see MDSRoomHazards). None on a try
+	# after the route check found the player stuck (see HINTS_KEY): they may be what cut the way.
 	_clear_generated_hazards()
-	if MDSRoomHazards.wanted(cave) and paths_joined:
+	var stuck_before: Array = fills.get(HINTS_KEY, {}).get("stuck", [])
+	if MDSRoomHazards.wanted(cave) and paths_joined and stuck_before.is_empty():
 		var climb := climb_params(world)
 		var ends: Array = part_ends.duplicate()
 		for g in world.get_gates(id):
@@ -2319,6 +2370,7 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		hazard_rng.seed = rng.seed + 7717
 		var placed := MDSRoomHazards.place(solid, inside, rect_room.get("anchors", []), ends, keep, cave, hazard_rng, int(climb.reach), int(climb.tall), rect_room.get("chambers", []).size(), MDSCaveShapes.wall_climb(cave))
 		_spawn_hazards(placed)
+	_spawn_planks(solid)
 	# The gate nodes go where their doorways now are, their collision across them.
 	fit_gate_nodes(gate_openings)
 	var terrain_fill: Dictionary = fills.get("terrain", {})
@@ -2354,6 +2406,37 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	var stamps: Dictionary = fills.get("stamps", {})
 	if stamps.get("set") is MDSStampSet:
 		_generate_stamps(inside, solid, stamps, rng)
+
+## [MDSPlatform] planks for [member plank_cells] (one per run of cells across a row, at the top of
+## the row, jumped through from below), in place of those an earlier Generate cave put up; none
+## where [param solid] rock now is.
+func _spawn_planks(solid: Dictionary) -> void:
+	if not root:
+		return
+	for n in root.get_children():
+		if n.has_meta(PLANK_META):
+			remove_item(n)
+	var cells: Array = plank_cells.keys().filter(func(c: Vector2i) -> bool: return not solid.has(c))
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+	var k := 0
+	while k < cells.size():
+		var first: Vector2i = cells[k]
+		var last := first
+		while k + 1 < cells.size() and cells[k + 1] == last + Vector2i.RIGHT:
+			k += 1
+			last = cells[k]
+		k += 1
+		var r := cell_rect("Terrain", first).merge(cell_rect("Terrain", last))
+		var plank := MDSPlatform.new()
+		plank.name = "Plank"
+		plank.one_way = true
+		plank.size = Vector2(r.size.x, 12.0)
+		plank.position = Vector2(r.get_center().x, r.position.y + 6.0)
+		plank.set_meta(GENERATED_META, true)
+		plank.set_meta(PLANK_META, true)
+		root.add_child(plank, true)
+		plank.owner = root
+		dirty = true
 
 ## Takes out the hazards an earlier Generate cave placed (those placed by hand stay).
 func _clear_generated_hazards() -> void:
@@ -2507,7 +2590,7 @@ func connect_gates(world: MDSWorld, id: String, inside: Dictionary, solid: Dicti
 		for i in range(1, ends.size()):
 			if reached.is_empty():
 				var open_cells := _open_cells(inside, solid)
-				var land := land_map(open_cells)
+				var land := land_map(open_cells, plank_cells)
 				reached = {"open": open_cells, "land": land, "from": climb_reach(open_cells, ends[0].cell, reach, 3, land, wall_climb)}
 			var from_i := climb_reach(reached.open, ends[i].cell, reach, 3, reached.land, wall_climb)
 			if _arrives(reached.from, ends[i], reached.open, reached.land, reach, wall_climb) and _arrives(from_i, ends[0], reached.open, reached.land, reach, wall_climb):
@@ -2531,7 +2614,7 @@ func connect_gates(world: MDSWorld, id: String, inside: Dictionary, solid: Dicti
 				continue
 			if reached.is_empty():
 				var open_cells := _open_cells(inside, solid)
-				var land := land_map(open_cells)
+				var land := land_map(open_cells, plank_cells)
 				reached = {"open": open_cells, "land": land}
 			var from_e := climb_reach(reached.open, e.cell, reach, 3, reached.land, wall_climb)
 			if _arrives(from_e, e, reached.open, reached.land, reach, wall_climb):
@@ -2556,7 +2639,7 @@ func gates_joined(inside: Dictionary, solid: Dictionary, ends: Array, reach: int
 	if ends.is_empty():
 		return true
 	var open_cells := _open_cells(inside, solid)
-	var land := land_map(open_cells)
+	var land := land_map(open_cells, plank_cells)
 	var from0 := climb_reach(open_cells, ends[0].cell, reach, 3, land, wall_climb)
 	for i in ends.size():
 		var from_i := from0 if i == 0 else climb_reach(open_cells, ends[i].cell, reach, 3, land, wall_climb)
@@ -2616,15 +2699,17 @@ static func joined_pieces(inside: Dictionary, box: Dictionary, width := 4) -> Di
 				break
 	return out
 
-## The world's player in tiles of this room: {tall (a tunnel's height), reach (rows a jump
-## climbs), step (rows between the ledges of a shaft)}.
+## The world's player (or [member player_settings]) in tiles of this room: {tall (a tunnel's
+## height), reach (rows a jump climbs), step (rows between the ledges of a shaft; the same in
+## every room, so the ledges of two rooms line up through a door)}. [member climb_margin] makes
+## tunnels taller and the climbs it plans shorter by that many tiles.
 func climb_params(world: MDSWorld) -> Dictionary:
 	var ts := tile_size()
 	var player := MDSRoomCheck.PLAYER_DEFAULTS.duplicate()
-	player.merge(world.get_setting("player", {}), true)
+	player.merge(world.get_setting("player", {}) if player_settings.is_empty() else player_settings, true)
 	var jump_px := MDSRoomCheck.max_jump_height(float(player.jump_velocity), float(player.gravity))
-	var reach := clampi(floori(jump_px * 0.8 / ts.y), 2, 10)
-	return {"tall": clampi(ceili(float(player.size[1]) / ts.y) + 1, 3, 8), "reach": reach, "step": clampi(floori(jump_px * 0.55 / ts.y), 2, mini(reach, 5))}
+	var reach := clampi(floori(jump_px * 0.8 / ts.y) - climb_margin, 2, 10)
+	return {"tall": clampi(ceili(float(player.size[1]) / ts.y) + 1 + climb_margin, 3, 8 + climb_margin), "reach": reach, "step": clampi(floori(jump_px * 0.55 / ts.y), 2, mini(reach + climb_margin, 5))}
 
 ## The ledges up the doorways of room [param id]'s top and bottom gates (cells of
 ## [param inside]): half the doorway wide, on alternate sides, every [code]step[/code] rows
@@ -2634,7 +2719,9 @@ func climb_params(world: MDSWorld) -> Dictionary:
 func door_ledges(world: MDSWorld, id: String, inside: Dictionary) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var ts := tile_size()
-	var step: int = climb_params(world).step
+	var climb := climb_params(world)
+	var step: int = climb.step
+	var planks := step < int(climb.tall)
 	var off := Vector2i((world.get_origin(id) / ts).round())
 	# Not where the player arrives through any gate.
 	var spots: Dictionary = {}
@@ -2653,6 +2740,13 @@ func door_ledges(world: MDSWorld, id: String, inside: Dictionary) -> Array[Vecto
 			var left := posmod(floori(float(wy) / step), 2) == 0
 			# Not on the edge's row, where the gate's box is: a row further in.
 			var y := gc.y + (maxi(depth, 1) if side == "top" else -maxi(depth, 1))
+			# A low jump: a plank across the doorway (see [member plank_cells]).
+			if planks:
+				for dx in 4:
+					var c := Vector2i(gc.x - 2 + dx, y)
+					if inside.has(c):
+						plank_cells[c] = true
+				continue
 			var x0 := gc.x - 2 + (0 if left else 2)
 			var x1 := gc.x - 2 + (2 if left else 0)
 			# Only where the doorway's other half is open to climb past it.
@@ -2773,7 +2867,7 @@ func gate_end(world: MDSWorld, id: String, gate_name: String, inside: Dictionary
 				return {"cell": cell, "side": side, "mouth": gc}
 	return {}
 
-func _open_cells(inside: Dictionary, solid: Dictionary) -> Dictionary:
+static func _open_cells(inside: Dictionary, solid: Dictionary) -> Dictionary:
 	var open: Dictionary = {}
 	for c in inside:
 		if not solid.has(c):
@@ -2783,13 +2877,342 @@ func _open_cells(inside: Dictionary, solid: Dictionary) -> Dictionary:
 ## Whether a player gets from gate end [param a] to [param b] and back.
 func _both_ways(inside: Dictionary, solid: Dictionary, a: Dictionary, b: Dictionary, reach: int, wall_climb := false) -> bool:
 	var open := _open_cells(inside, solid)
-	var land := land_map(open)
+	var land := land_map(open, plank_cells)
 	var from_a := climb_reach(open, a.cell, reach, 3, land, wall_climb)
 	var from_b := climb_reach(open, b.cell, reach, 3, land, wall_climb)
 	return _arrives(from_a, b, open, land, reach, wall_climb) and _arrives(from_b, a, open, land, reach, wall_climb)
 
 ## Whether standing cells [param reached] get the player out through gate end [param e]: to where
 ## it stands for a side or bottom gate, near enough under the mouth to jump out for a top one.
+## Gentler floors in a cave (cells of [param inside], rock [param solid]): where a floor meets a
+## step two to [param reach] + 1 tiles high, a tile of rock at its foot makes a step half as
+## high, till every such step is one tile (the player hops up one without a precise jump);
+## only where [param tall] rows stay clear above, never on [param keep]. Taller walls are left
+## (see [method climb_out]). Returns the cells added to [param solid].
+static func smooth_floors(inside: Dictionary, solid: Dictionary, keep: Dictionary, reach: int, tall: int) -> Array[Vector2i]:
+	var added: Array[Vector2i] = []
+	var free := func(c: Vector2i) -> bool: return inside.has(c) and not solid.has(c)
+	for pass_i in 4 * (reach + 1):
+		var changed := false
+		var cells: Array = inside.keys()
+		cells.sort()
+		for c: Vector2i in cells:
+			if not free.call(c) or free.call(c + Vector2i.DOWN) or keep.has(c):
+				continue
+			var room_above := true
+			for up in range(1, tall + 1):
+				if not free.call(c + Vector2i(0, -up)):
+					room_above = false
+					break
+			if not room_above:
+				continue
+			for dir in [-1, 1]:
+				var n := c + Vector2i(dir, 0)
+				if free.call(n):
+					continue
+				var k := 1
+				while k <= reach + 2 and not free.call(n + Vector2i(0, -k)):
+					k += 1
+				if k < 2 or k > reach + 1 or not inside.has(n + Vector2i(0, -k)):
+					continue
+				solid[c] = true
+				added.append(c)
+				changed = true
+				break
+		if not changed:
+			break
+	return added
+
+## Opens the pinches of a cave (cells of [param inside], rock [param solid]): a floor with fewer
+## than [param need] rows clear above it, beside another floor the player walks on, gets its bump
+## lowered a row, or where it can't, the rock over it cut away (not on [param keep]). Returns the
+## cells cleared.
+static func open_pinches(inside: Dictionary, solid: Dictionary, keep: Dictionary, need: int) -> Array[Vector2i]:
+	var cleared: Array[Vector2i] = []
+	var free := func(c: Vector2i) -> bool: return inside.has(c) and not solid.has(c)
+	var clear_above := func(c: Vector2i) -> int:
+		var k := 0
+		while k < need and free.call(c + Vector2i(0, -k)):
+			k += 1
+		return k
+	for pass_i in 4:
+		var changed := false
+		var cells: Array = inside.keys()
+		cells.sort()
+		for c: Vector2i in cells:
+			if not free.call(c) or free.call(c + Vector2i.DOWN):
+				continue
+			var k: int = clear_above.call(c)
+			if k >= need:
+				continue
+			# Only where it is on the way: a neighbour floor with room to stand.
+			var walked := false
+			for dir in [-1, 1]:
+				for dy in [-1, 0, 1]:
+					var n := c + Vector2i(dir, dy)
+					if free.call(n) and not free.call(n + Vector2i.DOWN) and clear_above.call(n) >= need:
+						walked = true
+			if not walked:
+				continue
+			var bump := c + Vector2i.DOWN
+			if not keep.has(bump) and inside.has(bump) and solid.has(bump + Vector2i.DOWN) and clear_above.call(bump + Vector2i.UP) + 1 >= need:
+				solid.erase(bump)
+				cleared.append(bump)
+				changed = true
+				continue
+			var roof := c + Vector2i(0, -k)
+			if inside.has(roof) and not keep.has(roof) and solid.has(roof):
+				solid.erase(roof)
+				cleared.append(roof)
+				changed = true
+		if not changed:
+			break
+	return cleared
+
+## Where the player would be stuck in a cave (cells of [param inside], rock [param solid]): the
+## floors reached from the [param ends] (gate ends, see [method gate_end]) that no gate end is
+## reached from again, walking, jumping up to [param reach] tiles and falling (the same rough
+## reach as [method climb_reach]). A ladder of short ledges, [param step] rows apart with
+## [param tall] rows clear above each, is put up from each such floor to the nearest floor that
+## gets back, a ledge at a time, till none is left or no ledge fits (not on [param keep]).
+## Returns the ledge cells added to [param solid].
+##
+## [param stuck] and [param good] (cells): where a check with the real player's movement found
+## the player stuck and not (see [constant HINTS_KEY]); they are seen to first, a ladder from
+## the lowest stuck floor of each pit to the nearest good floor above. [param floors]: cells that
+## are floors though not rock (one-way planks). With [param planks] (a Dictionary), the ledges are
+## one-way planks added to it instead of rock, the player jumping up through them (no ledge
+## overhead to hit its head on), and may stand straight over each other.
+static func climb_out(inside: Dictionary, solid: Dictionary, ends: Array, keep: Dictionary, reach: int, step: int, tall: int, wall_climb := false, stuck: Array = [], good_hint: Array = [], floors: Dictionary = {}, planks: Variant = null) -> Array[Vector2i]:
+	var added: Array[Vector2i] = []
+	if ends.is_empty():
+		return added
+	var gap := clampi(step, 1, reach)
+	var given_up: Dictionary = {}
+	if not stuck.is_empty() and not good_hint.is_empty():
+		var open := _open_cells(inside, solid)
+		var land := land_map(open, floors)
+		var targets: Dictionary = {}
+		for c: Vector2i in good_hint:
+			if open.has(c):
+				targets[land[c]] = true
+		var pits: Array = []
+		for c: Vector2i in stuck:
+			if open.has(c) and not targets.has(land[c]) and not pits.has(land[c]):
+				pits.append(land[c])
+		pits.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y > b.y)
+		var handled: Dictionary = {}
+		for a: Vector2i in pits:
+			if handled.has(a):
+				continue
+			var best_b := Vector2i.ZERO
+			var best := INF
+			for b: Vector2i in targets:
+				if b.y > a.y:
+					continue
+				var cost := float(a.y - b.y) + absi(a.x - b.x) * 0.5
+				if cost < best:
+					best = cost
+					best_b = b
+			if best == INF:
+				continue
+			var made := _ladder_up(a, best_b, inside, solid, open, keep, gap, tall, planks)
+			if made.is_empty():
+				continue
+			added.append_array(made)
+			# The other stuck floors of the same pit: they get down to this one.
+			open = _open_cells(inside, solid)
+			land = land_map(open, floors)
+			if not land.has(a):
+				continue
+			for o: Vector2i in pits:
+				if not handled.has(o) and open.has(o) and climb_reach(open, o, reach, 3, land, wall_climb, {}, {land[a]: true}).has(land[a]):
+					handled[o] = true
+	for round_i in 24:
+		var open := _open_cells(inside, solid)
+		var land := land_map(open, floors)
+		var found := stuck_floors(open, land, ends, reach, wall_climb)
+		var good: Dictionary = found.good
+		var bad: Array = found.bad.filter(func(c: Vector2i) -> bool: return not given_up.has(c))
+		if bad.is_empty() or good.is_empty():
+			break
+		# The stuck floor closest under a floor that gets back.
+		var best_a := Vector2i.ZERO
+		var best_b := Vector2i.ZERO
+		var best := INF
+		for a: Vector2i in bad:
+			for b: Vector2i in good:
+				if b.y > a.y:
+					continue
+				var cost := float(a.y - b.y) + absi(a.x - b.x) * 0.5
+				if cost < best:
+					best = cost
+					best_a = a
+					best_b = b
+		if best == INF:
+			for a: Vector2i in bad:
+				given_up[a] = true
+			continue
+		var made := _ladder_up(best_a, best_b, inside, solid, open, keep, gap, tall, planks)
+		if made.is_empty():
+			# The nearest floor may be behind rock: the next nearest ones above.
+			var others: Array = good.keys().filter(func(b: Vector2i) -> bool: return b.y <= best_a.y and b != best_b)
+			others.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return float(best_a.y - p.y) + absi(best_a.x - p.x) * 0.5 < float(best_a.y - q.y) + absi(best_a.x - q.x) * 0.5)
+			var tried: Array[Vector2i] = [best_b]
+			for b: Vector2i in others:
+				if tried.size() > 8:
+					break
+				if tried.any(func(t: Vector2i) -> bool: return absi(t.y - b.y) <= 2 and absi(t.x - b.x) <= 8):
+					continue
+				tried.append(b)
+				made = _ladder_up(best_a, b, inside, solid, open, keep, gap, tall, planks)
+				if not made.is_empty():
+					break
+		if made.is_empty():
+			given_up[best_a] = true
+			continue
+		added.append_array(made)
+	return added
+
+## The floors (cells standing on rock, see [method land_map]) reached from [param ends] in
+## [param open]: {good (cell -> true: a gate end is reached again from it), bad (Array: not)}.
+static func stuck_floors(open: Dictionary, land: Dictionary, ends: Array, reach: int, wall_climb := false) -> Dictionary:
+	var reached: Dictionary = {}
+	for e: Dictionary in ends:
+		if open.has(e.cell):
+			reached.merge(climb_reach(open, e.cell, reach, 3, land, wall_climb))
+	# Every floor's moves, then backwards from the floors at the gate ends.
+	var from_of: Dictionary = {} ## floor -> floors it is reached from
+	for s: Vector2i in reached:
+		var rise := _rise(open, s, reach, wall_climb)
+		for up in rise + 1:
+			for dir in [-1, 1]:
+				for dx in range(1, 4):
+					var c := Vector2i(s.x + dir * dx, s.y - up)
+					if not open.has(c):
+						break
+					var n: Vector2i = land[c]
+					if not from_of.has(n):
+						from_of[n] = {}
+					from_of[n][s] = true
+	var good: Dictionary = {}
+	var todo: Array[Vector2i] = []
+	for e: Dictionary in ends:
+		for s: Vector2i in reached:
+			if good.has(s):
+				continue
+			var at_end := false
+			if e.side == "top":
+				at_end = absi(s.x - e.mouth.x) <= 2 and s.y - e.mouth.y <= reach
+			else:
+				at_end = open.has(e.cell) and land[e.cell] == s
+			if at_end:
+				good[s] = true
+				todo.append(s)
+	while not todo.is_empty():
+		var s: Vector2i = todo.pop_back()
+		for p: Vector2i in from_of.get(s, {}):
+			if not good.has(p):
+				good[p] = true
+				todo.append(p)
+	var bad: Array = []
+	for s: Vector2i in reached:
+		if not good.has(s):
+			bad.append(s)
+	return {"good": good, "bad": bad}
+
+# Ledges from floor [param a] up toward floor [param b], [param gap] rows apart, three tiles wide,
+# each beside the one below (not over it), with [param tall] rows clear above it and below it (or
+# filled down to a floor closer than that), and the way up and across from the one below clear; the
+# cells made rock, or none where a ledge didn't fit.
+static func _ladder_up(a: Vector2i, b: Vector2i, inside: Dictionary, solid: Dictionary, open: Dictionary, keep: Dictionary, gap: int, tall: int, planks: Variant = null) -> Array[Vector2i]:
+	var made: Array[Vector2i] = []
+	var cur := a
+	var toward := signi(b.x - a.x) if b.x != a.x else 1
+	var free := func(c: Vector2i) -> bool: return open.has(c) and not solid.has(c)
+	var as_planks := planks is Dictionary
+	var plank_set: Dictionary = planks if as_planks else {}
+	for i in 40:
+		if cur.y - b.y <= gap and absi(cur.x - b.x) <= 3:
+			break
+		var placed := false
+		var dirs := [toward, -toward] if absi(cur.x - b.x) > 2 else [-toward, toward]
+		# The longest step up first, then shorter ones (the last to just under the floor above).
+		var tries: Array = []
+		for rise in range(gap, 0, -1):
+			var ty := maxi(cur.y - rise, b.y)
+			if ty >= cur.y or tries.any(func(t: Array) -> bool: return t[0] == ty):
+				continue
+			for off in ([0, 2, 3] if as_planks else [3, 4]):
+				for dir: int in dirs:
+					tries.append([ty, off, dir])
+		for t: Array in tries:
+			var y: int = t[0]
+			var off: int = t[1]
+			var dir: int = t[2]
+			var x: int = cur.x + dir * off
+			var cells: Array[Vector2i] = []
+			for dx in range(-1, 2):
+				cells.append(Vector2i(x + dx, y + 1))
+			# Against a wall: two wide is enough.
+			var fits := true
+			for c in cells:
+				if not inside.has(c) or keep.has(c) or (not free.call(c) and not solid.has(c)):
+					fits = false
+			var new_cells := cells.filter(func(c: Vector2i) -> bool: return not solid.has(c) and not plank_set.has(c))
+			if not fits or new_cells.is_empty():
+				continue
+			# Not over the ledge below (the player jumps up beside it, then across), and no low
+			# roof over a floor under it: room for the player under every ledge, or the ledge
+			# filled down to that floor (a block to step up on).
+			var fill: Array[Vector2i] = []
+			for c: Vector2i in ([] if as_planks else new_cells):
+				if absi(c.x - cur.x) <= 1:
+					fits = false
+				var gap_cells: Array[Vector2i] = []
+				for down in range(1, tall + 1):
+					var u := c + Vector2i(0, down)
+					if free.call(u):
+						gap_cells.append(u)
+						continue
+					# (Not onto a ledge of this ladder: no pillars of stacked ledges.)
+					if solid.has(u) and not keep.has(u) and not made.has(u):
+						for g in gap_cells:
+							if keep.has(g):
+								fits = false
+						fill.append_array(gap_cells)
+					else:
+						fits = false
+					break
+			# Room above the ledge to stand, and the way across from cur's column to it clear.
+			for up in tall:
+				if not free.call(Vector2i(x, y - up)):
+					fits = false
+			for xx in range(mini(cur.x, x), maxi(cur.x, x) + 1):
+				for up in 2:
+					if not free.call(Vector2i(xx, y - up)):
+						fits = false
+			for yy in range(y - 2, cur.y + 1):
+				if not free.call(Vector2i(cur.x, yy)) or not free.call(Vector2i(cur.x + dir, yy)):
+					fits = false
+			if not fits:
+				continue
+			for c: Vector2i in new_cells + fill:
+				if as_planks:
+					plank_set[c] = true
+				else:
+					solid[c] = true
+				made.append(c)
+			cur = Vector2i(x, y)
+			placed = true
+			break
+		if not placed:
+			for c in made:
+				solid.erase(c)
+				plank_set.erase(c)
+			return [] as Array[Vector2i]
+	return made
+
 static func _arrives(reached: Dictionary, e: Dictionary, open: Dictionary, land: Dictionary, reach: int, wall_climb := false) -> bool:
 	if e.side == "top":
 		var mouth: Vector2i = e.mouth
@@ -2832,6 +3255,16 @@ func _carve_leg(p: Vector2i, q: Vector2i, inside: Dictionary, solid: Dictionary,
 			clear.call(Vector2i(x0 + dx, y))
 	for dx in 4:
 		fill.call(Vector2i(x0 + dx, bottom + 1))
+	# A low jump (see [member plank_cells]): planks across the shaft every step rows.
+	if step < tall:
+		var py := bottom + 1 - step
+		while py > top + 1:
+			for dx in 4:
+				var c := Vector2i(x0 + dx, py)
+				if inside.has(c) and not solid.has(c):
+					plank_cells[c] = true
+			py -= step
+		return
 	# Ledges half the shaft wide, so there is room to drop past them; they may stand in a gate's
 	# opening (the top one is what a player jumps out of a top gate from).
 	var left := true
@@ -2844,14 +3277,15 @@ func _carve_leg(p: Vector2i, q: Vector2i, inside: Dictionary, solid: Dictionary,
 		left = not left
 		y -= step
 
-## The cell each of [param open]'s cells falls to: the open cell over solid ground under it.
-static func land_map(open: Dictionary) -> Dictionary:
+## The cell each of [param open]'s cells falls to: the open cell over solid ground under it (or
+## over one of [param floors]: planks, see [member plank_cells]).
+static func land_map(open: Dictionary, floors: Dictionary = {}) -> Dictionary:
 	var cells: Array = open.keys()
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y > b.y)
 	var land: Dictionary = {}
 	for c: Vector2i in cells:
 		var below: Vector2i = c + Vector2i.DOWN
-		land[c] = land.get(below, below) if open.has(below) else c
+		land[c] = land.get(below, below) if open.has(below) and not floors.has(below) else c
 	return land
 
 ## The cells a player standing at (or let go at) [param from] can stand on, moving through the

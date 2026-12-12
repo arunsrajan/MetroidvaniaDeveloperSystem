@@ -150,6 +150,18 @@ msgstr ""
 msgid "Exit out of reach"
 msgstr ""
 
+#: core/room_check.gd
+msgid "No way through"
+msgstr ""
+
+#: core/room_check.gd
+msgid "Out of reach"
+msgstr ""
+
+#: core/room_check.gd
+msgid "Dead end"
+msgstr ""
+
 #: core/room_hazards.gd
 #: nodes/environment/mds_parallax_background.gd
 #: nodes/mds_room_camera.gd
@@ -2183,7 +2195,6 @@ msgstr ""
 
 #. A boss enemy, or a room with one.
 #: metsys_panel.gd
-#: ui/dungeon_generate_dialog.gd
 #: world_panel.gd
 msgid "Boss"
 msgstr ""
@@ -4532,10 +4543,6 @@ msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
 msgid "Green start, blue save, red boss, yellow ability, key or lever, teal hub; plain rooms take the area's color. Doors and links: orange locked, pink one way."
-msgstr ""
-
-#: ui/dungeon_generate_dialog.gd
-msgid "Start"
 msgstr ""
 
 #: ui/fight_fields.gd
@@ -7946,11 +7953,39 @@ msgid "After the map rooms are written, each gets a scene in the scene folder, a
 msgstr ""
 
 #: ui/world_generate_dialog.gd
+msgid "Show"
+msgstr ""
+
+#: ui/world_generate_dialog.gd
+msgid "The whole world, or one area alone (the others faded)"
+msgstr ""
+
+#: ui/world_generate_dialog.gd
+msgid "The rooms Generate would lay out with these settings, beside the map. Click a room to select it"
+msgstr ""
+
+#: ui/world_generate_dialog.gd
+msgid "The progression plan: its places from the start (left) outward, and how they join. Orange links are locks, named by what opens them where there is room; hollow dots are optional places. Click a place to select its room"
+msgstr ""
+
+#: ui/world_generate_dialog.gd
+msgid "Click a room in the preview, or a place in the graph, to see what it is."
+msgstr ""
+
+#: ui/world_generate_dialog.gd
+msgid "Green start, blue save, red boss, yellow ability, key or lever, teal hub; plain rooms take their area's color. Doors and links: orange locked, pink one way."
+msgstr ""
+
+#: ui/world_generate_dialog.gd
 msgid "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers"
 msgstr ""
 
 #: ui/world_generate_dialog.gd
 msgid "Random name"
+msgstr ""
+
+#: ui/world_generate_dialog.gd
+msgid "Whole world"
 msgstr ""
 
 #: world_panel.gd

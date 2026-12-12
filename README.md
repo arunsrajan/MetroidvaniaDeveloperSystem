@@ -343,7 +343,7 @@ for issue in MDSTraversal.check_world(world):
 - the boss room gets an `MDSBossArena` across its floor with an `MDSBoss` in it;
 - a door with requirements gets an `MDSGateBarrier` just inside it, under its `MDSGate`, which opens when the requirement is met.
 
-Objects stand on floors the player reaches from the doors (the room check's reachability), away from the doors and from each other. Then every room is checked as the Issues tab's Geometry check does it, and the status bar names any room with a problem. The map rooms can be taken back with Ctrl+Z; the scenes stay. Objects it placed are marked (`mds_generated_object` metadata), so building again replaces them and keeps what you added by hand. In code:
+Objects stand on floors the player reaches from the doors and gets back from (the room check's reachability), away from the doors and from each other. Then every room is checked as the Issues tab's Geometry check does it, with the game's own player (`MDSRoomCheck.player_from_movement()`, unless the world's `player` setting says otherwise) and the route check on (`check_routes`): from each door the player must reach every other door, walking, jumping, dropping off edges and down through one-way floors, and get back out from every floor it can drop onto. Caves are painted to pass it: steps no higher than a jump, ledges up out of deep drops, room to pass under low rock, and one-way planks in narrow climbing shafts. A room that still fails is painted again with wider passages and with ledges where the player got stuck, and the best try is kept. The status bar names any room left with a problem. The map rooms can be taken back with Ctrl+Z; the scenes stay. Objects it placed are marked (`mds_generated_object` metadata), so building again replaces them and keeps what you added by hand. In code:
 
 ```gdscript
 var report := gen.generate(world, "The Spirit Grove")
@@ -362,7 +362,7 @@ The room check (here and in the Issues tab) treats an `MDSGateBarrier` as open: 
 - each area is planned knowing the abilities the player has when they arrive, and laid out beside the area it opens off with its start room touching it, so the door between them leads into its start;
 - the whole world is then played from the first area's start as the Progress tab does it, and kept only when every room is reached.
 
-The dialog shows which area hands out what and which door opens each area. **Create room scenes** works here too, each room's cave in its own area's style.
+The dialog shows which area hands out what and which door opens each area, and, as the Dungeon dialog does, a preview of the world it will make: a **Rooms** tab with each area's rooms in its colour and a **Plan graph** tab, for the whole world or the area picked in **Show**. Click a room on either to select it: the line under the preview names its area, its place in the plan, what it hands out and what its doors need (`MDSWorldGenerator.preview()` gives the same layout in code). **Create room scenes** works here too, each room's cave in its own area's style.
 
 ```gdscript
 var gen := MDSWorldGenerator.new()

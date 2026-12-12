@@ -117,6 +117,68 @@ func generate(world: MDSWorld, at := Vector2i.ZERO) -> Dictionary:
 	report.issues.append_array(why)
 	return report
 
+## What [method generate] would lay out, without changing [param world]: the world is generated
+## in a copy of it. The same settings make the same areas as Generate. Returns {ok, issues, areas:
+## [{name, style, color, found, parent (area index; -1 for the first), requires (the door into
+## it), plan ([MDSProgressionGraph] as laid out), rooms (indices into rooms)}], plus the view the
+## generate dialogs draw ([MDSPlanViews]): rooms [{cells, kind, grants, area, node, id,
+## optional}], doors [{a, b, requires, one_way}] (the doors inside each area and those between
+## areas) and area_colors; and plan, every area's plan joined into one graph (node ids
+## "<area index>:<node id>", joined by the doors between areas).
+func preview(world: MDSWorld, at := Vector2i.ZERO) -> Dictionary:
+	var copy := MDSWorld.new()
+	copy.data = world.data.duplicate(true)
+	var r := generate(copy, at)
+	var out := {"ok": r.ok, "issues": r.issues, "areas": [], "rooms": [], "doors": [], "area_colors": [], "plan": null}
+	if not r.ok:
+		return out
+	var joined := MDSProgressionGraph.new()
+	var room_index: Dictionary = {} ## room id -> index in out.rooms
+	var area_index: Dictionary = {} ## area name -> index
+	var first_start := ""
+	for ai in r.areas.size():
+		var info: Dictionary = r.areas[ai]
+		area_index[info.name] = ai
+		var gen: Dictionary = copy.get_areas()[info.name].get("gen", {})
+		var plan := MDSProgressionGraph.from_dict(gen.get("plan", {}))
+		var color := copy.get_area_color(info.name)
+		var entry := {"name": info.name, "style": info.style, "color": color, "found": info.found,
+			"parent": area_index.get(info.parent, -1), "requires": info.entry.get("requires", []), "plan": plan, "rooms": []}
+		out.area_colors.append(color)
+		var room_of: Dictionary = {} ## node id -> room id
+		for id: String in info.rooms:
+			var rg: Dictionary = copy.get_room_value(id, "gen", {})
+			var node_id := str(rg.get("node", ""))
+			var node := plan.get_node(node_id) if plan.has_node(node_id) else {"kind": "", "grants": [], "optional": false}
+			room_of[node_id] = id
+			room_index[id] = out.rooms.size()
+			entry.rooms.append(out.rooms.size())
+			out.rooms.append({"cells": copy.get_room_cells(id), "kind": str(node.kind), "grants": node.grants,
+				"area": ai, "node": node_id, "id": id, "optional": node.get("optional", false)})
+		for node_id in plan.get_node_ids():
+			var node := plan.get_node(node_id)
+			joined.add_node("%d:%s" % [ai, node_id], node.kind, node.grants, node.get("optional", false), int(node.get("segment", 0)))
+		for e: Dictionary in plan.edges:
+			joined.add_edge("%d:%s" % [ai, e.a], "%d:%s" % [ai, e.b], e.requires, e.one_way, str(e.get("kind", "path")))
+			if room_of.has(e.a) and room_of.has(e.b):
+				out.doors.append({"a": room_index[room_of[e.a]], "b": room_index[room_of[e.b]], "requires": e.requires, "one_way": e.one_way})
+		if ai == 0:
+			first_start = "0:%s" % plan.start
+		out.areas.append(entry)
+	# The doors between areas.
+	for ai in r.areas.size():
+		var door: Dictionary = r.areas[ai].entry
+		if door.is_empty() or not room_index.has(door.from) or not room_index.has(door.to):
+			continue
+		out.doors.append({"a": room_index[door.from], "b": room_index[door.to], "requires": door.requires, "one_way": false})
+		var a: Dictionary = out.rooms[room_index[door.from]]
+		var b: Dictionary = out.rooms[room_index[door.to]]
+		joined.add_edge("%d:%s" % [a.area, a.node], "%d:%s" % [b.area, b.node], door.requires, false, "area")
+	# Every area's start is a "start" node, so the world's start is set once they are all in.
+	joined.start = first_start
+	out.plan = joined
+	return out
+
 func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 	var report := {"ok": false, "areas": [], "rooms": [], "start": "", "check": {}, "doors": [], "attempts": attempt + 1, "issues": []}
 	var plan := make_plan(attempt)
