@@ -1834,6 +1834,8 @@ A barrier with `consume_items` uses up the items it requires. A map gate whose r
 
 Templates (`gameplay/enemies/templates/`, each a scene): **`MDSWalker`** (patrols, turns at walls and ledges, chases on sight), **`MDSFlyer`** (hovers and swoops), **`MDSTurret`** (aims and fires projectiles), **`MDSCharger`** (telegraphs, charges, is stunned by walls) and **`MDSAmbusher`** (hides, bursts out near the player). `MDSSpawner` sends waves for arenas.
 
+**Finding a way round.** Flyers and walkers steer around walls to reach the player: when a room with enemies or spawners loads, `MDSWorldGame` gives it an `MDSRoomNavigation` built from the same solids the room check copies (tile layers, solid freeform shapes, static bodies), and `MDSEnemy.steer_toward` follows it. A flyer swoops and flies home along it; a walker chases along it and steps off a ledge when the player is below. Turn it off for one enemy with `use_navigation`, or for the whole game with `MDSWorldGame.room_navigation`. Add an `MDSRoomNavigation` to a room yourself to set how far paths keep from walls (`agent_radius`) or the space to cover (`bounds`).
+
 #### Adding an enemy
 
 Instance a template scene and change its exports, or extend `MDSEnemy` and give it states:

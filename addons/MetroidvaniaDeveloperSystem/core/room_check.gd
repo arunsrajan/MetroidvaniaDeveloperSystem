@@ -146,6 +146,36 @@ func build_from_painter(painter: MDSRoomPainter, host: Node) -> void:
 	_collect_standing(painter.root, painter)
 	_finish(host)
 
+## The solid collision of the scene under [param root] (tile layers, solid freeform shapes, static
+## bodies; one-way platforms left out), as outlines local to [param root]: what the check copies,
+## without the physics copy. [MDSRoomNavigation] builds a room's navigation from it.
+func solid_polygons(root: Node) -> Array[PackedVector2Array]:
+	_begin()
+	_add_node(root, root, false)
+	var out: Array[PackedVector2Array] = []
+	for c in _ground.get_children():
+		if c is CollisionPolygon2D:
+			var cp := c as CollisionPolygon2D
+			if cp.build_mode == CollisionPolygon2D.BUILD_SOLIDS and cp.polygon.size() >= 3:
+				out.append(cp.polygon)
+		elif c is CollisionShape2D:
+			var cs := c as CollisionShape2D
+			if cs.shape is CircleShape2D or cs.shape is CapsuleShape2D or cs.shape is RectangleShape2D or cs.shape is ConvexPolygonShape2D:
+				out.append(cs.transform * _shape_outline(cs.shape))
+	free_proxy()
+	return out
+
+static func _shape_outline(shape: Shape2D) -> PackedVector2Array:
+	if shape is ConvexPolygonShape2D:
+		return (shape as ConvexPolygonShape2D).points
+	if shape is CircleShape2D:
+		var r := (shape as CircleShape2D).radius
+		var pts := PackedVector2Array()
+		for i in 12:
+			pts.append(Vector2.from_angle(TAU * i / 12.0) * r)
+		return pts
+	return MDSGeometry.rect_polygon(shape.get_rect())
+
 func free_proxy() -> void:
 	if is_instance_valid(proxy):
 		if proxy.get_parent():

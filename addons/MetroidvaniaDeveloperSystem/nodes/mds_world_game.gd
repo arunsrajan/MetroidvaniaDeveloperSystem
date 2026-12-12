@@ -119,6 +119,9 @@ static var instance: MDSWorldGame
 ## Room scenes may contain a player of their own, to test them on their own (F6). It is
 ## removed when the room is loaded into the game, which has the real player.
 @export var remove_room_players := true
+## Give each room with enemies or spawners a navigation built from its collision when it loads
+## ([MDSRoomNavigation]), so enemies steer around walls. A room with its own keeps it.
+@export var room_navigation := true
 
 @export_group("Presentation")
 ## 2.5D in every room ([MDSDepth25D]): as the world settings say ([code]depth_25d[/code]),
@@ -716,6 +719,21 @@ func _dress_room(room: Node2D, id: String) -> void:
 	_apply_parallax(room, id)
 	_clip_to_cave(room, id)
 	_apply_darkness(room, id)
+	_add_navigation(room)
+
+## Gives [param room] an [MDSRoomNavigation] when it has enemies or spawners and none of its own
+## (see [member room_navigation]).
+func _add_navigation(room: Node2D) -> void:
+	if not room_navigation:
+		return
+	var wants := false
+	for n in room.find_children("*", "", true, false):
+		if n is MDSRoomNavigation:
+			return
+		if n is MDSEnemy or n is MDSSpawner:
+			wants = true
+	if wants:
+		MDSRoomNavigation.ensure(room)
 
 ## Gives the room's effects (its own and the weather and backgrounds just added) the room's
 ## open air as their mask (see [member clip_effects_to_cave]).

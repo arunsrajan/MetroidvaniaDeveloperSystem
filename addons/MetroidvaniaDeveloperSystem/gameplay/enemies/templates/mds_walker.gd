@@ -3,7 +3,9 @@
 class_name MDSWalker
 extends MDSEnemy
 ## An enemy that walks: Patrol (to and fro, turning at walls and ledges), Turn, Chase (toward the
-## player it sees, stopping at ledges), Attack (a lunge when close), Hurt, Dead.
+## player it sees, stopping at ledges), Attack (a lunge when close), Hurt, Dead. Where the room has
+## navigation ([MDSRoomNavigation]), Chase follows its path: it turns the way the path goes and steps
+## off a ledge when the path leads down to the player.
 
 @export var patrol_speed := 70.0
 @export var chase_speed := 150.0
@@ -54,9 +56,24 @@ class Turn extends MDSEnemyState:
 class Chase extends MDSEnemyState:
 	func physics_update(delta: float) -> void:
 		var w := enemy as MDSWalker
-		w.face_player()
+		var p := w.get_player()
+		var drop := false
+		if p and w.use_navigation:
+			# Along the room's navigation: which way the path goes, and down off a ledge where it
+			# leads down to the player.
+			var next := w.next_path_point(p.global_position)
+			var way := next - w.global_position
+			if absf(way.x) > 4.0:
+				w.facing = 1 if way.x > 0.0 else -1
+			else:
+				w.face_player()
+			# The path rounds the ledge's corner on its way down: off it goes, when the player is
+			# below and the path doesn't climb.
+			drop = p.global_position.y > w.global_position.y + w.body_size.y and way.y > -4.0 and signf(way.x) == float(w.facing)
+		else:
+			w.face_player()
 		w.fall(delta)
-		if w.at_ledge() or w.at_wall():
+		if (w.at_ledge() and not drop) or w.at_wall():
 			w.halt(delta)
 		else:
 			w.walk(w.chase_speed, delta)

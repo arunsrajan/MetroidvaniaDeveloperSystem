@@ -60,6 +60,9 @@ enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }
 		queue_redraw()
 ## The state it goes back to after being hurt (empty: the first state).
 @export var resume_state: StringName = &""
+## Steer along the room's navigation ([MDSRoomNavigation]) where it has one, to reach the player
+## around walls; off, or with none, it heads straight for them.
+@export var use_navigation := true
 @export_group("Hits and hurts")
 ## The damage type of its attacks (touching it, its shots): "fire" burns, "ice" freezes, "shock"
 ## electrocutes... (see [MDSAttackFX] and [MDSHitParticles]). Empty: its attacks' own.
@@ -96,6 +99,7 @@ var home := Vector2.ZERO
 var stunned_left := 0.0
 var dying := false
 var _rng := RandomNumberGenerator.new()
+var _agent: NavigationAgent2D
 
 func _init() -> void:
 	add_to_group(&"enemy")
@@ -304,6 +308,31 @@ func player_side() -> int:
 	if not p:
 		return facing
 	return 1 if p.global_position.x >= global_position.x else -1
+
+## The way to go to reach [param target] (a unit vector): along the room's navigation when it has
+## one and [member use_navigation] is on, else straight at it.
+func steer_toward(target: Vector2) -> Vector2:
+	var straight := (target - global_position).normalized()
+	var next := next_path_point(target)
+	if next.distance_to(global_position) < 1.0:
+		return straight
+	return (next - global_position).normalized()
+
+## The next corner of the way to [param target] along the room's navigation, or [param target]
+## itself when there is no navigation (or [member use_navigation] is off, or no way is found).
+func next_path_point(target: Vector2) -> Vector2:
+	if not use_navigation or not MDSRoomNavigation.available(self):
+		return target
+	if not is_instance_valid(_agent):
+		_agent = NavigationAgent2D.new()
+		_agent.name = "NavigationAgent"
+		_agent.path_desired_distance = maxf(8.0, body_size.x * 0.4)
+		_agent.target_desired_distance = maxf(8.0, body_size.x * 0.4)
+		_agent.radius = maxf(body_size.x, body_size.y) * 0.5
+		add_child(_agent)
+	_agent.target_position = target
+	var next := _agent.get_next_path_position()
+	return target if _agent.is_navigation_finished() else next
 
 func face_player() -> void:
 	facing = player_side()

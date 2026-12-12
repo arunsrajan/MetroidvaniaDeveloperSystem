@@ -458,3 +458,17 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
 - **They end at a bench.** Resting heals, so it clears statuses too. Statuses are not saved: a
   load starts with none, as it starts with full health.
 
+## Enemy navigation
+
+- **Built from the room's collision, when the game runs.** `MDSRoomNavigation` takes the solids
+  the room check already copies (`MDSRoomCheck.solid_polygons`) and bakes them with
+  `NavigationServer2D`. Nothing is baked in the editor or saved in the scene, so a room needs no
+  extra step after its tiles change, and old rooms get navigation with no edits.
+- **Only rooms with enemies get one.** `MDSWorldGame` adds it when a room loads with an
+  `MDSEnemy` or an `MDSSpawner`; a room that has its own keeps it, so its numbers can be set.
+- **Steering, not a new movement.** Enemies still move with their own states; `steer_toward`
+  only changes the direction they aim, to the next corner of the path. With no navigation, or
+  `use_navigation` off, it is the straight line they used before, so each state works either way.
+- **Walkers follow the path sideways only.** A walker can't fly, so it faces the way the path
+  goes and keeps its own ledge and wall checks. It steps off a ledge only when the player is
+  below and the path does not climb, so it never walks off into a pit to chase someone above.
