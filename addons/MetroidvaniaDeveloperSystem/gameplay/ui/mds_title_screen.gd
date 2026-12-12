@@ -176,7 +176,12 @@ func _refresh_slots() -> void:
 			var time_sec: float = float(ext.get("play_time", 0.0))
 			var time_str := MDSGameplayUi.format_time(time_sec)
 
-			var info_label := MDSGameplayUi.label(card_box, MDSGameText.tf("%s  ·  HP %d/%d  ·  Time %s", [room_name, hp, max_hp, time_str]), 15, MDSGameplayUi.TEXT)
+			var info := MDSGameText.tf("%s  ·  HP %d/%d  ·  Time %s", [room_name, hp, max_hp, time_str])
+			# Saves since completion was counted have a summary ([method MDSWorldGame.save_summary]).
+			var summary: Variant = data.get("summary", {})
+			if summary is Dictionary and (summary as Dictionary).has("percent"):
+				info += "  ·  " + MDSGameText.tf("%d%% complete", floori(float(summary.percent)))
+			var info_label := MDSGameplayUi.label(card_box, info, 15, MDSGameplayUi.TEXT)
 			info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 			var btn_row := HBoxContainer.new()

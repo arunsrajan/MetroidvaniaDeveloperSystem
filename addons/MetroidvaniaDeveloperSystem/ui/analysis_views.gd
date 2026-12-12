@@ -231,7 +231,17 @@ func _refresh_stats() -> void:
 	for meta in analysis.scene_db.values():
 		for k in totals:
 			totals[k] += meta.get(k, []).size()
-	t += "%d collectibles, %d enemies, %d save points (scanned %d scenes)\n\n" % [totals.collectibles, totals.enemies, totals.save_points, analysis.scene_db.size()]
+	t += "%d collectibles, %d enemies, %d save points (scanned %d scenes)\n" % [totals.collectibles, totals.enemies, totals.save_points, analysis.scene_db.size()]
+	# What counts toward a player's completion (the collectibles index, MDSCollectibles).
+	var found := {"items": 0, "secrets": 0, "loose": 0}
+	for meta in analysis.scene_db.values():
+		for e: Dictionary in meta.get("items", []):
+			if str(e.get("kind", "")) in MDSCollectibles.ITEM_KINDS:
+				found.items += 1
+			elif str(e.get("kind", "")) == "secret":
+				found.secrets += 1
+		found.loose += (meta.get("loose_pickups", []) as Array).size()
+	t += "Completion counts %d items and %d secret walls%s\n\n" % [found.items, found.secrets, " (%d pickups come back every visit and don't count)" % found.loose if found.loose > 0 else ""]
 
 	var assigned: Array = analysis.graph.rooms.values().filter(func(r: MDSGraph.GRoom) -> bool: return r.has_scene)
 	var areas: Dictionary = {}

@@ -187,23 +187,23 @@ msgstr "கட்டுப்பாடுகளை மீட்டமை"
 msgid "Press…"
 msgstr "அழுத்தவும்…"
 
-msgid "Map"
-msgstr "வரைபடம்"
-
-msgid "Inventory"
-msgstr "சரக்கு"
-
-msgid "Journal"
-msgstr "குறிப்பேடு"
-
-msgid "Bestiary"
-msgstr "உயிரினப் பட்டியல்"
+msgid "Quit"
+msgstr "வெளியேறு"
 
 msgid "Options"
 msgstr "விருப்பங்கள்"
 
-msgid "Quit"
-msgstr "வெளியேறு"
+msgid "Bestiary"
+msgstr "உயிரினப் பட்டியல்"
+
+msgid "Journal"
+msgstr "குறிப்பேடு"
+
+msgid "Inventory"
+msgstr "சரக்கு"
+
+msgid "Map"
+msgstr "வரைபடம்"
 
 msgid "Pin where I am"
 msgstr "நான் இருக்கும் இடத்தில் குறி"
@@ -216,6 +216,15 @@ msgstr "தொடர்"
 
 msgid "Quit to title"
 msgstr "தலைப்புத் திரைக்குச் செல்"
+
+msgid "Items %d / %d"
+msgstr "பொருட்கள் %d / %d"
+
+msgid "Bosses %d / %d"
+msgstr "முதலாளிகள் %d / %d"
+
+msgid "%d%% complete"
+msgstr "%d%% முடிந்தது"
 
 msgid "No entries yet."
 msgstr "இன்னும் பதிவுகள் இல்லை."
@@ -282,6 +291,15 @@ msgstr "அதிகபட்ச மனா உயர்ந்தது"
 
 msgid "Mana fragment %d / %d"
 msgstr "மனா துண்டு %d / %d"
+
+msgid "Map of %s"
+msgstr "%s வரைபடம்"
+
+msgid "Map found"
+msgstr "வரைபடம் கிடைத்தது"
+
+msgid "Read map"
+msgstr "வரைபடம் பார்"
 
 msgid "%s x%d"
 msgstr "%s x%d"

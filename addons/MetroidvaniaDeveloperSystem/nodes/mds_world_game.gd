@@ -61,6 +61,12 @@ signal map_pin_removed(id: String)
 ## Emitted with [member stream_rooms] when a room around the current one has loaded, in place
 ## (it is in [member streamed]).
 signal room_streamed(room_id: String)
+## The map of [param area] was found ([method map_area]: an [MDSMapPickup], an [MDSMapStation],
+## an [MDSMapEffect] bought in a shop): its rooms show on the map before they are visited.
+signal area_mapped(area: String)
+## Something that counts toward [method completion] changed: an item or a secret found, a boss
+## beaten, a room visited.
+signal completion_changed
 
 ## The running game (the last one that entered the tree), for nodes that need it: title
 ## cards, music, banners, barriers.
@@ -209,6 +215,8 @@ var save_points: Dictionary = {}
 ## description, color, icon} (see [method add_map_marker]). Kept like the explored map: in the
 ## exploration file as soon as they change, and in the save.
 var map_pins: Dictionary = {}
+## Areas whose map was found ([method map_area]). Kept in the exploration file and the save.
+var mapped_areas: Dictionary = {}
 ## Darkness of the current room (0 = lit).
 var darkness := 0.0
 ## The current room's weather node (null: none), see [method get_weather_spec].
@@ -266,6 +274,10 @@ func _ready() -> void:
 	if map_view and map_view.world_file != world_file:
 		# Its map shows the world played (it may name none, or another).
 		map_view.world_file = world_file
+	if map_view:
+		# Its item marks show the items taken ticked (the same dictionary, kept up to date).
+		map_view.found_objects = stored_objects
+	completion_changed.connect(_show_map_completion)
 	if not room_camera:
 		for c in get_children():
 			if c is MDSRoomCamera:
@@ -470,6 +482,7 @@ func _own_gate(gate: MDSGate, id: String) -> void:
 func _arrived(previous: String, id: String) -> void:
 	if map_view:
 		map_view.mark_visited(id)
+	completion_changed.emit()
 	# Every room entered: the room the player is in is kept too (the editor's map shows it).
 	_save_exploration()
 	_cooldown_until = Time.get_ticks_msec() + int(gate_cooldown * 1000.0)
@@ -1357,11 +1370,12 @@ func object_id(node: Node) -> String:
 				id = other
 				host = r
 				break
-	return "%s/%s" % [id, host.get_path_to(node) if host and host.is_ancestor_of(node) else node.name]
+	return MDSCollectibles.object_id(id, node, host)
 
 func store_object(node_or_id: Variant) -> void:
 	stored_objects[node_or_id if node_or_id is String else object_id(node_or_id)] = true
 	check_objectives()
+	completion_changed.emit()
 
 func is_object_stored(node_or_id: Variant) -> bool:
 	return stored_objects.has(node_or_id if node_or_id is String else object_id(node_or_id))
@@ -1386,6 +1400,8 @@ func mark_defeated(node_or_id: Variant) -> void:
 		defeated_bosses[boss] = true
 	defeated.emit(id, boss)
 	check_objectives()
+	if not boss.is_empty():
+		completion_changed.emit()
 
 func is_defeated(node_or_id: Variant) -> bool:
 	return defeated_ids.has(node_or_id if node_or_id is String else object_id(node_or_id))
@@ -1396,6 +1412,7 @@ func defeat_boss(boss_name: String) -> void:
 	defeated_bosses[boss_name] = true
 	defeated.emit("", boss_name)
 	check_objectives()
+	completion_changed.emit()
 
 ## Whether the boss named [param boss_name] (any letter case) was defeated.
 func is_boss_defeated(boss_name: String) -> bool:
@@ -1405,6 +1422,75 @@ func is_boss_defeated(boss_name: String) -> bool:
 		if str(b).nocasecmp_to(boss_name) == 0:
 			return true
 	return false
+
+# --- Area maps and completion -----------------------------------------------------------------
+
+## The map of [param area] was found: its rooms show on the map before they are visited (kept in
+## the exploration file and the save). [MDSMapPickup], [MDSMapStation] and [MDSMapEffect] call it.
+func map_area(area: String) -> void:
+	if area.is_empty():
+		return
+	var fresh := not mapped_areas.has(area)
+	mapped_areas[area] = true
+	if map_view:
+		map_view.map_area(area)
+	if fresh:
+		area_mapped.emit(area)
+		_save_exploration()
+
+## The map view's item marks and area completion follow what was found.
+func _show_map_completion() -> void:
+	if not map_view:
+		return
+	map_view.queue_redraw()
+	if map_view.show_area_completion:
+		var c := completion()
+		var by_area: Dictionary = {}
+		for a: String in c.get("by_area", {}):
+			by_area[a] = c.by_area[a].percent
+		map_view.area_completion = by_area
+
+## Whether the map of [param area] was found.
+func is_area_mapped(area: String) -> bool:
+	return mapped_areas.has(area)
+
+## The world's collectibles index ([MDSCollectibles]); a world never scanned in the editor is
+## indexed from its room scenes, once, the first time it is needed.
+func ensure_collectibles_index() -> void:
+	if not world or MDSCollectibles.has_index(world):
+		return
+	var lists: Dictionary = {}
+	for id in world.get_room_ids():
+		lists[id] = MDSCollectibles.scan_room(world, id)
+	MDSCollectibles.write_index(world, lists)
+
+## How far the player got: {items, secrets, currency, bosses, rooms} (each {total, found}),
+## [code]percent[/code] (0..100, weighted by the world setting "completion", see
+## [method MDSCollectibles.weights]: items and bosses by default) and [code]by_area[/code]
+## (area -> the same, with its own percent). Items are the persistent pickups, upgrades,
+## abilities and maps the index lists; bosses are rooms with a boss named on the map.
+func completion() -> Dictionary:
+	if not world:
+		return {}
+	ensure_collectibles_index()
+	var beaten: Dictionary = {}
+	for b in defeated_bosses:
+		beaten[str(b).to_lower()] = true
+	var t := MDSCollectibles.totals(world, stored_objects, beaten, visited_rooms)
+	var w := MDSCollectibles.weights(world)
+	t.percent = MDSCollectibles.percent(t, w)
+	for a: String in t.by_area:
+		t.by_area[a].percent = MDSCollectibles.percent(t.by_area[a], w)
+	return t
+
+## A few figures for a save slot (the title screen shows them without loading the save):
+## {percent, items: [found, total], bosses: [found, total], area}.
+func save_summary() -> Dictionary:
+	var c := completion()
+	if c.is_empty():
+		return {}
+	return {"percent": snappedf(float(c.percent), 0.1), "items": [c.items.found, c.items.total],
+		"bosses": [c.bosses.found, c.bosses.total], "area": current_area}
 
 ## Nodes the scene placed that are recorded as defeated are taken out before the room enters
 ## the tree.
@@ -1548,9 +1634,13 @@ func _load_exploration() -> void:
 		if map_view:
 			map_view.mark_visited(id)
 	_merge_save_points(data.get("save_points", {}))
-	if map_view:
-		for a in data.get("map", {}).get("mapped_areas", []):
-			map_view.map_area(a)
+	var mapped: Array = data.get("mapped_areas", []) if data.get("mapped_areas", []) is Array else []
+	if data.get("map", {}) is Dictionary:
+		mapped.append_array(data.get("map", {}).get("mapped_areas", []))
+	for a in mapped:
+		mapped_areas[str(a)] = true
+		if map_view:
+			map_view.map_area(str(a))
 	if data.get("pins", {}) is Dictionary:
 		map_pins = (data.get("pins", {}) as Dictionary).duplicate(true)
 		_show_map_pins()
@@ -1558,7 +1648,7 @@ func _load_exploration() -> void:
 func _save_exploration() -> void:
 	if exploration_file.is_empty():
 		return
-	var data := {"world": world_file, "visited": visited_rooms.keys(), "save_points": save_points.duplicate(true), "pins": map_pins.duplicate(true)}
+	var data := {"world": world_file, "visited": visited_rooms.keys(), "save_points": save_points.duplicate(true), "pins": map_pins.duplicate(true), "mapped_areas": mapped_areas.keys()}
 	if map_view:
 		data.map = map_view.get_save_data()
 	if not current_room.is_empty() and player and world and world.has_room(current_room):
@@ -1802,6 +1892,7 @@ func reset_exploration() -> void:
 	visited_rooms.clear()
 	save_points.clear()
 	map_pins.clear()
+	mapped_areas.clear()
 	if map_view:
 		map_view.set_save_data({})
 	if not exploration_file.is_empty() and FileAccess.file_exists(exploration_file):
@@ -1900,6 +1991,9 @@ func get_save_data() -> Dictionary:
 		"respawn": respawn.duplicate(true),
 		"save_points": save_points.duplicate(true),
 		"pins": map_pins.duplicate(true),
+		"mapped_areas": mapped_areas.keys(),
+		# For the title screen's slots, without loading the save (see [method save_summary]).
+		"summary": save_summary(),
 	}
 	if map_view:
 		data.map = map_view.get_save_data()
@@ -1940,6 +2034,7 @@ func _apply_save(data: Dictionary) -> void:
 	# The rooms around the player were loaded as the progress was before.
 	clear_streamed()
 	var explored := visited_rooms.duplicate() if not exploration_file.is_empty() else {}
+	var known_maps := mapped_areas.duplicate() if not exploration_file.is_empty() else {}
 	visited_rooms.clear()
 	abilities.clear()
 	stored_objects.clear()
@@ -1959,6 +2054,13 @@ func _apply_save(data: Dictionary) -> void:
 		defeated_ids[o] = true
 	for b in data.get("bosses", []):
 		defeated_bosses[b] = true
+	mapped_areas.clear()
+	var saved_maps: Array = data.get("mapped_areas", []) if data.get("mapped_areas", []) is Array else []
+	if data.get("map", {}) is Dictionary:
+		saved_maps.append_array(data.get("map", {}).get("mapped_areas", []))
+	for a in saved_maps:
+		mapped_areas[str(a)] = true
+	mapped_areas.merge(known_maps)
 	area_visits = (data.get("areas", {}) as Dictionary).duplicate()
 	moved = (data.get("moved", {}) as Dictionary).duplicate(true)
 	respawn = (data.get("respawn", {}) as Dictionary).duplicate(true) if data.get("respawn", {}) is Dictionary else {}
@@ -1972,6 +2074,9 @@ func _apply_save(data: Dictionary) -> void:
 		map_view.set_save_data(data.map)
 		for id in explored:
 			map_view.mark_visited(id)
+	if map_view:
+		for a in mapped_areas:
+			map_view.map_area(a)
 	_show_map_pins()
 	_merge_save_points(data.get("save_points", {}))
 	_merge_save_points(known_save_points)
@@ -1985,6 +2090,7 @@ func _apply_save(data: Dictionary) -> void:
 		if n.has_method(&"mds_set_save_data"):
 			var part: Variant = ext.get(_extension_key(n), {})
 			n.call(&"mds_set_save_data", part if part is Dictionary else {})
+	completion_changed.emit()
 	var room: String = data.get("room", "")
 	if world.has_room(room):
 		_load_requested = true

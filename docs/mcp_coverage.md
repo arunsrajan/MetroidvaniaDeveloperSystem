@@ -44,6 +44,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Import from MetSys map | `mds_world_from_metsys` |
 | Map styles | `mds_catalog` with `map_styles`, the `map_style` setting of `mds_world_update`, `mds_map_style_template` |
 | Create game scene, Gameplay Kit setup | `mds_game_scene_create`, `mds_gameplay_setup` |
+| Map pickups, map stations | `mds_room_place` (kind gameplay, `map_pickup`, `map_station`) |
 | Sound bank and sound effects | `mds_catalog` (sound_events), `mds_gameplay_setup` (sound_bank), `mds_sound_event_set` |
 
 ## Rooms: Room view
@@ -85,7 +86,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | In the panel | Tool |
 |---|---|
 | Issues tab | `mds_validate` |
-| Progress and Stats tabs, routes | `mds_analysis` |
+| Progress and Stats tabs (completion counts), routes | `mds_analysis` |
 | Check room geometry | `mds_room_check` |
 | Rescan, Scan project folder | `mds_scene_scan` |
 | Export: JSON, dot, Markdown, PNG, game text (.pot) | `mds_export`, and `mds_map_preview` for a quick look |

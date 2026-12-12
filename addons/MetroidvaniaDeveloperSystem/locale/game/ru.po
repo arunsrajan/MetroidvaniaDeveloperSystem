@@ -187,23 +187,23 @@ msgstr "Сбросить управление"
 msgid "Press…"
 msgstr "Нажмите…"
 
-msgid "Map"
-msgstr "Карта"
-
-msgid "Inventory"
-msgstr "Инвентарь"
-
-msgid "Journal"
-msgstr "Дневник"
-
-msgid "Bestiary"
-msgstr "Бестиарий"
+msgid "Quit"
+msgstr "Выход"
 
 msgid "Options"
 msgstr "Настройки"
 
-msgid "Quit"
-msgstr "Выход"
+msgid "Bestiary"
+msgstr "Бестиарий"
+
+msgid "Journal"
+msgstr "Дневник"
+
+msgid "Inventory"
+msgstr "Инвентарь"
+
+msgid "Map"
+msgstr "Карта"
 
 msgid "Pin where I am"
 msgstr "Метка, где я"
@@ -216,6 +216,15 @@ msgstr "Продолжить"
 
 msgid "Quit to title"
 msgstr "Выйти в меню"
+
+msgid "Items %d / %d"
+msgstr "Предметы %d / %d"
+
+msgid "Bosses %d / %d"
+msgstr "Боссы %d / %d"
+
+msgid "%d%% complete"
+msgstr "Пройдено: %d%%"
 
 msgid "No entries yet."
 msgstr "Записей пока нет."
@@ -282,6 +291,15 @@ msgstr "Максимум маны увеличен"
 
 msgid "Mana fragment %d / %d"
 msgstr "Осколок маны %d / %d"
+
+msgid "Map of %s"
+msgstr "Карта: %s"
+
+msgid "Map found"
+msgstr "Найдена карта"
+
+msgid "Read map"
+msgstr "Смотреть карту"
 
 msgid "%s x%d"
 msgstr "%s x%d"
