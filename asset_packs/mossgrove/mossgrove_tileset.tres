@@ -1,7 +1,7 @@
-[gd_resource type="TileSet" format=3 uid="uid://dolwymr7n4g4s"]
+[gd_resource type="TileSet" format=3]
 
-[ext_resource type="Texture2D" uid="uid://cv4jgryyxn2s6" path="res://asset_packs/mossgrove/tiles/terrain.png" id="1_ywigl"]
-[ext_resource type="Texture2D" uid="uid://bkmutip6viey0" path="res://asset_packs/mossgrove/tiles/decor.png" id="2_rcqra"]
+[ext_resource type="Texture2D" path="res://asset_packs/mossgrove/tiles/terrain.png" id="1_ywigl"]
+[ext_resource type="Texture2D" path="res://asset_packs/mossgrove/tiles/decor.png" id="2_rcqra"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_2jb8w"]
 resource_name = "Mossgrove terrain"
