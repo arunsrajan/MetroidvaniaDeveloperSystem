@@ -310,6 +310,9 @@ msgstr "வரைபடம் பார்"
 msgid "%s x%d"
 msgstr "%s x%d"
 
+msgid "Open"
+msgstr "திற"
+
 msgid "Charm Notch"
 msgstr "தாயத்து இடம்"
 

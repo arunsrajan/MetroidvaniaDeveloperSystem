@@ -6758,11 +6758,11 @@ msgid "Make rooms on the map of the outlines selected, or of every outline drawn
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear outlines"
+msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
+msgid "Clear outlines"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6774,11 +6774,11 @@ msgid "Generate map also makes a scene for each new room and a cave in it, joine
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit the rooms selected (Rooms tool) in the Room view"
+msgid "Edit selected"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit selected"
+msgid "Edit the rooms selected (Rooms tool) in the Room view"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6890,11 +6890,11 @@ msgid "Breakable wall"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBreakable: floor that breaks on ground pound"
+msgid "Cracked floor"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Cracked floor"
+msgid "MDSBreakable: floor that breaks on ground pound"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6914,11 +6914,19 @@ msgid "MDSHazard: spikes/thorns that hurt and respawn"
 msgstr ""
 
 #: ui/room_view.gd
+msgid "MDSCheckpoint: respawn point in hazard rooms"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "Checkpoint"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSCheckpoint: respawn point in hazard rooms"
+msgid "Shortcut door"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSShortcutDoor: a barrier with a switch on one side; opens only from that side and stays open"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6978,19 +6986,19 @@ msgid "Charger template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Ambusher)"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Ambusher template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBossArena: locks doors during boss fight"
+msgid "Enemy (Ambusher)"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Boss arena"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSBossArena: locks doors during boss fight"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7010,15 +7018,11 @@ msgid "Dialogue trigger"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Moving platform"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "MDSMovingPlatform: rides along a route of points, back and forth or round; drag its points"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Crumbling platform"
+msgid "Moving platform"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7026,11 +7030,15 @@ msgid "MDSCrumblingPlatform: shakes when stood on, breaks, comes back"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Timed platform"
+msgid "Crumbling platform"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "MDSTimedPlatform: appears and vanishes on a cycle, or follows a flag"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Timed platform"
 msgstr ""
 
 #: ui/room_view.gd
