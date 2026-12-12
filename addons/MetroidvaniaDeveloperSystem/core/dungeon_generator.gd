@@ -37,6 +37,8 @@ var layer := 0
 var attempts := 12
 ## Make the area's start room the world's start when the world has none.
 var set_start := true
+## The new area's color; TRANSPARENT picks a free one (a hue far from the world's other areas).
+var area_color := Color.TRANSPARENT
 
 var _rng := RandomNumberGenerator.new()
 
@@ -466,7 +468,7 @@ static func room_type(kind: String) -> String:
 
 func _write(world: MDSWorld, plan: MDSProgressionGraph, area: String, laid: Dictionary) -> Dictionary:
 	if not area.is_empty() and not world.has_area(area):
-		world.add_area(area, MDSAreaGenerator.free_color(world, seed_value))
+		world.add_area(area, area_color if area_color.a > 0.0 else MDSAreaGenerator.free_color(world, seed_value))
 	var s := world.get_paint_cell()
 	var rooms: Array = laid.rooms
 	var cover: Dictionary = laid.cover

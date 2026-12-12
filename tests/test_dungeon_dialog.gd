@@ -13,6 +13,7 @@ func _run() -> void:
 	await _beside_the_map()
 	await _preview()
 	await _old_names()
+	await _color_and_graph()
 
 func _dialog() -> MDSDungeonGenerateDialog:
 	var d := MDSDungeonGenerateDialog.new()
@@ -192,4 +193,38 @@ func _old_names() -> void:
 		labels.append(s[1])
 	var text := " ".join(labels)
 	check(not text.contains("Ori") and not text.contains("Silksong"), "the style list names no game: %s" % text)
+	d.queue_free()
+
+func _color_and_graph() -> void:
+	var world := MDSWorld.new()
+	world.add_area("Red Place", Color(0.9, 0.1, 0.1))
+	var d := _dialog()
+	d.setup(world, Vector2i.ZERO, 0)
+	var start := d.get_area_color()
+	check(start.a > 0.0 and absf(start.h - 0.0) > 0.08 and absf(start.h - 1.0) > 0.08, "the color starts on a free hue, away from the red area (%s)" % start)
+	check(d.make_generator().area_color == start, "the generator gets the color")
+	var teal := Color(0.1, 0.7, 0.65)
+	d.set_area_color(teal)
+	d.set_style("interlocked")
+	d.set_seed(2)
+	d.set_area_name("The Teal Caves")
+	var plan := d.get_plan()
+	check(plan != null and plan.nodes.size() >= 20 and not plan.edges.is_empty(), "the plan graph has the plan's places and links (%d places)" % (plan.nodes.size() if plan else 0))
+	var pos := d._graph_positions(plan, Rect2(0, 0, 400, 400))
+	var inside := pos.size() == plan.nodes.size()
+	var start_left := true
+	for id: String in pos:
+		inside = inside and Rect2(0, 0, 400, 400).has_point(pos[id])
+		start_left = start_left and pos[plan.start].x <= pos[id].x
+	check(inside and start_left, "every place is drawn inside the graph, the start furthest left")
+	d.show_view(1)
+	await get_tree().process_frame
+	check(d._views.get_current_tab_control() == d._graph_box and d._views.get_tab_title(1) == "Plan graph", "the Plan graph tab shows the graph")
+	d.set_seed(5)
+	check(d.get_plan() != plan, "a new seed draws a new plan")
+	var r := d.generate_now()
+	var got := world.get_area_color("The Teal Caves")
+	check(r.ok and absf(got.r - teal.r) < 0.01 and absf(got.g - teal.g) < 0.01 and absf(got.b - teal.b) < 0.01, "the area gets the color picked (%s)" % got)
+	d.setup(world, Vector2i(300, 0), 0)
+	check(absf(d.get_area_color().h - teal.h) > 0.03, "opening again starts on another free color (%s)" % d.get_area_color())
 	d.queue_free()

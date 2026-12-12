@@ -1947,7 +1947,8 @@ msgstr ""
 
 #: metsys_panel.gd
 #: ui/area_generate_dialog.gd
-#: world_panel.gd
+#: ui/dungeon_generate_dialog.gd
+# and 1 more files
 msgid "Color"
 msgstr ""
 
@@ -4270,8 +4271,7 @@ msgstr ""
 
 #: ui/convert_dialog.gd
 #: ui/decorate_dialog.gd
-#: ui/dungeon_generate_dialog.gd
-# and 1 more files
+#: ui/trace_dialog.gd
 msgid "Preview"
 msgstr ""
 
@@ -4384,6 +4384,10 @@ msgstr ""
 msgid "The area's name. Its keys and levers are named after it"
 msgstr ""
 
+#: ui/dungeon_generate_dialog.gd
+msgid "The area's color on the map. It starts on a color far from your other areas"
+msgstr ""
+
 #. The rooms of the game's world map (a cave, a hall); a list or a tab. Not hotel rooms.
 #: ui/dungeon_generate_dialog.gd
 #: ui/full_view_tools.gd
@@ -4428,7 +4432,11 @@ msgid "The rooms Generate would lay out with these settings, beside the map"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "Rooms: green start, blue save, red boss, yellow ability, key or lever, teal hub. Doors: orange locked, pink one way."
+msgid "The progression plan: its places from the start (left) outward, and how they join. Orange links are locks, named by what opens them where there is room; hollow dots are optional places"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Green start, blue save, red boss, yellow ability, key or lever, teal hub; plain rooms take the area's color. Doors and links: orange locked, pink one way."
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
