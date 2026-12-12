@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MDSStatusEffect" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_status_effect.gd" id="1_4w51m"]
+
+[resource]
+script = ExtResource("1_4w51m")
+id = "slow"
+display_name = "Slowed"
+damage_type = "ice"
+damage_per_tick = 0
+speed_factor = 0.5
+tint = Color(0.55, 0.65, 1, 0.5)

@@ -120,6 +120,7 @@ func _ready() -> void:
 		machine.state_changed.connect(_on_state_changed)
 	health.died.connect(_on_died)
 	health.damaged.connect(_on_damaged)
+	health.statuses_changed.connect(_on_statuses_changed)
 	_apply_animations()
 	_refresh_config()
 	_bind_game()
@@ -532,6 +533,12 @@ func _refresh_config() -> void:
 	for k in mods:
 		if k in config and typeof(config.get(k)) in [TYPE_FLOAT, TYPE_INT]:
 			config.set(k, config.get(k) + mods[k])
+	# Statuses: a slow cuts running speed, a freeze stops it (and locks input, see below).
+	var slow := health.get_speed_factor() if health else 1.0
+	if slow < 1.0:
+		for k in ["max_run_speed", "air_speed", "max_air_speed"]:
+			if k in config:
+				config.set(k, float(config.get(k)) * slow)
 	floor_max_angle = deg_to_rad(config.max_floor_angle)
 	floor_snap_length = config.floor_snap_length
 	if is_inside_tree():
@@ -632,7 +639,7 @@ func mds_environment_hurt(amount: float, effect: Node) -> int:
 	return health.mds_environment_hurt(amount, effect)
 
 func _on_damaged(info: MDSDamageInfo) -> void:
-	if health.is_dead():
+	if health.is_dead() or info.status_tick:
 		return
 	if gameplay:
 		gameplay.hitstop(info.hitstop_ms if info.hitstop_ms > 0 else 40)
@@ -645,6 +652,13 @@ func _on_damaged(info: MDSDamageInfo) -> void:
 		return
 	if machine.has_state(&"Hurt"):
 		machine.force(&"Hurt", {"info": info})
+
+func _on_statuses_changed() -> void:
+	_refresh_config()
+	if health.is_frozen():
+		lock_input(&"frozen")
+	else:
+		unlock_input(&"frozen")
 
 func _on_died() -> void:
 	if machine.has_state(&"Dead"):
@@ -666,6 +680,8 @@ func revive() -> void:
 ## back after a rest come back.
 func mds_bench_rest(bench: Node) -> void:
 	velocity = Vector2.ZERO
+	if health:
+		health.clear_statuses()
 	if machine.has_state(&"Rest"):
 		machine.force(&"Rest", {"bench": bench})
 	if gameplay:

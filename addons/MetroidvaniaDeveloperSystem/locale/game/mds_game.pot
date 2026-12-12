@@ -55,6 +55,22 @@ msgstr ""
 msgid "Bought %s"
 msgstr ""
 
+#: gameplay/resources/mds_status_effect.gd
+msgid "Poison"
+msgstr ""
+
+#: gameplay/resources/mds_status_effect.gd
+msgid "Burn"
+msgstr ""
+
+#: gameplay/resources/mds_status_effect.gd
+msgid "Freeze"
+msgstr ""
+
+#: gameplay/resources/mds_status_effect.gd
+msgid "Slowed"
+msgstr ""
+
 #: gameplay/ui/mds_ability_popup.gd
 msgid "Press %s"
 msgstr ""

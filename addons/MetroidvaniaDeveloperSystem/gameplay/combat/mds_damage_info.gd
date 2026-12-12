@@ -27,6 +27,12 @@ var ignores_iframes := false
 var respawn := false
 ## Where it came from (global), for the knockback's direction.
 var origin := Vector2.INF
+## A status the hit puts on what it hurts ([member MDSAttackData.status]), with this chance.
+var status: MDSStatusEffect
+var status_chance := 1.0
+## A status's tick ([MDSStatusEffect]): its amount is final, and it gives no invulnerability, flash
+## or hurt reaction.
+var status_tick := false
 
 static func make(p_amount: int, p_type := "physical", p_source: Node = null) -> MDSDamageInfo:
 	var d := MDSDamageInfo.new()
@@ -50,4 +56,7 @@ func copy() -> MDSDamageInfo:
 	d.ignores_iframes = ignores_iframes
 	d.respawn = respawn
 	d.origin = origin
+	d.status = status
+	d.status_chance = status_chance
+	d.status_tick = status_tick
 	return d

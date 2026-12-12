@@ -43,6 +43,18 @@ msgstr "கடை"
 msgid "Bought %s"
 msgstr "%s வாங்கப்பட்டது"
 
+msgid "Poison"
+msgstr "விஷம்"
+
+msgid "Burn"
+msgstr "தீக்காயம்"
+
+msgid "Freeze"
+msgstr "உறைவு"
+
+msgid "Slowed"
+msgstr "மந்தம்"
+
 msgid "Press %s"
 msgstr "%s ஐ அழுத்தவும்"
 

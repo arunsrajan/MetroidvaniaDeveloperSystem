@@ -434,3 +434,27 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   rare, and the game itself still runs them.
 - **The quest log lives in the Journal tab.** Quests are listed above the lore entries rather
   than in a new tab, to keep the pause menu's tabs as they are for games that don't use quests.
+
+
+## Status effects
+
+- **Statuses live on `MDSHealth`.** Everything that can be hurt already has one, and the hit that
+  carries a status already arrives there, so the player, enemies, bosses and breakables all take
+  statuses with no new node. Owners read `get_speed_factor()` and `is_frozen()` and listen to
+  `statuses_changed`, rather than each status reaching into the player or the enemy.
+- **Ticks are not hits.** A tick is an `MDSDamageInfo` with `status_tick` set: it goes through
+  resistance, defense and the death rules like any damage, but gives no invulnerability, no
+  flash, no hurt state, no knockback and no hurt sound. Otherwise poison would make the player
+  untouchable or stun-lock it every second.
+- **Resistance is the one dial.** The status's `damage_type` picks the resistance that scales it:
+  ticks are multiplied by it, and slow and freeze are weakened by it (never strengthened past
+  their own values, so a weakness can't freeze something for ever). A resistance of 0 is immunity,
+  which needs no extra flag.
+- **The player is slowed through its config, frozen through its input lock.** A slow scales the
+  running and air speeds `_refresh_config` already builds, so dash, knockback and moving
+  platforms keep working; freeze uses the same lock that cutscenes and dialogue use (reason
+  `frozen`). An enemy's slow scales the velocity of its own moves, and a freeze pauses its state
+  machine, so each enemy type needs no changes.
+- **They end at a bench.** Resting heals, so it clears statuses too. Statuses are not saved: a
+  load starts with none, as it starts with full health.
+

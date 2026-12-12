@@ -50,6 +50,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Secret covers | `mds_room_place` (kind gameplay, `secret_cover`) |
 | Cutscenes | `mds_cutscene_create`; `mds_room_place` (kind gameplay, `cutscene_trigger`) |
 | Quests | `mds_resource_create` (class `MDSQuestData`, steps as `{class: MDSQuestStep, set}`); a dialogue line's `start_quest` |
+| Status effects | `mds_resource_create` (class `MDSStatusEffect`, or `MDSCureEffect` for an item); an attack's or hazard's `status` with `mds_resource_update` or `mds_node_update` |
 | Sound bank and sound effects | `mds_catalog` (sound_events), `mds_gameplay_setup` (sound_bank), `mds_sound_event_set` |
 
 ## Rooms: Room view

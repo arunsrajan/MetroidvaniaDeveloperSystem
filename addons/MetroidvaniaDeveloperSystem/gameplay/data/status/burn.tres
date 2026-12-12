@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MDSStatusEffect" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_status_effect.gd" id="1_kby7m"]
+
+[resource]
+script = ExtResource("1_kby7m")
+id = "burn"
+display_name = "Burn"
+damage_type = "fire"
+tick_interval = 0.5
+duration = 2.0
+tint = Color(1, 0.55, 0.25, 0.65)

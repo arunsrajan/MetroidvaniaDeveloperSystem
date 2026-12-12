@@ -126,6 +126,11 @@ func _resources() -> void:
 	var quest_made: MDSQuestData = ResourceLoader.load(quest, "", ResourceLoader.CACHE_MODE_REPLACE)
 	check(quest_made.get_id() == "lantern" and quest_made.steps.size() == 2 and quest_made.steps[0].done_when == "item:lantern" and quest_made.reward_currency == 20, "a quest is made with its steps: %s" % [quest_made.steps])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(quest))
+	var status := WORK + "/data_files/bleed.tres"
+	await ok("mds_resource_create", {"path": status, "class": "MDSStatusEffect", "set": {"id": "bleed", "display_name": "Bleed", "damage_per_tick": 2, "tick_interval": 0.5, "duration": 3.0, "stacking": MDSStatusEffect.Stacking.STACK}})
+	var status_made: MDSStatusEffect = ResourceLoader.load(status, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(status_made.id == "bleed" and status_made.damage_per_tick == 2 and status_made.stacking == MDSStatusEffect.Stacking.STACK and status_made.problems().is_empty(), "a status effect is made")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(status))
 
 func _scenes() -> void:
 	var path := WORK + "/s/thing.tscn"

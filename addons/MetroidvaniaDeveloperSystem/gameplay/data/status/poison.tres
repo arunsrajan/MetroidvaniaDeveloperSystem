@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="MDSStatusEffect" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_status_effect.gd" id="1_lbdlw"]
+
+[resource]
+script = ExtResource("1_lbdlw")
+display_name = "Poison"
+duration = 5.0
+stacking = 2

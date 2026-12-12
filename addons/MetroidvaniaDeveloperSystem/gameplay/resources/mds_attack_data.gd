@@ -14,6 +14,10 @@ enum Direction { FORWARD, UP, DOWN }
 ## physical, fire, ice, shock, void, environment (or any name resistances use): pick one, or type
 ## your own.
 @export_custom(PROPERTY_HINT_ENUM_SUGGESTION, MDSDamageInfo.TYPES) var damage_type := "physical"
+## A status it puts on what it hurts ([MDSStatusEffect]: poison, burn, freeze, slow...).
+@export var status: MDSStatusEffect
+## The chance (0 to 1) a hit applies [member status].
+@export_range(0.0, 1.0, 0.05) var status_chance := 1.0
 ## Push given to what it hits: x away from the attacker, y up (negative).
 @export var knockback := Vector2(220, -140)
 ## How long the game freezes when it lands (ms; see the hit-stop feel setting).

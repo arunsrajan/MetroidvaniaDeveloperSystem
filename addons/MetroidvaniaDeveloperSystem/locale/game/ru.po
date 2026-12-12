@@ -43,6 +43,18 @@ msgstr "Лавка"
 msgid "Bought %s"
 msgstr "Куплено: %s"
 
+msgid "Poison"
+msgstr "Яд"
+
+msgid "Burn"
+msgstr "Ожог"
+
+msgid "Freeze"
+msgstr "Заморозка"
+
+msgid "Slowed"
+msgstr "Замедление"
+
 msgid "Press %s"
 msgstr "Нажмите %s"
 

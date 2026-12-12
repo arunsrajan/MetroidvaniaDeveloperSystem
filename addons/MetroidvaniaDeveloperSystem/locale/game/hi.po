@@ -43,6 +43,18 @@ msgstr "दुकान"
 msgid "Bought %s"
 msgstr "%s खरीदा"
 
+msgid "Poison"
+msgstr "ज़हर"
+
+msgid "Burn"
+msgstr "जलन"
+
+msgid "Freeze"
+msgstr "जमाव"
+
+msgid "Slowed"
+msgstr "धीमापन"
+
 msgid "Press %s"
 msgstr "%s दबाएँ"
 
