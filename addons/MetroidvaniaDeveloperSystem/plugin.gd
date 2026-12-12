@@ -25,6 +25,7 @@ var _placeholder: Control
 var _metsys_check_timer: Timer
 var _movement_inspector: EditorInspectorPlugin
 var _animation_inspector: EditorInspectorPlugin
+var _sound_inspector: EditorInspectorPlugin
 var _mcp: MDSMcpEditor
 var _fight_debugger: MDSFightDebugger
 var _srp_debugger: MDSSrpDebugger
@@ -48,6 +49,8 @@ func _enter_tree() -> void:
 	# project lacks are added, and none is ever removed.
 	MDSGameplaySetup.ensure_input_actions()
 	MDSGameplaySetup.ensure_layer_names()
+	# The Music, SFX and UI audio buses (MDSMusic, MDSSfx), where the project lacks them.
+	MDSGameplaySetup.ensure_audio_buses()
 	# MDS-SRP: the 2D render layer names (World, Emissive, Distortion, UI), where unnamed, and its
 	# tools in Project > Tools.
 	# The wind's global shader parameters (MDSWind) too.
@@ -62,6 +65,8 @@ func _enter_tree() -> void:
 	MDSAsepriteImport.register_setting()
 	_animation_inspector = MDSCharacterAnimationInspectorPlugin.new()
 	add_inspector_plugin(_animation_inspector)
+	_sound_inspector = MDSSoundInspectorPlugin.new()
+	add_inspector_plugin(_sound_inspector)
 	# FileSystem dock: a folder of numbered pictures becomes a parallax background; a parallax
 	# scene opens in the Parallax tester.
 	_parallax_menu = MDSParallaxContextMenu.new()
@@ -336,6 +341,10 @@ func _clean_plugin() -> void:
 		remove_inspector_plugin(_animation_inspector)
 		_animation_inspector = null
 		MDSCharacterAnimationInspectorPlugin.free_dialog()
+	if _sound_inspector:
+		remove_inspector_plugin(_sound_inspector)
+		_sound_inspector = null
+	MDSSoundInspectorPlugin.free_player()
 	if _rendering_menu:
 		remove_tool_menu_item("MDS Rendering")
 		_rendering_menu = null

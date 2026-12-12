@@ -44,6 +44,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Import from MetSys map | `mds_world_from_metsys` |
 | Map styles | `mds_catalog` with `map_styles`, the `map_style` setting of `mds_world_update`, `mds_map_style_template` |
 | Create game scene, Gameplay Kit setup | `mds_game_scene_create`, `mds_gameplay_setup` |
+| Sound bank and sound effects | `mds_catalog` (sound_events), `mds_gameplay_setup` (sound_bank), `mds_sound_event_set` |
 
 ## Rooms: Room view
 

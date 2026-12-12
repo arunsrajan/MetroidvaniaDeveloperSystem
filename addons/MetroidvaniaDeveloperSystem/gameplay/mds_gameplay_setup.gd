@@ -77,6 +77,7 @@ const SETTINGS := {
 	"progression": [Progression.UPGRADES, TYPE_INT, PROPERTY_HINT_ENUM, "Upgrades,Levels"],
 	"equip_at_bench_only": [true, TYPE_BOOL, PROPERTY_HINT_NONE, ""],
 	"debug_keys": [true, TYPE_BOOL, PROPERTY_HINT_NONE, ""],
+	"audio/sound_bank": ["", TYPE_STRING, PROPERTY_HINT_FILE, "*.tres,*.res"],
 }
 
 ## A kit setting ([code]feel/hitstop[/code], [code]death_penalty[/code]...): the project's, else
@@ -143,6 +144,29 @@ static func ensure_runtime_actions() -> int:
 		for e in default_events(action):
 			InputMap.action_add_event(action, e)
 		added += 1
+	return added
+
+## The audio buses the kit plays on: [MDSMusic] on Music, [MDSSfx] on SFX and UI.
+const AUDIO_BUSES: PackedStringArray = ["Music", "SFX", "UI"]
+
+## Adds the audio buses of [constant AUDIO_BUSES] the project lacks (each sends to Master, at 0 dB,
+## so nothing sounds different) and, in the editor with [param save], saves the bus layout
+## ([code]audio/buses/default_bus_layout[/code]). Returns how many were added.
+static func ensure_audio_buses(save := true) -> int:
+	var added := 0
+	for n in AUDIO_BUSES:
+		if AudioServer.get_bus_index(n) >= 0:
+			continue
+		var i := AudioServer.bus_count
+		AudioServer.add_bus(i)
+		AudioServer.set_bus_name(i, n)
+		AudioServer.set_bus_send(i, &"Master")
+		added += 1
+	if added > 0 and save and Engine.is_editor_hint():
+		var path := str(ProjectSettings.get_setting("audio/buses/default_bus_layout", "res://default_bus_layout.tres"))
+		if path.is_empty():
+			path = "res://default_bus_layout.tres"
+		ResourceSaver.save(AudioServer.generate_bus_layout(), path)
 	return added
 
 ## Names the kit's collision layers whose slot has no name yet, and adds the kit's settings the

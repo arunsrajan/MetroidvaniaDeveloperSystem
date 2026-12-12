@@ -12,6 +12,7 @@ const CATEGORY_PROGRESSION := "Progression"
 const CATEGORY_DESIGN := "Design"
 const CATEGORY_NOTES := "Pins & notes"
 const CATEGORY_GEOMETRY := "Geometry"
+const CATEGORY_AUDIO := "Audio"
 
 ## Returns an Array of {severity, category, message, room_id, cell: Vector3i}.
 static func run(model: MDSMapModel, ann: MDSAnnotations, analysis: MDSAnalysis, scene_db: Dictionary, scanned_scene_paths: Array = []) -> Array:
@@ -154,6 +155,10 @@ static func run_common(issues: Array, ann: MDSAnnotations, analysis: MDSAnalysis
 				and not (info.is_save or info.is_boss or info.is_shop or info.is_teleporter) \
 				and not info.type in ["npc", "secret", "treasure", "transition"]:
 			_add(issues, Severity.INFO, CATEGORY_DESIGN, "%s is a dead end with no reward. Consider an item, NPC or shortcut" % info.name, id)
+
+	# --- Audio ---------------------------------------------------------------------
+	for note: Dictionary in MDSSoundTools.issues():
+		_add(issues, int(note.severity), CATEGORY_AUDIO, str(note.message))
 
 	# --- Pins ----------------------------------------------------------------------
 	for pin in ann.get_pins():

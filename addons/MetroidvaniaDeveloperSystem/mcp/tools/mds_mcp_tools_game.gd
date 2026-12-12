@@ -17,7 +17,12 @@ func _register() -> void:
 	_add("mds_game_scene_create", "Makes the scene that plays the world, with the Gameplay Kit unless told otherwise. stream_rooms keeps the rooms around the player loaded, for open worlds.", AUTHOR,
 		{"world": world, "path": S.text("res://....tscn"), "include_gameplay_kit": S.boolean("Default true"), "stream_rooms": S.boolean(), "save_file": S.text("user://..."), "exploration_file": S.text("user://...")}, ["path"], _game_scene)
 	_add("mds_gameplay_setup", "Adds the input actions, physics layer names and settings the Gameplay Kit needs to project.godot. Only adds what is missing.", FULL,
-		{"actions": S.boolean("Default true"), "layers": S.boolean("Default true"), "settings": S.boolean("Default true")}, [], _gameplay_setup, {"project_file": true})
+		{"actions": S.boolean("Default true"), "layers": S.boolean("Default true"), "settings": S.boolean("Default true"),
+			"sound_bank": S.text("A res:// .tres: also makes the sound bank, with its silent events, and the audio buses")}, [], _gameplay_setup, {"project_file": true})
+	_add("mds_sound_event_set", "Sets an event of the sound bank (mds_catalog sound_events; a new name adds one). One of its streams plays at random.", AUTHOR,
+		{"event": S.text(), "streams": S.array(S.text("res://")), "volume_db": S.number("", -40, 12), "pitch_min": S.number("", 0.25, 4), "pitch_max": S.number("", 0.25, 4),
+			"bus": S.text(), "positional": S.boolean(), "max_distance": S.number("", 64), "cooldown": S.number("s", 0, 2), "max_voices": S.integer("", 1, 32)},
+		["event"], _sound_event_set)
 
 func _enemy_configure(args: Dictionary, _report: Callable) -> Dictionary:
 	if args.has("damage_type") and not args.damage_type in MDSDamageInfo.TYPES.split(","):
@@ -106,4 +111,57 @@ func _gameplay_setup(args: Dictionary, _report: Callable) -> Dictionary:
 		added.layers = MDSGameplaySetup.ensure_layer_names(true)
 	if args.get("settings", true):
 		added.settings = MDSGameplaySetup.ensure_settings(true)
+	if args.has("sound_bank"):
+		var sounds: Dictionary = _sound_bank_create(str(args.sound_bank))
+		if sounds.has("_error"):
+			return sounds
+		added.sound_bank = sounds
 	return {"added": added}
+
+## Makes the sound bank at [param wanted] (empty: the one set, else the default path), or adds the
+## default events it lacks, and the audio buses the project lacks. For mds_gameplay_setup, which has
+## already touched project.godot.
+func _sound_bank_create(wanted: String) -> Dictionary:
+	var target := MDSMcpGuard.normalize(wanted) if not wanted.strip_edges().is_empty() else ""
+	if not wanted.strip_edges().is_empty() and not (target.ends_with(".tres") or target.ends_with(".res")):
+		return ctx.fail("bad_arguments", "%s must be a .tres or .res path inside res://." % wanted)
+	var check := target if not target.is_empty() else (MDSSoundTools.bank_path() if not MDSSoundTools.bank_path().is_empty() else MDSSoundTools.DEFAULT_PATH)
+	if not ctx.touch(check):
+		return ctx.error
+	var r := MDSSoundTools.ensure_bank(target)
+	if not r.ok:
+		return ctx.fail("save_failed", str(r.error))
+	var layout := str(ProjectSettings.get_setting("audio/buses/default_bus_layout", "res://default_bus_layout.tres"))
+	var missing := Array(MDSGameplaySetup.AUDIO_BUSES).any(func(b: String) -> bool: return AudioServer.get_bus_index(b) < 0)
+	if missing and not ctx.touch(layout):
+		return ctx.error
+	var buses := MDSGameplaySetup.ensure_audio_buses(true)
+	ctx.host.resource_written(str(r.path))
+	return {"bank": r.path, "created": r.created, "events_added": r.added, "buses_added": buses}
+
+func _sound_event_set(args: Dictionary, _report: Callable) -> Dictionary:
+	var path := MDSSoundTools.bank_path()
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return ctx.fail("not_found", "The project has no sound bank yet.", "mds_gameplay_setup with sound_bank makes one.")
+	if args.has("pitch_min") and args.has("pitch_max") and float(args.pitch_min) > float(args.pitch_max):
+		return ctx.fail("bad_arguments", "pitch_min is more than pitch_max.")
+	if not ctx.touch(path):
+		return ctx.error
+	var streams: Variant = null
+	if args.has("streams"):
+		var list := []
+		for sp: String in args.streams:
+			var n := MDSMcpGuard.normalize(sp)
+			if n.is_empty():
+				return ctx.fail("bad_arguments", "%s is not a path inside res://." % sp)
+			list.append(n)
+		streams = list
+	var props := {}
+	for key in ["volume_db", "pitch_min", "pitch_max", "bus", "positional", "max_distance", "cooldown", "max_voices"]:
+		if args.has(key):
+			props[key] = args[key]
+	var r := MDSSoundTools.set_event(str(args.event), streams, props, path)
+	if not r.ok:
+		return ctx.fail("bad_value", str(r.error), "mds_file_list or the FileSystem dock shows the project's audio files.")
+	ctx.host.resource_written(path)
+	return {"bank": path, "event": str(args.event).strip_edges(), "now": r.event}

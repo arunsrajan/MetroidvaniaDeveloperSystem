@@ -41,6 +41,10 @@ enum Direction { FORWARD, UP, DOWN }
 ## The effect played where it hits: empty picks one by its damage type
 ## ([method MDSAttackFX.hit_for]), "none" plays none.
 @export var hit_fx := ""
+## The sound as it swings (empty: the bank's [code]attack_swing[/code]; see [MDSSfx]).
+@export var swing_sound: MDSSoundEvent
+## The sound where it lands (empty: the bank's [code]attack_hit[/code]).
+@export var hit_sound: MDSSoundEvent
 ## The hot middle of its effects and particles (transparent: the team's, or the effect's own; see
 ## [method MDSAttackFX.colors_for])...
 @export var fx_color := Color(0, 0, 0, 0)
