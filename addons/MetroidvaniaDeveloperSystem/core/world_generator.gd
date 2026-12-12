@@ -1,0 +1,282 @@
+@tool
+class_name MDSWorldGenerator
+extends RefCounted
+## Generates several connected areas at once, each a dungeon of its own style
+## ([MDSDungeonGenerator]). First the world plan: the abilities are shared out between the areas
+## in order (area 1 hands out the first ones, area 2 the next...), each area after the first opens
+## off an earlier one, and the door into it needs the last ability the area before it hands out,
+## so the areas are played in order with backtracking between them. Each area is planned knowing
+## the abilities the earlier areas hand out. Then the areas are laid out one by one, each beside
+## the area it opens off with its start room touching it ([member MDSDungeonGenerator.entrance_near]),
+## and joined by a locked door from a room of the earlier area (not its boss room or escape run)
+## into that start room.
+##
+## Last, the whole world is played from the first area's start ([MDSAnalysis], the Progress tab's
+## spheres): every generated room has to be reached, so the world can be finished. Doors are also
+## held against the rooms' traverse signatures ([method MDSTraversal.check_world]) where rooms have
+## them. An attempt that fails is taken back and the next one tried. All the areas are one undo step.
+##
+## Plain data, no editor needed.
+## [codeblock]
+## var gen := MDSWorldGenerator.new()
+## gen.area_count = 3
+## gen.styles = ["flowing", "interlocked", "flowing"]
+## gen.seed_value = 7
+## var report := gen.generate(world, Vector2i(0, 0))
+## print(report.ok, " ", report.areas.size(), " areas, ", report.rooms.size(), " rooms")
+## [/codeblock]
+
+const VERSION := 1
+const NEIGHBOURS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+## How far a new area's box reaches back over the area it opens off, in paint cells, so its rooms
+## wrap around that area's edge and touch it (the area's outline doesn't fill its whole box).
+const OVERLAPS: Array[int] = [8, 14]
+
+## How many areas (2 or more makes it a world; 1 is a single dungeon).
+var area_count := 3
+## Abilities handed out across the world, in order. They are shared out between the areas.
+var abilities: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple"]
+## Abilities the player already has at the start.
+var held: PackedStringArray = []
+## The style of each area: a preset name ("flowing", "interlocked") or an [MDSStyleProfile].
+## Areas past the end of the list alternate Flowing and Interlocked.
+var styles: Array = []
+## The name of each area; an empty or missing name gets a random one.
+var names: PackedStringArray = []
+var seed_value := 0
+## Rooms in each area (0: each style's own range).
+var room_count := 0
+var layer := 0
+## Whole worlds tried before giving up.
+var attempts := 6
+## Make the first area's start room the world's start when the world has none.
+var set_start := true
+
+var _rng := RandomNumberGenerator.new()
+
+## The world plan, without laying anything out: one entry per area, in order:
+## {index, name (as given; may be empty), style (preset name or "custom"), found (abilities it
+## hands out), held (abilities the player has on arriving), parent (the index of the area it opens
+## off; -1 for the first), requires (what the door into it needs; empty when nothing)}.
+func make_plan(attempt := 0) -> Array:
+	_rng.seed = hash("mds_world:%d:%d:%d" % [VERSION, seed_value, attempt])
+	var count := maxi(1, area_count)
+	var plan: Array = []
+	var start := 0
+	var have := PackedStringArray(held)
+	var last_found := ""
+	for i in count:
+		var share := abilities.size() / count + (1 if i < abilities.size() % count else 0)
+		var found := abilities.slice(start, start + share)
+		start += share
+		var entry := {"index": i, "name": names[i] if i < names.size() else "", "style": _style_name(i),
+			"found": found, "held": PackedStringArray(have), "parent": -1, "requires": PackedStringArray()}
+		if i > 0:
+			entry.parent = _rng.randi_range(0, i - 1) if i > 1 else 0
+			if not last_found.is_empty():
+				entry.requires = PackedStringArray([last_found])
+		plan.append(entry)
+		have.append_array(found)
+		if not found.is_empty():
+			last_found = found[found.size() - 1]
+	return plan
+
+## The style profile of area [param index].
+func profile_for(index: int) -> MDSStyleProfile:
+	var s: Variant = styles[index] if index < styles.size() else null
+	if s is MDSStyleProfile:
+		return s
+	if s is String and not str(s).is_empty():
+		return MDSStyleProfile.preset(s)
+	return MDSStyleProfile.flowing() if index % 2 == 0 else MDSStyleProfile.interlocked()
+
+func _style_name(index: int) -> String:
+	return profile_for(index).style_name
+
+## Plans and lays out the areas in [param world], the first with its top-left paint cell at
+## [param at]. Returns {ok, areas: [{name, style, rooms, found, held, parent (area name or ""),
+## entry: {from, to, requires} (the door into it; {} for the first)}], rooms (every new room),
+## start (the first area's start room), check: {spheres, unreached (new rooms the play-through
+## never reached)}, doors (problems [method MDSTraversal.check_world] found in new rooms), attempts,
+## issues (text)}. Nothing is written when no attempt works (ok false).
+func generate(world: MDSWorld, at := Vector2i.ZERO) -> Dictionary:
+	var report := {"ok": false, "areas": [], "rooms": [], "start": "", "check": {}, "doors": [], "attempts": 0, "issues": []}
+	var why: PackedStringArray = []
+	for attempt in maxi(1, attempts):
+		report.attempts = attempt + 1
+		world.checkpoint()
+		var tried := _try(world, at, attempt)
+		if tried.ok:
+			tried.attempts = attempt + 1
+			return tried
+		world.discard_since_checkpoint()
+		for w: String in tried.issues:
+			if not w in why:
+				why.append(w)
+	report.issues.append("No world of %d areas could be laid out and finished in %d attempts." % [area_count, attempts])
+	report.issues.append_array(why)
+	return report
+
+func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
+	var report := {"ok": false, "areas": [], "rooms": [], "start": "", "check": {}, "doors": [], "attempts": attempt + 1, "issues": []}
+	var plan := make_plan(attempt)
+	var laid: Array = [] ## per area: {name, rooms}
+	var had_start := not world.get_start_room().is_empty()
+	for entry: Dictionary in plan:
+		var i: int = entry.index
+		var gen := MDSDungeonGenerator.new()
+		gen.profile = profile_for(i)
+		gen.abilities = entry.found
+		gen.held = entry.held
+		gen.seed_value = int(hash("mds_world_area:%d:%d:%d" % [seed_value, attempt, i]) & 0x7fffffff)
+		gen.room_count = room_count
+		gen.layer = layer
+		gen.set_start = false
+		gen.own_undo_step = false
+		var name: String = entry.name
+		if name.is_empty() or world.has_area(name):
+			var namer := MDSAreaGenerator.new()
+			namer.seed_value = gen.seed_value
+			name = namer.random_name(world)
+		var info := {"name": name, "style": entry.style, "rooms": [], "found": entry.found, "held": entry.held, "parent": "", "entry": {}}
+		if i == 0:
+			var r := gen.generate(world, name, at)
+			if not r.ok:
+				report.issues.append("%s: %s" % [name, " ".join(r.issues)])
+				return report
+			info.rooms = r.rooms
+			report.start = r.room_of[MDSProgressionGraph.from_dict(r.plan).start]
+		else:
+			var parent: Dictionary = laid[entry.parent]
+			info.parent = parent.name
+			var joined := _add_joined(world, gen, name, parent.rooms, entry.requires)
+			if joined.is_empty():
+				report.issues.append("%s could not be laid out beside %s with a door between them." % [name, parent.name])
+				return report
+			info.rooms = joined.rooms
+			info.entry = joined.entry
+		laid.append(info)
+		report.areas.append(info)
+		report.rooms.append_array(info.rooms)
+	if set_start and not had_start:
+		world.set_start_room(report.start)
+	var check := check_world(world, report.rooms, report.start)
+	report.check = check
+	if not check.unreached.is_empty():
+		report.issues.append("The world can't be finished: %d room(s) are never reached." % check.unreached.size())
+		return report
+	for issue: Dictionary in MDSTraversal.check_world(world):
+		if issue.room in report.rooms:
+			report.doors.append(issue)
+	for info: Dictionary in report.areas:
+		var gen_value: Dictionary = (world.get_areas()[info.name] as Dictionary).get("gen", {}).duplicate(true)
+		gen_value["world"] = {"seed": seed_value, "version": VERSION, "parent": info.parent, "found": Array(info.found)}
+		world.set_area_value(info.name, "gen", gen_value)
+	report.ok = true
+	return report
+
+## Lays out area [param name] with [param gen] beside the rooms [param parent_rooms], trying each
+## side in turn, and joins it to them with a door needing [param requires]. The area is taken
+## away again when no room of it touches the parent where it may. {} when no side works; else
+## {rooms, entry: {from, to, requires}}.
+func _add_joined(world: MDSWorld, gen: MDSDungeonGenerator, name: String, parent_rooms: Array, requires: PackedStringArray) -> Dictionary:
+	var box := _cell_box(world, parent_rooms)
+	var near: Dictionary = {}
+	for p: String in parent_rooms:
+		if _can_open_from(world, p):
+			near.merge(world.get_room_cells(p))
+	gen.entrance_near = near
+	var sides: Array[Vector2i] = []
+	for overlap in OVERLAPS:
+		var right := [Vector2i(box.end.x - overlap, box.position.y), Vector2i(box.position.x, box.end.y - overlap)]
+		if _rng.randf() < 0.5:
+			right.reverse()
+		sides.append_array(right)
+	for at: Vector2i in sides:
+		var r := gen.generate(world, name, at)
+		if not r.ok:
+			continue
+		var pair := _pick_join(world, parent_rooms, r)
+		if not pair.is_empty():
+			var doors := MDSAreaTools.add_door(world, pair[0], pair[1])
+			if not doors.is_empty():
+				if not requires.is_empty():
+					world.set_gate_value(pair[0], doors[0], "requires", Array(requires))
+					world.set_gate_value(pair[1], doors[1], "requires", Array(requires))
+				return {"rooms": r.rooms, "entry": {"from": pair[0], "to": pair[1], "requires": Array(requires)}}
+		for id: String in r.rooms:
+			world.remove_room(id)
+		world.remove_area(name)
+	return {}
+
+## Whether a new area may open off room [param id]: not a boss room or part of an escape run.
+static func _can_open_from(world: MDSWorld, id: String) -> bool:
+	var g: Dictionary = world.get_room_value(id, "gen", {})
+	return str(g.get("kind", "")) != "boss" and not "escape" in g.get("tags", []) and str(world.get_room_value(id, "type", "")) != "boss"
+
+## The door between an earlier area and a new one: a room of the earlier area that is not its boss
+## or escape run, touching a room of the new area before its first lock (its start first).
+## [from, to] or [].
+func _pick_join(world: MDSWorld, parent_rooms: Array, laid: Dictionary) -> Array:
+	var plan := MDSProgressionGraph.from_dict(laid.plan)
+	var entry_rooms: Array[String] = []
+	var start_room: String = laid.room_of.get(plan.start, "")
+	for node_id: String in laid.room_of:
+		var node := plan.get_node(node_id)
+		if int(node.segment) == 0 and not "escape" in node.tags:
+			entry_rooms.append(laid.room_of[node_id])
+	var owner: Dictionary = {}
+	for id: String in entry_rooms:
+		for c: Vector2i in world.get_room_cells(id):
+			owner[c] = id
+	var best: Array = []
+	var best_score := -1
+	for p: String in parent_rooms:
+		if not _can_open_from(world, p):
+			continue
+		var g: Dictionary = world.get_room_value(p, "gen", {})
+		var touching: Dictionary = {}
+		for c: Vector2i in world.get_room_cells(p):
+			for d in NEIGHBOURS:
+				if owner.has(c + d):
+					touching[owner[c + d]] = true
+		for to: String in touching:
+			var score := (100 if to == start_room else 0) + int(g.get("segment", 0))
+			if score > best_score:
+				best_score = score
+				best = [p, to]
+	return best
+
+## The paint-cell box around [param rooms].
+static func _cell_box(world: MDSWorld, rooms: Array) -> Rect2i:
+	var lo := Vector2i(2147483647, 2147483647)
+	var hi := -lo
+	for id: String in rooms:
+		for c: Vector2i in world.get_room_cells(id):
+			lo = lo.min(c)
+			hi = hi.max(c)
+	if hi.x < lo.x:
+		return Rect2i()
+	return Rect2i(lo, hi - lo + Vector2i.ONE)
+
+## Plays [param rooms] of [param world] from [param start] the way the Progress tab does, other
+## rooms left out. {spheres (how many), unreached (rooms never reached), gained (what was picked
+## up, in order)}.
+static func check_world(world: MDSWorld, rooms: Array, start: String) -> Dictionary:
+	var copy := MDSWorld.new()
+	copy.data = world.data.duplicate(true)
+	for id in copy.get_room_ids():
+		if not id in rooms:
+			copy.remove_room(id)
+	copy.set_start_room(start)
+	var analysis := MDSAnalysis.new(MDSGraph.from_world(copy, {}), copy, {})
+	analysis.find_quests = false # the project's own quests don't belong to this world
+	analysis.run()
+	var unreached: Array[String] = []
+	for id: String in rooms:
+		if not analysis.sphere_of.has(id):
+			unreached.append(id)
+	var gained: Array = []
+	for s: Dictionary in analysis.spheres:
+		gained.append_array(Array(s.gained))
+	return {"spheres": analysis.spheres.size(), "unreached": unreached, "gained": gained}

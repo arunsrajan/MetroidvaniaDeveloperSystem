@@ -38,6 +38,8 @@ var all_required: PackedStringArray = []
 var all_granted: PackedStringArray = []
 ## The game's quests ([MDSQuestData]); [method run] finds the project's when none are given.
 var quests: Array = []
+## Whether [method run] looks for the project's quests when none are given.
+var find_quests := true
 ## Quest id -> Array of the sphere each step can first be done in (-1: never).
 var quest_step_spheres: Dictionary = {}
 
@@ -49,7 +51,7 @@ func _init(p_graph: MDSGraph, p_annotations: MDSAnnotations, p_scene_db: Diction
 	scene_db = p_scene_db
 
 func run() -> MDSAnalysis:
-	if quests.is_empty():
+	if quests.is_empty() and find_quests:
 		for path in MDSQuestData.find_paths():
 			var q := ResourceLoader.load(path) as MDSQuestData
 			if q:

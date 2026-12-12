@@ -80,6 +80,7 @@ var pin_kind: OptionButton
 var settings_dialog: AcceptDialog
 var generate_dialog: MDSAreaGenerateDialog
 var dungeon_dialog: MDSDungeonGenerateDialog
+var world_dialog: MDSWorldGenerateDialog
 var rename_dialog: ConfirmationDialog
 var rename_edit: LineEdit
 var _rename_area := ""
@@ -302,6 +303,9 @@ func _build_ui() -> void:
 	var dungeon := MDSUi.button("Dungeon...", "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished")
 	dungeon.pressed.connect(open_dungeon_dialog)
 	tool_grid.add_child(MDSSidePanel.fill(dungeon))
+	var several := MDSUi.button("World...", "Generate several connected areas beside the map, each a dungeon of its own style: the abilities shared out between them, each area opening off an earlier one through a locked door. The whole world can always be finished")
+	several.pressed.connect(open_world_dialog)
+	tool_grid.add_child(MDSSidePanel.fill(several))
 	undo_button = MDSUi.button("Undo", "Undo (Ctrl+Z on the map)")
 	undo_button.pressed.connect(func() -> void:
 		if world:
@@ -680,6 +684,9 @@ func _build_areas_tab() -> void:
 	var dungeon := MDSUi.button("Dungeon...", "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, saves, loops and a boss")
 	dungeon.pressed.connect(open_dungeon_dialog)
 	row.add_child(dungeon)
+	var several := MDSUi.button("World...", "Generate several connected areas beside the map, each a dungeon of its own style, joined by locked doors")
+	several.pressed.connect(open_world_dialog)
+	row.add_child(several)
 	area_tree = Tree.new()
 	area_tree.hide_root = true
 	area_tree.custom_minimum_size.y = 160
@@ -731,6 +738,9 @@ func _build_area_dialogs() -> void:
 	dungeon_dialog = MDSDungeonGenerateDialog.new()
 	dungeon_dialog.generated.connect(_on_dungeon_generated)
 	add_child(dungeon_dialog)
+	world_dialog = MDSWorldGenerateDialog.new()
+	world_dialog.generated.connect(_on_world_generated)
+	add_child(world_dialog)
 	rename_dialog = ConfirmationDialog.new()
 	rename_dialog.title = "Rename area"
 	rename_edit = LineEdit.new()
@@ -922,6 +932,33 @@ func _on_dungeon_generated(r: Dictionary) -> void:
 	if not r.get("make_scenes", false):
 		_set_status(text)
 		return
+	var ids: Array[String] = []
+	ids.assign(r.rooms)
+	_make_room_scenes(ids, r.area, text)
+
+## Opens Generate world ([MDSWorldGenerateDialog]) for several areas beside the map.
+func open_world_dialog() -> void:
+	if world:
+		world_dialog.open(world, _free_box().position, canvas.layer)
+
+func _on_world_generated(r: Dictionary) -> void:
+	var first: Dictionary = r.areas[0]
+	canvas.select_area(first.name)
+	canvas.fit_to_layer()
+	var names: PackedStringArray = []
+	for a: Dictionary in r.areas:
+		names.append(a.name)
+	var text := "Generated a world of %d areas (%s): %d room(s); it can be finished. Ctrl+Z takes it back." % [r.areas.size(), ", ".join(names), r.rooms.size()]
+	if not r.get("make_scenes", false):
+		_set_status(text)
+		return
+	var ids: Array[String] = []
+	ids.assign(r.rooms)
+	_make_room_scenes(ids, "the world", text)
+
+## Makes the scenes of generated rooms [param ids] ([MDSGeneratedScenes]) and says how it went in
+## the status line, after [param text]; [param what] names them there.
+func _make_room_scenes(ids: Array[String], what: String, text: String) -> void:
 	_set_status(text + " Making the room scenes...")
 	await get_tree().process_frame
 	if room_view.has_unsaved():
@@ -931,9 +968,7 @@ func _on_dungeon_generated(r: Dictionary) -> void:
 	var tiles := MDSTilesetFactory.get_or_create(tiles_path if not tiles_path.is_empty() else MDSRoomView.DEFAULT_TILESET)
 	if room_view.painter:
 		room_view.close_room(false)
-	var ids: Array[String] = []
-	ids.assign(r.rooms)
-	var built := MDSGeneratedScenes.build(world, ids, _default_scene_path, fills, tiles, hash(r.area), self)
+	var built := MDSGeneratedScenes.build(world, ids, _default_scene_path, fills, tiles, hash(what), self)
 	var changed: Array = []
 	for id in ids:
 		if not world.get_scene_path(id).is_empty():
@@ -944,7 +979,7 @@ func _on_dungeon_generated(r: Dictionary) -> void:
 	var placed := 0
 	for id in built.placed:
 		placed += (built.placed[id] as Array).size()
-	text = "Generated %s: %d room scene(s), %d object(s) placed (benches, pickups, levers, boss arena, door barriers)" % [r.area, built.generated.size(), placed]
+	text = "Generated %s: %d room scene(s), %d object(s) placed (benches, pickups, levers, boss arena, door barriers)" % [what, built.generated.size(), placed]
 	if not built.issues.is_empty():
 		text += ". %d room(s) have problems the Issues tab lists under Geometry: %s" % [built.issues.size(), ", ".join(built.issues.keys())]
 	if not built.failed.is_empty():

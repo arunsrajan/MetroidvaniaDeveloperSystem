@@ -355,6 +355,25 @@ print(built.placed, built.issues)   # room -> [{kind, name, pos}], room -> [{kin
 
 The room check (here and in the Issues tab) treats an `MDSGateBarrier` as open: it asks whether the way through is there once the door opens.
 
+**Several areas at once.** **World...** (beside **Dungeon...** in Map tools and the Areas tab) generates a whole world of 2 to 6 connected areas, each a dungeon of the style you pick for it, as one undo step (`MDSWorldGenerator`):
+
+- the abilities ticked as handed out are shared out between the areas in order, earlier areas first (with more areas than abilities, the last areas lock their doors with keys and levers only);
+- each area after the first opens off an earlier one, and the door into it needs the last ability the area before it hands out, so the areas are played in order with backtracking between them;
+- each area is planned knowing the abilities the player has when they arrive, and laid out beside the area it opens off with its start room touching it, so the door between them leads into its start;
+- the whole world is then played from the first area's start as the Progress tab does it, and kept only when every room is reached.
+
+The dialog shows which area hands out what and which door opens each area. **Create room scenes** works here too, each room's cave in its own area's style.
+
+```gdscript
+var gen := MDSWorldGenerator.new()
+gen.area_count = 3
+gen.styles = ["flowing", "interlocked", "flowing"]
+gen.seed_value = 7
+var report := gen.generate(world, Vector2i(0, 0))
+for area in report.areas:
+	print(area.name, " hands out ", area.found, ", entered from ", area.parent, " ", area.entry)
+```
+
 ### Importing a map image
 
 **World > Import map image...** turns a picture of a map into rooms on the map: a PNG exported from MDS or MetSys, a map made in another tool or drawn in a paint program, a screenshot of a game's map. You can also drop the picture on the map (from the FileSystem dock, or from outside Godot), or right-click empty space > **Import map image here...**.
