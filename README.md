@@ -79,7 +79,7 @@ The language button in the tool panel's title row (a translation icon and the la
 
 - **Auto** (the default) follows the editor's language (Editor Settings > Interface > Editor > Editor Language) to the nearest language in the menu, and is English when there is none.
 - Each language is named in its own words, then in English, so you can find yours when the panel is in a language you don't read. **(beta)** after a name means a machine translation that no native speaker has reviewed yet.
-- A text a language doesn't have yet shows in English. Not translated: the Inspector and the editor's own file dialogs (they follow the editor's language), the MCP server (it answers AI tools in English), and the game kit's text inside games.
+- A text a language doesn't have yet shows in English. Not translated: the Inspector and the editor's own file dialogs (they follow the editor's language), and the MCP server (it answers AI tools in English). The game kit's text inside games has its own language, the player's: see [The game in the player's language](#the-game-in-the-players-language).
 
 | Language | Code | Status |
 |---|---|---|
@@ -1950,7 +1950,18 @@ When the player dies it goes back to its last bench (`return_to_save_point()`), 
 
 The kit's progress is saved in MDS's save file under `ext.gameplay`: items, currency, equipment, flags, health, mana, the enemies defeated since a rest, shop stock, the corpse, play time and deaths. A save made before the kit loads with the kit's defaults, and the data carries a version (`MDSGameplay.MIGRATIONS`). `MDSTitleScreen` offers three save slots.
 
-**Options** (`MDSOptionsMenu`, saved in `user://mds_options.cfg`): volume per bus, rebinding for keyboard and gamepad, fullscreen and VSync, game speed 50–100%, assist mode (damage taken ×1, ×0.5 or ×0), screen shake and flash intensity, camera motion (*Cut, never glide*), text size 100/125/150%, text speed (Slow, Normal, Fast, Instant), keyboard or gamepad glyphs, and a glide toggled by a press instead of held. The screens are navigated with the focus (a keyboard or a gamepad), and they share `gameplay/ui/mds_gameplay_theme.tres`.
+**Options** (`MDSOptionsMenu`, saved in `user://mds_options.cfg`): volume per bus, rebinding for keyboard and gamepad, fullscreen and VSync, game speed 50–100%, assist mode (damage taken ×1, ×0.5 or ×0), screen shake and flash intensity, camera motion (*Cut, never glide*), text size 100/125/150%, text speed (Slow, Normal, Fast, Instant), keyboard or gamepad glyphs, and a glide toggled by a press instead of held, and the language once the game has a translation (*Auto* follows the system's). The screens are navigated with the focus (a keyboard or a gamepad), and they share `gameplay/ui/mds_gameplay_theme.tres`.
+
+### The game in the player's language
+
+Everything the kit shows the player (menus, notices, prompts, the HUD, the dialogue box) goes through Godot's translation in its main domain, the one your game's own translations are in (Project Settings > Localization), so one change of language turns all of it together. The kit ships its own text translated into Russian, Hindi and Tamil (beta, `locale/game/`), and adds those catalogs as the game starts (`MDSGameText`); a text with no translation shows as written.
+
+- **The game's own words** are translation keys: an item's, equipment's or ability's name and description, an enemy's name and bestiary text, who speaks in a conversation, the lines and the choices, NPC names, lore tablets, prompts, and each area's title, subtitle and objective in the world file. Ids, flags and conditions are not translated, so saves and conditions work in every language.
+- **Export > Game text to translate (.pot)** in the World panel (or the MCP tool `mds_export` with `pot`) writes `res://locale/game_text.pot`: the kit's texts and every one of your game's, each once, with the files it comes from. Translate it into a `.po` per language (Poedit, or any translation tool), add those to Project Settings > Localization, and the Options get a Language row.
+- **In your own scripts** use `MDSGameText.tf("Found %s", [name])` for text put together with values, so the pattern is translated before the values go in; text set whole on a label or button is translated by Godot as it shows.
+- **Right to left:** in Arabic, Urdu, Persian or Hebrew the dialogue box reads right to left, but only when the game has that translation, so a game in English stays left to right on an Arabic system.
+- **Letters, not code points:** the typewriter shows a Hindi or Tamil letter with its joined marks at once, never half of one (`MDSGameText.letter_ends`).
+- **Fonts:** letters the theme's font lacks come from the player's system fonts, which Godot falls back to by itself. For the same look on every machine, set a font that covers your languages (Noto fonts cover them all) in your theme.
 
 ### Sound effects
 
@@ -2189,6 +2200,7 @@ During such a run `MDSRuntime.active_request` holds the request (handy for skipp
 - **PNG:** the whole current layer at high resolution, with a sidecar `<png>.mdsmap.json` that says where its grid is, so **Import map image** reads it back exactly
 - **Graphviz `.dot`:** the room graph clustered by area, with gated doors labeled and one-way doors as arrows (`dot -Tsvg map.dot -o map.svg`)
 - **Markdown design document:** summary, progression, bosses, rooms by area, open issues
+- **Game text to translate (.pot):** every text the player reads, the kit's and your game's, written to `res://locale/game_text.pot` (see [The game in the player's language](#the-game-in-the-players-language))
 
 ## MCP server: letting AI tools build with MDS
 

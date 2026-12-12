@@ -71,8 +71,10 @@ signal left(body: Node2D)
 ## Resting restores the player's health.
 @export var heal_on_rest := true
 ## Shown above the bench while the player is at it ("" for none).
+# l10n: game
 @export var prompt_text := "Rest"
 ## Shown for a moment after the game is saved here ("" for none).
+# l10n: game
 @export var saved_text := "Game saved"
 ## Where the player is put when a game loads on this bench, from the bench's feet: up by about
 ## half the player's height for a player whose origin is its middle (0 for one whose origin is

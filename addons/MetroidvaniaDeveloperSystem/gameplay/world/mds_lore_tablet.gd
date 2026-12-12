@@ -15,6 +15,7 @@ signal read_tablet
 			title = tablet_id.capitalize()
 @export var title := ""
 @export_multiline var text := ""
+# l10n: game
 @export var prompt := "Inspect"
 @export var size := Vector2(32, 48):
 	set(v):

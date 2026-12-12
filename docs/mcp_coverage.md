@@ -88,7 +88,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Progress and Stats tabs, routes | `mds_analysis` |
 | Check room geometry | `mds_room_check` |
 | Rescan, Scan project folder | `mds_scene_scan` |
-| Export: JSON, dot, Markdown, PNG | `mds_export`, and `mds_map_preview` for a quick look |
+| Export: JSON, dot, Markdown, PNG, game text (.pot) | `mds_export`, and `mds_map_preview` for a quick look |
 | Play from here, Run this room scene only, Stop | `mds_play`, `mds_stop` |
 
 ## MetSys mode

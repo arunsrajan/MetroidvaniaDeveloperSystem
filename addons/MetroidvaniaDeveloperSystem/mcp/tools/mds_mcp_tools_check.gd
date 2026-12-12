@@ -17,8 +17,8 @@ func _register() -> void:
 		{"world": world, "room": S.text(), "scene": S.text("Or a scene file"), "folder": S.text("Or every scene under a folder: rooms not on the map yet, with the world given, say so"), "cursor": S.integer("", 0)}, [], _scene_scan)
 	_add("mds_room_check", "Plays rooms in simulation: gates passable, platforms landable, climbs reachable with the world's player settings.", READ,
 		{"world": world, "rooms": S.array(S.text(), "", CHECK_ROOMS_MAX)}, ["rooms"], _room_check)
-	_add("mds_export", "The world's progression and design as json, a dot graph, or a markdown document; or the map as a png with a sidecar: in the editor as the panel draws it, else plain (mds_map_preview). Returns it, or writes it to path.", AUTHOR,
-		{"world": world, "format": S.choice(["json", "dot", "markdown", "png"]), "layer": S.integer("png: default 0", 0), "scale": S.integer("png: pixels per paint cell, default 8", 1, 64), "path": S.text("Writes it there")}, ["format"], _export)
+	_add("mds_export", "The world's progression and design as json, a dot graph, or a markdown document; pot: all text to translate; or the map as a png with a sidecar: in the editor as the panel draws it, else plain (mds_map_preview). Returns it, or writes it to path.", AUTHOR,
+		{"world": world, "format": S.choice(["json", "dot", "markdown", "png", "pot"]), "layer": S.integer("png: default 0", 0), "scale": S.integer("png: pixels per paint cell, default 8", 1, 64), "path": S.text("Writes it there")}, ["format"], _export)
 
 ## Analysis of [param world] from its scenes as they are now.
 func analyze(world: MDSWorld) -> Dictionary:
@@ -201,6 +201,19 @@ func _export_png(world: MDSWorld, args: Dictionary) -> Dictionary:
 	return {"format": "png", "written": path, "drawn": "as the panel draws it" if as_panel else "plain: the map styles need the editor, with a window"}
 
 func _export(args: Dictionary, _report: Callable) -> Dictionary:
+	if args.format == "pot": # the game's text, the world's or not (MDSGameTextTools)
+		var pot := MDSGameTextTools.pot_text()
+		if args.has("path") and not ctx.touch(args.path):
+			return ctx.error
+		var r := {"format": "pot", "messages": pot.messages, "kit": pot.kit, "game": pot.game}
+		if not args.has("path"):
+			r["text"] = pot.text
+			return r
+		var w := MDSGameTextTools.export_pot(MDSMcpGuard.normalize(args.path))
+		if w.has("error"):
+			return ctx.fail("save_failed", str(w.error))
+		r["written"] = w.path
+		return r
 	var world := ctx.read_world(args)
 	if not world:
 		return ctx.error

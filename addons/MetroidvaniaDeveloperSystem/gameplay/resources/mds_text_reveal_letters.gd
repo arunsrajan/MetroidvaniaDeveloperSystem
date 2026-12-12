@@ -18,12 +18,16 @@ static func make(per_second: float, stop := 0.25, comma := 0.08) -> MDSTextRevea
 	r.pause_after_comma = comma
 	return r
 
+## Counts letters as the reader sees them ([method MDSGameText.letter_ends]): a Hindi or Tamil
+## letter with its joined marks comes up whole, never cut in the middle.
 func visible_characters(text: String, elapsed: float) -> int:
 	var step := 1.0 / maxf(letters_per_second, 0.001)
 	var t := 0.0
-	for i in text.length():
+	var shown := 0
+	for end in MDSGameText.letter_ends(text):
 		t += step
 		if t > elapsed:
-			return i
-		t += punctuation_pause(text[i], pause_after_stop, pause_after_comma) if i < text.length() - 1 else 0.0
+			return shown
+		shown = end
+		t += punctuation_pause(text[end - 1], pause_after_stop, pause_after_comma) if end < text.length() else 0.0
 	return text.length()

@@ -33,6 +33,7 @@ signal finished
 @export var box_height := 190.0
 @export_group("Player")
 ## The name over the player's lines ([member MDSDialogueLine.from_player]).
+# l10n: game
 @export var player_name := "You"
 ## The portrait beside the player's lines, on the right (a line's own portrait wins).
 @export var player_portrait: Texture2D
@@ -80,6 +81,10 @@ func _ready() -> void:
 	row.add_child(col)
 	_name = MDSGameplayUi.label(col, "", 20, MDSGameplayUi.GOLD)
 	_text = MDSGameplayUi.label(col, "", 18)
+	# The line is translated as it comes up (MDSGameText), so the typewriter counts the letters
+	# that show; Godot translating it again would count the English.
+	_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_choices = VBoxContainer.new()
@@ -167,9 +172,9 @@ func _go_to(index: int) -> void:
 	line_index = i
 	var line := data.lines[i]
 	if line.from_player:
-		_name.text = line.speaker if not line.speaker.is_empty() else player_name
+		_name.text = MDSGameText.t(line.speaker if not line.speaker.is_empty() else player_name)
 	else:
-		_name.text = line.speaker if not line.speaker.is_empty() else speaker_name(speaker_node)
+		_name.text = MDSGameText.t(line.speaker if not line.speaker.is_empty() else speaker_name(speaker_node))
 	_name.visible = not _name.text.is_empty()
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if line.from_player else HORIZONTAL_ALIGNMENT_LEFT
 	var picture := line.portrait if line.portrait or not line.from_player else player_portrait
@@ -177,7 +182,9 @@ func _go_to(index: int) -> void:
 	_portrait.visible = not line.from_player and picture != null
 	_portrait_right.texture = picture if line.from_player else null
 	_portrait_right.visible = line.from_player and picture != null
-	_text.text = line.text
+	_text.text = MDSGameText.t(line.text)
+	# Arabic, Urdu, Persian, Hebrew: the box reads right to left, portraits swapped.
+	_panel.layout_direction = Control.LAYOUT_DIRECTION_RTL if MDSGameText.shows_right_to_left() else Control.LAYOUT_DIRECTION_INHERITED
 	line_reveal = reveal_for(line)
 	_elapsed = 0.0
 	MDSGameplayUi.clear(_choices)
@@ -197,7 +204,7 @@ func _line_typed() -> void:
 		return
 	for k in line.choices.size():
 		var ch: Dictionary = line.choices[k]
-		var b := MDSGameplayUi.button(_choices, str(ch.get("text", "…")))
+		var b := MDSGameplayUi.button(_choices, MDSGameText.t(str(ch.get("text", "…")))) # l10n: skip
 		b.pressed.connect(_choose.bind(k))
 	MDSGameplayUi.focus_first(_choices)
 

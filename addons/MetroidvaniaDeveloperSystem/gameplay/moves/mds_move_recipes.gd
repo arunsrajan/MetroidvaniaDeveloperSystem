@@ -72,7 +72,7 @@ static func _swooper(boss: MDSMoveBoss, twin: bool) -> void:
 		var second := MDSMoveSummon.of(MDSMoveBoss, 1, MDSMove.Anchor.CEILING_ABOVE_PLAYER)
 		second.properties = {"recipe": "swooper", "boss_name": boss.boss_name, "respawn": MDSEnemy.Respawn.NEVER}
 		second.partner = true
-		second.title = "call_partner"
+		second.title = "call_partner" # l10n: skip
 		var call_once := MDSMoveCondition.make(MDSMoveCondition.Kind.FLAG, 0.0, true, &"partner_called")
 		var mark := MDSMoveCue.of(0.0, 0.0, &"partner_called")
 		var calling := MDSMoveSequence.of([ceiling, MDSMoveCue.of(0.15, 12.0), mark, second, MDSMoveWait.of(0.5)], "call_partner")

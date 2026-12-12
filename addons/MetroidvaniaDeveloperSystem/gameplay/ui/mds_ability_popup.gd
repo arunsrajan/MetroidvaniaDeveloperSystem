@@ -85,7 +85,7 @@ func show_ability(data: MDSAbilityData) -> void:
 	var pad := uses_gamepad_glyphs()
 	var key := MDSGameplaySetup.glyph(data.input_action, pad) if data.input_action != &"" else ""
 	_glyph.text = "[ %s ]" % key if not key.is_empty() else ""
-	_hint.text = "Press %s" % MDSGameplaySetup.glyph(&"jump", pad) if InputMap.has_action(&"jump") else ""
+	_hint.text = MDSGameText.tf("Press %s", MDSGameplaySetup.glyph(&"jump", pad)) if InputMap.has_action(&"jump") else ""
 	visible = true
 	_opened = Time.get_ticks_msec()
 	if pause_game and is_inside_tree() and not get_tree().paused:

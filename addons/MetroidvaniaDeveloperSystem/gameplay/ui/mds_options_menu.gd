@@ -2,7 +2,7 @@
 class_name MDSOptionsMenu
 extends VBoxContainer
 ## The options (the pause menu's Options tab, and the title screen's): a volume per audio bus, the
-## window, accessibility (game speed 50 to 100%, assist mode, screen shake and flash intensity,
+## window, the language (once the game has a translation), accessibility (game speed 50 to 100%, assist mode, screen shake and flash intensity,
 ## camera motion, text size, input glyphs, toggled glide) and the controls, each action rebindable
 ## for keyboard and gamepad. Every change applies at once and is kept in
 ## [code]user://mds_options.cfg[/code] ([MDSOptions]). Sliders move with left and right; the
@@ -34,8 +34,19 @@ func refresh() -> void:
 	_heading("Audio")
 	for i in AudioServer.bus_count:
 		var bus := AudioServer.get_bus_name(i)
-		_slider("volume:" + bus, "%s volume" % bus, 0, 100, 5, MDSOptions.volume(bus) * 100.0, func(v: float) -> void: MDSOptions.volumes[bus] = v / 100.0)
+		_slider("volume:" + bus, MDSGameText.tf("%s volume", MDSGameText.t(bus)), 0, 100, 5, MDSOptions.volume(bus) * 100.0, func(v: float) -> void: MDSOptions.volumes[bus] = v / 100.0)
 	_heading("Display")
+	var langs := MDSGameText.languages()
+	var lang_names := PackedStringArray(["Auto"])
+	var lang_index := 0
+	for i in langs.size():
+		lang_names.append(langs[i].name)
+		if langs[i].code == MDSOptions.language:
+			lang_index = i + 1
+	if langs.size() > 1: # the row shows once there is a translation to pick
+		_cycle("language", "Language", lang_names, lang_index, func(i: int) -> void:
+			MDSOptions.language = MDSGameText.AUTO if i == 0 else String(langs[i - 1].code)
+			_relabel.call_deferred())
 	_toggle("fullscreen", "Fullscreen", MDSOptions.fullscreen, func(on: bool) -> void: MDSOptions.fullscreen = on)
 	_toggle("vsync", "VSync", MDSOptions.vsync, func(on: bool) -> void: MDSOptions.vsync = on)
 	_heading("Accessibility")
@@ -71,6 +82,13 @@ func refresh() -> void:
 		MDSOptions.unbind()
 		_commit("bindings")
 		refresh())
+
+## Builds the rows again in the new language, keeping the language row focused.
+func _relabel() -> void:
+	refresh()
+	var c := get_control("language")
+	if c and is_inside_tree():
+		c.grab_focus()
 
 ## The control of option [param option], or null.
 func get_control(option: String) -> Control:
@@ -125,11 +143,11 @@ func _cycle(option: String, text: String, names: PackedStringArray, index: int, 
 	b.custom_minimum_size = Vector2(220, 0)
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.set_meta(&"mds_index", clampi(index, 0, names.size() - 1))
-	b.text = "◂ %s ▸" % names[b.get_meta(&"mds_index")]
+	b.text = "◂ %s ▸" % MDSGameText.t(names[b.get_meta(&"mds_index")])
 	b.pressed.connect(func() -> void:
 		var i := (int(b.get_meta(&"mds_index")) + 1) % names.size()
 		b.set_meta(&"mds_index", i)
-		b.text = "◂ %s ▸" % names[i]
+		b.text = "◂ %s ▸" % MDSGameText.t(names[i])
 		set_value.call(i)
 		_commit(option))
 	controls[option] = b

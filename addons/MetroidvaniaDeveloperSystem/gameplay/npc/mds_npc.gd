@@ -24,6 +24,7 @@ signal conversation_ended
 ## {"condition": String, "dialogue": MDSDialogueData}, the first met wins.
 @export var alt_dialogues: Array[Dictionary] = []
 ## Shown over it while the player can talk ({name}: [member npc_name]).
+# l10n: game
 @export var prompt := "Talk"
 @export var size := Vector2(36, 64):
 	set(v):
@@ -149,7 +150,7 @@ func _show_prompt(on: bool) -> void:
 		_label.z_index = 40
 		add_child(_label)
 	if _label:
-		_label.text = prompt.replace("{name}", npc_name)
+		_label.text = MDSGameText.t(prompt).replace("{name}", MDSGameText.t(npc_name))
 		_label.reset_size()
 		_label.position = Vector2(-_label.size.x / 2.0, -size.y * 0.5 - 34.0)
 		_label.visible = on

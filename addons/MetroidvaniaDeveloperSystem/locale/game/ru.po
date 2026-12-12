@@ -1,0 +1,332 @@
+# Russian translation of the text the Metroidvania Developer System's game kit shows the player.
+# Edit the strings after msgstr; keep placeholders (%s, %d, {name}) and leading spaces as they are.
+msgid ""
+msgstr ""
+"Project-Id-Version: Metroidvania Developer System\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"X-MDS-Status: beta\n"
+
+msgid "defeating %s"
+msgstr "победа над %s"
+
+msgid "Level %d"
+msgstr "Уровень %d"
+
+msgid "Recovered %d"
+msgstr "Восстановлено: %d"
+
+msgid "%s gained"
+msgstr "Получено: %s"
+
+msgid "Requires %s"
+msgstr "Нужно: %s"
+
+msgid "Talk"
+msgstr "Говорить"
+
+msgid "Shop"
+msgstr "Лавка"
+
+msgid "Bought %s"
+msgstr "Куплено: %s"
+
+msgid "Press %s"
+msgstr "Нажмите %s"
+
+msgid "You"
+msgstr "Вы"
+
+msgid "Slots  %d / %d"
+msgstr "Ячейки  %d / %d"
+
+msgid "Rest at a bench to change charms."
+msgstr "Отдохните на скамье, чтобы сменить амулеты."
+
+msgid "No charms yet."
+msgstr "Амулетов пока нет."
+
+msgid "Grants %s"
+msgstr "Даёт: %s"
+
+msgid "Not enough slots"
+msgstr "Не хватает ячеек"
+
+msgid "Lv %d"
+msgstr "Ур. %d"
+
+msgid "Keys"
+msgstr "Ключи"
+
+msgid "Consumables"
+msgstr "Расходники"
+
+msgid "Equipment"
+msgstr "Снаряжение"
+
+msgid "Upgrades"
+msgstr "Улучшения"
+
+msgid "Collectibles"
+msgstr "Коллекция"
+
+msgid "Nothing yet."
+msgstr "Пока ничего."
+
+msgid "New pin"
+msgstr "Новая метка"
+
+msgid "Title"
+msgstr "Название"
+
+msgid "Description (what is here, what to do)"
+msgstr "Описание (что здесь, что делать)"
+
+msgid "How it looks on the map"
+msgstr "Как выглядит на карте"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Pin"
+msgstr "Метка"
+
+msgid "Off"
+msgstr "Выкл."
+
+msgid "Half damage"
+msgstr "Половина урона"
+
+msgid "No damage"
+msgstr "Без урона"
+
+msgid "Slow"
+msgstr "Медленно"
+
+msgid "Normal"
+msgstr "Обычно"
+
+msgid "Fast"
+msgstr "Быстро"
+
+msgid "Instant"
+msgstr "Сразу"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Keyboard"
+msgstr "Клавиатура"
+
+msgid "Gamepad"
+msgstr "Геймпад"
+
+msgid "Audio"
+msgstr "Звук"
+
+msgid "%s volume"
+msgstr "Громкость: %s"
+
+msgid "Display"
+msgstr "Экран"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Fullscreen"
+msgstr "Полный экран"
+
+msgid "VSync"
+msgstr "VSync"
+
+msgid "Accessibility"
+msgstr "Доступность"
+
+msgid "Game speed %"
+msgstr "Скорость игры, %"
+
+msgid "Assist mode"
+msgstr "Режим помощи"
+
+msgid "Screen shake %"
+msgstr "Тряска экрана, %"
+
+msgid "Flash intensity %"
+msgstr "Яркость вспышек, %"
+
+msgid "Camera motion"
+msgstr "Движение камеры"
+
+msgid "Text size"
+msgstr "Размер текста"
+
+msgid "Text speed"
+msgstr "Скорость текста"
+
+msgid "Button prompts"
+msgstr "Подсказки кнопок"
+
+msgid "Glide: press to toggle"
+msgstr "Парение: нажатие включает"
+
+msgid "Controls"
+msgstr "Управление"
+
+msgid "Reset controls"
+msgstr "Сбросить управление"
+
+msgid "Press…"
+msgstr "Нажмите…"
+
+msgid "Map"
+msgstr "Карта"
+
+msgid "Inventory"
+msgstr "Инвентарь"
+
+msgid "Journal"
+msgstr "Дневник"
+
+msgid "Bestiary"
+msgstr "Бестиарий"
+
+msgid "Options"
+msgstr "Настройки"
+
+msgid "Quit"
+msgstr "Выход"
+
+msgid "Pin where I am"
+msgstr "Метка, где я"
+
+msgid "Click: write a pin, or change yours   Point at a marker to read it   Wheel, LT / RT: zoom   Drag, right stick: move"
+msgstr "Щелчок: новая метка или правка своей   Наведите на значок, чтобы прочесть   Колесо, LT / RT: масштаб   Перетаскивание, правый стик: сдвиг"
+
+msgid "Resume"
+msgstr "Продолжить"
+
+msgid "Quit to title"
+msgstr "Выйти в меню"
+
+msgid "No entries yet."
+msgstr "Записей пока нет."
+
+msgid "No enemies defeated yet."
+msgstr "Ещё никто не побеждён."
+
+msgid "Leave"
+msgstr "Уйти"
+
+msgid "   (sold out)"
+msgstr "   (продано)"
+
+msgid "   (%d left)"
+msgstr "   (осталось %d)"
+
+msgid "Slot %d"
+msgstr "Слот %d"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "%s  ·  HP %d/%d  ·  Time %s"
+msgstr "%s  ·  ОЗ %d/%d  ·  Время %s"
+
+msgid "Continue"
+msgstr "Продолжить"
+
+msgid "Delete"
+msgstr "Удалить"
+
+msgid "Empty Slot"
+msgstr "Пустой слот"
+
+msgid "Start New Game"
+msgstr "Новая игра"
+
+msgid "Map updated"
+msgstr "Карта обновлена"
+
+msgid "Look"
+msgstr "Осмотреть"
+
+msgid "Health Fragment"
+msgstr "Осколок здоровья"
+
+msgid "Four make one more health."
+msgstr "Четыре дают ещё одну единицу здоровья."
+
+msgid "Maximum health up"
+msgstr "Максимум здоровья увеличен"
+
+msgid "Health fragment %d / %d"
+msgstr "Осколок здоровья %d / %d"
+
+msgid "Inspect"
+msgstr "Изучить"
+
+msgid "Mana Fragment"
+msgstr "Осколок маны"
+
+msgid "Maximum mana up"
+msgstr "Максимум маны увеличен"
+
+msgid "Mana fragment %d / %d"
+msgstr "Осколок маны %d / %d"
+
+msgid "%s x%d"
+msgstr "%s x%d"
+
+msgid "Charm Notch"
+msgstr "Ячейка амулета"
+
+msgid "Equipment slots: %d"
+msgstr "Ячеек снаряжения: %d"
+
+msgid "Pull"
+msgstr "Потянуть"
+
+msgid "Rest"
+msgstr "Отдохнуть"
+
+msgid "Game saved"
+msgstr "Игра сохранена"
+
+msgid "Up: {to}"
+msgstr "Вверх: {to}"
+
+msgid "Objective"
+msgstr "Цель"
+
+msgid "Objective complete"
+msgstr "Цель выполнена"
+
+msgid "Glide"
+msgstr "Плавно"
+
+msgid "Cut, never glide"
+msgstr "Резко, без плавности"
+
+msgid "Boss"
+msgstr "Босс"
+
+msgid "Locked door"
+msgstr "Запертая дверь"
+
+msgid "Key"
+msgstr "Ключ"
+
+msgid "Needs %s"
+msgstr "Нужно: %s"
+
+msgid "Needs %s and %s"
+msgstr "Нужно: %s и %s"

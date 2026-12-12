@@ -10,12 +10,16 @@ extends SceneTree
 ##   --check [lang ...] [--complete]  each language's coverage and what is wrong with it; exits
 ##                                  with 1 on an error, or with --complete on a language that
 ##                                  lacks a string
+## With --game the commands work on the game kit's catalogs (locale/game/, mds_game.pot) in place
+## of the panel's.
 
 const Extractor := preload("res://tools/l10n/extractor.gd")
 const Validator := preload("res://tools/l10n/validator.gd")
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
+	var args: Array = Array(OS.get_cmdline_user_args())
+	Extractor.game_mode = "--game" in args
+	args = Array(args).filter(func(a: String) -> bool: return a != "--game")
 	var code := 0
 	if args.size() >= 3 and args[0] == "--chunks":
 		_chunks(args[1], args[2], int(args[3]) if args.size() > 3 else 70)
@@ -34,7 +38,11 @@ func _initialize() -> void:
 # --- Reading and writing .po files ------------------------------------------------------------------
 
 static func po_path(lang: String) -> String:
-	return Extractor.ADDON + "/locale/" + lang + ".po"
+	return locale_dir() + "/" + lang + ".po"
+
+## Where the catalogs of the text being worked on are: the panel's, or the game kit's.
+static func locale_dir() -> String:
+	return Extractor.GAME_POT.get_base_dir() if Extractor.game_mode else Extractor.ADDON + "/locale"
 
 ## The catalog of [param lang] as Godot reads it, or null when there is none.
 static func load_po(lang: String) -> Translation:
@@ -49,7 +57,7 @@ static func translation_of(t: Translation, message: Dictionary) -> String:
 static func po_text(lang: String, messages: Dictionary, translations: Dictionary) -> String:
 	var info := MDSL10n.language_info(lang)
 	var lines := PackedStringArray([
-		"# %s translation of the Metroidvania Developer System panel." % info.get("english", lang),
+		("# %s translation of the text the Metroidvania Developer System's game kit shows the player." if Extractor.game_mode else "# %s translation of the Metroidvania Developer System panel.") % info.get("english", lang),
 		"# Edit the strings after msgstr; keep placeholders (%s, %d, {name}), [tags] and && as they are.",
 		"msgid \"\"",
 		"msgstr \"\"",
@@ -155,7 +163,7 @@ func _import(lang: String, dir: String) -> int:
 func _check(langs: Array, complete: bool) -> int:
 	var extracted := Extractor.extract()
 	if langs.is_empty():
-		for f in DirAccess.get_files_at(Extractor.ADDON + "/locale"):
+		for f in DirAccess.get_files_at(locale_dir()):
 			if f.ends_with(".po"):
 				langs.append(f.trim_suffix(".po"))
 		langs.sort()

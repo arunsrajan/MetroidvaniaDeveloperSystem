@@ -96,7 +96,7 @@ func _update_labels() -> void:
 	var y := margin.y + mask_size + 18.0
 	currency_label.position = Vector2(margin.x, y)
 	level_label.visible = _kit.uses_levels()
-	level_label.text = "Lv %d" % _kit.get_level()
+	level_label.text = MDSGameText.tf("Lv %d", _kit.get_level())
 	level_label.position = Vector2(margin.x + 120.0, y + 2.0)
 
 func _update_boss() -> void:

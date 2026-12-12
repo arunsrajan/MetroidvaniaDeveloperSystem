@@ -1712,8 +1712,9 @@ func mark_boss_room(room_id: String, title := "", description := "") -> String:
 	if not world or not world.has_room(room_id):
 		return ""
 	if title.is_empty():
-		title = str(world.get_room_value(room_id, "boss", ""))
+		title = str(world.get_room_value(room_id, "boss", "")) # l10n: skip
 	if title.is_empty():
+		# l10n: game
 		title = "Boss"
 	return add_map_marker(room_id, "boss", title, description, {"id": "boss_" + room_id})
 
@@ -1721,6 +1722,7 @@ func mark_boss_room(room_id: String, title := "", description := "") -> String:
 ## [param description]: else what the gate needs (its "requires" on the map: "Needs Red Key").
 ## Its id is [code]door_<room>_<gate>[/code]; take it away as the door opens
 ## ([method remove_map_pin]).
+# l10n: game
 func mark_locked_door(room_id: String, gate_name: String, title := "Locked door", description := "") -> String:
 	if not world or not world.has_gate(room_id, gate_name):
 		return ""
@@ -1730,6 +1732,7 @@ func mark_locked_door(room_id: String, gate_name: String, title := "Locked door"
 	return add_map_marker(at, "locked_door", title, description, {"id": "door_%s_%s" % [room_id, gate_name], "layer": world.get_room_layer(room_id)})
 
 ## Marks a key (or any item to fetch) at [param where] (see [method add_map_marker]).
+# l10n: game
 func mark_key(where: Variant, title := "Key", description := "", id := "") -> String:
 	return add_map_marker(where, "key", title, description, {"id": id})
 
@@ -1753,12 +1756,14 @@ static func describe_requires(requires: Variant) -> String:
 			"item":
 				what = str(MDSAnnotations.parse_item_requirement(what)[0])
 			"boss":
-				names.append("defeating " + what)
+				names.append(MDSGameText.tf("defeating %s", what))
 				continue
-		names.append(what.get_file().capitalize())
+		names.append(MDSGameText.t(what.get_file().capitalize()))
 	if names.is_empty():
 		return ""
-	return "Needs " + (", ".join(names.slice(0, names.size() - 1)) + " and " + names[names.size() - 1] if names.size() > 1 else names[0])
+	if names.size() == 1:
+		return MDSGameText.tf("Needs %s", names[0])
+	return MDSGameText.tf("Needs %s and %s", [", ".join(names.slice(0, names.size() - 1)), names[names.size() - 1]])
 
 ## Puts a pin of the player's own where the player is (see [method add_map_marker]).
 func pin_player_position(kind := "pin", label := "", description := "") -> String:

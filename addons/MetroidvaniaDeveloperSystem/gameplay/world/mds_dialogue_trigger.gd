@@ -27,6 +27,7 @@ enum Trigger { INTERACT, TOUCH }
 ## Who speaks (empty: its parent's name, see the class description).
 @export var speaker_name := ""
 ## Shown over it while the player can talk (INTERACT).
+# l10n: game
 @export var prompt := "Look"
 ## Only the first time (kept in the save).
 @export var once := false

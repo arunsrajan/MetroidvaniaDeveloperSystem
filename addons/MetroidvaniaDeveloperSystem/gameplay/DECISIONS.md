@@ -279,3 +279,38 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   gate behind it (which requires `item:red_key` for the Progress tab) refused the player for good.
   `MDSWorldGame._on_gate_entered()` now counts a requirement an open `MDSGateBarrier` in the room
   asked for as met.
+
+## The game in the player's language
+
+- **The kit's text uses Godot's main translation domain, with no context.** A game's own
+  translations are in that domain, so one `TranslationServer.set_locale()` turns the kit's text
+  and the game's together, and a game that already translates "Map" or "Continue" shares them.
+  The editor panel keeps its own domain (`MDSL10n`), so the editor's language never changes the
+  game's.
+- **Whole texts are translated by Godot, texts with values by the kit.** A label or button set to
+  "Inventory" is translated as it shows (auto-translation); "Bought %s" goes through
+  `MDSGameText.tf()`, which translates the pattern before the value goes in, so a translator sees
+  `Куплено: %s` and never "Bought Crypt Key". The dialogue box turns Godot's translation off on its
+  lines and translates them itself, so the typewriter counts the letters that show.
+- **In the editor the text stays as written.** `MDSGameText` gives the source text when
+  `Engine.is_editor_hint()`, so a tool script or a preview never saves a translation into a scene.
+- **Ids are not translated.** Names are translation keys (`get_display_name()` translates
+  `display_name`; an item with none shows its id capitalised, untranslated), and ids, flags,
+  conditions and saves stay in the language they were made in. Map pins the player wrote are kept
+  as written.
+- **The kit's catalogs load as the game starts, at runtime.** `MDSGameText.ensure_loaded()` adds
+  `locale/game/*.po` on first use instead of asking games to list them in Project Settings, so an
+  update of the kit brings its translations with it.
+- **Right to left only with a translation.** The dialogue box turns right to left when the locale
+  is written so and a catalog for it is loaded, so a game in English stays left to right on a
+  player's Arabic system.
+- **No font is shipped.** Godot's fonts fall back to the system's for letters they lack
+  (`FontFile.allow_system_fallback`, on by default), which covers Devanagari, Tamil, Arabic and
+  CJK on the systems that have those fonts; a bundled Noto set would add tens of MB to every game.
+  The README says to set a covering font in the theme for the same look everywhere.
+- **The language row shows only when there is a choice.** With the source language alone the
+  Options don't show it. Auto leaves the locale alone until the player picks a language, so a game
+  that sets its own locale at start keeps it.
+- **The game-text export is a template, not a catalog per language.** It lists the kit's texts
+  and the game's once each; translators make the `.po` files with their own tools, as for any
+  Godot game.

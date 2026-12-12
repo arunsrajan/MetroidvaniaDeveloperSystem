@@ -107,7 +107,7 @@ func _give(kit: MDSGameplay) -> void:
 		return
 	kit.register_item(item)
 	kit.add_item(item.id, amount)
-	kit.notice.emit("%s%s" % [item.get_display_name(), " x%d" % amount if amount > 1 else ""])
+	kit.notice.emit(MDSGameText.tf("%s x%d", [item.get_display_name(), amount]) if amount > 1 else item.get_display_name())
 
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint() or magnet_radius <= 0.0 or is_queued_for_deletion():

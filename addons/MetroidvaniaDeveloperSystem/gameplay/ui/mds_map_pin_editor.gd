@@ -85,7 +85,7 @@ func _fill_kinds(selected: String) -> void:
 		list.append(selected)
 	for k in list:
 		var kd: Dictionary = MDSWorldMapView.marker_kinds.get(k, {})
-		kind_option.add_item(str(kd.get("name", k.capitalize())))
+		kind_option.add_item(MDSGameText.t(str(kd.get("name", k.capitalize())))) # l10n: skip
 		kind_option.set_item_metadata(kind_option.item_count - 1, k)
 		if k == selected:
 			kind_option.select(kind_option.item_count - 1)
@@ -109,8 +109,8 @@ func open_edit(id: String, marker: Dictionary) -> void:
 	world_pos = MDSWorldMapView.pin_position(marker)
 	map_layer = int(marker.get("layer", 0))
 	heading.text = "Pin"
-	title_edit.text = str(marker.get("label", ""))
-	description_edit.text = str(marker.get("description", ""))
+	title_edit.text = str(marker.get("label", "")) # l10n: skip
+	description_edit.text = str(marker.get("description", "")) # l10n: skip
 	_fill_kinds(str(marker.get("kind", "pin")))
 	remove_button.visible = true
 	_show()

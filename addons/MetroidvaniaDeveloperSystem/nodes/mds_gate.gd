@@ -46,6 +46,7 @@ enum Mode { TOUCH, INTERACT }
 @export var interact_action: StringName = &"ui_up"
 ## Shown over the gate while the player can use it (INTERACT). [code]{to}[/code] is
 ## replaced with where it leads.
+# l10n: game
 @export var prompt := "Up: {to}"
 ## Leads to the other end of a map link (World map > Links) from this room, instead of
 ## the gate connection. The link can name the gate at each end; else the other room's first
@@ -178,7 +179,7 @@ func _show_prompt(on: bool) -> void:
 		_prompt.z_index = 40
 		add_child(_prompt)
 	if _prompt:
-		_prompt.text = prompt.replace("{to}", destination_name())
+		_prompt.text = MDSGameText.t(prompt).replace("{to}", MDSGameText.t(destination_name()))
 		_prompt.reset_size()
 		_prompt.position = Vector2(-_prompt.size.x / 2.0, -110.0)
 		_prompt.visible = on

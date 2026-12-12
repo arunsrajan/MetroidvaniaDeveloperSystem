@@ -10,7 +10,9 @@ extends Control
 @export var game: MDSWorldGame
 ## Show it every time an area is entered, done or not (off: only while it isn't done).
 @export var every_visit := false
+# l10n: game
 @export var heading := "Objective"
+# l10n: game
 @export var done_heading := "Objective complete"
 @export var fade_time := 0.5
 @export var hold_time := 4.0
@@ -79,7 +81,7 @@ func _on_completed(area: String) -> void:
 func show_objective(text: String, done := false) -> void:
 	shown_text = text
 	shown_done = done
-	_head.text = (done_heading if done else heading).to_upper()
+	_head.text = MDSGameText.t(done_heading if done else heading).to_upper()
 	_head.add_theme_color_override("font_color", done_color if done else text_color.darkened(0.25))
 	_body.text = ("✓ " if done else "") + text
 	_body.add_theme_color_override("font_color", done_color if done else text_color)

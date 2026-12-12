@@ -42,6 +42,29 @@ const SELF_CLASS := {"ui/ui_util.gd": "MDSUi.", "ui/side_panel.gd": "MDSSidePane
 const CONTEXT_ARG := {"MDSL10n.t": 1, "MDSL10n.tf": 2, "MDSL10n.tn": 3, "MDSL10n.tnf": 4}
 const PLURAL_CALLS := ["MDSL10n.tn", "MDSL10n.tnf"]
 
+## The game's text (game mode): the kit's menus, notices and prompts, in gameplay/ and nodes/,
+## into locale/game/mds_game.pot. The editor's inspector plugins in gameplay/editor are the panel's.
+const GAME_POT := ADDON + "/locale/game/mds_game.pot"
+const GAME_TABLES := "res://tools/l10n/game_tables.json"
+const GAME_DIRS := ["gameplay", "nodes"]
+const GAME_SKIP := ["gameplay/editor"]
+const GAME_CALLS := {
+	"MDSGameplayUi.label": [1], "MDSGameplayUi.button": [1], "notice.emit": [0], "show_text": [0], "show_toast": [0],
+	"add_item": [0], "add_tab": [0], "set_tab_title": [1],
+	"MDSGameText.t": [0], "MDSGameText.tf": [0], "MDSGameText.tn": [0, 1], "MDSGameText.tnf": [0, 1],
+}
+const GAME_SELF_CLASS := {"gameplay/ui/mds_gameplay_ui.gd": "MDSGameplayUi.", "gameplay/mds_game_text.gd": "MDSGameText."}
+const GAME_CONTEXT_ARG := {"MDSGameText.t": 1, "MDSGameText.tf": 2, "MDSGameText.tn": 3, "MDSGameText.tnf": 4}
+const GAME_PLURAL_CALLS := ["MDSGameText.tn", "MDSGameText.tnf"]
+
+## Whether the extractor reads the game's text (true) or the panel's.
+static var game_mode := false:
+	set(value):
+		if value != game_mode:
+			_extras_loaded = false
+			_extras.clear()
+		game_mode = value
+
 ## Mark a masked string in the code: private-use characters, which strip_edges() leaves alone
 ## (it strips control characters).
 const _OPEN := ""
@@ -68,7 +91,7 @@ static func extract() -> Dictionary:
 		var found := scan_source(FileAccess.get_file_as_string(path), rel, marked_only(rel))
 		entries.append_array(found.entries)
 		todo.append_array(found.todo)
-	for table in _read_json(TABLES, []):
+	for table in _read_json(tables_path(), []):
 		if table.has("calls"):
 			continue # helpers of a script: read as the script is scanned
 		if table.has("msgid"):
@@ -100,9 +123,25 @@ static func extract() -> Dictionary:
 ## SKIP_DIRS too.
 static func scripts(include_skipped := false) -> PackedStringArray:
 	var out := PackedStringArray()
-	_collect(ADDON, "", out, include_skipped)
+	if game_mode:
+		for dir: String in GAME_DIRS:
+			_collect(ADDON.path_join(dir), dir, out, true)
+		for skip: String in GAME_SKIP:
+			out = PackedStringArray(Array(out).filter(func(p: String) -> bool: return not p.begins_with(ADDON.path_join(skip) + "/")))
+	else:
+		_collect(ADDON, "", out, include_skipped)
 	out.sort()
 	return out
+
+## The catalog template this mode writes.
+static func pot_path() -> String:
+	return GAME_POT if game_mode else POT
+
+static func tables_path() -> String:
+	return GAME_TABLES if game_mode else TABLES
+
+static func _calls() -> Dictionary:
+	return GAME_CALLS if game_mode else CALLS
 
 static func _collect(dir: String, rel: String, out: PackedStringArray, include_skipped := false) -> void:
 	for f in DirAccess.get_files_at(dir):
@@ -117,7 +156,7 @@ static func _collect(dir: String, rel: String, out: PackedStringArray, include_s
 ## the scripts of the folders in SKIP_DIRS (the game's, the MCP server's) have tables of names
 ## the panel shows, and nothing else of theirs is the panel's text.
 static func marked_only(rel: String) -> bool:
-	return "/" in rel and rel.get_slice("/", 0) in SKIP_DIRS
+	return not game_mode and "/" in rel and rel.get_slice("/", 0) in SKIP_DIRS
 
 static func message_key(msgid: String, context: String) -> String:
 	return context + "\u0004" + msgid
@@ -135,39 +174,53 @@ static func scan_source(source: String, file: String, only_marked := false) -> D
 	var entries: Array = []
 	var todo: Array = []
 	var claimed: Dictionary = {}
+	var extra := _extra_calls(file)
+	var translating: Dictionary = GAME_CONTEXT_ARG if game_mode else CONTEXT_ARG
+	# The strings inside a translation call are that call's: a label set to
+	# MDSGameText.tf("Level %d", n) is not a string put together in code.
+	var translated: Dictionary = {}
+	for m in ([] if only_marked else _call_re.search_all(code)):
+		var spec := _call_spec(m.get_string(1), file, extra)
+		if not spec.is_empty() and translating.has(spec.name):
+			for a in _call_args(code, m.get_end() - 1):
+				for id: int in _literals_of(a, lits).ids:
+					translated[id] = true
 	# Properties set to text.
 	for m in ([] if only_marked else _prop_re.search_all(code)):
 		var end := _statement_end(code, m.get_end())
-		var found := _literals_of(code.substr(m.get_end(), end - m.get_end()), lits)
+		var found := _without(_literals_of(code.substr(m.get_end(), end - m.get_end()), lits), translated)
 		for id: int in found.ids:
 			claimed[id] = true
 		_take(found, lits, file, "", "", skip, entries, todo, m.get_string(1) + " =")
 	# Calls with text arguments.
-	var extra := _extra_calls(file)
 	for m in ([] if only_marked else _call_re.search_all(code)):
 		var spec := _call_spec(m.get_string(1), file, extra)
 		if spec.is_empty():
 			continue
 		var name: String = spec.name
+		var own := translating.has(name)
 		var args := _call_args(code, m.get_end() - 1)
-		var context_at: int = CONTEXT_ARG.get(name, -1)
+		var context_at: int = (GAME_CONTEXT_ARG if game_mode else CONTEXT_ARG).get(name, -1)
 		var context := ""
 		if context_at >= 0 and context_at < args.size():
 			var ctx := _literals_of(args[context_at], lits)
 			if ctx.ok and ctx.ids.size() == 1:
 				context = str(lits[ctx.ids[0]].value)
 		var plural := ""
-		if name in PLURAL_CALLS and args.size() > 1:
+		var plural_calls: Array = GAME_PLURAL_CALLS if game_mode else PLURAL_CALLS
+		if name in plural_calls and args.size() > 1:
 			var pl := _literals_of(args[1], lits)
 			if pl.ok and pl.ids.size() == 1:
 				plural = str(lits[pl.ids[0]].value)
 		for p in spec.places:
 			var place := int(p)
-			if name in PLURAL_CALLS and place == 1:
+			if name in plural_calls and place == 1:
 				continue
 			if place >= args.size():
 				continue
 			var found := _literals_of(args[place], lits)
+			if not own:
+				found = _without(found, translated)
 			for id: int in found.ids:
 				claimed[id] = true
 			_take(found, lits, file, context, plural, skip, entries, todo, name + "(#%d)" % place)
@@ -200,6 +253,15 @@ static func scan_source(source: String, file: String, only_marked := false) -> D
 			pos = close + 1
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.line < b.line)
 	return {"entries": entries, "todo": todo, "code": code, "lits": lits, "claimed": claimed, "skip": skip}
+
+## [param found] (from [method _literals_of]) without the strings in [param ids], which another
+## call has already taken.
+static func _without(found: Dictionary, ids: Dictionary) -> Dictionary:
+	if ids.is_empty():
+		return found
+	var out := found.duplicate()
+	out.ids = Array(found.ids).filter(func(id: int) -> bool: return not ids.has(id))
+	return out
 
 ## Strings of [param source] that read like text for the user but that no sink claims, each with
 ## the call or the list it is in: [code]tools/l10n/extract.gd -- --unclaimed[/code] groups them,
@@ -339,17 +401,19 @@ static func _call_spec(dotted: String, file: String, extra: Dictionary) -> Dicti
 	var last := dotted.get_slice(".", dotted.count("."))
 	if extra.has(last) and (dotted == last or dotted.begins_with("self.")):
 		return {"name": "local:" + last, "places": extra[last]}
-	if CALLS.has(dotted):
-		return {"name": dotted, "places": CALLS[dotted]}
-	for key: String in CALLS:
+	var calls := _calls()
+	var self_class: Dictionary = GAME_SELF_CLASS if game_mode else SELF_CLASS
+	if calls.has(dotted):
+		return {"name": dotted, "places": calls[dotted]}
+	for key: String in calls:
 		if "." in key and dotted.ends_with("." + key):
-			return {"name": key, "places": CALLS[key]}
+			return {"name": key, "places": calls[key]}
 	# Inside the class that makes them, MDSUi's and MDSL10n's functions are called bare.
-	if SELF_CLASS.has(file) and dotted == last and CALLS.has(str(SELF_CLASS[file]) + last):
-		var qualified := str(SELF_CLASS[file]) + last
-		return {"name": qualified, "places": CALLS[qualified]}
-	if CALLS.has(last) and not "." in last:
-		return {"name": last, "places": CALLS[last]}
+	if self_class.has(file) and dotted == last and calls.has(str(self_class[file]) + last):
+		var qualified := str(self_class[file]) + last
+		return {"name": qualified, "places": calls[qualified]}
+	if calls.has(last) and not "." in last:
+		return {"name": last, "places": calls[last]}
 	return {}
 
 ## The helpers a script defines for itself that show an argument as text, from tables.json:
@@ -357,7 +421,7 @@ static func _call_spec(dotted: String, file: String, extra: Dictionary) -> Dicti
 static func _extra_calls(file: String) -> Dictionary:
 	if not _extras_loaded:
 		_extras_loaded = true
-		for table in _read_json(TABLES, []):
+		for table in _read_json(tables_path(), []):
 			if table.has("calls"):
 				_extras[str(table.file)] = table.calls
 	return _extras.get(file, {})
@@ -393,7 +457,7 @@ static func _mask(source: String) -> Dictionary:
 				var line_start := source.rfind("\n", at) + 1
 				if source.substr(line_start, at - line_start).strip_edges().is_empty():
 					skip[line + 1] = true
-			if "l10n: text" in source.substr(at, eol - at):
+			if ("l10n: game" if game_mode else "l10n: text") in source.substr(at, eol - at):
 				# On a line of its own: the statement below holds text.
 				var own_start := source.rfind("\n", at) + 1
 				if source.substr(own_start, at - own_start).strip_edges().is_empty():
@@ -576,8 +640,8 @@ static func _read_json(path: String, fallback: Variant) -> Variant:
 ## The messages as the text of a .pot file.
 static func pot_text(messages: Dictionary) -> String:
 	var lines := PackedStringArray([
-		"# Texts of the Metroidvania Developer System panel.",
-		"# Made by tools/l10n/extract.gd from the scripts; do not edit it by hand.",
+		"# Texts the Metroidvania Developer System's game kit shows the player." if game_mode else "# Texts of the Metroidvania Developer System panel.",
+		"# Made by tools/l10n/extract.gd%s from the scripts; do not edit it by hand." % (" -- --game" if game_mode else ""),
 		"msgid \"\"",
 		"msgstr \"\"",
 		"\"Project-Id-Version: Metroidvania Developer System\\n\"",

@@ -28,6 +28,7 @@ enum Trigger { HIT, INTERACT, STEP }
 		trigger = v
 		queue_redraw()
 ## Shown over it while the player can interact (INTERACT).
+# l10n: game
 @export var prompt := "Pull"
 @export var size := Vector2(40, 48):
 	set(v):
