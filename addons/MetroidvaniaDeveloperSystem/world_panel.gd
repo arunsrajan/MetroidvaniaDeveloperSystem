@@ -1444,6 +1444,10 @@ func _scan_paths(paths: Array) -> void:
 		else:
 			merged.erase(p)
 	scene_database = merged
+	# The collectibles index (map item marks, completion) lives in the world file: kept up to
+	# date with each scan (saved with the world when it changed).
+	if world:
+		MDSCollectibles.write_index(world, MDSCollectibles.lists_from_scan(world, db))
 	canvas.refresh_previews()
 	_refresh()
 	_set_status("Scanned %d scene(s)." % typed.size())

@@ -35,6 +35,9 @@ var _bestiary_list: VBoxContainer
 var _quit_box: VBoxContainer
 ## Pin where I am, under the map.
 var pin_here: Button
+## How far the player got ([method MDSWorldGame.completion]), over the map (hidden when the world
+## has nothing to count).
+var completion_label: Label
 ## The box the player writes a pin in, over the map.
 var pin_editor: MDSMapPinEditor
 
@@ -57,6 +60,9 @@ func _ready() -> void:
 	tabs.tab_changed.connect(_on_tab_changed)
 	add_child(tabs)
 	var map_box := VBoxContainer.new()
+	completion_label = MDSGameplayUi.label(map_box, "", MDSGameplayUi.BASE_FONT_SIZE, MDSGameplayUi.GOLD)
+	completion_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	completion_label.visible = false
 	map = MDSWorldMapView.new()
 	map.follow_player = false
 	map.pins_editable = true
@@ -201,6 +207,36 @@ func _refresh_map() -> void:
 	map.set_pins(game.map_pins)
 	map.objective = game.get_objective(game.current_area) if game.has_method(&"get_objective") else ""
 	map.objective_done = game.is_objective_complete(game.current_area)
+	# Item marks and completion as the game's own map shows them.
+	map.found_objects = game.stored_objects
+	if game.map_view:
+		map.show_item_marks = game.map_view.show_item_marks
+		map.item_marks_when = game.map_view.item_marks_when
+		map.show_taken_items = game.map_view.show_taken_items
+		map.show_area_completion = game.map_view.show_area_completion
+	var c := game.completion()
+	completion_label.text = completion_text(c)
+	completion_label.visible = not completion_label.text.is_empty()
+	if map.show_area_completion:
+		var by_area: Dictionary = {}
+		for a: String in c.get("by_area", {}):
+			by_area[a] = c.by_area[a].percent
+		map.area_completion = by_area
+
+## The line over the map for [param c] ([method MDSWorldGame.completion]): the percentage, then
+## items and bosses found ("" when the world has neither).
+static func completion_text(c: Dictionary) -> String:
+	if c.is_empty():
+		return ""
+	var parts := PackedStringArray()
+	if int(c.items.total) > 0:
+		parts.append(MDSGameText.tf("Items %d / %d", [c.items.found, c.items.total]))
+	if int(c.bosses.total) > 0:
+		parts.append(MDSGameText.tf("Bosses %d / %d", [c.bosses.found, c.bosses.total]))
+	if parts.is_empty():
+		return ""
+	parts.insert(0, MDSGameText.tf("%d%% complete", floori(float(c.percent))))
+	return "  ·  ".join(parts)
 
 ## Journal entries: the flags [code]journal_<id>[/code] set by lore tablets ({title, text}).
 func get_journal() -> Array[Dictionary]:

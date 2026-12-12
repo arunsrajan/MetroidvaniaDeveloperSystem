@@ -123,6 +123,10 @@ func analyze_scene(scene_path: String, require_room := true) -> Dictionary:
 	var metadata := {
 		"type": "room",
 		"collectibles": [],
+		# The collectibles index entries (MDSCollectibles), ids from the scene root ("/Path").
+		"items": [],
+		# Pickups that aren't persistent (paths from the scene root).
+		"loose_pickups": [],
 		"enemies": [],
 		"save_points": [],
 		"bosses": [],
@@ -251,6 +255,11 @@ func _scan_node(node: Node, root: Node, metadata: Dictionary, solids: Array[Rect
 	var matched_collectible := _in_any_group(node, COLLECTIBLE_GROUPS)
 	if matched_collectible:
 		metadata.collectibles.append(create_feature_entry(node, root, "collectible"))
+	var item := MDSCollectibles.entry_for("", node, root)
+	if not item.is_empty():
+		metadata.items.append(item)
+	elif MDSCollectibles.is_loose(node):
+		metadata.loose_pickups.append(String(root.get_path_to(node)))
 	if _in_any_group(node, ENEMY_GROUPS):
 		metadata.enemies.append(create_feature_entry(node, root, "enemy"))
 	if _in_any_group(node, SAVE_POINT_GROUPS) or (node is Node2D and _contains_any(name_lower, SAVE_NAME_PATTERNS)):

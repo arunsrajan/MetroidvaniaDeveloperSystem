@@ -250,19 +250,8 @@ msgid "Press…"
 msgstr ""
 
 #: gameplay/ui/mds_pause_menu.gd
-msgid "Map"
-msgstr ""
-
-#: gameplay/ui/mds_pause_menu.gd
-msgid "Inventory"
-msgstr ""
-
-#: gameplay/ui/mds_pause_menu.gd
-msgid "Journal"
-msgstr ""
-
-#: gameplay/ui/mds_pause_menu.gd
-msgid "Bestiary"
+#: gameplay/ui/mds_title_screen.gd
+msgid "Quit"
 msgstr ""
 
 #: gameplay/ui/mds_pause_menu.gd
@@ -271,8 +260,19 @@ msgid "Options"
 msgstr ""
 
 #: gameplay/ui/mds_pause_menu.gd
-#: gameplay/ui/mds_title_screen.gd
-msgid "Quit"
+msgid "Bestiary"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Journal"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Inventory"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Map"
 msgstr ""
 
 #: gameplay/ui/mds_pause_menu.gd
@@ -289,6 +289,19 @@ msgstr ""
 
 #: gameplay/ui/mds_pause_menu.gd
 msgid "Quit to title"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Items %d / %d"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Bosses %d / %d"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+#: gameplay/ui/mds_title_screen.gd
+msgid "%d%% complete"
 msgstr ""
 
 #: gameplay/ui/mds_pause_menu.gd
@@ -377,6 +390,19 @@ msgstr ""
 
 #: gameplay/world/mds_mana_upgrade.gd
 msgid "Mana fragment %d / %d"
+msgstr ""
+
+#: gameplay/world/mds_map_pickup.gd
+#: gameplay/world/mds_map_station.gd
+msgid "Map of %s"
+msgstr ""
+
+#: gameplay/world/mds_map_pickup.gd
+msgid "Map found"
+msgstr ""
+
+#: gameplay/world/mds_map_station.gd
+msgid "Read map"
 msgstr ""
 
 #: gameplay/world/mds_pickup.gd

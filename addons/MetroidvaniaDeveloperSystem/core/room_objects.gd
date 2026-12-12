@@ -229,6 +229,7 @@ const GAMEPLAY_OBJECTS := {
 	"ability_pickup": "MDSAbilityPickup", "item_pickup": "MDSPickup", "health_fragment": "MDSHealthUpgrade", "breakable_wall": "MDSBreakable", "cracked_floor": "MDSBreakable",
 	"switch": "MDSSwitch", "hazard": "MDSHazard", "checkpoint": "MDSCheckpoint", "grapple_point": "MDSGrapplePoint", "enemy_walker": "MDSWalker", "enemy_flyer": "MDSFlyer",
 	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
+	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
 }
 
 ## A new gameplay object of a kind in [constant GAMEPLAY_OBJECTS], placed for a floor at
@@ -297,6 +298,14 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 		"dialogue_trigger":
 			node = MDSDialogueTrigger.new()
 			node.name = "DialogueTrigger"
+			node.position = Vector2(at.x, floor_y)
+		"map_pickup":
+			node = MDSMapPickup.new()
+			node.name = "MapPickup"
+			node.position = Vector2(at.x, floor_y - 20)
+		"map_station":
+			node = MDSMapStation.new()
+			node.name = "MapStation"
 			node.position = Vector2(at.x, floor_y)
 	if node:
 		node.add_to_group(&"mds_gameplay_placed")

@@ -11,7 +11,7 @@ func _register() -> void:
 	var world := _world_schema()
 	_add("mds_validate", "The world's problems: unreachable rooms, broken doors, missing scenes, far saves. Paged.", READ,
 		{"world": world, "min_severity": S.choice(Array(SEVERITIES), "Default info"), "cursor": S.integer("", 0)}, [], _validate)
-	_add("mds_analysis", "progression: what is reached with which ability, and what never is. backtracking: rooms by save distance, dead ends, hubs. path: the route from one room to another. ability_uses: where an ability is needed and found (ability). objectives: the world's goals. stats: the panel's Stats tab: rooms, areas, bosses and how far they are built.", READ,
+	_add("mds_analysis", "progression: what is reached with which ability, and what never is. backtracking: rooms by save distance, dead ends, hubs. path: the route from one room to another. ability_uses: where an ability is needed and found (ability). objectives: the world's goals. stats: the panel's Stats tab: rooms, areas, bosses, items and how far they are built.", READ,
 		{"world": world, "kind": S.choice(["progression", "backtracking", "path", "ability_uses", "objectives", "stats"]), "from": S.text(), "to": S.text(), "ability": S.text()}, ["kind"], _analysis)
 	_add("mds_scene_scan", "What the panel's scanner finds in a scene: collectibles, enemies, save points, bosses, shops, teleporters, gate nodes, terrain and its bounds.", READ,
 		{"world": world, "room": S.text(), "scene": S.text("Or a scene file"), "folder": S.text("Or every scene under a folder: rooms not on the map yet, with the world given, say so"), "cursor": S.integer("", 0)}, [], _scene_scan)
@@ -75,7 +75,11 @@ func _analysis(args: Dictionary, _report: Callable) -> Dictionary:
 				return ctx.fail("bad_arguments", "ability_uses needs ability.")
 			return {"ability": args.ability, "uses": a.get_ability_uses(args.ability), "sources": a.get_ability_sources(args.ability)}
 		"stats":
-			return _stats(world, a)
+			var out := _stats(world, a)
+			# What counts toward completion, from the scenes as they are now.
+			var t := MDSCollectibles.totals(world, {}, {}, {}, MDSCollectibles.lists_from_scan(world, found.db))
+			out.completion = {"items": t.items.total, "secrets": t.secrets.total, "bosses": t.bosses.total, "weights": MDSCollectibles.weights(world)}
+			return out
 	return {"objectives": a.get_objectives()}
 
 ## What the Stats tab counts.

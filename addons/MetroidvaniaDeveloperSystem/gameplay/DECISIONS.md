@@ -314,3 +314,23 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
 - **The game-text export is a template, not a catalog per language.** It lists the kit's texts
   and the game's once each; translators make the `.po` files with their own tools, as for any
   Godot game.
+
+## Items and completion
+
+- **The index lives in the world file, written by the scan.** Counting completion by loading every
+  room scene at game start would be slow and would run room scripts; the World panel's scan
+  already opens each scene, so it writes each room's `collectibles` list as it goes, and the game
+  reads only the world file. A game whose world was never scanned builds the index once
+  (`ensure_collectibles_index`), slowly, and the editor's next scan writes it for good.
+- **Ids are the room and node path** unless a node has `mds_object_id`, the same ids
+  `store_object` already saves, so taken pickups match the index without a new save field.
+- **Only what stays taken counts.** A pickup that isn't `persistent` respawns, so it can't be
+  "found"; it is left out of the totals and the Issues tab lists it (as INFO, since a respawning
+  health drop is often meant). Currency pickups never count.
+- **Weights are a world setting, not code.** Games disagree on whether rooms or secrets count
+  toward 100%; `completion` in the world settings holds the weights, with items and bosses at 1 and
+  rooms and secrets at 0 by default, which matches the common "items and bosses" count.
+- **No migration for old saves.** A save gains a small `summary` when written; an older one simply
+  shows no percent on the title screen until it is saved again, so nothing needs rewriting.
+- **Item marks are off on an existing map view.** Turning them on would change games already made;
+  Create game scene turns them on for new ones. Secret walls never show before they are found.

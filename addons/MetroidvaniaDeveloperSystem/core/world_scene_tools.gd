@@ -942,6 +942,8 @@ static func create_game_scene(world: MDSWorld, scene_path: String, include_gamep
 	map.name = "Map"
 	map.world_file = world.path
 	map.follow_player = true
+	# Items still to find show on the map (the pause menu's map follows it).
+	map.show_item_marks = true
 	map.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	map.offset_left = -320
 	map.offset_bottom = 220

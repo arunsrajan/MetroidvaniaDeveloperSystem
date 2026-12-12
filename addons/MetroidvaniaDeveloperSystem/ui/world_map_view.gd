@@ -37,6 +37,13 @@ extends Control
 ## from [member min_zoom] (the whole map small in the middle) to [member max_zoom], a drag and
 ## [code]map_pan_*[/code] (the right stick, I J K L) move it. Marks and markers keep their size on
 ## the screen, and clicks put pins where they point at any zoom.
+##
+## [b]Items.[/b] With [member show_item_marks] the items of the world's collectibles index
+## ([MDSCollectibles]: pickups, upgrades, abilities, maps) show where they are: open while still
+## to find, ticked once taken ([member found_objects]). [member item_marks_when] says in which rooms:
+## the rooms visited, or the rooms of an area whose map was found too. A secret wall shows only once
+## found. With [member show_area_completion] each area's name has its completion beside it
+## ([member area_completion], set by [MDSWorldGame]).
 
 ## A click on the map, away from any pin, with [member pins_editable]: a pin is wanted at
 ## [param world_pos] (world px) on [param map_layer].
@@ -75,6 +82,21 @@ signal marker_focused(id: String)
 @export var explored_mark_color := Color(0.62, 0.95, 0.55)
 ## The pin marking where the player is.
 @export var player_marker_color := Color(1.0, 0.42, 0.32)
+@export_group("Items")
+## Shows the items of the collectibles index: open while still to find, ticked once taken.
+@export var show_item_marks := false:
+	set(v):
+		show_item_marks = v
+		queue_redraw()
+## In which rooms the items show: the rooms visited, or also the rooms of an area whose map was found.
+@export var item_marks_when := ItemMarks.VISITED:
+	set(v):
+		item_marks_when = v
+		queue_redraw()
+## Items already taken still show, ticked.
+@export var show_taken_items := true
+## Each area's name has its completion (a percentage) beside it.
+@export var show_area_completion := false
 @export_group("Zoom")
 ## The full map zooms and moves (see the class description, [member zoom]).
 @export var zoomable := false:
@@ -115,6 +137,14 @@ signal marker_focused(id: String)
 
 ## How small a room may be on the map (px across) and still get its explored mark.
 const EXPLORED_MARK_MIN := 18.0
+## In which rooms [member show_item_marks] shows the items.
+enum ItemMarks { VISITED, MAPPED }
+## The colour of each kind of item mark (see [constant MDSCollectibles.KIND_ICONS] for the icons).
+const ITEM_COLORS := {
+	"item": Color(0.75, 1.0, 0.45), "health": Color(1.0, 0.5, 0.55), "mana": Color(0.5, 0.7, 1.0),
+	"slot": Color(0.95, 0.8, 0.45), "currency": Color(1.0, 0.86, 0.4), "ability": Color(0.45, 0.85, 1.0),
+	"map": Color(0.98, 0.84, 0.32), "secret": Color(0.85, 0.8, 0.95),
+}
 ## How near (px) a click must be to a pin to pick it.
 const PIN_GRAB := 12.0
 ## A wheel step zooms by this much; map_zoom_in held all the way, this much a second.
@@ -156,6 +186,16 @@ var player_local_pos := Vector2.INF
 ## Markers on the map: id -> {position: [x, y] (world px), layer, kind, label, description,
 ## and color (HTML) and icon (an icon name or a texture's path) of its own when it has them}.
 var pins: Dictionary = {}
+## The object ids taken ([member MDSWorldGame.stored_objects]): their item marks show ticked.
+var found_objects: Dictionary = {}:
+	set(v):
+		found_objects = v
+		queue_redraw()
+## Each area's completion (0..100) beside its name, with [member show_area_completion].
+var area_completion: Dictionary = {}:
+	set(v):
+		area_completion = v
+		queue_redraw()
 ## The marker pointed at, whose description shows ("": none; see [method focus_pin]).
 var focused_pin := ""
 ## How far the full map is zoomed in ([member zoomable]): 1 shows every room revealed, up to
@@ -579,7 +619,9 @@ func _draw() -> void:
 			area_bounds[a] = world.get_room_bounds(id) if not area_bounds.has(a) else area_bounds[a].merge(world.get_room_bounds(id))
 		for a in area_bounds:
 			var r: Rect2 = area_bounds[a]
-			var text: String = str(a).to_upper()
+			var text: String = MDSGameText.t(str(a)).to_upper()
+			if show_area_completion and area_completion.has(a):
+				text += "  %d%%" % floori(float(area_completion[a]))
 			var p: Vector2 = to_screen.call(Vector2(r.get_center().x, r.position.y))
 			p -= Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 2.0, 6)
 			draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
@@ -602,6 +644,8 @@ func _draw() -> void:
 			if show_room_names:
 				at.y -= 14.0 # over the room's name
 			draw_explored_mark(self, at, explored_mark_color)
+	if show_item_marks and world:
+		_draw_items(shown, to_screen, scale)
 	if show_pins:
 		for id: String in pins:
 			var pin: Dictionary = pins[id]
@@ -621,6 +665,34 @@ func _draw() -> void:
 		if wp != Vector2.INF:
 			draw_marker_info(self, font, to_screen.call(wp), pins[focused_pin], marker_style(pins[focused_pin], pin_colors), Rect2(Vector2.ZERO, size))
 	_draw_frame()
+
+## Whether [param id]'s items show ([member item_marks_when]).
+func items_shown_in(id: String) -> bool:
+	if reveal_all or visited_rooms.has(id):
+		return true
+	return item_marks_when == ItemMarks.MAPPED and mapped_areas.has(world.get_room_area(id))
+
+func _draw_items(shown: Array[String], to_screen: Callable, scale: float) -> void:
+	for id in shown:
+		if not items_shown_in(id):
+			continue
+		var b := world.get_room_bounds(id)
+		if minf(b.size.x, b.size.y) * scale < EXPLORED_MARK_MIN:
+			continue
+		var origin := world.get_origin(id)
+		for e: Dictionary in MDSCollectibles.of_room(world, id):
+			var taken := found_objects.has(str(e.get("id", "")))
+			var kind := str(e.get("kind", "item"))
+			if (taken and not show_taken_items) or (kind == "secret" and not taken):
+				continue
+			var p: Array = e.get("position", [0, 0])
+			if p.size() != 2:
+				continue
+			var at: Vector2 = to_screen.call(origin + Vector2(float(p[0]), float(p[1])))
+			var color: Color = ITEM_COLORS.get(kind, ITEM_COLORS.item)
+			draw_marker(self, at, MDSCollectibles.KIND_ICONS.get(kind, "gem"), color.darkened(0.45) if taken else color, 0.8)
+			if taken:
+				draw_explored_mark(self, at + Vector2(7, -16), color, 0.7)
 
 func _draw_frame() -> void:
 	if follow_player and frame_color.a > 0.0:

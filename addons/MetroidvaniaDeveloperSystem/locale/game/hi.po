@@ -187,23 +187,23 @@ msgstr "नियंत्रण रीसेट करें"
 msgid "Press…"
 msgstr "दबाएँ…"
 
-msgid "Map"
-msgstr "नक्शा"
-
-msgid "Inventory"
-msgstr "सामान"
-
-msgid "Journal"
-msgstr "डायरी"
-
-msgid "Bestiary"
-msgstr "जीव-सूची"
+msgid "Quit"
+msgstr "बाहर निकलें"
 
 msgid "Options"
 msgstr "विकल्प"
 
-msgid "Quit"
-msgstr "बाहर निकलें"
+msgid "Bestiary"
+msgstr "जीव-सूची"
+
+msgid "Journal"
+msgstr "डायरी"
+
+msgid "Inventory"
+msgstr "सामान"
+
+msgid "Map"
+msgstr "नक्शा"
 
 msgid "Pin where I am"
 msgstr "जहाँ हूँ वहाँ पिन"
@@ -216,6 +216,15 @@ msgstr "जारी रखें"
 
 msgid "Quit to title"
 msgstr "मुख्य मेनू पर जाएँ"
+
+msgid "Items %d / %d"
+msgstr "वस्तुएँ %d / %d"
+
+msgid "Bosses %d / %d"
+msgstr "बॉस %d / %d"
+
+msgid "%d%% complete"
+msgstr "%d%% पूरा"
 
 msgid "No entries yet."
 msgstr "अभी कोई प्रविष्टि नहीं।"
@@ -282,6 +291,15 @@ msgstr "अधिकतम मन बढ़ा"
 
 msgid "Mana fragment %d / %d"
 msgstr "मन टुकड़ा %d / %d"
+
+msgid "Map of %s"
+msgstr "%s का नक्शा"
+
+msgid "Map found"
+msgstr "नक्शा मिला"
+
+msgid "Read map"
+msgstr "नक्शा देखें"
 
 msgid "%s x%d"
 msgstr "%s x%d"

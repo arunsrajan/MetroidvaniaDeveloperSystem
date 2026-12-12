@@ -95,6 +95,9 @@ static func run(world: MDSWorld, analysis: MDSAnalysis, scene_db: Dictionary) ->
 		# Gameplay Kit checks
 		for p in meta.get("ability_pickups_without_data", []):
 			MDSValidator._add(issues, E, MDSValidator.CATEGORY_PROGRESSION, "%s: ability pickup '%s' has no ability data assigned" % [name, p.name], id, Vector3i.MAX, world.get_origin(id) + Vector2(p.position), layer)
+		var loose: Array = meta.get("loose_pickups", [])
+		if not loose.is_empty():
+			MDSValidator._add(issues, MDSValidator.Severity.INFO, MDSValidator.CATEGORY_PROGRESSION, "%s: %d pickup(s) come back every visit and don't count toward completion (%s). Turn on persistent to make them found for good" % [name, loose.size(), ", ".join(PackedStringArray(loose.slice(0, 3)))], id)
 		for arena in meta.get("invalid_boss_arenas", []):
 			var what := "no boss and no doors" if (not arena.has_boss and not arena.has_doors) else ("no boss assigned" if not arena.has_boss else "no doors assigned")
 			MDSValidator._add(issues, E, CATEGORY_ROOMS, "%s: boss arena '%s' has %s" % [name, arena.name, what], id, Vector3i.MAX, world.get_origin(id) + Vector2(arena.position), layer)
