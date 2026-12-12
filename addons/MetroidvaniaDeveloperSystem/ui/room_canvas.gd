@@ -2049,6 +2049,25 @@ func delete_selection() -> void:
 	painted.emit()
 	status_message.emit("Removed %d tile(s) and %d item(s). Ctrl+Z undoes it." % [n.y, n.x])
 
+## Places an [MDSSecretCover] over the selection's bounds, so the foreground tiles and shapes
+## selected there fade away when the player walks in. Returns the cover (null: nothing selected).
+func make_secret_cover() -> MDSSecretCover:
+	if not painter or not painter.root or not has_selection():
+		return null
+	var b := selection_bounds()
+	var cover := MDSSecretCover.new()
+	cover.size = b.size.round()
+	cover.position = b.get_center().round()
+	painter.root.add_child(cover, true)
+	cover.name = "SecretCover"
+	cover.owner = painter.root
+	painter.dirty = true
+	set_selection([])
+	painted.emit()
+	_overlay.queue_redraw()
+	status_message.emit("Secret cover placed over the selection: its foreground fades when the player walks in. Drag its handles to fit it (Effect tool).")
+	return cover
+
 ## Puts the selected free tiles back on their layer's grid (turned to the nearest right angle).
 ## Returns how many tiles went back.
 func merge_selection_to_grid() -> int:

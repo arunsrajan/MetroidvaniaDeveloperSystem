@@ -47,6 +47,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Map pickups, map stations | `mds_room_place` (kind gameplay, `map_pickup`, `map_station`) |
 | Platforms, elevators, springs, conveyors | `mds_room_place` (kind gameplay, `moving_platform`, `crumbling_platform`, `timed_platform`, `falling_platform`, `elevator`, `spring`, `conveyor`) |
 | Shortcut doors | `mds_room_place` (kind gameplay, `shortcut_door`) |
+| Secret covers | `mds_room_place` (kind gameplay, `secret_cover`) |
 | Sound bank and sound effects | `mds_catalog` (sound_events), `mds_gameplay_setup` (sound_bank), `mds_sound_event_set` |
 
 ## Rooms: Room view

@@ -29,6 +29,7 @@ const DEFAULT_EVENTS := {
 	&"pickup_currency": "Currency is picked up.",
 	&"ability_gained": "An ability is gained.",
 	&"break_wall": "A breakable breaks.",
+	&"secret_found": "A secret cover opens as the player walks in.",
 	&"switch": "A switch is flipped.",
 	&"door": "A gate or an arena door opens or shuts.",
 	&"bench_save": "The player rests at a bench.",

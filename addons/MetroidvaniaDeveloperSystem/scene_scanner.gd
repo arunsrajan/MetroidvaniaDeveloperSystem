@@ -278,7 +278,7 @@ func _scan_node(node: Node, root: Node, metadata: Dictionary, solids: Array[Rect
 		var entry := create_feature_entry(node, root, "boss")
 		entry.name = boss_name if not boss_name.is_empty() else String(node.name).capitalize()
 		metadata.bosses.append(entry)
-	if node is Area2D and (name_lower.contains("secret") or name_lower.contains("hidden")):
+	if node is MDSSecretCover or (node is Area2D and (name_lower.contains("secret") or name_lower.contains("hidden"))):
 		metadata.has_hidden_passage = true
 	if MDSLegacy.has_meta_key(node, &"mds_grants"):
 		for ability in _meta_list(MDSLegacy.get_meta_key(node, &"mds_grants")):

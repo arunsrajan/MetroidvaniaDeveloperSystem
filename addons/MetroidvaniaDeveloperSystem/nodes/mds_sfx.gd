@@ -190,7 +190,7 @@ func _on_node_added(n: Node) -> void:
 
 func _hookable(n: Node) -> bool:
 	return n is MDSPlayer or n is MDSAttackController or n is MDSEnemy or n is MDSPickup \
-		or n is MDSAbilityPickup or n is MDSBreakable or n is MDSSwitch or n is MDSGateBarrier \
+		or n is MDSAbilityPickup or n is MDSBreakable or n is MDSSecretCover or n is MDSSwitch or n is MDSGateBarrier \
 		or n is MDSArenaDoor or n is MDSBench or n is MDSDialogueBox \
 		or (menu_sounds and (n is MDSGameplayScreen or (n is BaseButton and _screen_of(n) != null)))
 
@@ -224,6 +224,9 @@ func _hook(n: Node) -> void:
 	elif n is MDSBreakable:
 		var b := n as MDSBreakable
 		b.broken.connect(func() -> void: play_event(&"break_wall", b))
+	elif n is MDSSecretCover:
+		var sc := n as MDSSecretCover
+		sc.revealed.connect(func() -> void: play_event(&"secret_found", sc))
 	elif n is MDSSwitch:
 		var s := n as MDSSwitch
 		s.switched.connect(func(_on: bool) -> void: play_event(&"switch", s))

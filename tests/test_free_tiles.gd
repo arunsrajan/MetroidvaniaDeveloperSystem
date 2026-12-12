@@ -347,6 +347,14 @@ func _room_view() -> void:
 	var free := view.painter.add_tile_piece("Terrain", {Vector2i(0, 0): [0, Vector2i(0, 0), 0]}, Transform2D(0.0, Vector2(608, 288)))
 	canvas.erase_cells([view.painter.cell_at("Terrain", Vector2(608, 288))], MDSRoomCanvas.EraseMode.TOP)
 	check(not is_instance_valid(free) or free.get_parent() == null, "Erase takes free tiles out (an empty piece goes)")
+	# Make secret cover: a cover over the selection, which stays as it was in the room.
+	var front := view.painter.add_freeform(rect_points(Rect2(200, 40, 80, 60)), MDSFreeformStyle.builtins()[0], "FreeformFront")
+	canvas.set_selection([front])
+	var cover := canvas.make_secret_cover()
+	check(cover is MDSSecretCover and cover.get_parent() == view.painter.root and cover.owner == view.painter.root, "Make secret cover places a cover in the room")
+	check(cover != null and cover.size.x >= 80 and cover.size.y >= 60 and cover.position.distance_to(Vector2(240, 70)) <= 10.0, "over the selection's bounds, its edge included (%s at %s)" % [cover.size if cover else Vector2.ZERO, cover.position if cover else Vector2.ZERO])
+	check(canvas.selection.is_empty() and front.get_parent() != null and front.get_parent().name == "FreeformFront", "the shape stays where it was, the cover takes it when the game runs")
+	check(canvas.make_secret_cover() == null, "with nothing selected it places none")
 	view.close_room(false)
 	view.queue_free()
 	await get_tree().process_frame

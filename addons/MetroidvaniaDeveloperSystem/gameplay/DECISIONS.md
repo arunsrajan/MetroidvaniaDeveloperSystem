@@ -371,3 +371,19 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
 - **The analysis reads it as a switch and a barrier.** It writes `mds_grants` and `mds_requires`
   for the same flag, the metadata the pair would write, so the Progress and Issues tabs see the
   way as open only once the switch's room is reached.
+
+## Secret covers
+
+- **The cover takes the foreground when the game runs, not in the editor.** Moving tiles and
+  shapes into the cover in the editor would put them beyond the Room view's undo and out of reach
+  of its tools. So "Make secret cover" only places a cover over the selection, and the cover moves
+  the Foreground layer's tiles and the foreground items inside it under itself at run time, where
+  it can fade them as one.
+- **An area that only notices the player.** Its collision layer is empty, so it never blocks the
+  player or enemies; walls that hide a secret stay `MDSBreakable` walls.
+- **Opening is kept as a stored object.** `store_object` already saves taken pickups and broken
+  walls and is what completion counts, so a found cover needs no new save field and counts as a
+  secret with no change to the totals.
+- **It stays open.** Covers that close again when the player leaves would hide what was already
+  found; `revealed_alpha` keeps a faint cover for games that want one.
+
