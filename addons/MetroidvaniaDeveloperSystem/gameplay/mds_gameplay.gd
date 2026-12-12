@@ -592,7 +592,7 @@ func level_damage_bonus() -> float:
 # --- Death ----------------------------------------------------------------------------------------
 
 ## The player died ([MDSPlayer] calls it):
-## [br]1. [signal player_died], one more death;
+## [br]1. [signal player_died], one more death (counted for its room too, [method MDSWorldGame.note_death]);
 ## [br]2. the death penalty (project setting [code]death_penalty[/code], [method apply_death_penalty]);
 ## [br]3. [member death_overview_time] seconds of the game's [MDSLevelOverview], if it has one,
 ## else [member death_delay];
@@ -605,6 +605,8 @@ func on_player_died(player: Node) -> void:
 	player_died.emit()
 	var g := get_game()
 	var room := g.current_room if g else ""
+	if g:
+		g.note_death(room)
 	var at := _corpse_position(player)
 	var reverts := g != null and bool(MDSGameplaySetup.setting("death_reverts_to_save")) and g.has_save_game()
 	if not reverts:

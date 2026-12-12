@@ -85,6 +85,10 @@ const COLOR_SELECT := Color(1.0, 0.92, 0.35)
 const COLOR_ROUTE := Color(0.3, 0.95, 1.0)
 const COLOR_NO_AREA := Color(0.55, 0.55, 0.6)
 const COLOR_EXPLORED := Color(0.62, 0.95, 0.55)
+## Playtest colours: no time recorded, little time, the most time.
+const COLOR_PLAYTEST_NONE := Color(0.2, 0.2, 0.22)
+const COLOR_PLAYTEST_COOL := Color(0.22, 0.42, 0.72)
+const COLOR_PLAYTEST_HOT := Color(0.92, 0.26, 0.18)
 const MIN_ZOOM := 0.003
 const MAX_ZOOM := 2.0
 
@@ -203,7 +207,7 @@ func set_data(p_world: MDSWorld, p_analysis: MDSAnalysis, p_scene_db: Dictionary
 		_preview_layer = -9999
 	var other := p_world != world
 	world = p_world
-	if other and show.explored:
+	if other and wants_explored():
 		refresh_explored()
 	analysis = p_analysis
 	scene_db = p_scene_db
@@ -486,6 +490,75 @@ func refresh_explored() -> void:
 	explored = MDSWorldGame.read_exploration(world, exploration_dir) if world else {}
 	redraw()
 
+## Whether something on the map shows the last playtest (Explored, or the Playtest colours).
+func wants_explored() -> bool:
+	return bool(show.explored) or color_mode == MDSMapCanvas.ColorMode.PLAYTEST
+
+## Sets how rooms are coloured ([enum MDSMapCanvas.ColorMode]); the Playtest colours read the
+## last playtest first.
+func set_color_mode(mode: int) -> void:
+	color_mode = mode
+	if mode == MDSMapCanvas.ColorMode.PLAYTEST:
+		refresh_explored()
+	redraw()
+
+## Seconds the last playtest spent in room [param id] (0: none recorded).
+func playtest_seconds(id: String) -> float:
+	var t: Variant = explored.get("seconds", {})
+	return float(t.get(id, 0.0)) if t is Dictionary and typeof(t.get(id)) in [TYPE_INT, TYPE_FLOAT] else 0.0
+
+## How many times the player died in room [param id] in the last playtest.
+func playtest_deaths(id: String) -> int:
+	var d: Variant = explored.get("deaths", {})
+	return int(d.get(id, 0)) if d is Dictionary and typeof(d.get(id)) in [TYPE_INT, TYPE_FLOAT] else 0
+
+## The most seconds the last playtest spent in one room of the world (0: none recorded).
+func playtest_most_seconds() -> float:
+	var most := 0.0
+	var t: Variant = explored.get("seconds", {})
+	if t is Dictionary:
+		for id: String in t:
+			if world and world.has_room(id):
+				most = maxf(most, playtest_seconds(id))
+	return most
+
+## Room [param id]'s Playtest colour: from cool (little time) to hot (the most time of any
+## room), dark when no time was recorded there.
+func playtest_color(id: String) -> Color:
+	var secs := playtest_seconds(id)
+	var most := playtest_most_seconds()
+	if secs <= 0.0 or most <= 0.0:
+		return COLOR_PLAYTEST_NONE
+	return COLOR_PLAYTEST_COOL.lerp(COLOR_PLAYTEST_HOT, clampf(secs / most, 0.0, 1.0))
+
+## [param seconds] in words: "45s", "2m 05s", "1h 03m".
+static func duration_text(seconds: float) -> String:
+	var s := int(round(seconds))
+	if s < 60:
+		return "%ds" % s
+	if s < 3600:
+		return "%dm %02ds" % [s / 60, s % 60]
+	return "%dh %02dm" % [s / 3600, (s % 3600) / 60]
+
+## The last playtest's times and deaths, in words (for the status bar).
+func playtest_summary() -> String:
+	if not world or (explored.get("seconds", {}) as Dictionary if explored.get("seconds", {}) is Dictionary else {}).is_empty():
+		return "No playtest times yet: play the game (F5 or Play from here), then come back to the editor."
+	var long_id := ""
+	var death_id := ""
+	var deaths := 0
+	for id in world.get_room_ids():
+		if long_id.is_empty() or playtest_seconds(id) > playtest_seconds(long_id):
+			long_id = id
+		var d := playtest_deaths(id)
+		deaths += d
+		if d > 0 and (death_id.is_empty() or d > playtest_deaths(death_id)):
+			death_id = id
+	var text := "Last playtest: most time in %s (%s)" % [long_id, duration_text(playtest_seconds(long_id))]
+	if death_id.is_empty():
+		return text + ", no deaths."
+	return text + ", most deaths in %s (%d); %d death%s in all." % [death_id, playtest_deaths(death_id), deaths, "" if deaths == 1 else "s"]
+
 ## What [member explored] holds, in words (for the status bar).
 func explored_summary() -> String:
 	if explored.is_empty():
@@ -584,6 +657,8 @@ func get_room_color(id: String) -> Color:
 			return _save_distance_color(analysis.save_distance.get(id, -1) if analysis else -1)
 		MDSMapCanvas.ColorMode.STATUS:
 			return MDSMapCanvas.STATUS_COLORS.get(info.get("status", ""), MDSMapCanvas.STATUS_COLORS[""])
+		MDSMapCanvas.ColorMode.PLAYTEST:
+			return playtest_color(id)
 	return COLOR_NO_AREA
 
 func _save_distance_color(d: int) -> Color:
@@ -624,6 +699,13 @@ func get_legend() -> Array:
 		MDSMapCanvas.ColorMode.STATUS:
 			for s in MDSMapCanvas.STATUS_COLORS:
 				items.append([s.capitalize() if not s.is_empty() else "No status", MDSMapCanvas.STATUS_COLORS[s]])
+		MDSMapCanvas.ColorMode.PLAYTEST:
+			var most := playtest_most_seconds()
+			items.append(["No time recorded", COLOR_PLAYTEST_NONE])
+			if most > 0.0:
+				items.append(["A moment", COLOR_PLAYTEST_COOL])
+				items.append(["Most time (%s)" % duration_text(most), COLOR_PLAYTEST_HOT])
+			items.append(["Deaths: the number in the corner", COLOR_PLAYTEST_HOT.lightened(0.3)])
 	if show.explored and not explored.is_empty():
 		items.append(["Explored in the last playtest", COLOR_EXPLORED])
 	return items
@@ -997,6 +1079,8 @@ func _draw_marks() -> void:
 		_draw_area_labels(ci, all_ids)
 	if show.issues:
 		_draw_issue_badges(ci, ids)
+	if color_mode == MDSMapCanvas.ColorMode.PLAYTEST:
+		_draw_playtest_deaths(ci, ids)
 	if show.pins:
 		_draw_pins(ci)
 
@@ -1187,6 +1271,20 @@ func _draw_issue_badges(ci: CanvasItem, ids: Array[String]) -> void:
 		var c := Vector2(b.end.x - 8, b.position.y + 8)
 		ci.draw_circle(c, 6.0, color)
 		ci.draw_string(font, c + Vector2(-2, 4), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.BLACK)
+
+## Playtest colours: each room's deaths, as a number in a dark badge at its bottom left.
+func _draw_playtest_deaths(ci: CanvasItem, ids: Array[String]) -> void:
+	var font := get_theme_default_font()
+	for id in ids:
+		var d := playtest_deaths(id)
+		if d <= 0:
+			continue
+		var b := world_rect_to_screen(world.get_room_bounds(id))
+		var text := "x%d" % d
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 8.0
+		var r := Rect2(Vector2(b.position.x + 4, b.end.y - 20), Vector2(w, 16))
+		ci.draw_rect(r, Color(0, 0, 0, 0.75))
+		ci.draw_string(font, r.position + Vector2(4, 12), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_PLAYTEST_HOT.lightened(0.3))
 
 func _draw_pins(ci: CanvasItem) -> void:
 	var font := get_theme_default_font()
@@ -2288,7 +2386,7 @@ func _notification(what: int) -> void:
 			redraw()
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			# Back from a playtest: what it explored.
-			if show.explored and world:
+			if wants_explored() and world:
 				refresh_explored()
 		NOTIFICATION_ENTER_TREE:
 			if not get_window().files_dropped.is_connected(_on_files_dropped):

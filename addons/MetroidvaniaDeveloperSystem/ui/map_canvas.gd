@@ -18,7 +18,9 @@ signal context_requested(room_id: String, cell_pos: Vector2, local_pos: Vector2)
 signal hovered_changed(room_id: String, cell: Vector3i)
 signal view_changed
 
-enum ColorMode { METSYS, ROOM_TYPE, AREA, PROGRESSION, SAVE_DISTANCE, STATUS }
+## PLAYTEST (the World map only): the time spent in each room in the last playtest, with its
+## deaths ([method MDSWorldGame.read_exploration]).
+enum ColorMode { METSYS, ROOM_TYPE, AREA, PROGRESSION, SAVE_DISTANCE, STATUS, PLAYTEST }
 # l10n: text
 const COLOR_MODE_NAMES: PackedStringArray = ["MetSys colors", "Room type", "Area", "Progression", "Save distance", "Build status"]
 
