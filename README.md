@@ -280,7 +280,9 @@ gen.fill(world, painted_cells, 0, "The Ashen Depths")   # cells you painted beco
 
 ### Procedural dungeons (Ori and Silksong styles)
 
-The area generator above cuts a shape into rooms and joins them at random. The **procedural dungeon generator** (`MDSDungeonGenerator`, in code for now) makes an area that plays like a metroidvania: a route split by locks, what opens each lock placed so the area can always be finished, saves, loops, shortcuts and a boss.
+The area generator above cuts a shape into rooms and joins them at random. The **procedural dungeon generator** (`MDSDungeonGenerator`) makes an area that plays like a metroidvania: a route split by locks, what opens each lock placed so the area can always be finished, saves, loops, shortcuts and a boss.
+
+**From the panel:** press **Dungeon...** (in Map tools, or on the Areas tab beside Generate...). Pick the style (Ori or Silksong), the area's name, the number of rooms (0 for the style's range), the seed, and which abilities are found in the area and which the player already has. The dialog shows the plan as you change it (rooms, locks in order, loops, saves, a boss) and whether it can be finished; OK stays off when it can't. The new area goes in the first free space beside the map, on the layer you're viewing, and one Ctrl+Z takes it back. It isn't joined to your existing rooms by a door yet; add one with the Gate tool. The older Generate... tool, which cuts a shape into rooms at random, is still there.
 
 It works in three steps:
 

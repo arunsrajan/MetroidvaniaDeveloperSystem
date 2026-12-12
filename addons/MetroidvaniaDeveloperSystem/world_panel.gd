@@ -79,6 +79,7 @@ var pin_text: LineEdit
 var pin_kind: OptionButton
 var settings_dialog: AcceptDialog
 var generate_dialog: MDSAreaGenerateDialog
+var dungeon_dialog: MDSDungeonGenerateDialog
 var rename_dialog: ConfirmationDialog
 var rename_edit: LineEdit
 var _rename_area := ""
@@ -293,6 +294,9 @@ func _build_ui() -> void:
 			canvas.merge_selection()
 			canvas.grab_focus())
 	tool_grid.add_child(MDSSidePanel.fill(merge))
+	var dungeon := MDSUi.button("Dungeon...", "Generate a dungeon beside the map: an area that plays like a metroidvania (Ori or Silksong style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished")
+	dungeon.pressed.connect(open_dungeon_dialog)
+	tool_grid.add_child(MDSSidePanel.fill(dungeon))
 	undo_button = MDSUi.button("Undo", "Undo (Ctrl+Z on the map)")
 	undo_button.pressed.connect(func() -> void:
 		if world:
@@ -668,6 +672,9 @@ func _build_areas_tab() -> void:
 		if world:
 			open_generate_dialog(_free_box()))
 	row.add_child(generate)
+	var dungeon := MDSUi.button("Dungeon...", "Generate a dungeon beside the map: an area that plays like a metroidvania (Ori or Silksong style), with locks, saves, loops and a boss")
+	dungeon.pressed.connect(open_dungeon_dialog)
+	row.add_child(dungeon)
 	area_tree = Tree.new()
 	area_tree.hide_root = true
 	area_tree.custom_minimum_size.y = 160
@@ -716,6 +723,9 @@ func _build_area_dialogs() -> void:
 		_set_status("Generated %s: %d room(s), %d door(s)%s. Drag it with the Area tool (A); double-click to rename it." % [r.area, r.rooms.size(), r.doors,
 			", connected to %d area(s) it touches" % links.size() if not links.is_empty() else ""]))
 	add_child(generate_dialog)
+	dungeon_dialog = MDSDungeonGenerateDialog.new()
+	dungeon_dialog.generated.connect(_on_dungeon_generated)
+	add_child(dungeon_dialog)
 	rename_dialog = ConfirmationDialog.new()
 	rename_dialog.title = "Rename area"
 	rename_edit = LineEdit.new()
@@ -887,6 +897,23 @@ func show_rooms_view(ids: Array[String], active := "", label := "") -> void:
 func open_generate_dialog(box: Rect2i) -> void:
 	if world:
 		generate_dialog.open(world, box, canvas.layer, canvas.generator)
+
+## Opens Generate dungeon ([MDSDungeonGenerateDialog]) for an area beside the map.
+func open_dungeon_dialog() -> void:
+	if world:
+		dungeon_dialog.open(world, _free_box().position, canvas.layer)
+
+func _on_dungeon_generated(r: Dictionary) -> void:
+	canvas.select_area(r.area)
+	canvas.fit_to_layer()
+	var plan := MDSProgressionGraph.from_dict(r.plan)
+	var locks: Array[String] = []
+	for q: String in plan.meta.get("locks", []):
+		locks.append(MDSDungeonGenerator.requirement_label(q))
+	var dropped: Array = r.get("dropped", [])
+	_set_status("Generated %s: %d room(s), locks %s, %d loop(s)%s; it can be finished. Ctrl+Z takes it back." % [r.area, r.rooms.size(),
+		", ".join(locks) if not locks.is_empty() else "none", plan.loop_count(),
+		" (%d left out)" % dropped.size() if not dropped.is_empty() else ""])
 
 ## A box of free space beside the layer's rooms, for an area generated from the Areas tab.
 func _free_box() -> Rect2i:

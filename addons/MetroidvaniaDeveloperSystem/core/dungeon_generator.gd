@@ -53,9 +53,23 @@ func generate(world: MDSWorld, area := "", at := Vector2i.ZERO) -> Dictionary:
 		var namer := MDSAreaGenerator.new()
 		namer.seed_value = seed_value
 		area = namer.random_name(world)
-	planner.prefix = MDSGameplay.normalize_id(MDSAreaGenerator.room_base(area).trim_suffix("_01")) + "_"
+	planner.prefix = key_prefix(area)
 	var plan := planner.generate()
 	return layout(world, plan, area, at)
+
+## The start of the names of an area's keys and levers ("moss_grotto_" for "The Moss Grotto").
+static func key_prefix(area: String) -> String:
+	return MDSGameplay.normalize_id(MDSAreaGenerator.room_base(area).trim_suffix("_01")) + "_"
+
+## A requirement in words: "dash" -> "Dash", "item:moss_grotto_key_2" -> "Key 2",
+## "flag:moss_grotto_lever_1" -> "Lever 1".
+static func requirement_label(req: String) -> String:
+	if req.begins_with("item:") or req.begins_with("flag:"):
+		var parts := req.substr(5).rsplit("_", true, 2)
+		if parts.size() == 3 and parts[1] in ["key", "lever"]:
+			return "%s %s" % [parts[1].capitalize(), parts[2]]
+		return req.substr(5).capitalize()
+	return req.capitalize()
 
 ## Lays [param plan] out as rooms of [param area] in [param world], from paint cell
 ## [param at]. Returns {ok, area, rooms (ids), room_of (plan node -> room id), dropped (plan
