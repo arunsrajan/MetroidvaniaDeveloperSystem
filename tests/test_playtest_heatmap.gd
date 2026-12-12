@@ -64,12 +64,13 @@ func _playing() -> void:
 	game.add_child(kit)
 	add_child(game)
 	await game.room_loaded
-	await get_tree().create_timer(0.4).timeout
+	# Time played is counted in physics steps: 24 of them are 0.4 s, however busy the machine.
+	await physics_frames(24)
 	game.load_room("Well_01")
 	await game.room_loaded
 	var data := _file()
 	var hall := float(data.get("seconds", {}).get("Hall_01", 0.0))
-	check(hall >= 0.3 and hall < 5.0, "the time in a room is written when the player leaves it (%.2f s)" % hall)
+	check(hall >= 0.35 and hall < 5.0, "the time in a room is written when the player leaves it (%.2f s)" % hall)
 	check(not data.get("seconds", {}).has("Shrine_01"), "a room never entered has no time")
 	check(game._exploration_timer != null and game._exploration_timer.wait_time <= 15.0, "and it is written now and then while the player stays (a playtest stopped from the editor)")
 	kit.on_player_died(game.player)
@@ -85,14 +86,14 @@ func _again() -> void:
 	var game := _game()
 	add_child(game)
 	await game.room_loaded
-	check(int(game.room_deaths.get("Well_01", 0)) == 2 and float(game.room_seconds.get("Hall_01", 0.0)) >= 0.3, "a restarted game goes on counting from the file")
-	await get_tree().create_timer(0.2).timeout
+	check(int(game.room_deaths.get("Well_01", 0)) == 2 and float(game.room_seconds.get("Hall_01", 0.0)) >= 0.35, "a restarted game goes on counting from the file")
+	await physics_frames(12)
 	game.load_room("Well_01")
 	await game.room_loaded
 	game.load_room("Hall_01")
 	await game.room_loaded
 	var data := _file()
-	check(float(data.seconds.get("Hall_01", 0.0)) >= 0.5, "times add up over playtests (%.2f s)" % float(data.seconds.get("Hall_01", 0.0)))
+	check(float(data.seconds.get("Hall_01", 0.0)) >= 0.53, "times add up over playtests (%.2f s)" % float(data.seconds.get("Hall_01", 0.0)))
 	check(MDSWorldGame.read_exploration(world, DIR).has("deaths"), "the editor reads them with the rest of the exploration file")
 	# Give the editor a clear picture: Hall has the most time, Well the deaths.
 	game.room_seconds = {"Hall_01": 120.0, "Well_01": 30.0}
