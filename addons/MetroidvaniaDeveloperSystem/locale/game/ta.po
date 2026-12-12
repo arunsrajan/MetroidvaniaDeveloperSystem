@@ -10,6 +10,9 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-MDS-Status: beta\n"
 
+msgid "Look"
+msgstr "பார்"
+
 msgid "defeating %s"
 msgstr "%s ஐ வெல்வது"
 
@@ -24,6 +27,12 @@ msgstr "%s கிடைத்தது"
 
 msgid "Requires %s"
 msgstr "%s தேவை"
+
+msgid "Quest started: %s"
+msgstr "தேடல் தொடங்கியது: %s"
+
+msgid "Quest complete: %s"
+msgstr "தேடல் முடிந்தது: %s"
 
 msgid "Talk"
 msgstr "பேசு"
@@ -229,6 +238,21 @@ msgstr "%d%% முடிந்தது"
 msgid "No entries yet."
 msgstr "இன்னும் பதிவுகள் இல்லை."
 
+msgid "Quests"
+msgstr "தேடல்கள்"
+
+msgid "%s (done)"
+msgstr "%s (முடிந்தது)"
+
+msgid "%s (not started)"
+msgstr "%s (தொடங்கவில்லை)"
+
+msgid "Entries"
+msgstr "பதிவுகள்"
+
+msgid "Done."
+msgstr "முடிந்தது."
+
 msgid "No enemies defeated yet."
 msgstr "இன்னும் எந்த எதிரியும் வெல்லப்படவில்லை."
 
@@ -264,9 +288,6 @@ msgstr "புதிய விளையாட்டு"
 
 msgid "Map updated"
 msgstr "வரைபடம் புதுப்பிக்கப்பட்டது"
-
-msgid "Look"
-msgstr "பார்"
 
 msgid "Ride"
 msgstr "ஏறு"
@@ -336,6 +357,12 @@ msgstr "இலக்கு"
 
 msgid "Objective complete"
 msgstr "இலக்கு முடிந்தது"
+
+msgid "Quest"
+msgstr "தேடல்"
+
+msgid "Quest complete"
+msgstr "தேடல் முடிந்தது"
 
 msgid "Glide"
 msgstr "மென்மையாக"

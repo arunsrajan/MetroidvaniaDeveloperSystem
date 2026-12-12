@@ -197,10 +197,11 @@ func get_known_abilities() -> PackedStringArray:
 ## barrier's requirement) as [kind, target]: [code]ability:dash[/code] (or just [code]dash[/code]),
 ## [code]object:<id>[/code] (a stored object), [code]boss:<name>[/code] (a defeated boss), and the
 ## Gameplay Kit's [code]item:<id>[/code] (or [code]item:<id>>=<n>[/code], see
-## [method parse_item_requirement]) and [code]flag:<name>[/code]. A bare name is an ability.
+## [method parse_item_requirement]), [code]flag:<name>[/code] and [code]quest:<id>[/code] (a
+## quest done). A bare name is an ability.
 static func parse_condition(condition: String) -> Array:
 	var c := condition.strip_edges()
-	for kind in ["ability", "object", "boss", "item", "flag"]:
+	for kind in ["ability", "object", "boss", "item", "flag", "quest"]:
 		if c.begins_with(kind + ":"):
 			return [kind, c.substr(kind.length() + 1).strip_edges()]
 	return ["ability", c]

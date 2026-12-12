@@ -5,6 +5,9 @@ extends Control
 ## file), shown when the player arrives in an area whose objective isn't done, and again,
 ## marked done, when it is completed ([signal MDSWorldGame.objective_completed]). Put it in
 ## the UI (a CanvasLayer) of an [MDSWorldGame] scene.
+##
+## With [member show_quests] it also shows each quest's next step as it starts or moves on, and
+## the quest's title when it is done ([MDSGameplay] quests).
 
 ## The game whose objectives are shown. Empty: [member MDSWorldGame.instance].
 @export var game: MDSWorldGame
@@ -14,6 +17,12 @@ extends Control
 @export var heading := "Objective"
 # l10n: game
 @export var done_heading := "Objective complete"
+## Also show quests starting, moving on to a new step and being done.
+@export var show_quests := true
+# l10n: game
+@export var quest_heading := "Quest"
+# l10n: game
+@export var quest_done_heading := "Quest complete"
 @export var fade_time := 0.5
 @export var hold_time := 4.0
 @export var text_color := Color(0.95, 0.9, 0.75)
@@ -22,6 +31,8 @@ extends Control
 ## What the banner shows (or last showed).
 var shown_text := ""
 var shown_done := false
+## The heading of what the banner shows (or last showed), untranslated.
+var shown_heading := ""
 var _head: Label
 var _body: Label
 var _tween: Tween
@@ -64,6 +75,34 @@ func _connect() -> void:
 	if game and not game.area_changed.is_connected(_on_area_changed):
 		game.area_changed.connect(_on_area_changed)
 		game.objective_completed.connect(_on_completed)
+	var kit := MDSGameplay.find(game) if game else null
+	if show_quests and kit and not kit.quest_started.is_connected(_on_quest_started):
+		kit.quest_started.connect(_on_quest_started.bind(kit))
+		kit.quest_step_completed.connect(_on_quest_step.bind(kit))
+		kit.quest_completed.connect(_on_quest_completed.bind(kit))
+
+func _on_quest_started(id: String, kit: MDSGameplay) -> void:
+	_show_quest_step(id, kit)
+
+func _on_quest_step(id: String, _step: int, kit: MDSGameplay) -> void:
+	if not kit.is_quest_done(id):
+		_show_quest_step(id, kit)
+
+func _show_quest_step(id: String, kit: MDSGameplay) -> void:
+	var step := kit.get_current_quest_step(id)
+	var q := kit.get_quest_data(id)
+	if q == null:
+		return
+	show_quest(MDSGameText.t(step.text) if step and not step.text.is_empty() else q.get_display_name())
+
+func _on_quest_completed(id: String, kit: MDSGameplay) -> void:
+	var q := kit.get_quest_data(id)
+	if q:
+		show_quest(q.get_display_name(), true)
+
+## Shows quest text [param text] under the quest heading (marked done with [param done]) now.
+func show_quest(text: String, done := false) -> void:
+	_show(quest_done_heading if done else quest_heading, text, done)
 
 func _on_area_changed(_from: String, area: String) -> void:
 	var text := game.get_objective(area)
@@ -79,9 +118,13 @@ func _on_completed(area: String) -> void:
 
 ## Shows [param text] (marked done with [param done]) now.
 func show_objective(text: String, done := false) -> void:
+	_show(done_heading if done else heading, text, done)
+
+func _show(head: String, text: String, done: bool) -> void:
+	shown_heading = head
 	shown_text = text
 	shown_done = done
-	_head.text = MDSGameText.t(done_heading if done else heading).to_upper()
+	_head.text = MDSGameText.t(head).to_upper()
 	_head.add_theme_color_override("font_color", done_color if done else text_color.darkened(0.25))
 	_body.text = ("✓ " if done else "") + text
 	_body.add_theme_color_override("font_color", done_color if done else text_color)

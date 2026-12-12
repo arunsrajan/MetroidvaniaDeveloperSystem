@@ -412,3 +412,25 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   Preview runs the real game in the real room, with its saves and camera, rather than an editor
   imitation that could differ.
 
+
+## Quests
+
+- **The kit keeps quests, as it keeps items and flags.** `MDSGameplay` holds where each quest
+  stands (`quests`: id -> step and done) and saves it in `ext.gameplay`, so a quest moves with
+  the same save, load and new-game rules as everything else the kit owns. The save version went
+  to 2, with a migration that gives an older save an empty quest list.
+- **Steps are conditions, checked like objectives.** A step's `done_when` is an MDS condition
+  string, and the kit checks quests on every change that checks area objectives. So a step can
+  wait for anything a gate or objective can (an item count, a boss, a flag, an ability, another
+  quest) with no new trigger nodes, and steps whose conditions are already met complete in a row.
+  A step with no condition is for game code (`complete_quest_step`).
+- **`quest:<id>` is one more condition kind.** Doors, objectives, dialogue lines and other quests
+  can wait for a quest to be done. The analysis treats a finished quest as a grant: a quest whose
+  steps can all be done by a sphere gives `quest:<id>` in that sphere, so a door behind it is
+  placed in the right sphere and the Issues tab can say when a step can never complete.
+- **The editor finds quests by their files.** The analysis scans the project's `.tres` files for
+  `MDSQuestData` (reading one line of each) rather than asking for a list, so a quest only made as
+  a file is still checked. Quests that live inside another resource are not found; they are
+  rare, and the game itself still runs them.
+- **The quest log lives in the Journal tab.** Quests are listed above the lore entries rather
+  than in a new tab, to keep the pause menu's tabs as they are for games that don't use quests.

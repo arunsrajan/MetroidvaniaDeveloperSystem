@@ -124,8 +124,18 @@ static func run_common(issues: Array, ann: MDSAnnotations, analysis: MDSAnalysis
 	# Requirements are matched to the grants that satisfy them ("ability:dash" by "dash",
 	# "item:health_fragment>=4" by "item:health_fragment").
 	var required_keys: Dictionary = {}
+	var quest_steps := analysis.get_quest_steps()
+	for s in quest_steps:
+		if not str(s.condition).is_empty():
+			required_keys[MDSAnalysis.grant_key(s.condition)] = true
 	for ability in analysis.all_required:
 		required_keys[MDSAnalysis.grant_key(ability)] = true
+		if MDSAnalysis.grant_key(ability).begins_with("quest:"):
+			# A quest is finished by its steps, not granted by a room.
+			var quest_id := MDSAnalysis.grant_key(ability).substr(6)
+			if not quest_steps.any(func(s: Dictionary) -> bool: return s.quest == quest_id):
+				_add(issues, Severity.ERROR, CATEGORY_PROGRESSION, "'%s' is required by a door but no quest '%s' exists" % [ability, quest_id])
+			continue
 		if not ability in analysis.all_granted and not MDSAnalysis.grant_key(ability) in analysis.all_granted:
 			_add(issues, Severity.ERROR, CATEGORY_PROGRESSION, "'%s' is required by a door but no room grants it" % ability)
 	for ability in analysis.all_granted:
@@ -136,6 +146,10 @@ static func run_common(issues: Array, ann: MDSAnnotations, analysis: MDSAnalysis
 		if not str(o.problem).is_empty():
 			var where: String = o.rooms[0] if not o.rooms.is_empty() else ""
 			_add(issues, Severity.ERROR, CATEGORY_PROGRESSION, "The objective of %s (\"%s\") can never complete: %s" % [o.area, o.text if not str(o.text).is_empty() else o.condition, o.problem], where)
+
+	for s in quest_steps:
+		if not str(s.problem).is_empty():
+			_add(issues, Severity.ERROR, CATEGORY_PROGRESSION, "Quest %s step %d (\"%s\") can never complete: %s" % [s.title, int(s.step) + 1, s.text if not str(s.text).is_empty() else s.condition, s.problem])
 
 	# --- Design heuristics -------------------------------------------------------
 	var warn_distance: int = int(ann.get_setting("save_distance_warn", 4))

@@ -119,6 +119,14 @@ func _resources() -> void:
 	await refused("mds_cutscene_create", {"path": cs, "overwrite": true, "steps": [{"kind": "JUGGLE"}]}, "bad_value")
 	await refused("mds_cutscene_create", {"path": cs, "overwrite": true, "steps": [{"kind": "WAIT", "dialogue": talk}]}, "bad_value")
 
+	# A quest, its steps made inside it (removed after, so the editor's quest checks don't find it).
+	var quest := WORK + "/data_files/lantern_quest.tres"
+	await ok("mds_resource_create", {"path": quest, "class": "MDSQuestData", "set": {"id": "lantern", "title": "The lantern", "reward_currency": 20,
+		"steps": [{"class": "MDSQuestStep", "set": {"text": "Find it", "done_when": "item:lantern"}}, {"class": "MDSQuestStep", "set": {"text": "Bring it back"}}]}})
+	var quest_made: MDSQuestData = ResourceLoader.load(quest, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(quest_made.get_id() == "lantern" and quest_made.steps.size() == 2 and quest_made.steps[0].done_when == "item:lantern" and quest_made.reward_currency == 20, "a quest is made with its steps: %s" % [quest_made.steps])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(quest))
+
 func _scenes() -> void:
 	var path := WORK + "/s/thing.tscn"
 	await refused("mds_scene_create", {"path": path}, "bad_arguments")

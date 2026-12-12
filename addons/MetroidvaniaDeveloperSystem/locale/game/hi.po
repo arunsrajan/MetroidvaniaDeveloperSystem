@@ -10,6 +10,9 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n==0 || n==1);\n"
 "X-MDS-Status: beta\n"
 
+msgid "Look"
+msgstr "देखें"
+
 msgid "defeating %s"
 msgstr "%s को हराना"
 
@@ -24,6 +27,12 @@ msgstr "%s मिला"
 
 msgid "Requires %s"
 msgstr "%s चाहिए"
+
+msgid "Quest started: %s"
+msgstr "खोज शुरू: %s"
+
+msgid "Quest complete: %s"
+msgstr "खोज पूरी: %s"
 
 msgid "Talk"
 msgstr "बात करें"
@@ -229,6 +238,21 @@ msgstr "%d%% पूरा"
 msgid "No entries yet."
 msgstr "अभी कोई प्रविष्टि नहीं।"
 
+msgid "Quests"
+msgstr "खोजें"
+
+msgid "%s (done)"
+msgstr "%s (पूरी)"
+
+msgid "%s (not started)"
+msgstr "%s (शुरू नहीं)"
+
+msgid "Entries"
+msgstr "प्रविष्टियाँ"
+
+msgid "Done."
+msgstr "पूरा हुआ।"
+
 msgid "No enemies defeated yet."
 msgstr "अभी कोई शत्रु नहीं हराया।"
 
@@ -264,9 +288,6 @@ msgstr "नया खेल शुरू करें"
 
 msgid "Map updated"
 msgstr "नक्शा अपडेट हुआ"
-
-msgid "Look"
-msgstr "देखें"
 
 msgid "Ride"
 msgstr "चढ़ें"
@@ -336,6 +357,12 @@ msgstr "लक्ष्य"
 
 msgid "Objective complete"
 msgstr "लक्ष्य पूरा"
+
+msgid "Quest"
+msgstr "खोज"
+
+msgid "Quest complete"
+msgstr "खोज पूरी"
 
 msgid "Glide"
 msgstr "सरकते हुए"

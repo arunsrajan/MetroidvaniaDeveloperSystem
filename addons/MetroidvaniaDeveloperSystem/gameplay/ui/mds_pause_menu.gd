@@ -5,7 +5,8 @@ extends MDSGameplayScreen
 ## Back) opens it on the map. Its tabs, switched with [code]menu_prev[/code] and
 ## [code]menu_next[/code] (Q / E, LB / RB): Map (a full-screen [MDSWorldMapView] of what was
 ## explored, [member MDSWorldMapView.follow_player] off), Inventory ([MDSInventoryScreen]),
-## Equipment ([MDSEquipmentScreen]), Journal (lore tablets read: flags [code]journal_<id>[/code]),
+## Equipment ([MDSEquipmentScreen]), Journal (the quest log, [method MDSGameplay.get_quest_log],
+## then lore tablets read: flags [code]journal_<id>[/code]),
 ## Bestiary (enemies defeated), Options ([MDSOptionsMenu]) and Quit. The game is paused while it
 ## is open. It opens only while nothing else holds the game (no other screen, not between rooms).
 ##
@@ -258,11 +259,38 @@ func _refresh_journal() -> void:
 	MDSGameplayUi.clear(_journal_list)
 	_journal_text.text = ""
 	var entries := get_journal()
-	if entries.is_empty():
+	var kit := MDSGameplayUi.kit_for(self)
+	var quest_log: Array[Dictionary] = kit.get_quest_log() if kit else ([] as Array[Dictionary])
+	if entries.is_empty() and quest_log.is_empty():
 		MDSGameplayUi.label(_journal_list, "No entries yet.", 16, MDSGameplayUi.DIM)
+	if not quest_log.is_empty():
+		MDSGameplayUi.label(_journal_list, "Quests", 16, MDSGameplayUi.DIM)
+		for q in quest_log:
+			var title := str(q.title)
+			if q.done:
+				title = MDSGameText.tf("%s (done)", [title])
+			elif not q.started:
+				title = MDSGameText.tf("%s (not started)", [title])
+			var b := MDSGameplayUi.button(_journal_list, title) # l10n: skip
+			var text := quest_text(q)
+			b.focus_entered.connect(func() -> void: _journal_text.text = text)
+		if not entries.is_empty():
+			MDSGameplayUi.label(_journal_list, "Entries", 16, MDSGameplayUi.DIM)
 	for e in entries:
 		var b := MDSGameplayUi.button(_journal_list, str(e.get("title", "?"))) # l10n: skip
 		b.focus_entered.connect(func() -> void: _journal_text.text = str(e.get("text", ""))) # l10n: skip
+
+## What the Journal shows for quest [param q] (an entry of [method MDSGameplay.get_quest_log]):
+## its description, then its steps so far, done ones ticked.
+static func quest_text(q: Dictionary) -> String:
+	var lines := PackedStringArray()
+	if not str(q.get("description", "")).is_empty():
+		lines.append(str(q.description))
+	for s: Dictionary in q.get("steps", []):
+		lines.append(("✓ " if s.done else "• ") + str(s.text))
+	if q.get("done", false):
+		lines.append(MDSGameText.t("Done."))
+	return "\n".join(lines)
 
 func _refresh_bestiary() -> void:
 	MDSGameplayUi.clear(_bestiary_list)

@@ -126,8 +126,8 @@ func start() -> void:
 	else:
 		var kit := get_gameplay()
 		for l in d.lines:
-			if kit and l and not l.set_flag.is_empty() and condition_met(l.condition):
-				kit.set_flag(l.set_flag)
+			if l and condition_met(l.condition):
+				l.apply(kit)
 	talking = false
 	_show_prompt(is_instance_valid(_inside) and trigger == Trigger.INTERACT and can_talk())
 	ended.emit()

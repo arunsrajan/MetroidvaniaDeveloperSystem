@@ -36,6 +36,10 @@ var chokepoints: Array[String] = []
 var hubs: Array[String] = []
 var all_required: PackedStringArray = []
 var all_granted: PackedStringArray = []
+## The game's quests ([MDSQuestData]); [method run] finds the project's when none are given.
+var quests: Array = []
+## Quest id -> Array of the sphere each step can first be done in (-1: never).
+var quest_step_spheres: Dictionary = {}
 
 var _adjacency: Dictionary = {} ## id -> Array of {to: String, door: String, link: int}
 
@@ -45,6 +49,11 @@ func _init(p_graph: MDSGraph, p_annotations: MDSAnnotations, p_scene_db: Diction
 	scene_db = p_scene_db
 
 func run() -> MDSAnalysis:
+	if quests.is_empty():
+		for path in MDSQuestData.find_paths():
+			var q := ResourceLoader.load(path) as MDSQuestData
+			if q:
+				quests.append(q)
 	_collect_room_info()
 	_collect_door_requirements()
 	_build_adjacency()
@@ -196,6 +205,8 @@ static func requirement_met(r: String, have: Dictionary) -> bool:
 			return have.has("flag:" + MDSGameplay.normalize_id(str(c[1])))
 		"boss":
 			return have.has("boss:" + str(c[1])) or have.has(str(c[1]))
+		"quest":
+			return have.has("quest:" + MDSGameplay.normalize_id(str(c[1])))
 	return false
 
 ## The grant that satisfies requirement [param r]: "ability:dash" -> "dash",
@@ -211,6 +222,8 @@ static func grant_key(r: String) -> String:
 			return "flag:" + MDSGameplay.normalize_id(str(c[1]))
 		"boss":
 			return "boss:" + str(c[1])
+		"quest":
+			return "quest:" + MDSGameplay.normalize_id(str(c[1]))
 	return r
 
 ## Room id a door can only be passed from ("" when two-way): set in the panel, or built
@@ -268,6 +281,13 @@ func _compute_spheres() -> void:
 	# Grant -> how many were found (item:health_fragment>=4 needs four).
 	var have: Dictionary = {}
 	var counted: Dictionary = {}
+	var quest_at: Dictionary = {}
+	quest_step_spheres.clear()
+	for q: MDSQuestData in quests:
+		var spheres_of_steps: Array = []
+		spheres_of_steps.resize(q.steps.size())
+		spheres_of_steps.fill(-1)
+		quest_step_spheres[q.get_id()] = spheres_of_steps
 	var sphere := 0
 	sphere_of[start_room_id] = 0
 	while true:
@@ -307,6 +327,8 @@ func _compute_spheres() -> void:
 		spheres.append({"index": sphere, "rooms": rooms_here, "gained": gained, "entries": entries})
 		for g in more:
 			have[g] = int(have.get(g, 0)) + int(more[g])
+		for g in _advance_quests(quest_at, have, sphere):
+			gained.append(g)
 		# More of an item can open an item:x>=n door even when nothing new was found.
 		if gained.is_empty() and not counts_grew:
 			break
@@ -320,6 +342,105 @@ func _compute_spheres() -> void:
 			locked.append(id)
 		else:
 			disconnected.append(id)
+
+# Quests move on step by step as what they wait for is found; a finished one grants
+# "quest:<id>". Returns the grants new this sphere.
+func _advance_quests(quest_at: Dictionary, have: Dictionary, sphere: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var moved := true
+	while moved:
+		moved = false
+		for q: MDSQuestData in quests:
+			var id := q.get_id()
+			var key := "quest:" + id
+			if have.has(key):
+				continue
+			if not quest_at.has(id):
+				if not q.start_when.strip_edges().is_empty() and not check_condition(q.start_when, have):
+					continue
+				quest_at[id] = 0
+			var at: int = quest_at[id]
+			while at < q.steps.size() and (q.steps[at] == null or check_condition(q.steps[at].done_when, have)):
+				quest_step_spheres[id][at] = sphere
+				at += 1
+			quest_at[id] = at
+			if at >= q.steps.size():
+				have[key] = 1
+				out.append(key)
+				moved = true
+	return out
+
+## Whether MDS condition [param condition] can be met with the grants in [param have] and the
+## rooms reached so far (empty: game code meets it, so yes).
+func check_condition(condition: String, have: Dictionary) -> bool:
+	condition = condition.strip_edges()
+	if condition.is_empty():
+		return true
+	var c := MDSAnnotations.parse_condition(condition)
+	if c[0] == "object":
+		var room_id := str(c[1]).get_slice("/", 0)
+		return not str(c[1]).contains("/") or sphere_of.has(room_id)
+	if c[0] == "boss":
+		for id in sphere_of:
+			for b in room_info[id].boss_names:
+				if str(b).to_lower() == str(c[1]).to_lower():
+					return true
+		return requirement_met(condition, have)
+	return requirement_met(condition, have)
+
+# Why quest [param id] can never be done ("" when it can).
+func _quest_problem(id: String) -> String:
+	var found := false
+	for q: MDSQuestData in quests:
+		found = found or q.get_id() == id
+	if not found:
+		return "no quest '%s' exists" % id
+	if start_room_id.is_empty():
+		return ""
+	return "" if _quest_sphere(id) >= 0 else "the quest '%s' can never be finished" % id
+
+func _quest_sphere(id: String) -> int:
+	var at: Array = quest_step_spheres.get(id, [])
+	if at.is_empty():
+		return 0
+	return int(at[-1])
+
+## Every quest step, each {quest, title, step (from 0), text, condition, sphere (the earliest
+## sphere it can be done in, -1 never) and problem (why it can never be done, "" when it can)}.
+func get_quest_steps() -> Array:
+	var ret: Array = []
+	for q: MDSQuestData in quests:
+		var id := q.get_id()
+		var at_spheres: Array = quest_step_spheres.get(id, [])
+		var blocked := ""
+		for i in q.steps.size():
+			var step: MDSQuestStep = q.steps[i]
+			var condition := step.done_when.strip_edges() if step else ""
+			var e := {"quest": id, "title": q.title if not q.title.is_empty() else id, "step": i, "text": step.text if step else "", "condition": condition, "sphere": int(at_spheres[i]) if i < at_spheres.size() else -1, "problem": ""}
+			if start_room_id.is_empty():
+				e.problem = ""
+			elif not blocked.is_empty():
+				e.problem = blocked
+			elif e.sphere < 0:
+				if i == 0 and not q.start_when.strip_edges().is_empty() and not _ever_met(q.start_when):
+					e.problem = "it can never start ('%s' is never met)" % q.start_when
+				else:
+					e.problem = "'%s' is never met" % condition
+				blocked = "step %d before it can never be done" % (i + 1)
+			if step and not step.marker_room.is_empty() and not graph.rooms.has(step.marker_room):
+				e.problem = ("%s; " % e.problem if not e.problem.is_empty() else "") + "its marker room '%s' doesn't exist" % step.marker_room
+			ret.append(e)
+	return ret
+
+func _ever_met(condition: String) -> bool:
+	var have: Dictionary = {}
+	for s in spheres:
+		for g in s.gained:
+			have[g] = 1
+	for id in sphere_of:
+		for g in room_info[id].grants:
+			have[g] = int(have.get(g, 0)) + int(room_info[id].get("grant_counts", {}).get(g, 1))
+	return check_condition(condition, have)
 
 ## Multi-source BFS ignoring requirements and one-way doors. Returns id -> hops.
 func distances_from(sources: Array[String]) -> Dictionary:
@@ -503,6 +624,15 @@ func get_objectives() -> Array:
 				rooms = get_ability_sources("flag:" + flag_id)
 				if rooms.is_empty():
 					o.problem = "no room grants flag '%s'" % flag_id
+			"quest":
+				var quest_id: String = MDSGameplay.normalize_id(str(c[1]))
+				var problem := _quest_problem(quest_id)
+				if not problem.is_empty():
+					o.problem = problem
+				else:
+					o.sphere = _quest_sphere(quest_id)
+				o.rooms = rooms
+				continue
 		o.rooms = rooms
 		if o.problem.is_empty() and not rooms.is_empty() and not start_room_id.is_empty():
 			var best := -1
