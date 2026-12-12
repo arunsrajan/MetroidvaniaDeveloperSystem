@@ -355,3 +355,19 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   same gravity the jump uses, so a spring of 320 lifts the player 320 px whatever the config.
 - **Elevators stay inside one room.** A shaft across rooms keeps using vertical gates, which the
   world map and the room check already understand.
+
+## Shortcut door
+
+- **One node that makes the two it replaces.** `MDSShortcutDoor` builds an `MDSGateBarrier` and an
+  `MDSSwitch` when the game runs, so saving, opening and the switch's prompt behave exactly as they
+  do for the pair, and the door adds no save field: the switch's flag and the barrier's stored
+  object keep it open.
+- **One-way by placement, not by code.** The switch stands on one side and the barrier is in the
+  way from the other, so no check of where the player came from is needed. The switch takes
+  interact or step only: a switch struck by an attack could be hit through the barrier.
+- **It names its own flag.** A designer placing several shortcuts would otherwise have to invent
+  and keep track of flag names; the editor writes `shortcut_<scene>_<node>` the first time the door
+  is in a saved scene, and the game falls back to the same from its object id.
+- **The analysis reads it as a switch and a barrier.** It writes `mds_grants` and `mds_requires`
+  for the same flag, the metadata the pair would write, so the Progress and Issues tabs see the
+  way as open only once the switch's room is reached.

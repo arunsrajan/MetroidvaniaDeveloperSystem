@@ -231,7 +231,7 @@ const GAMEPLAY_OBJECTS := {
 	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
 	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
 	"moving_platform": "MDSMovingPlatform", "crumbling_platform": "MDSCrumblingPlatform", "timed_platform": "MDSTimedPlatform", "falling_platform": "MDSFallingPlatform",
-	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor",
+	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor",
 }
 
 ## A new gameplay object of a kind in [constant GAMEPLAY_OBJECTS], placed for a floor at
@@ -326,6 +326,10 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 			node = MDSConveyor.new()
 			node.name = "Conveyor"
 			node.position = Vector2(at.x, floor_y - 12)
+		"shortcut_door":
+			node = MDSShortcutDoor.new()
+			node.name = "ShortcutDoor"
+			node.position = Vector2(at.x, floor_y)
 	if node:
 		node.add_to_group(&"mds_gameplay_placed")
 	return node

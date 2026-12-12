@@ -37,139 +37,140 @@ Every MDS object you use to make a game, from the ones every game needs to the o
 | 15 | `MDSItemData` | Progression | Any pickup that is not an ability: keys, consumables, equipment (`MDSEquipmentData`), upgrades and collectibles |
 | 16 | `MDSBreakable` | Progression | A wall, floor or block that breaks: solid terrain (layer 1) with an `MDSHurtbox` |
 | 17 | `MDSSwitch` | Progression | A lever, a pressure plate or a crystal to strike: it sets the story flag `flag` (`MDSGameplay.set_flag`), so barriers and gates that require... |
-| 18 | `MDSHealthUpgrade` | Progression | A health fragment: every `fragments_per_upgrade` of them raise maximum health by one (`MDSGameplay.raise_max_health`) |
-| 19 | `MDSManaUpgrade` | Progression | A mana fragment: every `fragments_per_upgrade` of them raise maximum mana by `mana_per_upgrade` |
-| 20 | `MDSSlotUpgrade` | Progression | A notch for equipment: one more slot (`MDSGameplay.equip_slots`) for charms |
-| 21 | `MDSCurrencyPickup` | Progression | Currency (Hollow Knight's geo): `amount` of it, pulled to the player who comes near, never persistent |
-| 22 | `MDSCheckpoint` | Progression | A checkpoint in a room of hazards: touched, it is where spikes and pits (`MDSHazard` RESPAWN, lava) send the player back to, in this room, instead of... |
-| 23 | `MDSHazard` | Progression | Spikes, thorns or a pit: an area of `size` (centred on the node) with an `MDSHitbox` of the HAZARD team |
-| 24 | `MDSClimbable` | Progression | A ladder or vines: with the `climb` ability, up or down while in it climbs |
-| 25 | `MDSSwimZone` | Progression | Water the player is in: with the `swim` ability it swims freely, without it it sinks slowly and moves slower |
-| 26 | `MDSGrapplePoint` | Progression | A ring the player's grapple hooks (`grapple` ability): the nearest one in reach and in sight when grapple is pressed pulls the player to it |
-| 27 | `MDSMovingPlatform` | Progression | A platform that moves along a route of points (or a Path2D), back and forth or round, from the start, on touch or once a condition is met; the player rides it |
-| 28 | `MDSCrumblingPlatform` | Progression | Shakes when stood on, breaks, and comes back after a while |
-| 29 | `MDSSpring` | Progression | A spring pad that launches the player to a set height, the arc its MDSMovementConfig gives |
-| 30 | `MDSElevator` | Progression | An elevator between named stops inside one room, ridden with interact, with a call switch at each stop |
-| 31 | `MDSFallingPlatform` | Progression | Drops a moment after the player lands on it, and is back in its place a while later |
-| 32 | `MDSTimedPlatform` | Progression | Appears and vanishes on a cycle with a phase, or follows a condition (a switch's flag) |
-| 33 | `MDSConveyor` | Progression | A conveyor belt: ground that carries what stands on it |
-| 34 | `MDSPlatform` | Progression | A still platform, one-way or solid; the moving, crumbling, timed and falling platforms and the elevator build on it |
-| 35 | `MDSLoreTablet` | Progression | An ancient stone tablet that can be inspected by the player |
-| 36 | `MDSMapPickup` | Progression | The map of an area, to pick up: it shows every room of the area on the map, dimmed until visited, and counts toward completion |
-| 37 | `MDSMapStation` | Progression | A map board in the world: pressing interact at it shows the area's map and opens the pause menu on it; it can be used again |
-| 38 | `MDSCorpse` | Progression | Where the player last died, holding the currency it carried (death penalty CORPSE, like Hollow Knight's shade) |
-| 39 | `MDSAttackController` | Combat | The player's attacks, a child of `MDSPlayer`: they run alongside its movement (it can attack while running and jumping), each by its `MDSAttackData`... |
-| 40 | `MDSAttackData` | Combat | One attack: its damage, its timing in frames at 60 fps (startup, then the hitbox is active, then recovery) and what it can follow into... |
-| 41 | `MDSHealth` | Combat | Health of the player, an enemy, a boss or a breakable: a child of it |
-| 42 | `MDSHitbox` | Combat | What hits: an Area2D with a collision shape that, while `active`, hits the `MDSHurtbox`es of the other team it overlaps with its `attack` |
-| 43 | `MDSHurtbox` | Combat | Where something can be hit: an Area2D with a collision shape, on the `player_hurtbox` layer (team PLAYER) or the `enemy_hurtbox` layer (ENEMY,... |
-| 44 | `MDSKnockback` | Combat | Pushes its `body` back when it is hit, and stuns it for `hitstun_time`: the player's Hurt state and enemies wait for `is_stunned` to end |
-| 45 | `MDSProjectile` | Combat | A shot: spells and sub-weapons of the player (fired on `special`, costing mana), a turret's bolt |
-| 46 | `MDSDamageNumber` | Combat | A hit's damage, floating up from the body it hurt and fading |
-| 47 | `MDSEnemy` | Enemies and bosses | An enemy: a CharacterBody2D in the `enemy` group (the scanner counts it, dark rooms light it, the camera director watches it) on the `enemy` layer,... |
-| 48 | `MDSEnemyData` | Enemies and bosses | An enemy's definition (`MDSEnemy`): its stats, what it drops, its currency and XP, and its bestiary entry (the pause menu's Bestiary lists the... |
-| 49 | `MDSDropTable` | Enemies and bosses | Loot: each entry {item: MDSItemData (or an item id), chance: 0 to 1, min, max} is rolled on its own when an enemy dies (`roll`). |
-| 50 | `MDSWalker` | Enemies and bosses | An enemy that walks: Patrol (to and fro, turning at walls and ledges), Turn, Chase (toward the player it sees, stopping at ledges), Attack (a lunge... |
-| 51 | `MDSFlyer` | Enemies and bosses | An enemy that flies: Hover (bobbing about where it started), Swoop (a dive at where the player was), Return (back home), Hurt, Dead |
-| 52 | `MDSCharger` | Enemies and bosses | An enemy that charges: Idle (until it sees the player), Windup (it shakes, telegraphing, for `windup_time`), Charge (straight ahead at... |
-| 53 | `MDSTurret` | Enemies and bosses | An enemy fixed in place that shoots: Idle (until it sees the player), Aim (turning toward it for `aim_time`), Fire (an `MDSProjectile` at it, then... |
-| 54 | `MDSAmbusher` | Enemies and bosses | An enemy that lies in wait: Hidden (in the ground, harmless and unhittable), Reveal (it bursts out when the player comes within `reveal_range`),... |
-| 55 | `MDSPlayerDetector` | Enemies and bosses | An enemy's eyes: a circle of `sight_range` around it, and a line of sight through terrain (layer 1) |
-| 56 | `MDSSpawner` | Enemies and bosses | Spawns waves of enemies (an arena's adds, a gauntlet): wave i brings `waves enemies, taken in turn from `enemies` (scenes of `MDSEnemy`; empty:`... |
-| 57 | `MDSBoss` | Enemies and bosses | A boss: an `MDSEnemy` in the `boss` group, recorded by `boss_name` when defeated (`respawn` is always NEVER, and `mds_boss_name` metadata names it,... |
-| 58 | `MDSBossPhase` | Enemies and bosses | A phase of a boss (`MDSBoss`): it starts when the boss's health falls to `health_threshold` of its maximum (1: from the start), plays... |
-| 59 | `MDSBossArena` | Enemies and bosses | Where a boss fight happens: when the player walks into it (`size`, centred on the node), its `doors` close, the boss music starts... |
-| 60 | `MDSArenaDoor` | Enemies and bosses | A door of a boss arena (`MDSBossArena`): open (no collision, its bars up) until the fight starts, shut during it, open again after |
-| 61 | `MDSEnemyState` | Enemies and bosses | A state of an `MDSEnemy`'s state machine (patrol, chase, swoop, fire...) |
-| 62 | `MDSFreeform` | Building rooms | Freeform terrain: a closed outline drawn with curves instead of tiles, for organic caves (rounded ledges, bulging moss walls, arches) |
-| 63 | `MDSFreeformStyle` | Building rooms | Look of an `MDSFreeform` shape: a repeating fill texture, textured strips along its top edges (moss, grass...) and undersides (drips, roots), an... |
-| 64 | `MDSStampSet` | Building rooms | Large sprites placed freely (not on the tile grid): moss clumps, leaf clusters, hanging moss, background bubbles, foreground silhouettes.. |
+| 18 | `MDSShortcutDoor` | Progression | A shortcut in one node: a barrier with a switch on one side, which opens only from that side and stays open |
+| 19 | `MDSHealthUpgrade` | Progression | A health fragment: every `fragments_per_upgrade` of them raise maximum health by one (`MDSGameplay.raise_max_health`) |
+| 20 | `MDSManaUpgrade` | Progression | A mana fragment: every `fragments_per_upgrade` of them raise maximum mana by `mana_per_upgrade` |
+| 21 | `MDSSlotUpgrade` | Progression | A notch for equipment: one more slot (`MDSGameplay.equip_slots`) for charms |
+| 22 | `MDSCurrencyPickup` | Progression | Currency (Hollow Knight's geo): `amount` of it, pulled to the player who comes near, never persistent |
+| 23 | `MDSCheckpoint` | Progression | A checkpoint in a room of hazards: touched, it is where spikes and pits (`MDSHazard` RESPAWN, lava) send the player back to, in this room, instead of... |
+| 24 | `MDSHazard` | Progression | Spikes, thorns or a pit: an area of `size` (centred on the node) with an `MDSHitbox` of the HAZARD team |
+| 25 | `MDSClimbable` | Progression | A ladder or vines: with the `climb` ability, up or down while in it climbs |
+| 26 | `MDSSwimZone` | Progression | Water the player is in: with the `swim` ability it swims freely, without it it sinks slowly and moves slower |
+| 27 | `MDSGrapplePoint` | Progression | A ring the player's grapple hooks (`grapple` ability): the nearest one in reach and in sight when grapple is pressed pulls the player to it |
+| 28 | `MDSMovingPlatform` | Progression | A platform that moves along a route of points (or a Path2D), back and forth or round, from the start, on touch or once a condition is met; the player rides it |
+| 29 | `MDSCrumblingPlatform` | Progression | Shakes when stood on, breaks, and comes back after a while |
+| 30 | `MDSSpring` | Progression | A spring pad that launches the player to a set height, the arc its MDSMovementConfig gives |
+| 31 | `MDSElevator` | Progression | An elevator between named stops inside one room, ridden with interact, with a call switch at each stop |
+| 32 | `MDSFallingPlatform` | Progression | Drops a moment after the player lands on it, and is back in its place a while later |
+| 33 | `MDSTimedPlatform` | Progression | Appears and vanishes on a cycle with a phase, or follows a condition (a switch's flag) |
+| 34 | `MDSConveyor` | Progression | A conveyor belt: ground that carries what stands on it |
+| 35 | `MDSPlatform` | Progression | A still platform, one-way or solid; the moving, crumbling, timed and falling platforms and the elevator build on it |
+| 36 | `MDSLoreTablet` | Progression | An ancient stone tablet that can be inspected by the player |
+| 37 | `MDSMapPickup` | Progression | The map of an area, to pick up: it shows every room of the area on the map, dimmed until visited, and counts toward completion |
+| 38 | `MDSMapStation` | Progression | A map board in the world: pressing interact at it shows the area's map and opens the pause menu on it; it can be used again |
+| 39 | `MDSCorpse` | Progression | Where the player last died, holding the currency it carried (death penalty CORPSE, like Hollow Knight's shade) |
+| 40 | `MDSAttackController` | Combat | The player's attacks, a child of `MDSPlayer`: they run alongside its movement (it can attack while running and jumping), each by its `MDSAttackData`... |
+| 41 | `MDSAttackData` | Combat | One attack: its damage, its timing in frames at 60 fps (startup, then the hitbox is active, then recovery) and what it can follow into... |
+| 42 | `MDSHealth` | Combat | Health of the player, an enemy, a boss or a breakable: a child of it |
+| 43 | `MDSHitbox` | Combat | What hits: an Area2D with a collision shape that, while `active`, hits the `MDSHurtbox`es of the other team it overlaps with its `attack` |
+| 44 | `MDSHurtbox` | Combat | Where something can be hit: an Area2D with a collision shape, on the `player_hurtbox` layer (team PLAYER) or the `enemy_hurtbox` layer (ENEMY,... |
+| 45 | `MDSKnockback` | Combat | Pushes its `body` back when it is hit, and stuns it for `hitstun_time`: the player's Hurt state and enemies wait for `is_stunned` to end |
+| 46 | `MDSProjectile` | Combat | A shot: spells and sub-weapons of the player (fired on `special`, costing mana), a turret's bolt |
+| 47 | `MDSDamageNumber` | Combat | A hit's damage, floating up from the body it hurt and fading |
+| 48 | `MDSEnemy` | Enemies and bosses | An enemy: a CharacterBody2D in the `enemy` group (the scanner counts it, dark rooms light it, the camera director watches it) on the `enemy` layer,... |
+| 49 | `MDSEnemyData` | Enemies and bosses | An enemy's definition (`MDSEnemy`): its stats, what it drops, its currency and XP, and its bestiary entry (the pause menu's Bestiary lists the... |
+| 50 | `MDSDropTable` | Enemies and bosses | Loot: each entry {item: MDSItemData (or an item id), chance: 0 to 1, min, max} is rolled on its own when an enemy dies (`roll`). |
+| 51 | `MDSWalker` | Enemies and bosses | An enemy that walks: Patrol (to and fro, turning at walls and ledges), Turn, Chase (toward the player it sees, stopping at ledges), Attack (a lunge... |
+| 52 | `MDSFlyer` | Enemies and bosses | An enemy that flies: Hover (bobbing about where it started), Swoop (a dive at where the player was), Return (back home), Hurt, Dead |
+| 53 | `MDSCharger` | Enemies and bosses | An enemy that charges: Idle (until it sees the player), Windup (it shakes, telegraphing, for `windup_time`), Charge (straight ahead at... |
+| 54 | `MDSTurret` | Enemies and bosses | An enemy fixed in place that shoots: Idle (until it sees the player), Aim (turning toward it for `aim_time`), Fire (an `MDSProjectile` at it, then... |
+| 55 | `MDSAmbusher` | Enemies and bosses | An enemy that lies in wait: Hidden (in the ground, harmless and unhittable), Reveal (it bursts out when the player comes within `reveal_range`),... |
+| 56 | `MDSPlayerDetector` | Enemies and bosses | An enemy's eyes: a circle of `sight_range` around it, and a line of sight through terrain (layer 1) |
+| 57 | `MDSSpawner` | Enemies and bosses | Spawns waves of enemies (an arena's adds, a gauntlet): wave i brings `waves enemies, taken in turn from `enemies` (scenes of `MDSEnemy`; empty:`... |
+| 58 | `MDSBoss` | Enemies and bosses | A boss: an `MDSEnemy` in the `boss` group, recorded by `boss_name` when defeated (`respawn` is always NEVER, and `mds_boss_name` metadata names it,... |
+| 59 | `MDSBossPhase` | Enemies and bosses | A phase of a boss (`MDSBoss`): it starts when the boss's health falls to `health_threshold` of its maximum (1: from the start), plays... |
+| 60 | `MDSBossArena` | Enemies and bosses | Where a boss fight happens: when the player walks into it (`size`, centred on the node), its `doors` close, the boss music starts... |
+| 61 | `MDSArenaDoor` | Enemies and bosses | A door of a boss arena (`MDSBossArena`): open (no collision, its bars up) until the fight starts, shut during it, open again after |
+| 62 | `MDSEnemyState` | Enemies and bosses | A state of an `MDSEnemy`'s state machine (patrol, chase, swoop, fire...) |
+| 63 | `MDSFreeform` | Building rooms | Freeform terrain: a closed outline drawn with curves instead of tiles, for organic caves (rounded ledges, bulging moss walls, arches) |
+| 64 | `MDSFreeformStyle` | Building rooms | Look of an `MDSFreeform` shape: a repeating fill texture, textured strips along its top edges (moss, grass...) and undersides (drips, roots), an... |
+| 65 | `MDSStampSet` | Building rooms | Large sprites placed freely (not on the tile grid): moss clumps, leaf clusters, hanging moss, background bubbles, foreground silhouettes.. |
 | 54b | `MDSAnimatedProp` | Building rooms | An animated object of a room: a tree swaying, a bush, a lamp flickering, a banner, looping or played as something passes through |
 | 54c | `MDSSolidStamp` | Building rooms | A stamp that collides: solid ground or a one-way platform, its shape traced from the sprite's opaque pixels |
-| 65 | `MDSDrawing` | Building rooms | A picture placed in a room as it is drawn: what the Room view's Trace drawing makes with "The drawing itself", or any image |
-| 66 | `MDSBackdropView` | Building rooms | Draws an `MDSBackdrop` behind a room: the sky over the whole view and the planes behind the room are drawn off screen in a `SubViewport` at... |
-| 67 | `MDSBackdrop` | Building rooms | The distance behind the rooms: a sky gradient and planes of art at increasing depths (`MDSBackdropLayer`), drawn by an `MDSBackdropView` |
-| 68 | `MDSBackdropLayer` | Building rooms | One plane of an `MDSBackdrop`: art at a depth, scrolling at a fraction of the camera's speed, drawn smaller, hazier and greyer the farther back it is. |
-| 69 | `MDSDepth25D` | Building rooms | 2.5D for flat rooms, made only of their own 2D art |
-| 70 | `MDSDepthStyle` | Building rooms | How `MDSDepth25D` fakes depth: how far walls reach back, how faces are lit, how dark the view gets away from the player, shadows and floor paving |
-| 71 | `MDSNPC` | NPCs, dialogue, shops and equipment | A character to talk to |
-| 72 | `MDSDialogueTrigger` | NPCs, dialogue, shops and equipment | A conversation with anything: put it on (or beside) a door, a chest, a statue, a sign, a lever, a sleeping boss, and the player talks to that |
-| 73 | `MDSDialogueData` | NPCs, dialogue, shops and equipment | A conversation: its lines in order (`MDSDialogueLine`), shown by `MDSDialogueBox`. |
-| 74 | `MDSDialogueLine` | NPCs, dialogue, shops and equipment | One line of a conversation (`MDSDialogueData`) |
-| 75 | `MDSShop` | NPCs, dialogue, shops and equipment | A shopkeeper: talking to it says its `dialogue` (a greeting, if any), then opens the game's shop screen (the node in group `mds_shop_screen`, an... |
-| 76 | `MDSShopInventory` | NPCs, dialogue, shops and equipment | What a shop (`MDSShop`) sells: each entry {item: MDSItemData, price (0: the item's value), stock (-1: endless), condition (an MDS condition string;... |
-| 77 | `MDSEquipmentData` | NPCs, dialogue, shops and equipment | A charm: equipped while resting on a bench (`MDSGameplay.equip`), it costs `slot_cost` of the player's `MDSGameplay.equip_slots`, changes stats while... |
-| 78 | `MDSItemEffect` | NPCs, dialogue, shops and equipment | What using an item does (`MDSGameplay.use_item`): override `apply` |
-| 79 | `MDSHealEffect` | NPCs, dialogue, shops and equipment | Restores `amount` health (`MDSHealth.heal`). |
-| 80 | `MDSMaxHealthEffect` | NPCs, dialogue, shops and equipment | Raises maximum health by `amount` (kept in the save, see `MDSGameplay.max_health`) and fills it. |
-| 81 | `MDSManaEffect` | NPCs, dialogue, shops and equipment | Restores `amount` mana, and raises maximum mana by `max_up`. |
-| 82 | `MDSBuffEffect` | NPCs, dialogue, shops and equipment | For `duration` seconds, adds `amount` to a stat of the player: `damage`, `defense`, or a field of its `MDSMovementConfig` (`max_run_speed`...) |
-| 83 | `MDSMapEffect` | NPCs, dialogue, shops and equipment | Shows the map of an area: on an upgrade item a shop sells, or an item used from the inventory |
-| 84 | `MDSLevelCurve` | NPCs, dialogue, shops and equipment | Experience levels, with the LEVELS progression setting: reaching level n takes `base_xp * growth^(n - 2)` more XP than level n - 1, and each level... |
-| 85 | `MDSTextReveal` | NPCs, dialogue, shops and equipment | How a line of dialogue comes onto the screen in an `MDSDialogueBox` |
-| 86 | `MDSTextRevealLetters` | NPCs, dialogue, shops and equipment | Types the line out letter by letter (a typewriter), with a beat after punctuation. |
-| 87 | `MDSTextRevealWords` | NPCs, dialogue, shops and equipment | Shows the line a word at a time, with a beat after the words that end in punctuation |
-| 88 | `MDSHud` | Game UI (the Gameplay Kit's screens) | The heads-up display, in the game's UI layer: the player's health as masks, its mana as a bar, its currency (and level, with LEVELS progression) top... |
-| 89 | `MDSToast` | Game UI (the Gameplay Kit's screens) | Short notices at the top of the screen, one after another: what the kit announces (`MDSGameplay.notice`: an item picked up, "Requires Dash" when a... |
-| 90 | `MDSAbilityPopup` | Game UI (the Gameplay Kit's screens) | Shown when the player gains an ability (`MDSGameplay` calls `show_ability`): its icon, its name, what it does and the key or button of its input... |
-| 91 | `MDSPauseMenu` | Game UI (the Gameplay Kit's screens) | The pause menu: `pause` (Esc, Start) opens it and closes it, `map` (Tab, Back) opens it on the map |
-| 92 | `MDSMapPinEditor` | Game UI (the Gameplay Kit's screens) | A box to write a pin of the player's own on the map: its title, a short description and its kind (`kinds`: a flag, a note, a danger...) |
-| 93 | `MDSDialogueBox` | Game UI (the Gameplay Kit's screens) | Shows a conversation (`MDSDialogueData`) at the bottom of the screen: the speaker's name and portrait, the text coming in, and the line's choices as... |
-| 94 | `MDSShopScreen` | Game UI (the Gameplay Kit's screens) | The screen an `MDSShop` opens (it finds it in group `mds_shop_screen`): what is on sale with prices and stock, the item's description, the currency... |
-| 95 | `MDSInventoryScreen` | Game UI (the Gameplay Kit's screens) | The pause menu's Inventory tab: the items carried by category (keys, consumables, upgrades, collectibles; equipment has its own tab), with the... |
-| 96 | `MDSEquipmentScreen` | Game UI (the Gameplay Kit's screens) | The pause menu's Equipment tab: the charms owned with their slot costs, the ones worn marked, the slots used, and the focused charm's effects |
-| 97 | `MDSOptionsMenu` | Game UI (the Gameplay Kit's screens) | The options (the pause menu's Options tab, and the title screen's): a volume per audio bus, the window, accessibility (game speed 50 to 100%, assist... |
-| 98 | `MDSTitleScreen` | Game UI (the Gameplay Kit's screens) | The title and save slot selection screen: Continue or New game for 3 slots, via `MDSWorldGame.has_save_game`, `MDSWorldGame.read_save_game`,... |
-| 99 | `MDSGameplayScreen` | Game UI (the Gameplay Kit's screens) | The base of the kit's screens that take over the game (pause menu, dialogue, shop, title): it covers the screen, pauses the game while open... |
-| 100 | `MDSAreaTitle` | Game UI (the Gameplay Kit's screens) | An area's name, faded in near the top of the screen when the player enters the area (the way Hollow Knight and Silksong title their areas), held, and... |
-| 101 | `MDSObjectiveBanner` | Game UI (the Gameplay Kit's screens) | A banner with the area's objective (`areas[name].objective` in the world file), shown when the player arrives in an area whose objective isn't done,... |
-| 102 | `MDSCameraDirector` | Presentation | Borrows an `MDSRoomCamera`'s camera for a moment when a fight needs framing, then gives it back exactly where the room's own camera would be |
-| 103 | `MDSMusic` | Presentation | Exploration music per area for an `MDSWorldGame`: each area's `music` (a stream path in the world file) loops at its `music_volume_db`, and changing... |
-| 104 | `MDSSfx` | Presentation | Plays the game's sound effects from an `MDSSoundBank`, hearing the kit by itself: jumps, landings, steps, attacks, hits, pickups, doors, menus... |
-| 105 | `MDSSoundBank` | Presentation | The game's sound effects by name (`player_jump`, `enemy_hurt`, `ui_confirm`...): every default event, silent until it has a stream |
-| 106 | `MDSSoundEvent` | Presentation | One sound the game can play: streams picked at random, volume, a pitch range, its bus, where it sounds from, a cooldown and a voice limit |
-| 107 | `MDSLevelOverview` | Presentation | A pull-back over the level: pictures of the rooms around the live one (`MDSRoomPictures`), each in its real place on the world map, while the camera... |
-| 108 | `MDSRoomPictures` | Presentation | Pictures of rooms, made before they are needed: an `MDSLevelOverview` (a death screen that pulls back over the level, a map preview) shows pictures... |
-| 109 | `MDSRoomDresser` | Presentation | Fits props to the floor and declutters rooms as they load (`MDSRoomDressing`), for rooms that are generated or dressed at runtime |
-| 110 | `MDSEnvironmentEffect` | Environment effects | Base of the environment effects: weather (`MDSDustStorm`, `MDSRain`, `MDSSnowfall`, `MDSLightning`, `MDSFog`), hazards (`MDSSteamVent`, `MDSLava`)... |
-| 111 | `MDSLava` | Environment effects | A pool of lava (or acid, or cursed ooze): a heaving surface with a bright skin, molten flow with crust plates drifting on it, bubbles bursting, a... |
-| 112 | `MDSLavaFall` | Environment effects | Lava falls: molten rock pouring straight down over a ledge, slow and thick, with straight sides (the flow never curves) |
-| 113 | `MDSSteamVent` | Environment effects | A vent forcing out hot steam under pressure: thin wisps curl out of it, its mouth glows as a warning, then a jet blasts out (white-hot at the vent,... |
-| 114 | `MDSRockfall` | Environment effects | Falling rocks: stones break off at the top of the rectangle (put it under a ceiling) and drop, tumbling, to crash on the ground in a puff of dust and... |
-| 115 | `MDSWater` | Environment effects | A pool or a flooded passage: a rolling surface with a bright line along it, what is behind showing through, bent and tinted deeper toward the bottom,... |
-| 116 | `MDSWaterfall` | Environment effects | A waterfall: a sheet of water pouring straight down the rectangle, with straight sides and straight streaks racing along it (the flow never curves),... |
-| 117 | `MDSHotWaterfall` | Environment effects | Hot water falls: scalding mineral water pouring straight down the rectangle, milky and pale where it runs thick, with a warm glow deep in it,... |
-| 118 | `MDSRain` | Environment effects | Rain: streaks at three depths falling at an angle, splashes along the bottom of the rectangle (put it on the ground) and a low mist |
-| 119 | `MDSSnowfall` | Environment effects | Snowfall: soft flakes at four depths drifting down, swaying, carried by the wind |
-| 120 | `MDSFog` | Environment effects | Drifting fog or mist: warped banks rolling slowly sideways, over the whole rectangle or hugging its bottom (`ground`: marsh mist, cave floor haze) |
-| 121 | `MDSDustStorm` | Environment effects | A dust storm blowing from one side: banks of dust billowing past in gusts, wisps racing ahead of them, dark grit and pale motes driven along (the... |
-| 122 | `MDSLightning` | Environment effects | Lightning: every few seconds a forked bolt cracks down through the sky (behind the terrain), the whole rectangle flashes and flickers, and the... |
-| 123 | `MDSLightShafts` | Environment effects | Shafts of light slanting down from openings above (god rays), shimmering slowly, with dust motes drifting in them |
-| 124 | `MDSFallingLeaves` | Environment effects | Leaves or petals drifting down: each tumbles as it falls, showing its paler back, swaying on the breeze |
-| 125 | `MDSFireflies` | Environment effects | Fireflies, glowing spores or glitter: motes wandering on slow loops, pulsing on and off |
-| 126 | `MDSWisps` | Environment effects | Will-o'-wisps, like the Wisp Thicket's in Silksong: ghostly flames drifting on slow, looping paths, a flickering tongue of fire trailing behind each... |
-| 127 | `MDSEmbers` | Environment effects | Embers rising from fires below, wobbling and flickering out as they cool (a volcano, a burning village, a forge), or ash and soot drifting down |
-| 128 | `MDSGnatSwarm` | Environment effects | A gnat swarm, like Bilewater's in Silksong: clouds of tiny gnats buzzing around swarm centres that drift about, wings catching the light |
-| 129 | `MDSHeatHaze` | Environment effects | Heat haze: everything drawn behind the rectangle shimmers, rippling upward, strongest low down |
-| 130 | `MDSIncenseSmoke` | Environment effects | Incense smoke, like the Citadel's choral chambers in Silksong: ribbons of smoke curling up from censers along the rectangle's bottom edge (put it on... |
-| 131 | `MDSForgeSparks` | Environment effects | Forge sparks, like the Deep Docks' in Silksong: sparks spraying from a `source` (a forge, a grinding wheel, a cut chain; the middle of the top edge... |
-| 132 | `MDSDrips` | Environment effects | Dripping water, like the Wormways' and the Deep Docks' in Silksong: drops gathering under the rectangle's top edge (a ceiling), swelling, falling and... |
-| 133 | `MDSHangingMoss` | Environment effects | Hanging moss and vines, like Greymoor's and the Moss Grotto's in Silksong: leafy strands hanging from the rectangle's top edge (put it under a... |
-| 134 | `MDSSwayingGrass` | Environment effects | Swaying grass, like the meadows of Silksong's Far Fields and Hollow Knight's Greenpath: blades along the rectangle's bottom edge (put it on the... |
-| 135 | `MDSCobwebs` | Environment effects | Cobwebs, like the Weavenest's and Shellwood's in Silksong: spider webs strung across the rectangle's corners (and a whole one in its middle if you... |
-| 136 | `MDSSilkThreads` | Environment effects | Silk threads, like the Weavenest's in Silksong: strands of silk drifting and turning slowly in the air, light running along them, and threads hanging... |
-| 137 | `MDSVoidTendrils` | Environment effects | Void tendrils, like the Abyss's in Silksong and Hollow Knight: tendrils of black void rising from the rectangle's bottom edge (put it on the floor)... |
-| 138 | `MDSParallaxBackground` | Environment effects | A parallax background: layers behind the room, each moving at its own share of the camera's speed (`MDSParallaxLayer.scroll_scale`), the far ones... |
-| 139 | `MDSParallaxLayer` | Environment effects | One layer of an `MDSParallaxBackground`: a sky, a silhouette drawn by a shader (mountains, hills, a forest, a city, ruins, cave rock, dunes), clouds,... |
-| 140 | `MDSAnimatedBackground` | Environment effects | An animated background drawn by a shader: soft, out of focus, as if far behind the room and seen through a lens |
-| 141 | `MDSMachineryBackground` | Environment effects | A background of giant machinery, soft and out of focus as if far behind the room: one kind of machine at a time (`machine`), several of them at... |
-| 142 | `MDSCreatures` | Environment effects | A background of living things, made for boss rooms: one kind of creature at a time, many of them, each glowing and carrying its own light, which... |
-| 143 | `MDSStateMachine` | The player's insides | A finite state machine shared by the player, enemies and bosses: its `MDSState` children are the states, by name |
-| 144 | `MDSState` | The player's insides | A state of an `MDSStateMachine`: a child of it, named after the state ("Idle", "Dash") |
-| 145 | `MDSPlayerState` | The player's insides | A state of `MDSPlayer`'s state machine |
-| 146 | `MDSInputBuffer` | The player's insides | Remembers presses for a moment, so a jump pressed just before landing still jumps, and a dash or an attack pressed during another move still happens... |
-| 147 | `MDSPlayerVisual` | The player's insides | The player's placeholder look: a small cloaked figure drawn in code (no art needed), facing the way it moves, squashed when crouching or sliding,... |
-| 148 | `MDSGameplayDebug` | The player's insides | Runtime debug hotkeys (debug builds only, when project setting debug_keys is true): F1: overlay (state names, hitboxes, velocity) F2: grant all... |
+| 66 | `MDSDrawing` | Building rooms | A picture placed in a room as it is drawn: what the Room view's Trace drawing makes with "The drawing itself", or any image |
+| 67 | `MDSBackdropView` | Building rooms | Draws an `MDSBackdrop` behind a room: the sky over the whole view and the planes behind the room are drawn off screen in a `SubViewport` at... |
+| 68 | `MDSBackdrop` | Building rooms | The distance behind the rooms: a sky gradient and planes of art at increasing depths (`MDSBackdropLayer`), drawn by an `MDSBackdropView` |
+| 69 | `MDSBackdropLayer` | Building rooms | One plane of an `MDSBackdrop`: art at a depth, scrolling at a fraction of the camera's speed, drawn smaller, hazier and greyer the farther back it is. |
+| 70 | `MDSDepth25D` | Building rooms | 2.5D for flat rooms, made only of their own 2D art |
+| 71 | `MDSDepthStyle` | Building rooms | How `MDSDepth25D` fakes depth: how far walls reach back, how faces are lit, how dark the view gets away from the player, shadows and floor paving |
+| 72 | `MDSNPC` | NPCs, dialogue, shops and equipment | A character to talk to |
+| 73 | `MDSDialogueTrigger` | NPCs, dialogue, shops and equipment | A conversation with anything: put it on (or beside) a door, a chest, a statue, a sign, a lever, a sleeping boss, and the player talks to that |
+| 74 | `MDSDialogueData` | NPCs, dialogue, shops and equipment | A conversation: its lines in order (`MDSDialogueLine`), shown by `MDSDialogueBox`. |
+| 75 | `MDSDialogueLine` | NPCs, dialogue, shops and equipment | One line of a conversation (`MDSDialogueData`) |
+| 76 | `MDSShop` | NPCs, dialogue, shops and equipment | A shopkeeper: talking to it says its `dialogue` (a greeting, if any), then opens the game's shop screen (the node in group `mds_shop_screen`, an... |
+| 77 | `MDSShopInventory` | NPCs, dialogue, shops and equipment | What a shop (`MDSShop`) sells: each entry {item: MDSItemData, price (0: the item's value), stock (-1: endless), condition (an MDS condition string;... |
+| 78 | `MDSEquipmentData` | NPCs, dialogue, shops and equipment | A charm: equipped while resting on a bench (`MDSGameplay.equip`), it costs `slot_cost` of the player's `MDSGameplay.equip_slots`, changes stats while... |
+| 79 | `MDSItemEffect` | NPCs, dialogue, shops and equipment | What using an item does (`MDSGameplay.use_item`): override `apply` |
+| 80 | `MDSHealEffect` | NPCs, dialogue, shops and equipment | Restores `amount` health (`MDSHealth.heal`). |
+| 81 | `MDSMaxHealthEffect` | NPCs, dialogue, shops and equipment | Raises maximum health by `amount` (kept in the save, see `MDSGameplay.max_health`) and fills it. |
+| 82 | `MDSManaEffect` | NPCs, dialogue, shops and equipment | Restores `amount` mana, and raises maximum mana by `max_up`. |
+| 83 | `MDSBuffEffect` | NPCs, dialogue, shops and equipment | For `duration` seconds, adds `amount` to a stat of the player: `damage`, `defense`, or a field of its `MDSMovementConfig` (`max_run_speed`...) |
+| 84 | `MDSMapEffect` | NPCs, dialogue, shops and equipment | Shows the map of an area: on an upgrade item a shop sells, or an item used from the inventory |
+| 85 | `MDSLevelCurve` | NPCs, dialogue, shops and equipment | Experience levels, with the LEVELS progression setting: reaching level n takes `base_xp * growth^(n - 2)` more XP than level n - 1, and each level... |
+| 86 | `MDSTextReveal` | NPCs, dialogue, shops and equipment | How a line of dialogue comes onto the screen in an `MDSDialogueBox` |
+| 87 | `MDSTextRevealLetters` | NPCs, dialogue, shops and equipment | Types the line out letter by letter (a typewriter), with a beat after punctuation. |
+| 88 | `MDSTextRevealWords` | NPCs, dialogue, shops and equipment | Shows the line a word at a time, with a beat after the words that end in punctuation |
+| 89 | `MDSHud` | Game UI (the Gameplay Kit's screens) | The heads-up display, in the game's UI layer: the player's health as masks, its mana as a bar, its currency (and level, with LEVELS progression) top... |
+| 90 | `MDSToast` | Game UI (the Gameplay Kit's screens) | Short notices at the top of the screen, one after another: what the kit announces (`MDSGameplay.notice`: an item picked up, "Requires Dash" when a... |
+| 91 | `MDSAbilityPopup` | Game UI (the Gameplay Kit's screens) | Shown when the player gains an ability (`MDSGameplay` calls `show_ability`): its icon, its name, what it does and the key or button of its input... |
+| 92 | `MDSPauseMenu` | Game UI (the Gameplay Kit's screens) | The pause menu: `pause` (Esc, Start) opens it and closes it, `map` (Tab, Back) opens it on the map |
+| 93 | `MDSMapPinEditor` | Game UI (the Gameplay Kit's screens) | A box to write a pin of the player's own on the map: its title, a short description and its kind (`kinds`: a flag, a note, a danger...) |
+| 94 | `MDSDialogueBox` | Game UI (the Gameplay Kit's screens) | Shows a conversation (`MDSDialogueData`) at the bottom of the screen: the speaker's name and portrait, the text coming in, and the line's choices as... |
+| 95 | `MDSShopScreen` | Game UI (the Gameplay Kit's screens) | The screen an `MDSShop` opens (it finds it in group `mds_shop_screen`): what is on sale with prices and stock, the item's description, the currency... |
+| 96 | `MDSInventoryScreen` | Game UI (the Gameplay Kit's screens) | The pause menu's Inventory tab: the items carried by category (keys, consumables, upgrades, collectibles; equipment has its own tab), with the... |
+| 97 | `MDSEquipmentScreen` | Game UI (the Gameplay Kit's screens) | The pause menu's Equipment tab: the charms owned with their slot costs, the ones worn marked, the slots used, and the focused charm's effects |
+| 98 | `MDSOptionsMenu` | Game UI (the Gameplay Kit's screens) | The options (the pause menu's Options tab, and the title screen's): a volume per audio bus, the window, accessibility (game speed 50 to 100%, assist... |
+| 99 | `MDSTitleScreen` | Game UI (the Gameplay Kit's screens) | The title and save slot selection screen: Continue or New game for 3 slots, via `MDSWorldGame.has_save_game`, `MDSWorldGame.read_save_game`,... |
+| 100 | `MDSGameplayScreen` | Game UI (the Gameplay Kit's screens) | The base of the kit's screens that take over the game (pause menu, dialogue, shop, title): it covers the screen, pauses the game while open... |
+| 101 | `MDSAreaTitle` | Game UI (the Gameplay Kit's screens) | An area's name, faded in near the top of the screen when the player enters the area (the way Hollow Knight and Silksong title their areas), held, and... |
+| 102 | `MDSObjectiveBanner` | Game UI (the Gameplay Kit's screens) | A banner with the area's objective (`areas[name].objective` in the world file), shown when the player arrives in an area whose objective isn't done,... |
+| 103 | `MDSCameraDirector` | Presentation | Borrows an `MDSRoomCamera`'s camera for a moment when a fight needs framing, then gives it back exactly where the room's own camera would be |
+| 104 | `MDSMusic` | Presentation | Exploration music per area for an `MDSWorldGame`: each area's `music` (a stream path in the world file) loops at its `music_volume_db`, and changing... |
+| 105 | `MDSSfx` | Presentation | Plays the game's sound effects from an `MDSSoundBank`, hearing the kit by itself: jumps, landings, steps, attacks, hits, pickups, doors, menus... |
+| 106 | `MDSSoundBank` | Presentation | The game's sound effects by name (`player_jump`, `enemy_hurt`, `ui_confirm`...): every default event, silent until it has a stream |
+| 107 | `MDSSoundEvent` | Presentation | One sound the game can play: streams picked at random, volume, a pitch range, its bus, where it sounds from, a cooldown and a voice limit |
+| 108 | `MDSLevelOverview` | Presentation | A pull-back over the level: pictures of the rooms around the live one (`MDSRoomPictures`), each in its real place on the world map, while the camera... |
+| 109 | `MDSRoomPictures` | Presentation | Pictures of rooms, made before they are needed: an `MDSLevelOverview` (a death screen that pulls back over the level, a map preview) shows pictures... |
+| 110 | `MDSRoomDresser` | Presentation | Fits props to the floor and declutters rooms as they load (`MDSRoomDressing`), for rooms that are generated or dressed at runtime |
+| 111 | `MDSEnvironmentEffect` | Environment effects | Base of the environment effects: weather (`MDSDustStorm`, `MDSRain`, `MDSSnowfall`, `MDSLightning`, `MDSFog`), hazards (`MDSSteamVent`, `MDSLava`)... |
+| 112 | `MDSLava` | Environment effects | A pool of lava (or acid, or cursed ooze): a heaving surface with a bright skin, molten flow with crust plates drifting on it, bubbles bursting, a... |
+| 113 | `MDSLavaFall` | Environment effects | Lava falls: molten rock pouring straight down over a ledge, slow and thick, with straight sides (the flow never curves) |
+| 114 | `MDSSteamVent` | Environment effects | A vent forcing out hot steam under pressure: thin wisps curl out of it, its mouth glows as a warning, then a jet blasts out (white-hot at the vent,... |
+| 115 | `MDSRockfall` | Environment effects | Falling rocks: stones break off at the top of the rectangle (put it under a ceiling) and drop, tumbling, to crash on the ground in a puff of dust and... |
+| 116 | `MDSWater` | Environment effects | A pool or a flooded passage: a rolling surface with a bright line along it, what is behind showing through, bent and tinted deeper toward the bottom,... |
+| 117 | `MDSWaterfall` | Environment effects | A waterfall: a sheet of water pouring straight down the rectangle, with straight sides and straight streaks racing along it (the flow never curves),... |
+| 118 | `MDSHotWaterfall` | Environment effects | Hot water falls: scalding mineral water pouring straight down the rectangle, milky and pale where it runs thick, with a warm glow deep in it,... |
+| 119 | `MDSRain` | Environment effects | Rain: streaks at three depths falling at an angle, splashes along the bottom of the rectangle (put it on the ground) and a low mist |
+| 120 | `MDSSnowfall` | Environment effects | Snowfall: soft flakes at four depths drifting down, swaying, carried by the wind |
+| 121 | `MDSFog` | Environment effects | Drifting fog or mist: warped banks rolling slowly sideways, over the whole rectangle or hugging its bottom (`ground`: marsh mist, cave floor haze) |
+| 122 | `MDSDustStorm` | Environment effects | A dust storm blowing from one side: banks of dust billowing past in gusts, wisps racing ahead of them, dark grit and pale motes driven along (the... |
+| 123 | `MDSLightning` | Environment effects | Lightning: every few seconds a forked bolt cracks down through the sky (behind the terrain), the whole rectangle flashes and flickers, and the... |
+| 124 | `MDSLightShafts` | Environment effects | Shafts of light slanting down from openings above (god rays), shimmering slowly, with dust motes drifting in them |
+| 125 | `MDSFallingLeaves` | Environment effects | Leaves or petals drifting down: each tumbles as it falls, showing its paler back, swaying on the breeze |
+| 126 | `MDSFireflies` | Environment effects | Fireflies, glowing spores or glitter: motes wandering on slow loops, pulsing on and off |
+| 127 | `MDSWisps` | Environment effects | Will-o'-wisps, like the Wisp Thicket's in Silksong: ghostly flames drifting on slow, looping paths, a flickering tongue of fire trailing behind each... |
+| 128 | `MDSEmbers` | Environment effects | Embers rising from fires below, wobbling and flickering out as they cool (a volcano, a burning village, a forge), or ash and soot drifting down |
+| 129 | `MDSGnatSwarm` | Environment effects | A gnat swarm, like Bilewater's in Silksong: clouds of tiny gnats buzzing around swarm centres that drift about, wings catching the light |
+| 130 | `MDSHeatHaze` | Environment effects | Heat haze: everything drawn behind the rectangle shimmers, rippling upward, strongest low down |
+| 131 | `MDSIncenseSmoke` | Environment effects | Incense smoke, like the Citadel's choral chambers in Silksong: ribbons of smoke curling up from censers along the rectangle's bottom edge (put it on... |
+| 132 | `MDSForgeSparks` | Environment effects | Forge sparks, like the Deep Docks' in Silksong: sparks spraying from a `source` (a forge, a grinding wheel, a cut chain; the middle of the top edge... |
+| 133 | `MDSDrips` | Environment effects | Dripping water, like the Wormways' and the Deep Docks' in Silksong: drops gathering under the rectangle's top edge (a ceiling), swelling, falling and... |
+| 134 | `MDSHangingMoss` | Environment effects | Hanging moss and vines, like Greymoor's and the Moss Grotto's in Silksong: leafy strands hanging from the rectangle's top edge (put it under a... |
+| 135 | `MDSSwayingGrass` | Environment effects | Swaying grass, like the meadows of Silksong's Far Fields and Hollow Knight's Greenpath: blades along the rectangle's bottom edge (put it on the... |
+| 136 | `MDSCobwebs` | Environment effects | Cobwebs, like the Weavenest's and Shellwood's in Silksong: spider webs strung across the rectangle's corners (and a whole one in its middle if you... |
+| 137 | `MDSSilkThreads` | Environment effects | Silk threads, like the Weavenest's in Silksong: strands of silk drifting and turning slowly in the air, light running along them, and threads hanging... |
+| 138 | `MDSVoidTendrils` | Environment effects | Void tendrils, like the Abyss's in Silksong and Hollow Knight: tendrils of black void rising from the rectangle's bottom edge (put it on the floor)... |
+| 139 | `MDSParallaxBackground` | Environment effects | A parallax background: layers behind the room, each moving at its own share of the camera's speed (`MDSParallaxLayer.scroll_scale`), the far ones... |
+| 140 | `MDSParallaxLayer` | Environment effects | One layer of an `MDSParallaxBackground`: a sky, a silhouette drawn by a shader (mountains, hills, a forest, a city, ruins, cave rock, dunes), clouds,... |
+| 141 | `MDSAnimatedBackground` | Environment effects | An animated background drawn by a shader: soft, out of focus, as if far behind the room and seen through a lens |
+| 142 | `MDSMachineryBackground` | Environment effects | A background of giant machinery, soft and out of focus as if far behind the room: one kind of machine at a time (`machine`), several of them at... |
+| 143 | `MDSCreatures` | Environment effects | A background of living things, made for boss rooms: one kind of creature at a time, many of them, each glowing and carrying its own light, which... |
+| 144 | `MDSStateMachine` | The player's insides | A finite state machine shared by the player, enemies and bosses: its `MDSState` children are the states, by name |
+| 145 | `MDSState` | The player's insides | A state of an `MDSStateMachine`: a child of it, named after the state ("Idle", "Dash") |
+| 146 | `MDSPlayerState` | The player's insides | A state of `MDSPlayer`'s state machine |
+| 147 | `MDSInputBuffer` | The player's insides | Remembers presses for a moment, so a jump pressed just before landing still jumps, and a dash or an attack pressed during another move still happens... |
+| 148 | `MDSPlayerVisual` | The player's insides | The player's placeholder look: a small cloaked figure drawn in code (no art needed), facing the way it moves, squashed when crouching or sliding,... |
+| 149 | `MDSGameplayDebug` | The player's insides | Runtime debug hotkeys (debug builds only, when project setting debug_keys is true): F1: overlay (state names, hitboxes, velocity) F2: grant all... |
 
 ## 1. Foundations: every MDS game has these
 
@@ -756,7 +757,32 @@ It writes `mds_grants = ["flag:<name>"]` metadata, so the analysis treats it as 
 
 **Signals** (Node dock > Signals, to connect): `switched(on: bool)`
 
-### 18. `MDSHealthUpgrade`
+### 18. `MDSShortcutDoor`
+
+**Is a:** `MDSShortcutDoor` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_shortcut_door.gd`
+
+A shortcut in one node: a barrier with a switch on one side of it. The switch sets the door's own `flag`, which opens the barrier for good (kept in the save), so the door opens only from the switch's side; from the other side the barrier is in the way of the switch. When the game runs it makes an `MDSGateBarrier` and an `MDSSwitch` as its children. With `flag` empty, the editor names one for it (`shortcut_<scene>_<node>`) once it is in a saved scene. It writes `mds_grants` and `mds_requires` metadata for that flag, so the analysis treats the way through as one-way until the switch's side is reached. The Room view draws the barrier, the switch and an arrow for the side it opens from.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSShortcutDoor`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** stand it in the doorway between a late area and the start, with its switch on the late side, so the player opens the way home once they get there.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `flag` | String | `""` | The story flag its switch sets and its barrier needs. Empty: named for it. |
+| `switch_side` | SwitchSide | `SwitchSide.LEFT` | The side its switch is on, the only side it opens from. |
+| `switch_distance` | float | `72.0` | How far the switch stands from the middle of the barrier (px). |
+| `trigger` | Trigger | `Trigger.INTERACT` | INTERACT: the player presses interact at the switch. STEP: stepping on it opens the door. |
+| `prompt` | String | `"Open"` | Shown over the switch while the player can interact (INTERACT). |
+| `size` | Vector2 | `Vector2(32, 128)` | The barrier's size (px), standing on its bottom middle. |
+| `open_time` | float | `0.6` | Seconds the opening takes. |
+| `bar_color` | Color | `Color(0.35, 0.3, 0.26)` | The colour the barrier is drawn in. |
+
+**Signals** (Node dock > Signals, to connect): `opened`
+
+### 19. `MDSHealthUpgrade`
 
 **Is a:** `MDSHealthUpgrade` → `MDSPickup` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_health_upgrade.gd`
 
@@ -772,7 +798,7 @@ A health fragment: every `fragments_per_upgrade` of them raise maximum health by
 |---|---|---|---|
 | `fragments_per_upgrade` | int | `4` | _(not documented)_ |
 
-### 19. `MDSManaUpgrade`
+### 20. `MDSManaUpgrade`
 
 **Is a:** `MDSManaUpgrade` → `MDSPickup` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_mana_upgrade.gd`
 
@@ -787,7 +813,7 @@ A mana fragment: every `fragments_per_upgrade` of them raise maximum mana by `ma
 | `fragments_per_upgrade` | int | `3` | _(not documented)_ |
 | `mana_per_upgrade` | int | `33` | _(not documented)_ |
 
-### 20. `MDSSlotUpgrade`
+### 21. `MDSSlotUpgrade`
 
 **Is a:** `MDSSlotUpgrade` → `MDSPickup` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_slot_upgrade.gd`
 
@@ -799,7 +825,7 @@ A notch for equipment: one more slot (`MDSGameplay.equip_slots`) for charms. Cou
 
 _No Inspector properties of its own._
 
-### 21. `MDSCurrencyPickup`
+### 22. `MDSCurrencyPickup`
 
 **Is a:** `MDSCurrencyPickup` → `MDSPickup` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_currency_pickup.gd`
 
@@ -811,7 +837,7 @@ Currency (Hollow Knight's geo): `amount` of it, pulled to the player who comes n
 
 _No Inspector properties of its own._
 
-### 22. `MDSCheckpoint`
+### 23. `MDSCheckpoint`
 
 **Is a:** `MDSCheckpoint` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_checkpoint.gd`
 
@@ -831,7 +857,7 @@ A checkpoint in a room of hazards: touched, it is where spikes and pits (`MDSHaz
 
 **Signals** (Node dock > Signals, to connect): `reached`
 
-### 23. `MDSHazard`
+### 24. `MDSHazard`
 
 **Is a:** `MDSHazard` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_hazard.gd`
 
@@ -852,7 +878,7 @@ Spikes, thorns or a pit: an area of `size` (centred on the node) with an `MDSHit
 | `look` | Look | `Look.SPIKES` | SPIKES, THORNS, PIT or NONE (your own art). |
 | `color` |  | `Color(0.78, 0.78, 0.82)` | _(not documented)_ |
 
-### 24. `MDSClimbable`
+### 25. `MDSClimbable`
 
 **Is a:** `MDSClimbable` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_climbable.gd`
 
@@ -868,7 +894,7 @@ A ladder or vines: with the `climb` ability, up or down while in it climbs. A ma
 | `look` | Look | `Look.VINES` | _(not documented)_ |
 | `color` |  | `Color(0.35, 0.6, 0.3)` | _(not documented)_ |
 
-### 25. `MDSSwimZone`
+### 26. `MDSSwimZone`
 
 **Is a:** `MDSSwimZone` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_swim_zone.gd`
 
@@ -882,7 +908,7 @@ Water the player is in: with the `swim` ability it swims freely, without it it s
 |---|---|---|---|
 | `size` |  | `Vector2(480, 200)` | _(not documented)_ |
 
-### 26. `MDSGrapplePoint`
+### 27. `MDSGrapplePoint`
 
 **Is a:** `MDSGrapplePoint` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_grapple_point.gd`
 
@@ -898,7 +924,7 @@ A ring the player's grapple hooks (`grapple` ability): the nearest one in reach 
 | `radius` | float | `14.0` | _(not documented)_ |
 | `color` |  | `Color(0.75, 0.9, 1.0)` | _(not documented)_ |
 
-### 27. `MDSMovingPlatform`
+### 28. `MDSMovingPlatform`
 
 **Is a:** `MDSMovingPlatform` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_moving_platform.gd`
 
@@ -922,7 +948,7 @@ A platform that moves along a route: `points` (offsets from where it is placed),
 
 **Signals** (Node dock > Signals, to connect): `arrived`
 
-### 28. `MDSCrumblingPlatform`
+### 29. `MDSCrumblingPlatform`
 
 **Is a:** `MDSCrumblingPlatform` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_crumbling_platform.gd`
 
@@ -939,7 +965,7 @@ A platform that crumbles: stood on, it shakes for `shake_time` seconds, then bre
 
 **Signals** (Node dock > Signals, to connect): `crumbled`, `restored`
 
-### 29. `MDSSpring`
+### 30. `MDSSpring`
 
 **Is a:** `MDSSpring` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_spring.gd`
 
@@ -957,7 +983,7 @@ A spring pad on the floor: the player who lands or walks on it is launched `heig
 
 **Signals** (Node dock > Signals, to connect): `launched`
 
-### 30. `MDSElevator`
+### 31. `MDSElevator`
 
 **Is a:** `MDSElevator` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_elevator.gd`
 
@@ -979,7 +1005,7 @@ An elevator inside one room: a platform that travels between its `stops` (offset
 
 **Signals** (Node dock > Signals, to connect): `arrived`, `departed`
 
-### 31. `MDSFallingPlatform`
+### 32. `MDSFallingPlatform`
 
 **Is a:** `MDSFallingPlatform` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_falling_platform.gd`
 
@@ -999,7 +1025,7 @@ A platform that drops: `delay` seconds after the player lands on it, it falls (s
 
 **Signals** (Node dock > Signals, to connect): `fell`, `restored`
 
-### 32. `MDSTimedPlatform`
+### 33. `MDSTimedPlatform`
 
 **Is a:** `MDSTimedPlatform` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_timed_platform.gd`
 
@@ -1019,7 +1045,7 @@ A platform that appears and vanishes on a cycle: there for `on_time` seconds, go
 
 **Signals** (Node dock > Signals, to connect): `appeared`, `vanished`
 
-### 33. `MDSConveyor`
+### 34. `MDSConveyor`
 
 **Is a:** `MDSConveyor` → `StaticBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_conveyor.gd`
 
@@ -1036,7 +1062,7 @@ A conveyor belt: solid ground of `size` (centred on the node) that carries what 
 | `size` | Vector2 | `Vector2(192, 24)` | Its size (px), centred on the node. |
 | `color` | Color | `Color(0.32, 0.33, 0.36)` | The colour it is drawn in. |
 
-### 34. `MDSPlatform`
+### 35. `MDSPlatform`
 
 **Is a:** `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_platform.gd`
 
@@ -1052,7 +1078,7 @@ A platform the player stands on: a body of `size`, centred on the node, on the w
 | `one_way` | bool | `true` | Jumped through from below (and dropped through with down + jump). Off: solid on every side. |
 | `color` | Color | `Color(0.55, 0.5, 0.42)` | The colour it is drawn in. |
 
-### 35. `MDSLoreTablet`
+### 36. `MDSLoreTablet`
 
 **Is a:** `MDSLoreTablet` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_lore_tablet.gd`
 
@@ -1073,7 +1099,7 @@ An ancient stone tablet that can be inspected by the player. Reading it adds a J
 
 **Signals** (Node dock > Signals, to connect): `read_tablet`
 
-### 36. `MDSMapPickup`
+### 37. `MDSMapPickup`
 
 **Is a:** `MDSMapPickup` → `MDSPickup` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_map_pickup.gd`
 
@@ -1089,7 +1115,7 @@ The map of an area, to pick up: taking it shows every room of `area` on the map,
 |---|---|---|---|
 | `area` |  | `""` | The area whose map it is (as named on the world map). Empty: the area it lies in. |
 
-### 37. `MDSMapStation`
+### 38. `MDSMapStation`
 
 **Is a:** `MDSMapStation` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_map_station.gd`
 
@@ -1109,7 +1135,7 @@ A map board in the world: pressing interact at it shows the map of `area` (empty
 
 **Signals** (Node dock > Signals, to connect): `used`
 
-### 38. `MDSCorpse`
+### 39. `MDSCorpse`
 
 **Is a:** `MDSCorpse` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_corpse.gd`
 
@@ -1132,7 +1158,7 @@ Where the player last died, holding the currency it carried (death penalty CORPS
 
 How hits are made, taken and felt.
 
-### 39. `MDSAttackController`
+### 40. `MDSAttackController`
 
 **Is a:** `MDSAttackController` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_attack_controller.gd`
 
@@ -1165,7 +1191,7 @@ The player's attacks, a child of `MDSPlayer`: they run alongside its movement (i
 
 **Signals** (Node dock > Signals, to connect): `attack_started(attack: MDSAttackData)`, `attack_ended(attack: MDSAttackData)`, `hit(target: Node, info: MDSDamageInfo)`, `parried(info: MDSDamageInfo)`
 
-### 40. `MDSAttackData`
+### 41. `MDSAttackData`
 
 **Is a:** `MDSAttackData` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_attack_data.gd`
 
@@ -1198,7 +1224,7 @@ One attack: its damage, its timing in frames at 60 fps (startup, then the hitbox
 | `swing_sound` | MDSSoundEvent |  | The sound as it swings (empty: the bank's `attack_swing`; see `MDSSfx`). |
 | `hit_sound` | MDSSoundEvent |  | The sound where it lands (empty: the bank's `attack_hit`). |
 
-### 41. `MDSHealth`
+### 42. `MDSHealth`
 
 **Is a:** `MDSHealth` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_health.gd`
 
@@ -1221,7 +1247,7 @@ Health of the player, an enemy, a boss or a breakable: a child of it. Hits come 
 
 **Signals** (Node dock > Signals, to connect): `damaged(info: MDSDamageInfo)`, `healed(amount: int)`, `died`, `health_changed(current: int, max: int)`
 
-### 42. `MDSHitbox`
+### 43. `MDSHitbox`
 
 **Is a:** `MDSHitbox` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_hitbox.gd`
 
@@ -1241,7 +1267,7 @@ What hits: an Area2D with a collision shape that, while `active`, hits the `MDSH
 
 **Signals** (Node dock > Signals, to connect): `hit_landed(target: Node, info: MDSDamageInfo)`
 
-### 43. `MDSHurtbox`
+### 44. `MDSHurtbox`
 
 **Is a:** `MDSHurtbox` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_hurtbox.gd`
 
@@ -1260,7 +1286,7 @@ Where something can be hit: an Area2D with a collision shape, on the `player_hur
 
 **Signals** (Node dock > Signals, to connect): `hurt(info: MDSDamageInfo)`
 
-### 44. `MDSKnockback`
+### 45. `MDSKnockback`
 
 **Is a:** `MDSKnockback` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_knockback.gd`
 
@@ -1278,7 +1304,7 @@ Pushes its `body` back when it is hit, and stuns it for `hitstun_time`: the play
 
 **Signals** (Node dock > Signals, to connect): `knocked(vector: Vector2)`
 
-### 45. `MDSProjectile`
+### 46. `MDSProjectile`
 
 **Is a:** `MDSProjectile` → `MDSHitbox` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_projectile.gd`
 
@@ -1298,7 +1324,7 @@ A shot: spells and sub-weapons of the player (fired on `special`, costing mana),
 | `radius` | float | `10.0` | _(not documented)_ |
 | `color` |  | `Color(0.65, 0.85, 1.0)` | _(not documented)_ |
 
-### 46. `MDSDamageNumber`
+### 47. `MDSDamageNumber`
 
 **Is a:** `MDSDamageNumber` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_damage_number.gd`
 
@@ -1322,7 +1348,7 @@ A hit's damage, floating up from the body it hurt and fading. `MDSHealth` shows 
 
 Ready-made enemies, their data, and boss fights.
 
-### 47. `MDSEnemy`
+### 48. `MDSEnemy`
 
 **Is a:** `MDSEnemy` → `CharacterBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/mds_enemy.gd`
 
@@ -1355,7 +1381,7 @@ The templates are `MDSWalker`, `MDSFlyer`, `MDSTurret`, `MDSCharger` and `MDSAmb
 
 **Signals** (Node dock > Signals, to connect): `died`, `hurt(info: MDSDamageInfo)`
 
-### 48. `MDSEnemyData`
+### 49. `MDSEnemyData`
 
 **Is a:** `MDSEnemyData` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_enemy_data.gd`
 
@@ -1379,7 +1405,7 @@ An enemy's definition (`MDSEnemy`): its stats, what it drops, its currency and X
 | `hurt_sound` | MDSSoundEvent |  | Its sound when hurt (empty: the bank's `enemy_hurt`; see `MDSSfx`). |
 | `death_sound` | MDSSoundEvent |  | Its sound when it dies (empty: the bank's `enemy_death`). |
 
-### 49. `MDSDropTable`
+### 50. `MDSDropTable`
 
 **Is a:** `MDSDropTable` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_drop_table.gd`
 
@@ -1393,7 +1419,7 @@ Loot: each entry {item: MDSItemData (or an item id), chance: 0 to 1, min, max} i
 |---|---|---|---|
 | `entries` | Array[Dictionary] | `[]` | _(not documented)_ |
 
-### 50. `MDSWalker`
+### 51. `MDSWalker`
 
 **Is a:** `MDSWalker` → `MDSEnemy` → `CharacterBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_walker.gd`
 
@@ -1413,7 +1439,7 @@ An enemy that walks: Patrol (to and fro, turning at walls and ledges), Turn, Cha
 | `lunge_speed` | float | `300.0` | _(not documented)_ |
 | `windup_time` | float | `0.3` | _(not documented)_ |
 
-### 51. `MDSFlyer`
+### 52. `MDSFlyer`
 
 **Is a:** `MDSFlyer` → `MDSEnemy` → `CharacterBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_flyer.gd`
 
@@ -1433,7 +1459,7 @@ An enemy that flies: Hover (bobbing about where it started), Swoop (a dive at wh
 | `swoop_time` | float | `1.1` | _(not documented)_ |
 | `swoop_cooldown` | float | `1.4` | _(not documented)_ |
 
-### 52. `MDSCharger`
+### 53. `MDSCharger`
 
 **Is a:** `MDSCharger` → `MDSEnemy` → `CharacterBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_charger.gd`
 
@@ -1452,7 +1478,7 @@ An enemy that charges: Idle (until it sees the player), Windup (it shakes, teleg
 | `max_charge_time` | float | `1.8` | _(not documented)_ |
 | `stun_time` | float | `1.4` | _(not documented)_ |
 
-### 53. `MDSTurret`
+### 54. `MDSTurret`
 
 **Is a:** `MDSTurret` → `MDSEnemy` → `CharacterBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_turret.gd`
 
@@ -1472,7 +1498,7 @@ An enemy fixed in place that shoots: Idle (until it sees the player), Aim (turni
 | `aim_time` | float | `0.45` | _(not documented)_ |
 | `fire_interval` | float | `1.6` | _(not documented)_ |
 
-### 54. `MDSAmbusher`
+### 55. `MDSAmbusher`
 
 **Is a:** `MDSAmbusher` → `MDSEnemy` → `CharacterBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_ambusher.gd`
 
@@ -1490,7 +1516,7 @@ An enemy that lies in wait: Hidden (in the ground, harmless and unhittable), Rev
 | `lunge_speed` | float | `320.0` | _(not documented)_ |
 | `hide_after` | float | `2.5` | _(not documented)_ |
 
-### 55. `MDSPlayerDetector`
+### 56. `MDSPlayerDetector`
 
 **Is a:** `MDSPlayerDetector` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/mds_player_detector.gd`
 
@@ -1508,7 +1534,7 @@ An enemy's eyes: a circle of `sight_range` around it, and a line of sight throug
 
 **Signals** (Node dock > Signals, to connect): `player_seen(player: Node2D)`, `player_lost`
 
-### 56. `MDSSpawner`
+### 57. `MDSSpawner`
 
 **Is a:** `MDSSpawner` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/mds_spawner.gd`
 
@@ -1532,7 +1558,7 @@ Spawns waves of enemies (an arena's adds, a gauntlet): wave i brings `waves enem
 
 **Signals** (Node dock > Signals, to connect): `wave_started(index: int)`, `wave_cleared(index: int)`, `finished`
 
-### 57. `MDSBoss`
+### 58. `MDSBoss`
 
 **Is a:** `MDSBoss` → `MDSEnemy` → `CharacterBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/mds_boss.gd`
 
@@ -1567,7 +1593,7 @@ With an `MDSDialogueBox` in the game it speaks: `intro_dialogue` as the fight st
 
 **Signals** (Node dock > Signals, to connect): `fight_started`, `phase_changed(index: int)`
 
-### 58. `MDSBossPhase`
+### 59. `MDSBossPhase`
 
 **Is a:** `MDSBossPhase` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_boss_phase.gd`
 
@@ -1584,7 +1610,7 @@ A phase of a boss (`MDSBoss`): it starts when the boss's health falls to `health
 | `speed_multiplier` | float | `1.0` | How much faster it is in this phase. |
 | `enter_animation` | StringName | `&""` | _(not documented)_ |
 
-### 59. `MDSBossArena`
+### 60. `MDSBossArena`
 
 **Is a:** `MDSBossArena` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/mds_boss_arena.gd`
 
@@ -1611,7 +1637,7 @@ Doors that should stay shut until the boss is beaten are `MDSGateBarrier`s with 
 
 **Signals** (Node dock > Signals, to connect): `fight_started(boss: MDSBoss)`, `fight_won(boss: MDSBoss)`
 
-### 60. `MDSArenaDoor`
+### 61. `MDSArenaDoor`
 
 **Is a:** `MDSArenaDoor` → `StaticBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/mds_arena_door.gd`
 
@@ -1631,7 +1657,7 @@ A door of a boss arena (`MDSBossArena`): open (no collision, its bars up) until 
 
 **Signals** (Node dock > Signals, to connect): `shut`, `opened`
 
-### 61. `MDSEnemyState`
+### 62. `MDSEnemyState`
 
 **Is a:** `MDSEnemyState` → `MDSState` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/mds_enemy_state.gd`
 
@@ -1647,7 +1673,7 @@ _No Inspector properties of its own._
 
 What rooms are made of. Mostly painted with the Room view, but every piece is a node or resource you can edit in the Inspector.
 
-### 62. `MDSFreeform`
+### 63. `MDSFreeform`
 
 **Is a:** `MDSFreeform` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_freeform.gd`
 
@@ -1683,7 +1709,7 @@ An outline that crosses itself can't be filled or collided with: in the editor i
 | `one_way` | bool | `false` | One-way collision (with the override): a ledge jumped up through. |
 | `one_way_margin` | float | `16.0` | _(not documented)_ |
 
-### 63. `MDSFreeformStyle`
+### 64. `MDSFreeformStyle`
 
 **Is a:** `MDSFreeformStyle` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_freeform_style.gd`
 
@@ -1750,7 +1776,7 @@ Save styles as `*.freeform.tres`: the Room view lists every such file in the pro
 | `solid` | bool | `true` | Collide by default (terrain) or not (backgrounds, foregrounds). |
 | `default_layer` | String | `"terrain"` | Layer new shapes of this style go to: "terrain", "back" or "front". |
 
-### 64. `MDSStampSet`
+### 65. `MDSStampSet`
 
 **Is a:** `MDSStampSet` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_stamp_set.gd`
 
@@ -1811,7 +1837,7 @@ A stamp that collides: solid ground or a one-way platform, its shape traced from
 
 **Use it in your game:** Ground built from stamps: lay a terrain sheet's ledge and cliff pieces along a path with Collision *solid* and the player walks on them; *platform* makes ledges jumped up through. It has no Inspector properties of its own (the Sprite2D's apply); `get_collision_mode()` returns `"solid"`, `"platform"` or `"none"`.
 
-### 65. `MDSDrawing`
+### 66. `MDSDrawing`
 
 **Is a:** `MDSDrawing` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_drawing.gd`
 
@@ -1833,7 +1859,7 @@ A drawing has no collision: Trace drawing gives the terrain in it invisible free
 | `cut_colors` |  | `PackedColorArray()` | Colors made transparent where they are nearer than every kept color. |
 | `softness` | float (range) | `0.35` | 0: a hard cut halfway between a kept and a cut color; 1: soft across the blend between them. |
 
-### 66. `MDSBackdropView`
+### 67. `MDSBackdropView`
 
 **Is a:** `MDSBackdropView` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_backdrop_view.gd`
 
@@ -1851,7 +1877,7 @@ Place it at the room's top-left corner with `room_size` its size (`MDSWorldGame`
 | `room_size` |  | `Vector2(1152, 648)` | Size of the room the planes are laid out around (its middle is where they rest). |
 | `room` | Node |  | For `MDSBackdrop.sample_palette`: the room whose terrain colors tint the haze. |
 
-### 67. `MDSBackdrop`
+### 68. `MDSBackdrop`
 
 **Is a:** `MDSBackdrop` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_backdrop.gd`
 
@@ -1870,7 +1896,7 @@ The distance behind the rooms: a sky gradient and planes of art at increasing de
 | `sample_palette` | bool | `false` | Mix the room's terrain colors (its freeform styles) into the haze, so the distance takes the room's palette. |
 | `palette_mix` | float (range) | `0.3` | _(not documented)_ |
 
-### 68. `MDSBackdropLayer`
+### 69. `MDSBackdropLayer`
 
 **Is a:** `MDSBackdropLayer` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_backdrop_layer.gd`
 
@@ -1906,7 +1932,7 @@ One plane of an `MDSBackdrop`: art at a depth, scrolling at a fraction of the ca
 | `alpha` | float (range) | `1.0` | _(not documented)_ |
 | `sway` | float (range) | `0.0` | Sway in a slow draught (hanging things sway more the farther they hang). |
 
-### 69. `MDSDepth25D`
+### 70. `MDSDepth25D`
 
 **Is a:** `MDSDepth25D` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_depth_25d.gd`
 
@@ -1933,7 +1959,7 @@ One plane of an `MDSBackdrop`: art at a depth, scrolling at a fraction of the ca
 | `preview_in_editor` | bool | `false` | Run in the editor (the Room view's 2.5D preview). Off: the node only works in the game. |
 | `room_camera` | MDSRoomCamera |  | Where the camera looks, from an `MDSRoomCamera` (empty: the viewport's camera). |
 
-### 70. `MDSDepthStyle`
+### 71. `MDSDepthStyle`
 
 **Is a:** `MDSDepthStyle` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_depth_style.gd`
 
@@ -1972,7 +1998,7 @@ How `MDSDepth25D` fakes depth: how far walls reach back, how faces are lit, how 
 
 Characters to talk to, conversations, buying and charms.
 
-### 71. `MDSNPC`
+### 72. `MDSNPC`
 
 **Is a:** `MDSNPC` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/npc/mds_npc.gd`
 
@@ -1998,7 +2024,7 @@ A character to talk to. Standing at it shows `prompt` over it (like an `MDSGate`
 
 **Signals** (Node dock > Signals, to connect): `talked(dialogue: MDSDialogueData)`, `conversation_ended`
 
-### 72. `MDSDialogueTrigger`
+### 73. `MDSDialogueTrigger`
 
 **Is a:** `MDSDialogueTrigger` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_dialogue_trigger.gd`
 
@@ -2025,7 +2051,7 @@ A conversation with anything: put it on (or beside) a door, a chest, a statue, a
 
 **Signals** (Node dock > Signals, to connect): `started(dialogue: MDSDialogueData)`, `ended`
 
-### 73. `MDSDialogueData`
+### 74. `MDSDialogueData`
 
 **Is a:** `MDSDialogueData` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_dialogue_data.gd`
 
@@ -2043,7 +2069,7 @@ A conversation: its lines in order (`MDSDialogueLine`), shown by `MDSDialogueBox
 | `lines` | Array[MDSDialogueLine] | `[]` | The conversation's lines (`MDSDialogueLine`). |
 | `reveal` | MDSTextReveal |  | How its lines come onto the screen (a line's own `MDSDialogueLine.reveal` wins). Empty: the dialogue box's. |
 
-### 74. `MDSDialogueLine`
+### 75. `MDSDialogueLine`
 
 **Is a:** `MDSDialogueLine` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_dialogue_line.gd`
 
@@ -2066,7 +2092,7 @@ A line `from_player` is the player's side of the conversation: the dialogue box 
 | `set_flag` | String | `""` | A story flag set when the line is shown. |
 | `choices` | Array[Dictionary] | `[]` | Answers the player picks from. |
 
-### 75. `MDSShop`
+### 76. `MDSShop`
 
 **Is a:** `MDSShop` → `MDSNPC` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/npc/mds_shop.gd`
 
@@ -2087,7 +2113,7 @@ Bought items are added to the inventory (`MDSGameplay.add_item`); an UPGRADE wit
 
 **Signals** (Node dock > Signals, to connect): `bought(item: MDSItemData, price: int)`, `shop_opened`, `shop_closed`
 
-### 76. `MDSShopInventory`
+### 77. `MDSShopInventory`
 
 **Is a:** `MDSShopInventory` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_shop_inventory.gd`
 
@@ -2101,7 +2127,7 @@ What a shop (`MDSShop`) sells: each entry {item: MDSItemData, price (0: the item
 |---|---|---|---|
 | `entries` | Array[Dictionary] | `[]` | _(not documented)_ |
 
-### 77. `MDSEquipmentData`
+### 78. `MDSEquipmentData`
 
 **Is a:** `MDSEquipmentData` → `MDSItemData` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_equipment_data.gd`
 
@@ -2119,7 +2145,7 @@ A charm: equipped while resting on a bench (`MDSGameplay.equip`), it costs `slot
 | `stat_mods` | Dictionary | `{}` | Stat -> amount added while equipped ({"max_run_speed": 40, "damage": 1}). |
 | `grants` | PackedStringArray | `[]` | Abilities active while equipped (not written to `MDSWorldGame.abilities`). |
 
-### 78. `MDSItemEffect`
+### 79. `MDSItemEffect`
 
 **Is a:** `MDSItemEffect` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_item_effect.gd`
 
@@ -2131,7 +2157,7 @@ What using an item does (`MDSGameplay.use_item`): override `apply`. The built-in
 
 _No Inspector properties of its own._
 
-### 79. `MDSHealEffect`
+### 80. `MDSHealEffect`
 
 **Is a:** `MDSHealEffect` → `MDSItemEffect` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_heal_effect.gd`
 
@@ -2145,7 +2171,7 @@ Restores `amount` health (`MDSHealth.heal`).
 |---|---|---|---|
 | `amount` | int | `1` | _(not documented)_ |
 
-### 80. `MDSMaxHealthEffect`
+### 81. `MDSMaxHealthEffect`
 
 **Is a:** `MDSMaxHealthEffect` → `MDSItemEffect` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_max_health_effect.gd`
 
@@ -2159,7 +2185,7 @@ Raises maximum health by `amount` (kept in the save, see `MDSGameplay.max_health
 |---|---|---|---|
 | `amount` | int | `1` | _(not documented)_ |
 
-### 81. `MDSManaEffect`
+### 82. `MDSManaEffect`
 
 **Is a:** `MDSManaEffect` → `MDSItemEffect` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_mana_effect.gd`
 
@@ -2174,7 +2200,7 @@ Restores `amount` mana, and raises maximum mana by `max_up`.
 | `amount` | int | `33` | _(not documented)_ |
 | `max_up` | int | `0` | _(not documented)_ |
 
-### 82. `MDSBuffEffect`
+### 83. `MDSBuffEffect`
 
 **Is a:** `MDSBuffEffect` → `MDSItemEffect` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_buff_effect.gd`
 
@@ -2190,7 +2216,7 @@ For `duration` seconds, adds `amount` to a stat of the player: `damage`, `defens
 | `amount` | float | `1.0` | _(not documented)_ |
 | `duration` | float | `30.0` | _(not documented)_ |
 
-### 83. `MDSMapEffect`
+### 84. `MDSMapEffect`
 
 **Is a:** `MDSMapEffect` → `MDSItemEffect` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_map_effect.gd`
 
@@ -2204,7 +2230,7 @@ Shows the map of `area` (`MDSWorldGame.map_area`): put it on an upgrade item an 
 |---|---|---|---|
 | `area` |  | `""` | The area whose map it shows (as named on the world map). Empty: the area the player is in. |
 
-### 84. `MDSLevelCurve`
+### 85. `MDSLevelCurve`
 
 **Is a:** `MDSLevelCurve` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_level_curve.gd`
 
@@ -2222,7 +2248,7 @@ Experience levels, with the LEVELS progression setting: reaching level n takes `
 | `health_per_level` | int | `1` | _(not documented)_ |
 | `damage_per_level` | float | `0.0` | _(not documented)_ |
 
-### 85. `MDSTextReveal`
+### 86. `MDSTextReveal`
 
 **Is a:** `MDSTextReveal` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_text_reveal.gd`
 
@@ -2236,7 +2262,7 @@ Another style is a script extending this one that overrides `visible_characters`
 
 _No Inspector properties of its own._
 
-### 86. `MDSTextRevealLetters`
+### 87. `MDSTextRevealLetters`
 
 **Is a:** `MDSTextRevealLetters` → `MDSTextReveal` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_text_reveal_letters.gd`
 
@@ -2252,7 +2278,7 @@ Types the line out letter by letter (a typewriter), with a beat after punctuatio
 | `pause_after_stop` | float (range) | `0.25` | Seconds the typing waits after . ! ? and … |
 | `pause_after_comma` | float (range) | `0.08` | Seconds it waits after , ; : and dashes. |
 
-### 87. `MDSTextRevealWords`
+### 88. `MDSTextRevealWords`
 
 **Is a:** `MDSTextRevealWords` → `MDSTextReveal` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_text_reveal_words.gd`
 
@@ -2272,7 +2298,7 @@ Shows the line a word at a time, with a beat after the words that end in punctua
 
 Create game scene with *Include gameplay kit* adds these under the game's UI CanvasLayer. You mostly restyle them.
 
-### 88. `MDSHud`
+### 89. `MDSHud`
 
 **Is a:** `MDSHud` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_hud.gd`
 
@@ -2295,7 +2321,7 @@ The heads-up display, in the game's UI layer: the player's health as masks, its 
 | `margin` |  | `Vector2(24, 20)` | _(not documented)_ |
 | `boss_bar_size` |  | `Vector2(560, 14)` | _(not documented)_ |
 
-### 89. `MDSToast`
+### 90. `MDSToast`
 
 **Is a:** `MDSToast` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_toast.gd`
 
@@ -2312,7 +2338,7 @@ Short notices at the top of the screen, one after another: what the kit announce
 | `max_queue` | int | `6` | Notices waiting beyond this are dropped (the oldest first). |
 | `map_updated_text` | String | `"Map updated"` | _(not documented)_ |
 
-### 90. `MDSAbilityPopup`
+### 91. `MDSAbilityPopup`
 
 **Is a:** `MDSAbilityPopup` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_ability_popup.gd`
 
@@ -2331,7 +2357,7 @@ Shown when the player gains an ability (`MDSGameplay` calls `show_ability`): its
 
 **Signals** (Node dock > Signals, to connect): `closed`
 
-### 91. `MDSPauseMenu`
+### 92. `MDSPauseMenu`
 
 **Is a:** `MDSPauseMenu` → `MDSGameplayScreen` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_pause_menu.gd`
 
@@ -2349,7 +2375,7 @@ On the map the player writes pins of their own (`pin_editor`, an `MDSMapPinEdito
 |---|---|---|---|
 | `quit_scene` | String (file) | `""` | The scene Quit goes to (a title scene). Empty: the game's `MDSTitleScreen`, else quit the game. |
 
-### 92. `MDSMapPinEditor`
+### 93. `MDSMapPinEditor`
 
 **Is a:** `MDSMapPinEditor` → `PanelContainer` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_map_pin_editor.gd`
 
@@ -2368,7 +2394,7 @@ In a menu of your own: `open_new` or `open_edit`, then put the pin with `MDSWorl
 
 **Signals** (Node dock > Signals, to connect): `confirmed(title: String, description: String, kind: String)`, `removed`, `cancelled`
 
-### 93. `MDSDialogueBox`
+### 94. `MDSDialogueBox`
 
 **Is a:** `MDSDialogueBox` → `MDSGameplayScreen` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_dialogue_box.gd`
 
@@ -2393,7 +2419,7 @@ The other side of the conversation is whoever started it: an `MDSNPC` or `MDSSho
 
 **Signals** (Node dock > Signals, to connect): `line_shown(index: int, line: MDSDialogueLine)`, `choice_made(index: int, choice: Dictionary)`, `characters_shown(count: int)`, `finished`
 
-### 94. `MDSShopScreen`
+### 95. `MDSShopScreen`
 
 **Is a:** `MDSShopScreen` → `MDSGameplayScreen` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_shop_screen.gd`
 
@@ -2405,7 +2431,7 @@ The screen an `MDSShop` opens (it finds it in group `mds_shop_screen`): what is 
 
 _No Inspector properties of its own._
 
-### 95. `MDSInventoryScreen`
+### 96. `MDSInventoryScreen`
 
 **Is a:** `MDSInventoryScreen` → `HBoxContainer` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_inventory_screen.gd`
 
@@ -2417,7 +2443,7 @@ The pause menu's Inventory tab: the items carried by category (keys, consumables
 
 _No Inspector properties of its own._
 
-### 96. `MDSEquipmentScreen`
+### 97. `MDSEquipmentScreen`
 
 **Is a:** `MDSEquipmentScreen` → `HBoxContainer` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_equipment_screen.gd`
 
@@ -2429,7 +2455,7 @@ The pause menu's Equipment tab: the charms owned with their slot costs, the ones
 
 _No Inspector properties of its own._
 
-### 97. `MDSOptionsMenu`
+### 98. `MDSOptionsMenu`
 
 **Is a:** `MDSOptionsMenu` → `VBoxContainer` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_options_menu.gd`
 
@@ -2445,7 +2471,7 @@ The options (the pause menu's Options tab, and the title screen's): a volume per
 
 **Signals** (Node dock > Signals, to connect): `changed(option: String)`
 
-### 98. `MDSTitleScreen`
+### 99. `MDSTitleScreen`
 
 **Is a:** `MDSTitleScreen` → `MDSGameplayScreen` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_title_screen.gd`
 
@@ -2462,7 +2488,7 @@ The title and save slot selection screen: Continue or New game for 3 slots, via 
 
 **Signals** (Node dock > Signals, to connect): `slot_selected(slot_index: int, is_new: bool)`
 
-### 99. `MDSGameplayScreen`
+### 100. `MDSGameplayScreen`
 
 **Is a:** `MDSGameplayScreen` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_gameplay_screen.gd`
 
@@ -2479,7 +2505,7 @@ The base of the kit's screens that take over the game (pause menu, dialogue, sho
 
 **Signals** (Node dock > Signals, to connect): `opened`, `closed`
 
-### 100. `MDSAreaTitle`
+### 101. `MDSAreaTitle`
 
 **Is a:** `MDSAreaTitle` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_area_title.gd`
 
@@ -2504,7 +2530,7 @@ The text is the area's `title` in the world file (else its name) and its `subtit
 
 **Signals** (Node dock > Signals, to connect): `shown(area: String)`
 
-### 101. `MDSObjectiveBanner`
+### 102. `MDSObjectiveBanner`
 
 **Is a:** `MDSObjectiveBanner` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_objective_banner.gd`
 
@@ -2529,7 +2555,7 @@ A banner with the area's objective (`areas[name].objective` in the world file), 
 
 Polish that sits on top of a working game.
 
-### 102. `MDSCameraDirector`
+### 103. `MDSCameraDirector`
 
 **Is a:** `MDSCameraDirector` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_camera_director.gd`
 
@@ -2570,7 +2596,7 @@ With `automatic` on it watches `watch_group` and frames an enemy that is off scr
 
 **Signals** (Node dock > Signals, to connect): `started(kind: int)`, `released`
 
-### 103. `MDSMusic`
+### 104. `MDSMusic`
 
 **Is a:** `MDSMusic` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_music.gd`
 
@@ -2591,7 +2617,7 @@ Boss fights override it: `play_boss` starts the fight's music (the area's `boss_
 | `crossfade_time` | float | `1.5` | Seconds of crossfade between areas. |
 | `boss_fade_in` | float | `1.0` | Seconds a boss's music takes to rise from silence. |
 
-### 104. `MDSSfx`
+### 105. `MDSSfx`
 
 **Is a:** `MDSSfx` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_sfx.gd`
 
@@ -2615,7 +2641,7 @@ Sounds from the world play where they happen (a small pool of `AudioStreamPlayer
 
 **Signals** (Node dock > Signals, to connect): `requested(event: StringName, at: Vector2, played: bool)`
 
-### 105. `MDSSoundBank`
+### 106. `MDSSoundBank`
 
 **Is a:** `MDSSoundBank` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_sound_bank.gd`
 
@@ -2631,7 +2657,7 @@ The game's sound effects by name: each name (`player_jump`, `enemy_hurt`, `ui_co
 |---|---|---|---|
 | `events` | Dictionary[StringName, MDSSoundEvent] | `{}` | Each name's sound. |
 
-### 106. `MDSSoundEvent`
+### 107. `MDSSoundEvent`
 
 **Is a:** `MDSSoundEvent` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_sound_event.gd`
 
@@ -2655,7 +2681,7 @@ One sound the game can play, such as a jump or a sword hit: one or more `streams
 | `cooldown` | float | `0.0` | Seconds before it can play again (asks in between are skipped). |
 | `max_voices` | int | `4` | How many of it can sound at once; one more stops the oldest. |
 
-### 107. `MDSLevelOverview`
+### 108. `MDSLevelOverview`
 
 **Is a:** `MDSLevelOverview` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_level_overview.gd`
 
@@ -2682,7 +2708,7 @@ Pictures already made (an `MDSRoomPictures` node makes them while the game is pl
 
 **Signals** (Node dock > Signals, to connect): `opened`, `closed`
 
-### 108. `MDSRoomPictures`
+### 109. `MDSRoomPictures`
 
 **Is a:** `MDSRoomPictures` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_room_pictures.gd`
 
@@ -2705,7 +2731,7 @@ As a node in an `MDSWorldGame` scene it makes the pictures of the rooms around t
 
 **Signals** (Node dock > Signals, to connect): `bake_started(path: String)`, `picture_ready(path: String, texture: Texture2D)`, `all_ready`
 
-### 109. `MDSRoomDresser`
+### 110. `MDSRoomDresser`
 
 **Is a:** `MDSRoomDresser` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/mds_room_dresser.gd`
 
@@ -2729,7 +2755,7 @@ As a child of an `MDSWorldGame` it dresses every room the game loads; anywhere e
 
 32 nodes that share one base (`MDSEnvironmentEffect`): hazards first, then weather, set dressing and backgrounds. Place them with the Room view's Effects tool, or set a room's or area's weather and background on the world map.
 
-### 110. `MDSEnvironmentEffect`
+### 111. `MDSEnvironmentEffect`
 
 **Is a:** `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_environment_effect.gd`
 
@@ -2764,7 +2790,7 @@ Effects that push or hurt (a dust storm's wind, steam vents, lava, waterfalls) a
 
 **Signals** (Node dock > Signals, to connect): `body_entered_effect(body: Node2D)`, `body_exited_effect(body: Node2D)`, `body_hurt(body: Node2D, amount: float)`
 
-### 111. `MDSLava`
+### 112. `MDSLava`
 
 **Is a:** `MDSLava` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_lava.gd`
 
@@ -2798,7 +2824,7 @@ A pool of lava (or acid, or cursed ooze): a heaving surface with a bright skin, 
 | `damage_interval` | float (range) | `0.5` | _(not documented)_ |
 | `contact_margin` | float | `24.0` | How far (px) over the surface a body's position still counts as in it (a player's origin is often at its middle). |
 
-### 112. `MDSLavaFall`
+### 113. `MDSLavaFall`
 
 **Is a:** `MDSLavaFall` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_lava_fall.gd`
 
@@ -2830,7 +2856,7 @@ Lava falls: molten rock pouring straight down over a ledge, slow and thick, with
 | `damage_interval` | float (range) | `0.4` | _(not documented)_ |
 | `push_down` | float (range) | `0.0` | How hard (px/s) the falling rock presses bodies in it down. 0: it doesn't. |
 
-### 113. `MDSSteamVent`
+### 114. `MDSSteamVent`
 
 **Is a:** `MDSSteamVent` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_steam_vent.gd`
 
@@ -2864,7 +2890,7 @@ The node stands on the vent and the jet rises from it: `size` is the jet's width
 
 **Signals** (Node dock > Signals, to connect): `erupted`, `calmed`
 
-### 114. `MDSRockfall`
+### 115. `MDSRockfall`
 
 **Is a:** `MDSRockfall` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_rockfall.gd`
 
@@ -2891,7 +2917,7 @@ Falling rocks: stones break off at the top of the rectangle (put it under a ceil
 | `damage` | float | `0.0` | Damage per hit to a body under the falling rocks. 0: none (scenery). |
 | `damage_interval` | float (range) | `1.0` | _(not documented)_ |
 
-### 115. `MDSWater`
+### 116. `MDSWater`
 
 **Is a:** `MDSWater` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_water.gd`
 
@@ -2919,7 +2945,7 @@ A pool or a flooded passage: a rolling surface with a bright line along it, what
 | `drag` | float (range) | `0.0` | Share of a body's speed taken away each second it is in the water (0: none). |
 | `swimmable` | bool | `false` | The Gameplay Kit's player swims in it (`swim` ability; without it, it sinks): an `MDSSwimZone` over the water is added when the game runs. Off by default. |
 
-### 116. `MDSWaterfall`
+### 117. `MDSWaterfall`
 
 **Is a:** `MDSWaterfall` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_waterfall.gd`
 
@@ -2943,7 +2969,7 @@ A waterfall: a sheet of water pouring straight down the rectangle, with straight
 | **Force** | | | |
 | `push_down` | float (range) | `0.0` | How hard (px/s) the falling water presses bodies under it down. 0: it doesn't. |
 
-### 117. `MDSHotWaterfall`
+### 118. `MDSHotWaterfall`
 
 **Is a:** `MDSHotWaterfall` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_hot_waterfall.gd`
 
@@ -2974,7 +3000,7 @@ Hot water falls: scalding mineral water pouring straight down the rectangle, mil
 | `damage` | float | `4.0` | Damage per hit to a body under it: it scalds. 0: none. |
 | `damage_interval` | float (range) | `0.8` | _(not documented)_ |
 
-### 118. `MDSRain`
+### 119. `MDSRain`
 
 **Is a:** `MDSRain` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_rain.gd`
 
@@ -2999,7 +3025,7 @@ Rain: streaks at three depths falling at an angle, splashes along the bottom of 
 | `far_plane` | bool | `true` | _(not documented)_ |
 | `far_z` | int | `-5` | _(not documented)_ |
 
-### 119. `MDSSnowfall`
+### 120. `MDSSnowfall`
 
 **Is a:** `MDSSnowfall` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_snowfall.gd`
 
@@ -3024,7 +3050,7 @@ Snowfall: soft flakes at four depths drifting down, swaying, carried by the wind
 | **Wind** | | | |
 | `push` | float (range) | `0.0` | With a blizzard, how hard (px/s) the wind shoves bodies along it. 0: never. |
 
-### 120. `MDSFog`
+### 121. `MDSFog`
 
 **Is a:** `MDSFog` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_fog.gd`
 
@@ -3043,7 +3069,7 @@ Drifting fog or mist: warped banks rolling slowly sideways, over the whole recta
 | `ground` | float (range) | `0.0` | 0 even, 1 lying along the bottom. |
 | `ground_height` | float (range) | `0.35` | How high ground fog reaches, as a share of the height. |
 
-### 121. `MDSDustStorm`
+### 122. `MDSDustStorm`
 
 **Is a:** `MDSDustStorm` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_dust_storm.gd`
 
@@ -3073,7 +3099,7 @@ A dust storm blowing from one side: banks of dust billowing past in gusts, wisps
 | **Wind** | | | |
 | `push` | float (range) | `110.0` | How hard (px/s) the wind shoves bodies downwind at full strength; gusts shove harder. 0: it only blows dust. |
 
-### 122. `MDSLightning`
+### 123. `MDSLightning`
 
 **Is a:** `MDSLightning` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_lightning.gd`
 
@@ -3103,7 +3129,7 @@ Lightning: every few seconds a forked bolt cracks down through the sky (behind t
 
 **Signals** (Node dock > Signals, to connect): `struck(at: Vector2)`
 
-### 123. `MDSLightShafts`
+### 124. `MDSLightShafts`
 
 **Is a:** `MDSLightShafts` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_light_shafts.gd`
 
@@ -3123,7 +3149,7 @@ Shafts of light slanting down from openings above (god rays), shimmering slowly,
 | `shimmer` | float (range) | `0.5` | _(not documented)_ |
 | `motes` | float (range) | `0.4` | Dust motes in the light. |
 
-### 124. `MDSFallingLeaves`
+### 125. `MDSFallingLeaves`
 
 **Is a:** `MDSFallingLeaves` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_falling_leaves.gd`
 
@@ -3148,7 +3174,7 @@ Leaves or petals drifting down: each tumbles as it falls, showing its paler back
 | `far_plane` | bool | `true` | _(not documented)_ |
 | `far_z` | int | `-5` | _(not documented)_ |
 
-### 125. `MDSFireflies`
+### 126. `MDSFireflies`
 
 **Is a:** `MDSFireflies` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_fireflies.gd`
 
@@ -3172,7 +3198,7 @@ Fireflies, glowing spores or glitter: motes wandering on slow loops, pulsing on 
 | `far_plane` | bool | `true` | _(not documented)_ |
 | `far_z` | int | `-5` | _(not documented)_ |
 
-### 126. `MDSWisps`
+### 127. `MDSWisps`
 
 **Is a:** `MDSWisps` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_wisps.gd`
 
@@ -3194,7 +3220,7 @@ Will-o'-wisps, like the Wisp Thicket's in Silksong: ghostly flames drifting on s
 | `trail` | float (range) | `1.0` | How long the flame trails behind. |
 | `flicker` | float (range) | `0.6` | _(not documented)_ |
 
-### 127. `MDSEmbers`
+### 128. `MDSEmbers`
 
 **Is a:** `MDSEmbers` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_embers.gd`
 
@@ -3220,7 +3246,7 @@ Embers rising from fires below, wobbling and flickering out as they cool (a volc
 | `far_plane` | bool | `true` | _(not documented)_ |
 | `far_z` | int | `-5` | _(not documented)_ |
 
-### 128. `MDSGnatSwarm`
+### 129. `MDSGnatSwarm`
 
 **Is a:** `MDSGnatSwarm` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_gnat_swarm.gd`
 
@@ -3245,7 +3271,7 @@ A gnat swarm, like Bilewater's in Silksong: clouds of tiny gnats buzzing around 
 | `lure` | float (range) | `0.6` | How much a swarm is drawn to a body near it. |
 | `lure_radius` | float (range) | `260.0` | _(not documented)_ |
 
-### 129. `MDSHeatHaze`
+### 130. `MDSHeatHaze`
 
 **Is a:** `MDSHeatHaze` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_heat_haze.gd`
 
@@ -3263,7 +3289,7 @@ Heat haze: everything drawn behind the rectangle shimmers, rippling upward, stro
 | `rise` | float (range) | `0.6` | 0 even, 1 strongest along the bottom and gone at the top. |
 | `tint` |  | `Color(1.0, 0.62, 0.40, 0.0)` | A cast over the haze (alpha: how much). |
 
-### 130. `MDSIncenseSmoke`
+### 131. `MDSIncenseSmoke`
 
 **Is a:** `MDSIncenseSmoke` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_incense_smoke.gd`
 
@@ -3285,7 +3311,7 @@ Incense smoke, like the Citadel's choral chambers in Silksong: ribbons of smoke 
 | `flecks` | float (range) | `0.4` | Golden ash in the smoke. |
 | `sway` | float (range) | `1.0` | _(not documented)_ |
 
-### 131. `MDSForgeSparks`
+### 132. `MDSForgeSparks`
 
 **Is a:** `MDSForgeSparks` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_forge_sparks.gd`
 
@@ -3318,7 +3344,7 @@ Forge sparks, like the Deep Docks' in Silksong: sparks spraying from a `source` 
 | `damage` | float | `0.0` | Damage per hit to a body under the sparks. 0: none (scenery). |
 | `damage_interval` | float (range) | `0.6` | _(not documented)_ |
 
-### 132. `MDSDrips`
+### 133. `MDSDrips`
 
 **Is a:** `MDSDrips` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_drips.gd`
 
@@ -3340,7 +3366,7 @@ Dripping water, like the Wormways' and the Deep Docks' in Silksong: drops gather
 | `splash` | float (range) | `0.7` | _(not documented)_ |
 | `wet` | float (range) | `0.5` | Glints along the ceiling. |
 
-### 133. `MDSHangingMoss`
+### 134. `MDSHangingMoss`
 
 **Is a:** `MDSHangingMoss` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_hanging_moss.gd`
 
@@ -3366,7 +3392,7 @@ Hanging moss and vines, like Greymoor's and the Moss Grotto's in Silksong: leafy
 | `speed` | float (range) | `1.0` | _(not documented)_ |
 | `part_radius` | float (range) | `40.0` | How far around a body strands are pushed aside (px; 0: they don't part). |
 
-### 134. `MDSSwayingGrass`
+### 135. `MDSSwayingGrass`
 
 **Is a:** `MDSSwayingGrass` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_swaying_grass.gd`
 
@@ -3394,7 +3420,7 @@ Swaying grass, like the meadows of Silksong's Far Fields and Hollow Knight's Gre
 | `part_radius` | float (range) | `36.0` | How far around a body blades bend away (px). |
 | `bend` | float (range) | `1.0` | How far they bend (0: bodies don't bend them). |
 
-### 135. `MDSCobwebs`
+### 136. `MDSCobwebs`
 
 **Is a:** `MDSCobwebs` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_cobwebs.gd`
 
@@ -3425,7 +3451,7 @@ Cobwebs, like the Weavenest's and Shellwood's in Silksong: spider webs strung ac
 | `tremble_strength` | float (range) | `0.8` | How hard they tremble when a body moves through them. |
 | `stickiness` | float (range) | `0.0` | Share of a body's speed taken away each second it is in a web (0: none). |
 
-### 136. `MDSSilkThreads`
+### 137. `MDSSilkThreads`
 
 **Is a:** `MDSSilkThreads` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_silk_threads.gd`
 
@@ -3452,7 +3478,7 @@ Silk threads, like the Weavenest's in Silksong: strands of silk drifting and tur
 | `glow` | float (range) | `0.5` | _(not documented)_ |
 | `thickness` | float (range) | `1.0` | _(not documented)_ |
 
-### 137. `MDSVoidTendrils`
+### 138. `MDSVoidTendrils`
 
 **Is a:** `MDSVoidTendrils` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_void_tendrils.gd`
 
@@ -3482,7 +3508,7 @@ Void tendrils, like the Abyss's in Silksong and Hollow Knight: tendrils of black
 | `damage` | float | `0.0` | Damage per hit to a body among them. 0: none (scenery). |
 | `damage_interval` | float (range) | `0.8` | _(not documented)_ |
 
-### 138. `MDSParallaxBackground`
+### 139. `MDSParallaxBackground`
 
 **Is a:** `MDSParallaxBackground` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_parallax_background.gd`
 
@@ -3506,7 +3532,7 @@ It draws at z_index -100: behind the room's background tiles (-10) and everythin
 | `foreground_layers` | Array[MDSParallaxLayer] | `[]` | Layers in front of the room, nearest last (see the class description). |
 | `follow_camera` | bool | `true` | On: its layers scroll with the camera, each by its `MDSParallaxLayer.scroll_scale`, and in the game it covers the whole view. Off: it is a picture on its rectangle, fixed in the world: the camera moves nothing. |
 
-### 139. `MDSParallaxLayer`
+### 140. `MDSParallaxLayer`
 
 **Is a:** `MDSParallaxLayer` → `Resource` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_parallax_layer.gd`
 
@@ -3538,7 +3564,7 @@ One layer of an `MDSParallaxBackground`: a sky, a silhouette drawn by a shader (
 | `picture_scale` | float (range) | `1.0` | _(not documented)_ |
 | `repeat_x` | bool | `true` | _(not documented)_ |
 
-### 140. `MDSAnimatedBackground`
+### 141. `MDSAnimatedBackground`
 
 **Is a:** `MDSAnimatedBackground` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_animated_background.gd`
 
@@ -3575,7 +3601,7 @@ In the game it covers the whole view and follows the camera, moving a little wit
 | **Picture** | | | |
 | `picture` | Texture2D |  | Style PICTURE: the image shown, blurred by `blur`. |
 
-### 141. `MDSMachineryBackground`
+### 142. `MDSMachineryBackground`
 
 **Is a:** `MDSMachineryBackground` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_machinery_background.gd`
 
@@ -3614,7 +3640,7 @@ It covers its rectangle, in the game as in the editor and the Room view: given t
 | `scroll_scale` | enum | `Vector2.ONE` | How much it moves with the room as the camera moves: 1 (the default) is fixed in the world, the camera panning over it as over the room; less is farther away, moving slower; 0 stays on the screen. |
 | `follow_camera` | bool | `false` | On: it moves with the camera as `scroll_scale` says, and in the game covers the whole view, wherever the camera goes. Off (the default): it covers its rectangle, fixed in the world: the camera moves nothing. |
 
-### 142. `MDSCreatures`
+### 143. `MDSCreatures`
 
 **Is a:** `MDSCreatures` → `MDSEnvironmentEffect` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_creatures.gd`
 
@@ -3663,7 +3689,7 @@ Used as the background of a room, an area's boss rooms or the world's (the "Anim
 
 You only open these to add an ability or change how one behaves.
 
-### 143. `MDSStateMachine`
+### 144. `MDSStateMachine`
 
 **Is a:** `MDSStateMachine` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/state/mds_state_machine.gd`
 
@@ -3683,7 +3709,7 @@ A finite state machine shared by the player, enemies and bosses: its `MDSState` 
 
 **Signals** (Node dock > Signals, to connect): `state_changed(from: StringName, to: StringName)`
 
-### 144. `MDSState`
+### 145. `MDSState`
 
 **Is a:** `MDSState` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/state/mds_state.gd`
 
@@ -3695,7 +3721,7 @@ A state of an `MDSStateMachine`: a child of it, named after the state ("Idle", "
 
 _No Inspector properties of its own._
 
-### 145. `MDSPlayerState`
+### 146. `MDSPlayerState`
 
 **Is a:** `MDSPlayerState` → `MDSState` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player_state.gd`
 
@@ -3716,7 +3742,7 @@ The helpers (`run`, `fall`, `land_or_fall`) are the shared movement: run and air
 | `priority` | int | `0` | The higher, the earlier the shared transitions try it. |
 | `animation` | StringName | `&""` | Animation played on entering it (empty: the state's name in snake_case). |
 
-### 146. `MDSInputBuffer`
+### 147. `MDSInputBuffer`
 
 **Is a:** `MDSInputBuffer` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_input_buffer.gd`
 
@@ -3733,7 +3759,7 @@ Remembers presses for a moment, so a jump pressed just before landing still jump
 | `actions` | PackedStringArray | `["jump", "dash", "attack", "special", "grapple"]` | The actions it remembers. |
 | `default_window` | float | `0.12` | How long (s) a press is remembered when the asker gives no time of its own. |
 
-### 147. `MDSPlayerVisual`
+### 148. `MDSPlayerVisual`
 
 **Is a:** `MDSPlayerVisual` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player_visual.gd`
 
@@ -3750,7 +3776,7 @@ The player's placeholder look: a small cloaked figure drawn in code (no art need
 | `body_color` |  | `Color(0.92, 0.9, 0.86)` | _(not documented)_ |
 | `trim_color` |  | `Color(0.85, 0.3, 0.3)` | _(not documented)_ |
 
-### 148. `MDSGameplayDebug`
+### 149. `MDSGameplayDebug`
 
 **Is a:** `MDSGameplayDebug` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/editor/mds_gameplay_debug.gd`
 

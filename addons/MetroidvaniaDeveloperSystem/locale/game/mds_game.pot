@@ -417,6 +417,10 @@ msgstr ""
 msgid "%s x%d"
 msgstr ""
 
+#: gameplay/world/mds_shortcut_door.gd
+msgid "Open"
+msgstr ""
+
 #: gameplay/world/mds_slot_upgrade.gd
 msgid "Charm Notch"
 msgstr ""

@@ -310,6 +310,9 @@ msgstr "Смотреть карту"
 msgid "%s x%d"
 msgstr "%s x%d"
 
+msgid "Open"
+msgstr "Открыть"
+
 msgid "Charm Notch"
 msgstr "Ячейка амулета"
 

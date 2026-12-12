@@ -310,6 +310,9 @@ msgstr "नक्शा देखें"
 msgid "%s x%d"
 msgstr "%s x%d"
 
+msgid "Open"
+msgstr "खोलें"
+
 msgid "Charm Notch"
 msgstr "ताबीज़ खाँचा"
 
