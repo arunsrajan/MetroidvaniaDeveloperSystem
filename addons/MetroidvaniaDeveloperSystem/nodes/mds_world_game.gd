@@ -2108,6 +2108,7 @@ func mds_play_from(request: Dictionary) -> void:
 	if id.is_empty():
 		push_warning("MDSWorldGame: %s is not a room of %s; starting in its first room instead." % [request.scene_path, world_file])
 	await load_room(id, "", world.get_origin(id) + request.position)
+	MDSCutscenePlayer.play_from_request(room_node, str(request.get("cutscene", "")))
 
 ## The world to play: [param configured] (the game's world_file, else the project's), unless "Play
 ## from here" ([param request]) names the room's own world: a game scene made for one world

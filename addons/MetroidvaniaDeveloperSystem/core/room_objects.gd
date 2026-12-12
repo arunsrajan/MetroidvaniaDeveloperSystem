@@ -232,6 +232,7 @@ const GAMEPLAY_OBJECTS := {
 	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
 	"moving_platform": "MDSMovingPlatform", "crumbling_platform": "MDSCrumblingPlatform", "timed_platform": "MDSTimedPlatform", "falling_platform": "MDSFallingPlatform",
 	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover",
+	"cutscene_trigger": "MDSCutsceneTrigger",
 }
 
 ## A new gameplay object of a kind in [constant GAMEPLAY_OBJECTS], placed for a floor at
@@ -334,6 +335,10 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 			node = MDSSecretCover.new()
 			node.name = "SecretCover"
 			node.position = Vector2(at.x, floor_y - 64)
+		"cutscene_trigger":
+			node = MDSCutsceneTrigger.new()
+			node.name = "CutsceneTrigger"
+			node.position = Vector2(at.x, floor_y)
 	if node:
 		node.add_to_group(&"mds_gameplay_placed")
 	return node

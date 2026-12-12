@@ -21,9 +21,10 @@ static var _cache: Array = []
 static var _cache_time := -INF
 
 ## Starts the game in [param scene_path] with the player at [param local_pos] (room-local
-## pixels), in the world [param world_path] (non-linear; empty for MetSys). Returns a status
-## message for the panel.
-static func play(scene_path: String, room_uid: String, layer: int, local_pos: Vector2, preferred_game_scene := "", world_path := "") -> String:
+## pixels), in the world [param world_path] (non-linear; empty for MetSys). With [param cutscene]
+## (a path from the room) that cutscene plays once the room is in. Returns a status message for the
+## panel.
+static func play(scene_path: String, room_uid: String, layer: int, local_pos: Vector2, preferred_game_scene := "", world_path := "", cutscene := "") -> String:
 	var game_scene := preferred_game_scene
 	if game_scene.is_empty():
 		game_scene = ProjectSettings.get_setting(SETTING_PLAY_SCENE, "")
@@ -31,7 +32,7 @@ static func play(scene_path: String, room_uid: String, layer: int, local_pos: Ve
 		game_scene = ""
 	if game_scene.is_empty():
 		game_scene = pick_game_scene(scene_path, world_path)
-	var err := MDSRuntime.write_play_request(scene_path, room_uid, Vector3i(0, 0, layer), local_pos, game_scene, world_path)
+	var err := MDSRuntime.write_play_request(scene_path, room_uid, Vector3i(0, 0, layer), local_pos, game_scene, world_path, cutscene)
 	if err != OK:
 		return "Could not write the play request (error %d)." % err
 	EditorInterface.play_custom_scene(LAUNCHER)

@@ -8,6 +8,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: gameplay/cutscene/mds_cutscene_trigger.gd
+#: gameplay/world/mds_dialogue_trigger.gd
+msgid "Look"
+msgstr ""
+
 #: gameplay/mds_gameplay.gd
 #: nodes/mds_world_game.gd
 msgid "defeating %s"
@@ -354,10 +359,6 @@ msgstr ""
 
 #: gameplay/ui/mds_toast.gd
 msgid "Map updated"
-msgstr ""
-
-#: gameplay/world/mds_dialogue_trigger.gd
-msgid "Look"
 msgstr ""
 
 #: gameplay/world/mds_elevator.gd

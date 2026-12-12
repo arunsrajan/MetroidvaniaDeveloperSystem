@@ -19,6 +19,8 @@ func _register() -> void:
 		{"class": S.text(), "native": S.boolean("Default false")}, ["class"], _class_info)
 	_add("mds_resource_create", "Makes a resource file of a class: an item, ability, enemy data, dialogue, shop, movement config, move, style...", AUTHOR,
 		{"path": S.text("res://....tres"), "class": S.text(), "set": S.any_object(SET_HELP), "overwrite": S.boolean("Default false")}, ["path", "class"], _resource_create)
+	_add("mds_cutscene_create", "Makes a cutscene (MDSCutscene) from its steps, each {kind, label, wait, and that kind's fields}. Kinds and their fields: mds_class_info MDSCutsceneStep. Node fields are paths from the room; scene: a room to check them in. Play it with an MDSCutsceneTrigger or MDSCutscenePlayer in the room.", AUTHOR,
+		{"path": S.text("res://....tres"), "id": S.text(), "skippable": S.boolean("Default true"), "steps": S.array(S.any_object("{kind: DIALOGUE, dialogue: res://..., speaker: Guide}")), "scene": S.text("A room scene, to check node paths"), "overwrite": S.boolean("Default false")}, ["path", "steps"], _cutscene_create)
 	_add("mds_resource_copy", "Copies a resource file, such as a ready-made ability under addons/, to make your own from.", AUTHOR,
 		{"from": S.text(), "path": S.text("res://....tres"), "overwrite": S.boolean("Default false")}, ["from", "path"], _resource_copy)
 	_add("mds_resource_get", "A resource file: its class, and the properties that differ from the class's defaults.", READ, {"path": S.text()}, ["path"], _resource_get)
@@ -126,6 +128,39 @@ func _resource_create(args: Dictionary, _report: Callable) -> Dictionary:
 		return ctx.fail("bad_value", values.error, "mds_class_info lists its properties.")
 	var bad := _save_resource(res, path)
 	return bad if not bad.is_empty() else {"path": path, "class": args["class"]}
+
+func _cutscene_create(args: Dictionary, _report: Callable) -> Dictionary:
+	var path := _new_resource_path(args)
+	if path.is_empty():
+		return ctx.error
+	var c := MDSCutscene.new()
+	c.id = str(args.get("id", path.get_file().get_basename()))
+	c.skippable = bool(args.get("skippable", true))
+	var values := MDSMcpValues.new()
+	var steps: Array = args.steps
+	for i in steps.size():
+		var spec: Dictionary = steps[i] if steps[i] is Dictionary else {}
+		var step := MDSCutsceneStep.new()
+		var kind := str(spec.get("kind", "")).to_upper()
+		if not MDSCutsceneStep.Kind.has(kind):
+			return ctx.fail("bad_value", "Step %d: kind %s isn't one of %s." % [i + 1, spec.get("kind", ""), ", ".join(MDSCutsceneStep.Kind.keys())])
+		step.kind = MDSCutsceneStep.Kind[kind]
+		var rest := spec.duplicate()
+		rest.erase("kind")
+		if not values.set_all(step, rest):
+			return ctx.fail("bad_value", "Step %d: %s" % [i + 1, values.error], "A %s step takes: %s." % [kind, ", ".join(["label", "wait"] + MDSCutsceneStep.fields_of(step.kind))])
+		c.steps.append(step)
+	var problems := c.problems()
+	if args.has("scene"):
+		var opened := _open_scene(_scene_path(args)) if not _scene_path(args).is_empty() else {}
+		if opened.is_empty():
+			return ctx.error
+		problems = c.problems(opened.root)
+		opened.root.free()
+	var bad := _save_resource(c, path)
+	if not bad.is_empty():
+		return bad
+	return {"path": path, "steps": c.steps.size(), "problems": Array(problems)}
 
 func _resource_copy(args: Dictionary, _report: Callable) -> Dictionary:
 	var from := MDSMcpGuard.normalize(str(args.from))

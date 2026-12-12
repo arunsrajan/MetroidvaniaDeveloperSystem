@@ -26,6 +26,7 @@ var _metsys_check_timer: Timer
 var _movement_inspector: EditorInspectorPlugin
 var _animation_inspector: EditorInspectorPlugin
 var _sound_inspector: EditorInspectorPlugin
+var _cutscene_inspector: EditorInspectorPlugin
 var _mcp: MDSMcpEditor
 var _fight_debugger: MDSFightDebugger
 var _srp_debugger: MDSSrpDebugger
@@ -67,6 +68,8 @@ func _enter_tree() -> void:
 	add_inspector_plugin(_animation_inspector)
 	_sound_inspector = MDSSoundInspectorPlugin.new()
 	add_inspector_plugin(_sound_inspector)
+	_cutscene_inspector = MDSCutsceneInspectorPlugin.new()
+	add_inspector_plugin(_cutscene_inspector)
 	# FileSystem dock: a folder of numbered pictures becomes a parallax background; a parallax
 	# scene opens in the Parallax tester.
 	_parallax_menu = MDSParallaxContextMenu.new()
@@ -344,6 +347,9 @@ func _clean_plugin() -> void:
 	if _sound_inspector:
 		remove_inspector_plugin(_sound_inspector)
 		_sound_inspector = null
+	if _cutscene_inspector:
+		remove_inspector_plugin(_cutscene_inspector)
+		_cutscene_inspector = null
 	MDSSoundInspectorPlugin.free_player()
 	if _rendering_menu:
 		remove_tool_menu_item("MDS Rendering")

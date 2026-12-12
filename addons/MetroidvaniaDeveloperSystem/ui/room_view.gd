@@ -1882,6 +1882,7 @@ func _fill_effect_list(cat: int) -> void:
 			["Boss arena", "gameplay:boss_arena", "mds_boss_arena.svg", "MDSBossArena: locks doors during boss fight"],
 			["NPC", "gameplay:npc", "mds_npc.svg", "MDSNPC: dialogue and interaction"],
 			["Dialogue trigger", "gameplay:dialogue_trigger", "mds_dialogue_trigger.svg", "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"],
+			["Cutscene trigger", "gameplay:cutscene_trigger", "mds_cutscene_trigger.svg", "MDSCutsceneTrigger: plays a cutscene once when the player walks in or presses interact"],
 			["Moving platform", "gameplay:moving_platform", "mds_moving_platform.svg", "MDSMovingPlatform: rides along a route of points, back and forth or round; drag its points"],
 			["Crumbling platform", "gameplay:crumbling_platform", "mds_crumbling_platform.svg", "MDSCrumblingPlatform: shakes when stood on, breaks, comes back"],
 			["Timed platform", "gameplay:timed_platform", "mds_timed_platform.svg", "MDSTimedPlatform: appears and vanishes on a cycle, or follows a flag"],

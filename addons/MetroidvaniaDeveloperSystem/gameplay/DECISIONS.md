@@ -387,3 +387,28 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
 - **It stays open.** Covers that close again when the player leaves would hide what was already
   found; `revealed_alpha` keeps a faint cover for games that want one.
 
+## Cutscenes
+
+- **One step resource with a kind, not a class per step.** A cutscene is edited in the inspector
+  as one list; a single `MDSCutsceneStep` whose inspector shows only its kind's fields keeps that
+  list readable and lets the MCP tool take flat `{kind, ...}` steps. A new kind adds a field set,
+  not a class.
+- **Parallel by a flag on the step.** `wait` off starts the next step at once. That covers a
+  camera move during a walk or a fade under a line of dialogue without a nested group step, and
+  the cutscene still waits for everything before it ends.
+- **The player is held by reason.** `lock_input(reason)` keeps a set of reasons, so a cutscene,
+  a menu and a room change can each hold the player without undoing each other. While locked the
+  player still falls and slows to a stop, and `walk_to` walks it along the floor, so a scripted
+  walk uses the real body and lands where it would.
+  A room change still holds the player through `MDSWorldGame.changing_room`, as before, rather
+  than a lock reason: the game's player may be any body, and the world game shouldn't need it
+  to be an `MDSPlayer`. `is_locked()` reads both.
+- **A skip runs the rest at once.** Skipping applies every step left instantly (flags, positions,
+  music, fade) instead of jumping to the end, so a cutscene that sets flags or moves actors leaves
+  the room the same whether it was watched or skipped. A conversation skipped part way sets the
+  flags of the lines not yet shown (choices aside, since nobody chose). The end always unlocks
+  the player and releases the camera, so a cutscene with a missing unlock step can't strand them.
+- **Preview goes through Play from here.** The play request gained an optional cutscene path, so
+  Preview runs the real game in the real room, with its saves and camera, rather than an editor
+  imitation that could differ.
+
