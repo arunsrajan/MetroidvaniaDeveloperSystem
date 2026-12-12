@@ -48,7 +48,7 @@ func open(p_shop: MDSShop) -> void:
 	open_screen()
 
 func _on_open() -> void:
-	_title.text = shop.npc_name if shop and not shop.npc_name.is_empty() else "Shop"
+	_title.text = shop.npc_name if shop and not shop.npc_name.is_empty() else MDSGameText.t("Shop")
 	refresh()
 
 ## Lists the offers again (after a purchase), keeping the focus on entry [param focus_index].
@@ -64,9 +64,9 @@ func refresh(focus_index := -1) -> void:
 		var stock := int(o.stock)
 		var text := "%s   ◆ %d" % [item.get_display_name(), int(o.price)]
 		if stock == 0:
-			text += "   (sold out)"
+			text += MDSGameText.t("   (sold out)")
 		elif stock > 0:
-			text += "   (%d left)" % stock
+			text += MDSGameText.tf("   (%d left)", stock)
 		var b := MDSGameplayUi.button(_list, text)
 		b.set_meta(&"mds_index", int(o.index))
 		b.modulate = Color.WHITE if shop.can_buy(int(o.index)) else Color(1, 1, 1, 0.5)

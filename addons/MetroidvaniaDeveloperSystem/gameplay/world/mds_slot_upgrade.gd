@@ -11,6 +11,7 @@ func _init() -> void:
 	if not item:
 		var d := MDSItemData.new()
 		d.id = "equip_slot"
+		# l10n: game
 		d.display_name = "Charm Notch"
 		d.category = MDSItemData.Category.UPGRADE
 		item = d
@@ -20,4 +21,4 @@ func _give(kit: MDSGameplay) -> void:
 	kit.add_item(item.id, amount)
 	kit.equip_slots += amount
 	kit.equipment_changed.emit()
-	kit.notice.emit("Equipment slots: %d" % kit.equip_slots)
+	kit.notice.emit(MDSGameText.tf("Equipment slots: %d", kit.equip_slots))

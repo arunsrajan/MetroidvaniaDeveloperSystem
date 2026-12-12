@@ -45,6 +45,7 @@ const CONFINE_NAMES: PackedStringArray = ["Room shape (zones)", "Room bounds", "
 # l10n: text
 const TRANSITION_NAMES: PackedStringArray = ["Fade", "Cut", "Slide", "Blend"]
 # l10n: text
+# l10n: game
 const MOTION_NAMES: PackedStringArray = ["Glide", "Cut, never glide"]
 # l10n: text
 const AUTO_ZOOM_NAMES: PackedStringArray = ["Off (always Zoom)", "Per room (a room's own zoom)", "Fit the room (out in big rooms, in in small ones)"]

@@ -125,7 +125,7 @@ func _build_ui() -> void:
 	var game := MDSGameplayUi.game_for(self)
 	var title := title_text
 	if title.is_empty():
-		title = game.world.get_world_name() if game and game.world and not game.world.get_world_name().is_empty() else "Metroidvania"
+		title = game.world.get_world_name() if game and game.world and not game.world.get_world_name().is_empty() else "Metroidvania" # l10n: skip
 	_title_label = MDSGameplayUi.label(box, title, 32, MDSGameplayUi.GOLD)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -166,17 +166,17 @@ func _refresh_slots() -> void:
 		var header_row := HBoxContainer.new()
 		card_box.add_child(header_row)
 
-		MDSGameplayUi.label(header_row, "Slot %d" % i, 20, MDSGameplayUi.GOLD)
+		MDSGameplayUi.label(header_row, MDSGameText.tf("Slot %d", i), 20, MDSGameplayUi.GOLD)
 
 		if has_data:
-			var room_name: String = str(data.get("room", "Unknown"))
+			var room_name: String = str(data.get("room", MDSGameText.t("Unknown")))
 			var ext: Dictionary = data.get("ext", {}).get("gameplay", {}) if data.get("ext") is Dictionary else {}
 			var hp: int = int(ext.get("health", 5))
 			var max_hp: int = int(ext.get("max_health", 5))
 			var time_sec: float = float(ext.get("play_time", 0.0))
 			var time_str := MDSGameplayUi.format_time(time_sec)
 
-			var info_label := MDSGameplayUi.label(card_box, "%s  ·  HP %d/%d  ·  Time %s" % [room_name, hp, max_hp, time_str], 15, MDSGameplayUi.TEXT)
+			var info_label := MDSGameplayUi.label(card_box, MDSGameText.tf("%s  ·  HP %d/%d  ·  Time %s", [room_name, hp, max_hp, time_str]), 15, MDSGameplayUi.TEXT)
 			info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 			var btn_row := HBoxContainer.new()

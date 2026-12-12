@@ -6,6 +6,7 @@ extends HBoxContainer
 ## consumable ([method MDSGameplay.use_item]).
 
 const CATEGORIES: Array[MDSItemData.Category] = [MDSItemData.Category.KEY, MDSItemData.Category.CONSUMABLE, MDSItemData.Category.UPGRADE, MDSItemData.Category.COLLECTIBLE]
+# l10n: game
 const CATEGORY_NAMES: PackedStringArray = ["Keys", "Consumables", "Equipment", "Upgrades", "Collectibles"]
 
 var _list: VBoxContainer

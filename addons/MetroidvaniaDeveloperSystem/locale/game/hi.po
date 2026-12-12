@@ -1,0 +1,332 @@
+# Hindi translation of the text the Metroidvania Developer System's game kit shows the player.
+# Edit the strings after msgstr; keep placeholders (%s, %d, {name}) and leading spaces as they are.
+msgid ""
+msgstr ""
+"Project-Id-Version: Metroidvania Developer System\n"
+"Language: hi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n==0 || n==1);\n"
+"X-MDS-Status: beta\n"
+
+msgid "defeating %s"
+msgstr "%s को हराना"
+
+msgid "Level %d"
+msgstr "स्तर %d"
+
+msgid "Recovered %d"
+msgstr "%d वापस मिला"
+
+msgid "%s gained"
+msgstr "%s मिला"
+
+msgid "Requires %s"
+msgstr "%s चाहिए"
+
+msgid "Talk"
+msgstr "बात करें"
+
+msgid "Shop"
+msgstr "दुकान"
+
+msgid "Bought %s"
+msgstr "%s खरीदा"
+
+msgid "Press %s"
+msgstr "%s दबाएँ"
+
+msgid "You"
+msgstr "आप"
+
+msgid "Slots  %d / %d"
+msgstr "स्लॉट  %d / %d"
+
+msgid "Rest at a bench to change charms."
+msgstr "ताबीज़ बदलने के लिए बेंच पर आराम करें।"
+
+msgid "No charms yet."
+msgstr "अभी कोई ताबीज़ नहीं।"
+
+msgid "Grants %s"
+msgstr "%s देता है"
+
+msgid "Not enough slots"
+msgstr "स्लॉट कम हैं"
+
+msgid "Lv %d"
+msgstr "स्तर %d"
+
+msgid "Keys"
+msgstr "चाबियाँ"
+
+msgid "Consumables"
+msgstr "उपभोग्य"
+
+msgid "Equipment"
+msgstr "उपकरण"
+
+msgid "Upgrades"
+msgstr "उन्नयन"
+
+msgid "Collectibles"
+msgstr "संग्रह"
+
+msgid "Nothing yet."
+msgstr "अभी कुछ नहीं।"
+
+msgid "New pin"
+msgstr "नया पिन"
+
+msgid "Title"
+msgstr "शीर्षक"
+
+msgid "Description (what is here, what to do)"
+msgstr "विवरण (यहाँ क्या है, क्या करना है)"
+
+msgid "How it looks on the map"
+msgstr "नक्शे पर कैसा दिखे"
+
+msgid "Remove"
+msgstr "हटाएँ"
+
+msgid "Cancel"
+msgstr "रद्द करें"
+
+msgid "OK"
+msgstr "ठीक है"
+
+msgid "Pin"
+msgstr "पिन"
+
+msgid "Off"
+msgstr "बंद"
+
+msgid "Half damage"
+msgstr "आधी चोट"
+
+msgid "No damage"
+msgstr "कोई चोट नहीं"
+
+msgid "Slow"
+msgstr "धीमी"
+
+msgid "Normal"
+msgstr "सामान्य"
+
+msgid "Fast"
+msgstr "तेज़"
+
+msgid "Instant"
+msgstr "तुरंत"
+
+msgid "Auto"
+msgstr "स्वतः"
+
+msgid "Keyboard"
+msgstr "कीबोर्ड"
+
+msgid "Gamepad"
+msgstr "गेमपैड"
+
+msgid "Audio"
+msgstr "ध्वनि"
+
+msgid "%s volume"
+msgstr "%s आवाज़"
+
+msgid "Display"
+msgstr "डिस्प्ले"
+
+msgid "Language"
+msgstr "भाषा"
+
+msgid "Fullscreen"
+msgstr "पूर्ण स्क्रीन"
+
+msgid "VSync"
+msgstr "VSync"
+
+msgid "Accessibility"
+msgstr "सुगम्यता"
+
+msgid "Game speed %"
+msgstr "खेल की गति %"
+
+msgid "Assist mode"
+msgstr "सहायता मोड"
+
+msgid "Screen shake %"
+msgstr "स्क्रीन कंपन %"
+
+msgid "Flash intensity %"
+msgstr "चमक की तीव्रता %"
+
+msgid "Camera motion"
+msgstr "कैमरे की गति"
+
+msgid "Text size"
+msgstr "पाठ का आकार"
+
+msgid "Text speed"
+msgstr "पाठ की गति"
+
+msgid "Button prompts"
+msgstr "बटन संकेत"
+
+msgid "Glide: press to toggle"
+msgstr "ग्लाइड: दबाकर चालू/बंद"
+
+msgid "Controls"
+msgstr "नियंत्रण"
+
+msgid "Reset controls"
+msgstr "नियंत्रण रीसेट करें"
+
+msgid "Press…"
+msgstr "दबाएँ…"
+
+msgid "Map"
+msgstr "नक्शा"
+
+msgid "Inventory"
+msgstr "सामान"
+
+msgid "Journal"
+msgstr "डायरी"
+
+msgid "Bestiary"
+msgstr "जीव-सूची"
+
+msgid "Options"
+msgstr "विकल्प"
+
+msgid "Quit"
+msgstr "बाहर निकलें"
+
+msgid "Pin where I am"
+msgstr "जहाँ हूँ वहाँ पिन"
+
+msgid "Click: write a pin, or change yours   Point at a marker to read it   Wheel, LT / RT: zoom   Drag, right stick: move"
+msgstr "क्लिक: पिन लिखें या अपना बदलें   पढ़ने के लिए निशान पर ले जाएँ   व्हील, LT / RT: ज़ूम   खींचें, दायाँ स्टिक: खिसकाएँ"
+
+msgid "Resume"
+msgstr "जारी रखें"
+
+msgid "Quit to title"
+msgstr "मुख्य मेनू पर जाएँ"
+
+msgid "No entries yet."
+msgstr "अभी कोई प्रविष्टि नहीं।"
+
+msgid "No enemies defeated yet."
+msgstr "अभी कोई शत्रु नहीं हराया।"
+
+msgid "Leave"
+msgstr "छोड़ें"
+
+msgid "   (sold out)"
+msgstr "   (बिक गया)"
+
+msgid "   (%d left)"
+msgstr "   (%d बचे)"
+
+msgid "Slot %d"
+msgstr "स्लॉट %d"
+
+msgid "Unknown"
+msgstr "अज्ञात"
+
+msgid "%s  ·  HP %d/%d  ·  Time %s"
+msgstr "%s  ·  HP %d/%d  ·  समय %s"
+
+msgid "Continue"
+msgstr "जारी रखें"
+
+msgid "Delete"
+msgstr "मिटाएँ"
+
+msgid "Empty Slot"
+msgstr "खाली स्लॉट"
+
+msgid "Start New Game"
+msgstr "नया खेल शुरू करें"
+
+msgid "Map updated"
+msgstr "नक्शा अपडेट हुआ"
+
+msgid "Look"
+msgstr "देखें"
+
+msgid "Health Fragment"
+msgstr "स्वास्थ्य टुकड़ा"
+
+msgid "Four make one more health."
+msgstr "चार मिलकर एक स्वास्थ्य बढ़ाते हैं।"
+
+msgid "Maximum health up"
+msgstr "अधिकतम स्वास्थ्य बढ़ा"
+
+msgid "Health fragment %d / %d"
+msgstr "स्वास्थ्य टुकड़ा %d / %d"
+
+msgid "Inspect"
+msgstr "जाँचें"
+
+msgid "Mana Fragment"
+msgstr "मन टुकड़ा"
+
+msgid "Maximum mana up"
+msgstr "अधिकतम मन बढ़ा"
+
+msgid "Mana fragment %d / %d"
+msgstr "मन टुकड़ा %d / %d"
+
+msgid "%s x%d"
+msgstr "%s x%d"
+
+msgid "Charm Notch"
+msgstr "ताबीज़ खाँचा"
+
+msgid "Equipment slots: %d"
+msgstr "उपकरण स्लॉट: %d"
+
+msgid "Pull"
+msgstr "खींचें"
+
+msgid "Rest"
+msgstr "आराम करें"
+
+msgid "Game saved"
+msgstr "खेल सहेजा गया"
+
+msgid "Up: {to}"
+msgstr "ऊपर: {to}"
+
+msgid "Objective"
+msgstr "लक्ष्य"
+
+msgid "Objective complete"
+msgstr "लक्ष्य पूरा"
+
+msgid "Glide"
+msgstr "सरकते हुए"
+
+msgid "Cut, never glide"
+msgstr "सीधे, बिना सरकाए"
+
+msgid "Boss"
+msgstr "बॉस"
+
+msgid "Locked door"
+msgstr "बंद दरवाज़ा"
+
+msgid "Key"
+msgstr "चाबी"
+
+msgid "Needs %s"
+msgstr "%s चाहिए"
+
+msgid "Needs %s and %s"
+msgstr "%s और %s चाहिए"

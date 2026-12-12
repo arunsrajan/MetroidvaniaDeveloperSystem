@@ -14,6 +14,7 @@ func _init() -> void:
 	if not item:
 		var d := MDSItemData.new()
 		d.id = "mana_fragment"
+		# l10n: game
 		d.display_name = "Mana Fragment"
 		d.category = MDSItemData.Category.UPGRADE
 		item = d
@@ -25,4 +26,4 @@ func _give(kit: MDSGameplay) -> void:
 		kit.raise_max_mana(mana_per_upgrade)
 		kit.notice.emit("Maximum mana up")
 	else:
-		kit.notice.emit("Mana fragment %d / %d" % [n % maxi(1, fragments_per_upgrade), fragments_per_upgrade])
+		kit.notice.emit(MDSGameText.tf("Mana fragment %d / %d", [n % maxi(1, fragments_per_upgrade), fragments_per_upgrade]))

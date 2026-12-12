@@ -11,11 +11,14 @@ extends RefCounted
 enum Glyphs { AUTO, KEYBOARD, GAMEPAD }
 
 const ASSIST_LEVELS: PackedFloat32Array = [1.0, 0.5, 0.0]
+# l10n: game
 const ASSIST_NAMES: PackedStringArray = ["Off", "Half damage", "No damage"]
 const TEXT_SCALES: PackedFloat32Array = [1.0, 1.25, 1.5]
 ## How fast dialogue text comes, times its style's own pace ([MDSTextReveal]); 0: whole lines.
 const TEXT_SPEEDS: PackedFloat32Array = [0.6, 1.0, 1.8, 0.0]
+# l10n: game
 const TEXT_SPEED_NAMES: PackedStringArray = ["Slow", "Normal", "Fast", "Instant"]
+# l10n: game
 const GLYPH_NAMES: PackedStringArray = ["Auto", "Keyboard", "Gamepad"]
 
 ## Where the options are kept.
@@ -41,10 +44,16 @@ static var text_speed := 1
 static var glyphs: Glyphs = Glyphs.AUTO
 ## Glide switched on and off by a jump press instead of held ([member MDSPlayerGlideState.toggled]).
 static var toggle_glide := false
+## The language the game is shown in, a locale code, or [constant MDSGameText.AUTO] for the system's
+## ([MDSGameText.languages]).
+static var language := MDSGameText.AUTO
 ## Action -> serialized events ([[kind, ...], ...]) the player bound; empty: the project's.
 static var bindings: Dictionary = {}
 
 static var _loaded := false
+## Whether [method apply] has set the language (left alone until the player picks one, so a game
+## that sets its own locale keeps it).
+static var _language_set := false
 static var _camera_motion_before: Dictionary = {} ## camera instance id -> its own motion
 
 ## Loads the options once (later calls do nothing) and applies them.
@@ -74,6 +83,9 @@ static func load_options() -> void:
 	text_speed = clampi(int(cfg.get_value("access", "text_speed", text_speed)), 0, TEXT_SPEEDS.size() - 1)
 	glyphs = clampi(int(cfg.get_value("access", "glyphs", glyphs)), 0, 2) as Glyphs
 	toggle_glide = bool(cfg.get_value("access", "toggle_glide", toggle_glide))
+	language = str(cfg.get_value("display", "language", language))
+	if language.is_empty():
+		language = MDSGameText.AUTO
 	var b: Variant = cfg.get_value("input", "bindings", {})
 	bindings = (b as Dictionary).duplicate(true) if b is Dictionary else {}
 
@@ -91,6 +103,7 @@ static func reset() -> void:
 	text_speed = 1
 	glyphs = Glyphs.AUTO
 	toggle_glide = false
+	language = MDSGameText.AUTO
 	bindings = {}
 
 static func save_options() -> Error:
@@ -98,6 +111,7 @@ static func save_options() -> Error:
 	cfg.set_value("audio", "volumes", volumes)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "vsync", vsync)
+	cfg.set_value("display", "language", language)
 	cfg.set_value("access", "game_speed", game_speed)
 	cfg.set_value("access", "assist", assist)
 	cfg.set_value("access", "shake", shake)
@@ -122,6 +136,9 @@ static func apply(tree: SceneTree = null) -> void:
 		if (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN) != fullscreen:
 			DisplayServer.window_set_mode(mode)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	if not Engine.is_editor_hint() and (language != MDSGameText.AUTO or _language_set):
+		MDSGameText.set_language(language)
+		_language_set = language != MDSGameText.AUTO
 	Engine.time_scale = game_speed
 	MDSRoomCamera.shake_scale = shake
 	MDSHealth.flash_scale = flash

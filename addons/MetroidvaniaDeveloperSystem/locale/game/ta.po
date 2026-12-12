@@ -1,0 +1,332 @@
+# Tamil translation of the text the Metroidvania Developer System's game kit shows the player.
+# Edit the strings after msgstr; keep placeholders (%s, %d, {name}) and leading spaces as they are.
+msgid ""
+msgstr ""
+"Project-Id-Version: Metroidvania Developer System\n"
+"Language: ta\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-MDS-Status: beta\n"
+
+msgid "defeating %s"
+msgstr "%s ஐ வெல்வது"
+
+msgid "Level %d"
+msgstr "நிலை %d"
+
+msgid "Recovered %d"
+msgstr "%d மீட்கப்பட்டது"
+
+msgid "%s gained"
+msgstr "%s கிடைத்தது"
+
+msgid "Requires %s"
+msgstr "%s தேவை"
+
+msgid "Talk"
+msgstr "பேசு"
+
+msgid "Shop"
+msgstr "கடை"
+
+msgid "Bought %s"
+msgstr "%s வாங்கப்பட்டது"
+
+msgid "Press %s"
+msgstr "%s ஐ அழுத்தவும்"
+
+msgid "You"
+msgstr "நீங்கள்"
+
+msgid "Slots  %d / %d"
+msgstr "இடங்கள்  %d / %d"
+
+msgid "Rest at a bench to change charms."
+msgstr "தாயத்துகளை மாற்ற ஒரு இருக்கையில் ஓய்வெடுக்கவும்."
+
+msgid "No charms yet."
+msgstr "இன்னும் தாயத்துகள் இல்லை."
+
+msgid "Grants %s"
+msgstr "%s தருகிறது"
+
+msgid "Not enough slots"
+msgstr "போதுமான இடங்கள் இல்லை"
+
+msgid "Lv %d"
+msgstr "நி. %d"
+
+msgid "Keys"
+msgstr "சாவிகள்"
+
+msgid "Consumables"
+msgstr "நுகர்பொருட்கள்"
+
+msgid "Equipment"
+msgstr "உபகரணங்கள்"
+
+msgid "Upgrades"
+msgstr "மேம்பாடுகள்"
+
+msgid "Collectibles"
+msgstr "சேகரிப்புகள்"
+
+msgid "Nothing yet."
+msgstr "இன்னும் எதுவும் இல்லை."
+
+msgid "New pin"
+msgstr "புதிய குறி"
+
+msgid "Title"
+msgstr "தலைப்பு"
+
+msgid "Description (what is here, what to do)"
+msgstr "விளக்கம் (இங்கே என்ன உள்ளது, என்ன செய்ய வேண்டும்)"
+
+msgid "How it looks on the map"
+msgstr "வரைபடத்தில் எப்படித் தெரியும்"
+
+msgid "Remove"
+msgstr "நீக்கு"
+
+msgid "Cancel"
+msgstr "ரத்துசெய்"
+
+msgid "OK"
+msgstr "சரி"
+
+msgid "Pin"
+msgstr "குறி"
+
+msgid "Off"
+msgstr "அணை"
+
+msgid "Half damage"
+msgstr "பாதி சேதம்"
+
+msgid "No damage"
+msgstr "சேதம் இல்லை"
+
+msgid "Slow"
+msgstr "மெதுவாக"
+
+msgid "Normal"
+msgstr "இயல்பு"
+
+msgid "Fast"
+msgstr "வேகமாக"
+
+msgid "Instant"
+msgstr "உடனடியாக"
+
+msgid "Auto"
+msgstr "தானியங்கி"
+
+msgid "Keyboard"
+msgstr "விசைப்பலகை"
+
+msgid "Gamepad"
+msgstr "கேம்பேட்"
+
+msgid "Audio"
+msgstr "ஒலி"
+
+msgid "%s volume"
+msgstr "%s ஒலியளவு"
+
+msgid "Display"
+msgstr "திரை"
+
+msgid "Language"
+msgstr "மொழி"
+
+msgid "Fullscreen"
+msgstr "முழுத்திரை"
+
+msgid "VSync"
+msgstr "VSync"
+
+msgid "Accessibility"
+msgstr "அணுகல்தன்மை"
+
+msgid "Game speed %"
+msgstr "விளையாட்டு வேகம் %"
+
+msgid "Assist mode"
+msgstr "உதவி முறை"
+
+msgid "Screen shake %"
+msgstr "திரை அதிர்வு %"
+
+msgid "Flash intensity %"
+msgstr "ஒளிர்வு தீவிரம் %"
+
+msgid "Camera motion"
+msgstr "கேமரா இயக்கம்"
+
+msgid "Text size"
+msgstr "உரை அளவு"
+
+msgid "Text speed"
+msgstr "உரை வேகம்"
+
+msgid "Button prompts"
+msgstr "பொத்தான் குறிப்புகள்"
+
+msgid "Glide: press to toggle"
+msgstr "சறுக்கல்: அழுத்தி இயக்கு/நிறுத்து"
+
+msgid "Controls"
+msgstr "கட்டுப்பாடுகள்"
+
+msgid "Reset controls"
+msgstr "கட்டுப்பாடுகளை மீட்டமை"
+
+msgid "Press…"
+msgstr "அழுத்தவும்…"
+
+msgid "Map"
+msgstr "வரைபடம்"
+
+msgid "Inventory"
+msgstr "சரக்கு"
+
+msgid "Journal"
+msgstr "குறிப்பேடு"
+
+msgid "Bestiary"
+msgstr "உயிரினப் பட்டியல்"
+
+msgid "Options"
+msgstr "விருப்பங்கள்"
+
+msgid "Quit"
+msgstr "வெளியேறு"
+
+msgid "Pin where I am"
+msgstr "நான் இருக்கும் இடத்தில் குறி"
+
+msgid "Click: write a pin, or change yours   Point at a marker to read it   Wheel, LT / RT: zoom   Drag, right stick: move"
+msgstr "சொடுக்கு: குறி எழுது அல்லது உங்களுடையதை மாற்று   படிக்க ஒரு குறியின் மேல் வை   சக்கரம், LT / RT: பெரிதாக்கு   இழு, வலது குச்சி: நகர்த்து"
+
+msgid "Resume"
+msgstr "தொடர்"
+
+msgid "Quit to title"
+msgstr "தலைப்புத் திரைக்குச் செல்"
+
+msgid "No entries yet."
+msgstr "இன்னும் பதிவுகள் இல்லை."
+
+msgid "No enemies defeated yet."
+msgstr "இன்னும் எந்த எதிரியும் வெல்லப்படவில்லை."
+
+msgid "Leave"
+msgstr "வெளியேறு"
+
+msgid "   (sold out)"
+msgstr "   (விற்றுத் தீர்ந்தது)"
+
+msgid "   (%d left)"
+msgstr "   (%d மீதம்)"
+
+msgid "Slot %d"
+msgstr "இடம் %d"
+
+msgid "Unknown"
+msgstr "தெரியாதது"
+
+msgid "%s  ·  HP %d/%d  ·  Time %s"
+msgstr "%s  ·  HP %d/%d  ·  நேரம் %s"
+
+msgid "Continue"
+msgstr "தொடர்"
+
+msgid "Delete"
+msgstr "அழி"
+
+msgid "Empty Slot"
+msgstr "காலி இடம்"
+
+msgid "Start New Game"
+msgstr "புதிய விளையாட்டு"
+
+msgid "Map updated"
+msgstr "வரைபடம் புதுப்பிக்கப்பட்டது"
+
+msgid "Look"
+msgstr "பார்"
+
+msgid "Health Fragment"
+msgstr "ஆரோக்கியத் துண்டு"
+
+msgid "Four make one more health."
+msgstr "நான்கு சேர்ந்தால் ஒரு ஆரோக்கியம் கூடும்."
+
+msgid "Maximum health up"
+msgstr "அதிகபட்ச ஆரோக்கியம் உயர்ந்தது"
+
+msgid "Health fragment %d / %d"
+msgstr "ஆரோக்கியத் துண்டு %d / %d"
+
+msgid "Inspect"
+msgstr "ஆராய்"
+
+msgid "Mana Fragment"
+msgstr "மனா துண்டு"
+
+msgid "Maximum mana up"
+msgstr "அதிகபட்ச மனா உயர்ந்தது"
+
+msgid "Mana fragment %d / %d"
+msgstr "மனா துண்டு %d / %d"
+
+msgid "%s x%d"
+msgstr "%s x%d"
+
+msgid "Charm Notch"
+msgstr "தாயத்து இடம்"
+
+msgid "Equipment slots: %d"
+msgstr "உபகரண இடங்கள்: %d"
+
+msgid "Pull"
+msgstr "இழு"
+
+msgid "Rest"
+msgstr "ஓய்வெடு"
+
+msgid "Game saved"
+msgstr "விளையாட்டு சேமிக்கப்பட்டது"
+
+msgid "Up: {to}"
+msgstr "மேலே: {to}"
+
+msgid "Objective"
+msgstr "இலக்கு"
+
+msgid "Objective complete"
+msgstr "இலக்கு முடிந்தது"
+
+msgid "Glide"
+msgstr "மென்மையாக"
+
+msgid "Cut, never glide"
+msgstr "நேரடியாக, மென்மையின்றி"
+
+msgid "Boss"
+msgstr "தலைவன்"
+
+msgid "Locked door"
+msgstr "பூட்டிய கதவு"
+
+msgid "Key"
+msgstr "சாவி"
+
+msgid "Needs %s"
+msgstr "%s தேவை"
+
+msgid "Needs %s and %s"
+msgstr "%s மற்றும் %s தேவை"

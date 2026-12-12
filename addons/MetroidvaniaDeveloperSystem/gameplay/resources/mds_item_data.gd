@@ -21,4 +21,4 @@ enum Category { KEY, CONSUMABLE, EQUIPMENT, UPGRADE, COLLECTIBLE }
 @export var effect: MDSItemEffect
 
 func get_display_name() -> String:
-	return display_name if not display_name.is_empty() else id.capitalize()
+	return MDSGameText.t(display_name) if not display_name.is_empty() else id.capitalize()

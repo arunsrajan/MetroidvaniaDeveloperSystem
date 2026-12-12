@@ -21,6 +21,10 @@ All commands run from the repository root with Godot 4.6 or newer
 5. `sync.gd -- --check <code>` reports the coverage and what is wrong. `tests/test_l10n.tscn` runs
    the same checks.
 
+The game kit's text (`locale/game/`) is made the same way: add `--game` to each command
+(`extract.gd -- --game`, `sync.gd -- --chunks <code> <folder> --game`, ...). Tell the translator
+that it is text a player reads in a game (menus, notices, prompts), not editor text.
+
 ## The brief
 
 Give the translator this, with the language filled in (the brief for Russian, Hindi and Tamil

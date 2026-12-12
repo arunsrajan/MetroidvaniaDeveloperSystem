@@ -31,7 +31,7 @@ func refresh(focus_id := "") -> void:
 	if not kit:
 		return
 	var can := kit.can_change_equipment()
-	_slots.text = "Slots  %d / %d" % [kit.get_used_slots(), kit.equip_slots]
+	_slots.text = MDSGameText.tf("Slots  %d / %d", [kit.get_used_slots(), kit.equip_slots])
 	_note.text = "" if can else "Rest at a bench to change charms."
 	var focus: Button
 	var ids := kit.get_items(MDSItemData.Category.EQUIPMENT)
@@ -56,12 +56,12 @@ func refresh(focus_id := "") -> void:
 static func describe(d: MDSEquipmentData) -> String:
 	var lines := PackedStringArray()
 	if not d.description.is_empty():
-		lines.append(d.description)
+		lines.append(MDSGameText.t(d.description))
 	for k in d.stat_mods:
 		var v := float(d.stat_mods[k])
-		lines.append("%s %s%s" % [str(k).capitalize(), "+" if v >= 0 else "", str(snappedf(v, 0.01)).trim_suffix(".0")])
+		lines.append("%s %s%s" % [MDSGameText.t(str(k).capitalize()), "+" if v >= 0 else "", str(snappedf(v, 0.01)).trim_suffix(".0")])
 	for a in d.grants:
-		lines.append("Grants %s" % a.capitalize())
+		lines.append(MDSGameText.tf("Grants %s", MDSGameText.t(a.capitalize())))
 	return "\n".join(lines)
 
 ## The charm buttons listed.

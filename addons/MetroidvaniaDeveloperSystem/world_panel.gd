@@ -23,7 +23,7 @@ const SECTION_FULL := "Full view"
 
 enum WorldItem { NEW = 1000, OPEN, IMPORT_METSYS, RELOAD, IMPORT_IMAGE }
 enum ViewItem { LABELS, AREA_LABELS, TERRAIN, PREVIEWS, GATES, MARKERS, PINS, ISSUES, GRID, LEGEND, EXPLORED }
-enum ExportItem { JSON, PNG, DOT, MARKDOWN }
+enum ExportItem { JSON, PNG, DOT, MARKDOWN, GAME_TEXT }
 enum ScenesItem { RESCAN, ADD_SCENES, AUTO_CONNECT, SETTINGS, GAME_SCENE, AUTO_DOORS }
 enum ContextItem { OPEN, PLAY_HERE, RUN_SCENE, CREATE_SCENE, ASSIGN_SCENE, FIT, SET_START, ROUTE, LINK, DUPLICATE, DELETE, ADD_ROOM, ADD_PIN, REMOVE_PIN, ADD_GATE, COPY_ID, PAINT_ROOM, GENERATE_AREA, SELECT_AREA, AREA_CAVES, EDIT_ROOMS, MERGE_ROOMS, EDIT_AREA, MERGE_AREA, IMPORT_IMAGE, FULL_VIEW, MERGE_NEIGHBOURS }
 
@@ -207,6 +207,9 @@ func _build_ui() -> void:
 	ep.add_item("Map image (PNG)", ExportItem.PNG)
 	ep.add_item("Room graph (Graphviz .dot)", ExportItem.DOT)
 	ep.add_item("Design document (Markdown)", ExportItem.MARKDOWN)
+	ep.add_separator()
+	ep.add_item("Game text to translate (.pot)", ExportItem.GAME_TEXT)
+	ep.set_item_tooltip(ep.get_item_index(ExportItem.GAME_TEXT), "Every text the player reads, the kit's and the game's, in one template for translators")
 	ep.id_pressed.connect(_on_export_menu)
 	MDSSidePanel.row(toolbar, [scenes_menu, export_menu])
 
@@ -1108,7 +1111,8 @@ func _on_file_dialog_file(p: String) -> void:
 		"template":
 			var current: String = world.get_setting("map_style", "handdrawn")
 			var err := MDSMapStyle.save_template(current, p)
-			EditorInterface.get_resource_filesystem().scan()
+			if Engine.is_editor_hint():
+				EditorInterface.get_resource_filesystem().scan()
 			_set_status("Saved %s. Edit it, then pick it with Style > Custom tileset PNG..." % p if err == OK else "Could not save %s (error %d)" % [p, err])
 
 func _on_file_dialog_files(paths: PackedStringArray) -> void:
@@ -2990,6 +2994,15 @@ func _show_settings() -> void:
 # --- Export ----------------------------------------------------------------------------------
 
 func _on_export_menu(item: int) -> void:
+	if item == ExportItem.GAME_TEXT:
+		var r := MDSGameTextTools.export_pot()
+		if r.has("error"):
+			_set_status("Export failed: %s" % r.error)
+		else:
+			_set_status("Exported %d texts to translate (%d of the game's) to %s" % [r.messages, r.game, r.path])
+			if Engine.is_editor_hint():
+				EditorInterface.get_resource_filesystem().scan()
+		return
 	if not world:
 		return
 	var base := "%s/%s_%s" % [EXPORT_DIR, MDSWorld.base_name(world_path), Time.get_datetime_string_from_system().replace(":", "-")]

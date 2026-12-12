@@ -246,7 +246,7 @@ func describe_requirement(requirement: String) -> String:
 		"flag":
 			return str(c[1]).capitalize()
 		"boss":
-			return "defeating %s" % c[1]
+			return MDSGameText.tf("defeating %s", c[1])
 		"object":
 			return str(c[1]).get_file().capitalize()
 	var a := get_ability_data(str(c[1]))
@@ -549,7 +549,7 @@ func add_xp(n: int) -> void:
 	var now := get_level()
 	if now > before:
 		level_up.emit(now)
-		notice.emit("Level %d" % now)
+		notice.emit(MDSGameText.tf("Level %d", now))
 		var h := MDSHealth.of(_player())
 		if h:
 			h.set_max(player_max_health(), true)
@@ -650,7 +650,7 @@ func recover_corpse() -> void:
 	var amount := int(corpse.get("currency", 0))
 	corpse.clear()
 	add_currency(amount)
-	notice.emit("Recovered %d" % amount)
+	notice.emit(MDSGameText.tf("Recovered %d", amount))
 
 ## Puts the corpse in the room shown, when it lies there (and takes away one that doesn't).
 func _place_corpse() -> void:
@@ -700,7 +700,7 @@ func _on_ability_gained(ability: String) -> void:
 	if not data:
 		data = MDSAbilityData.new()
 		data.id = ability
-	notice.emit("%s gained" % data.get_display_name())
+	notice.emit(MDSGameText.tf("%s gained", data.get_display_name()))
 	if not show_ability_popups or not get_game():
 		return
 	for n in get_tree().get_nodes_in_group(&"mds_ability_popup"):
@@ -713,7 +713,7 @@ func _on_transition_blocked(_transition: Dictionary, missing: PackedStringArray)
 	var names: PackedStringArray = []
 	for r in missing:
 		names.append(describe_requirement(r))
-	notice.emit("Requires %s" % ", ".join(names))
+	notice.emit(MDSGameText.tf("Requires %s", ", ".join(names)))
 
 ## Enemies defeated since the last rest are gone again when their room loads; the corpse lies
 ## in its room.

@@ -11,6 +11,7 @@ extends Control
 @export var fade_time := 0.25
 ## Notices waiting beyond this are dropped (the oldest first).
 @export var max_queue := 6
+# l10n: game
 @export var map_updated_text := "Map updated"
 
 var _panel: PanelContainer

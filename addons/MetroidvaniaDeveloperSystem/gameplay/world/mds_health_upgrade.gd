@@ -17,7 +17,9 @@ func _init() -> void:
 static func _fragment() -> MDSItemData:
 	var d := MDSItemData.new()
 	d.id = "health_fragment"
+	# l10n: game
 	d.display_name = "Health Fragment"
+	# l10n: game
 	d.description = "Four make one more health."
 	d.category = MDSItemData.Category.UPGRADE
 	return d
@@ -29,7 +31,7 @@ func _give(kit: MDSGameplay) -> void:
 		kit.raise_max_health(1)
 		kit.notice.emit("Maximum health up")
 	else:
-		kit.notice.emit("Health fragment %d / %d" % [n % maxi(1, fragments_per_upgrade), fragments_per_upgrade])
+		kit.notice.emit(MDSGameText.tf("Health fragment %d / %d", [n % maxi(1, fragments_per_upgrade), fragments_per_upgrade]))
 
 func _draw_shape(c: Vector2) -> void:
 	var r := radius

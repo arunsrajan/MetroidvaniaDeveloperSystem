@@ -20,6 +20,7 @@ signal shop_closed
 @export var shop_id := ""
 
 func _init() -> void:
+	# l10n: game
 	prompt = "Shop"
 	body_color = Color(0.72, 0.6, 0.38)
 
@@ -103,7 +104,7 @@ func buy(index: int) -> bool:
 	kit.add_item(item.id)
 	if item.category == MDSItemData.Category.UPGRADE and item.effect:
 		item.effect.apply(kit.get_game().player if kit.get_game() else null)
-	kit.notice.emit("Bought %s" % item.get_display_name())
+	kit.notice.emit(MDSGameText.tf("Bought %s", item.get_display_name()))
 	bought.emit(item, price)
 	return true
 

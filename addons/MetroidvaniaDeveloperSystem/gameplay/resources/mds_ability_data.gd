@@ -24,4 +24,4 @@ enum Category { MOVEMENT, COMBAT, UTILITY }
 
 ## [member display_name], else the id made readable ("double_jump" -> "Double Jump").
 func get_display_name() -> String:
-	return display_name if not display_name.is_empty() else id.capitalize()
+	return MDSGameText.t(display_name) if not display_name.is_empty() else id.capitalize()

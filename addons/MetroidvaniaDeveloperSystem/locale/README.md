@@ -61,3 +61,24 @@ language covers. `tests/test_l10n.tscn` runs the same checks on every language.
 When the panel's English text changes, `tools/l10n/extract.gd` makes a new `mds.pot` and
 `tests/test_l10n.tscn` fails until it is committed. The `.po` files then lack the new strings,
 which show in English until `sync.gd -- --chunks <code>` and `--import` bring them in.
+
+## The game's text (`game/`)
+
+`game/` holds the catalogs of the text the Gameplay Kit shows the player inside a game: menus,
+notices, prompts, the HUD and the dialogue box (`MDSGameText` adds them as the game starts). They
+work as the panel's do, with `--game` after the command:
+
+    godot --headless --path . --script res://tools/l10n/extract.gd -- --game
+    godot --headless --path . --script res://tools/l10n/sync.gd -- --check --game
+
+- `game/mds_game.pot` is the template, made from the kit's scripts (`gameplay/` and `nodes/`). A
+  text the kit puts together with values must go through `MDSGameText.tf()` (or `tnf()`) so the
+  pattern is translated first; the extractor lists any that doesn't, and
+  `tests/test_game_l10n.tscn` fails on it.
+- `game/<code>.po` is one language. Russian, Hindi and Tamil are there (beta).
+- Your game's own words (item names, dialogue, area titles) are not in these files: the World
+  panel's Export > Game text to translate (.pot) gathers them, with the kit's, for your
+  translators.
+
+Game text is read on a small screen in the middle of play: keep it short, and keep `%s`, `%d` and
+`{to}` as they are.

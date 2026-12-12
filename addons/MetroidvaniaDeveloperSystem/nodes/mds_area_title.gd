@@ -73,8 +73,8 @@ func _on_area_changed(_from: String, area: String) -> void:
 func show_title(area: String) -> void:
 	var data: Dictionary = game.world.get_areas().get(area, {}) if game and game.world else {}
 	var title := str(data.get("title", ""))
-	_title.text = (title if not title.is_empty() else area).to_upper()
-	_subtitle.text = str(data.get("subtitle", ""))
+	_title.text = MDSGameText.t(title if not title.is_empty() else area).to_upper()
+	_subtitle.text = MDSGameText.t(str(data.get("subtitle", ""))) # l10n: skip
 	_subtitle.visible = not _subtitle.text.is_empty()
 	shown_area = area
 	shown.emit(area)

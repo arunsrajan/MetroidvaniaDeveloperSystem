@@ -1,0 +1,445 @@
+# Texts the Metroidvania Developer System's game kit shows the player.
+# Made by tools/l10n/extract.gd -- --game from the scripts; do not edit it by hand.
+msgid ""
+msgstr ""
+"Project-Id-Version: Metroidvania Developer System\n"
+"Report-Msgid-Bugs-To: https://github.com/arunsrajan/MetroidvaniaDeveloperSystem/issues\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: gameplay/mds_gameplay.gd
+#: nodes/mds_world_game.gd
+msgid "defeating %s"
+msgstr ""
+
+#: gameplay/mds_gameplay.gd
+msgid "Level %d"
+msgstr ""
+
+#: gameplay/mds_gameplay.gd
+msgid "Recovered %d"
+msgstr ""
+
+#: gameplay/mds_gameplay.gd
+msgid "%s gained"
+msgstr ""
+
+#: gameplay/mds_gameplay.gd
+msgid "Requires %s"
+msgstr ""
+
+#: gameplay/npc/mds_npc.gd
+msgid "Talk"
+msgstr ""
+
+#: gameplay/npc/mds_shop.gd
+#: gameplay/ui/mds_shop_screen.gd
+msgid "Shop"
+msgstr ""
+
+#: gameplay/npc/mds_shop.gd
+msgid "Bought %s"
+msgstr ""
+
+#: gameplay/ui/mds_ability_popup.gd
+msgid "Press %s"
+msgstr ""
+
+#: gameplay/ui/mds_dialogue_box.gd
+msgid "You"
+msgstr ""
+
+#: gameplay/ui/mds_equipment_screen.gd
+msgid "Slots  %d / %d"
+msgstr ""
+
+#: gameplay/ui/mds_equipment_screen.gd
+msgid "Rest at a bench to change charms."
+msgstr ""
+
+#: gameplay/ui/mds_equipment_screen.gd
+msgid "No charms yet."
+msgstr ""
+
+#: gameplay/ui/mds_equipment_screen.gd
+msgid "Grants %s"
+msgstr ""
+
+#: gameplay/ui/mds_equipment_screen.gd
+msgid "Not enough slots"
+msgstr ""
+
+#: gameplay/ui/mds_hud.gd
+msgid "Lv %d"
+msgstr ""
+
+#: gameplay/ui/mds_inventory_screen.gd
+msgid "Keys"
+msgstr ""
+
+#: gameplay/ui/mds_inventory_screen.gd
+msgid "Consumables"
+msgstr ""
+
+#: gameplay/ui/mds_inventory_screen.gd
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Equipment"
+msgstr ""
+
+#: gameplay/ui/mds_inventory_screen.gd
+msgid "Upgrades"
+msgstr ""
+
+#. Items the player picks up.
+#: gameplay/ui/mds_inventory_screen.gd
+msgid "Collectibles"
+msgstr ""
+
+#: gameplay/ui/mds_inventory_screen.gd
+msgid "Nothing yet."
+msgstr ""
+
+#: gameplay/ui/mds_map_pin_editor.gd
+msgid "New pin"
+msgstr ""
+
+#: gameplay/ui/mds_map_pin_editor.gd
+msgid "Title"
+msgstr ""
+
+#: gameplay/ui/mds_map_pin_editor.gd
+msgid "Description (what is here, what to do)"
+msgstr ""
+
+#: gameplay/ui/mds_map_pin_editor.gd
+msgid "How it looks on the map"
+msgstr ""
+
+#: gameplay/ui/mds_map_pin_editor.gd
+msgid "Remove"
+msgstr ""
+
+#: gameplay/ui/mds_map_pin_editor.gd
+msgid "Cancel"
+msgstr ""
+
+#: gameplay/ui/mds_map_pin_editor.gd
+msgid "OK"
+msgstr ""
+
+#. A note marker that the designer pins on the map.
+#: gameplay/ui/mds_map_pin_editor.gd
+msgid "Pin"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Off"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Half damage"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "No damage"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Slow"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Normal"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Fast"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Instant"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Auto"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Keyboard"
+msgstr ""
+
+#: gameplay/ui/mds_options.gd
+msgid "Gamepad"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Audio"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "%s volume"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Display"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Language"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Fullscreen"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "VSync"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Accessibility"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Game speed %"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Assist mode"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Screen shake %"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Flash intensity %"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Camera motion"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Text size"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Text speed"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Button prompts"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Glide: press to toggle"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Controls"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Reset controls"
+msgstr ""
+
+#: gameplay/ui/mds_options_menu.gd
+msgid "Press…"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Map"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Inventory"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Journal"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Bestiary"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+#: gameplay/ui/mds_title_screen.gd
+msgid "Options"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+#: gameplay/ui/mds_title_screen.gd
+msgid "Quit"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Pin where I am"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Click: write a pin, or change yours   Point at a marker to read it   Wheel, LT / RT: zoom   Drag, right stick: move"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Resume"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Quit to title"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "No entries yet."
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "No enemies defeated yet."
+msgstr ""
+
+#: gameplay/ui/mds_shop_screen.gd
+msgid "Leave"
+msgstr ""
+
+#: gameplay/ui/mds_shop_screen.gd
+msgid "   (sold out)"
+msgstr ""
+
+#: gameplay/ui/mds_shop_screen.gd
+msgid "   (%d left)"
+msgstr ""
+
+#: gameplay/ui/mds_title_screen.gd
+msgid "Slot %d"
+msgstr ""
+
+#: gameplay/ui/mds_title_screen.gd
+msgid "Unknown"
+msgstr ""
+
+#: gameplay/ui/mds_title_screen.gd
+msgid "%s  ·  HP %d/%d  ·  Time %s"
+msgstr ""
+
+#: gameplay/ui/mds_title_screen.gd
+msgid "Continue"
+msgstr ""
+
+#: gameplay/ui/mds_title_screen.gd
+msgid "Delete"
+msgstr ""
+
+#: gameplay/ui/mds_title_screen.gd
+msgid "Empty Slot"
+msgstr ""
+
+#: gameplay/ui/mds_title_screen.gd
+msgid "Start New Game"
+msgstr ""
+
+#: gameplay/ui/mds_toast.gd
+msgid "Map updated"
+msgstr ""
+
+#: gameplay/world/mds_dialogue_trigger.gd
+msgid "Look"
+msgstr ""
+
+#: gameplay/world/mds_health_upgrade.gd
+msgid "Health Fragment"
+msgstr ""
+
+#: gameplay/world/mds_health_upgrade.gd
+msgid "Four make one more health."
+msgstr ""
+
+#: gameplay/world/mds_health_upgrade.gd
+msgid "Maximum health up"
+msgstr ""
+
+#: gameplay/world/mds_health_upgrade.gd
+msgid "Health fragment %d / %d"
+msgstr ""
+
+#: gameplay/world/mds_lore_tablet.gd
+msgid "Inspect"
+msgstr ""
+
+#: gameplay/world/mds_mana_upgrade.gd
+msgid "Mana Fragment"
+msgstr ""
+
+#: gameplay/world/mds_mana_upgrade.gd
+msgid "Maximum mana up"
+msgstr ""
+
+#: gameplay/world/mds_mana_upgrade.gd
+msgid "Mana fragment %d / %d"
+msgstr ""
+
+#: gameplay/world/mds_pickup.gd
+msgid "%s x%d"
+msgstr ""
+
+#: gameplay/world/mds_slot_upgrade.gd
+msgid "Charm Notch"
+msgstr ""
+
+#: gameplay/world/mds_slot_upgrade.gd
+msgid "Equipment slots: %d"
+msgstr ""
+
+#: gameplay/world/mds_switch.gd
+msgid "Pull"
+msgstr ""
+
+#: nodes/environment/mds_bench.gd
+msgid "Rest"
+msgstr ""
+
+#: nodes/environment/mds_bench.gd
+msgid "Game saved"
+msgstr ""
+
+#: nodes/mds_gate.gd
+msgid "Up: {to}"
+msgstr ""
+
+#: nodes/mds_objective_banner.gd
+msgid "Objective"
+msgstr ""
+
+#: nodes/mds_objective_banner.gd
+msgid "Objective complete"
+msgstr ""
+
+#: nodes/mds_room_camera.gd
+msgid "Glide"
+msgstr ""
+
+#: nodes/mds_room_camera.gd
+msgid "Cut, never glide"
+msgstr ""
+
+#. A boss enemy, or a room with one.
+#: nodes/mds_world_game.gd
+msgid "Boss"
+msgstr ""
+
+#: nodes/mds_world_game.gd
+msgid "Locked door"
+msgstr ""
+
+#: nodes/mds_world_game.gd
+msgid "Key"
+msgstr ""
+
+#: nodes/mds_world_game.gd
+msgid "Needs %s"
+msgstr ""
+
+#: nodes/mds_world_game.gd
+msgid "Needs %s and %s"
+msgstr ""

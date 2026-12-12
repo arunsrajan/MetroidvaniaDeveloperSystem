@@ -18,6 +18,7 @@ extends MDSGameplayScreen
 ## marker pointed at (the mouse over it, or in the middle of the map) shows its description.
 
 enum Tab { MAP, INVENTORY, EQUIPMENT, JOURNAL, BESTIARY, OPTIONS, QUIT }
+# l10n: game
 const TAB_NAMES: PackedStringArray = ["Map", "Inventory", "Equipment", "Journal", "Bestiary", "Options", "Quit"]
 
 ## The scene Quit goes to (a title scene). Empty: the game's [MDSTitleScreen], else quit the game.
@@ -224,8 +225,8 @@ func _refresh_journal() -> void:
 	if entries.is_empty():
 		MDSGameplayUi.label(_journal_list, "No entries yet.", 16, MDSGameplayUi.DIM)
 	for e in entries:
-		var b := MDSGameplayUi.button(_journal_list, str(e.get("title", "?")))
-		b.focus_entered.connect(func() -> void: _journal_text.text = str(e.get("text", "")))
+		var b := MDSGameplayUi.button(_journal_list, str(e.get("title", "?"))) # l10n: skip
+		b.focus_entered.connect(func() -> void: _journal_text.text = str(e.get("text", ""))) # l10n: skip
 
 func _refresh_bestiary() -> void:
 	MDSGameplayUi.clear(_bestiary_list)
@@ -237,7 +238,7 @@ func _refresh_bestiary() -> void:
 	ids.sort()
 	for id in ids:
 		var d: MDSEnemyData = kit.get_enemy_data(str(id))
-		var title: String = d.display_name if d and not d.display_name.is_empty() else str(id).capitalize()
+		var title: String = d.get_display_name() if d else str(id).capitalize()
 		var b := MDSGameplayUi.button(_bestiary_list, "%s   ×%d" % [title, int(kit.bestiary[id])])
 		if d and not d.bestiary_text.is_empty():
 			b.tooltip_text = d.bestiary_text
