@@ -548,8 +548,8 @@ msgstr ""
 
 #: gameplay/moves/library/mds_move_library.gd
 #: ui/area_generate_dialog.gd
-#: ui/room_view.gd
-# and 1 more files
+#: ui/dungeon_generate_dialog.gd
+# and 2 more files
 msgid "Random"
 msgstr ""
 
@@ -1947,7 +1947,8 @@ msgstr ""
 
 #: metsys_panel.gd
 #: ui/area_generate_dialog.gd
-#: world_panel.gd
+#: ui/dungeon_generate_dialog.gd
+# and 1 more files
 msgid "Color"
 msgstr ""
 
@@ -2158,7 +2159,8 @@ msgstr ""
 
 #: metsys_panel.gd
 #: ui/area_generate_dialog.gd
-#: world_panel.gd
+#: ui/dungeon_generate_dialog.gd
+# and 1 more files
 msgid "Name"
 msgstr ""
 
@@ -2181,6 +2183,7 @@ msgstr ""
 
 #. A boss enemy, or a room with one.
 #: metsys_panel.gd
+#: ui/dungeon_generate_dialog.gd
 #: world_panel.gd
 msgid "Boss"
 msgstr ""
@@ -3681,6 +3684,7 @@ msgid "Generate area"
 msgstr ""
 
 #: ui/area_generate_dialog.gd
+#: ui/dungeon_generate_dialog.gd
 #: world_panel.gd
 msgid "Generate"
 msgstr ""
@@ -3694,6 +3698,7 @@ msgid "The area's name (an existing area's name adds the rooms to it)"
 msgstr ""
 
 #: ui/area_generate_dialog.gd
+#: ui/dungeon_generate_dialog.gd
 msgid "Another name"
 msgstr ""
 
@@ -3783,16 +3788,18 @@ msgstr ""
 #: ui/area_generate_dialog.gd
 #: ui/convert_dialog.gd
 #: ui/decorate_dialog.gd
-# and 1 more files
+# and 2 more files
 msgid "Seed"
 msgstr ""
 
 #: ui/area_generate_dialog.gd
+#: ui/dungeon_generate_dialog.gd
 #: ui/merge_rooms_dialog.gd
 msgid "New"
 msgstr ""
 
 #: ui/area_generate_dialog.gd
+#: ui/dungeon_generate_dialog.gd
 msgid "Another layout"
 msgstr ""
 
@@ -4426,6 +4433,96 @@ msgstr ""
 msgid "No stamp sets (structures and leaves only)"
 msgstr ""
 
+#: ui/dungeon_generate_dialog.gd
+msgid "Generate dungeon"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "An area that plays like a metroidvania: a route split by locks (abilities, keys, levers), what opens each lock placed so the area can always be finished, saves, loops, shortcuts and a boss. It goes beside the map, as one undo step."
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+#: world_panel.gd
+msgid "World"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The world open in the panel. Pick another in the World list first to generate into it"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+#: ui/room_view.gd
+#: world_panel.gd
+msgid "Style"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The area's name. Its keys and levers are named after it"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The area's color on the map. It starts on a color far from your other areas"
+msgstr ""
+
+#. The rooms of the game's world map (a cave, a hall); a list or a tab. Not hotel rooms.
+#: ui/dungeon_generate_dialog.gd
+#: ui/full_view_tools.gd
+#: ui/map_import_dialog.gd
+msgid "Rooms"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "How many rooms. 0: the style's own range"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The same seed and settings make the same area"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Abilities: those found here are handed out in this order, each opening a later lock. Those the player already has open nothing here."
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Found here"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Already has"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Found in this area, behind or before a lock"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The player has it on arriving"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Start the game here if the world has no start room"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The rooms Generate would lay out with these settings, beside the map"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The progression plan: its places from the start (left) outward, and how they join. Orange links are locks, named by what opens them where there is room; hollow dots are optional places"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Green start, blue save, red boss, yellow ability, key or lever, teal hub; plain rooms take the area's color. Doors and links: orange locked, pink one way."
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Start"
+msgstr ""
+
 #: ui/fight_fields.gd
 msgid "Pick one of its animations"
 msgstr ""
@@ -4765,12 +4862,6 @@ msgstr ""
 
 #: ui/fight_panel.gd
 msgid "[i]Pick a running fighter above.[/i]"
-msgstr ""
-
-#. The rooms of the game's world map (a cave, a hall); a list or a tab. Not hotel rooms.
-#: ui/full_view_tools.gd
-#: ui/map_import_dialog.gd
-msgid "Rooms"
 msgstr ""
 
 #: ui/full_view_tools.gd
@@ -7016,11 +7107,6 @@ msgid "Cave shape"
 msgstr ""
 
 #: ui/room_view.gd
-#: world_panel.gd
-msgid "Style"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Hazards"
 msgstr ""
 
@@ -7692,20 +7778,16 @@ msgid "No world yet. Use the world picker: New world... or Import from MetSys ma
 msgstr ""
 
 #: world_panel.gd
-msgid "World"
+msgid "World file (.mdsworld.json)"
 msgstr ""
 
 #: world_panel.gd
-msgid "World file (.mdsworld.json)"
+msgid "Scan, place and connect scenes"
 msgstr ""
 
 #. Godot scenes (.tscn files) of the game.
 #: world_panel.gd
 msgid "Scenes"
-msgstr ""
-
-#: world_panel.gd
-msgid "Scan, place and connect scenes"
 msgstr ""
 
 #: world_panel.gd
@@ -7778,9 +7860,8 @@ msgstr ""
 msgid "Gate"
 msgstr ""
 
-#. A note marker that the designer pins on the map.
 #: world_panel.gd
-msgid "Pin"
+msgid "Paint area"
 msgstr ""
 
 #. Paint tiles or colors.
@@ -7788,8 +7869,9 @@ msgstr ""
 msgid "Paint"
 msgstr ""
 
+#. A note marker that the designer pins on the map.
 #: world_panel.gd
-msgid "Paint area"
+msgid "Pin"
 msgstr ""
 
 #: world_panel.gd
@@ -7806,6 +7888,14 @@ msgstr ""
 
 #: world_panel.gd
 msgid "Merge the rooms selected (Ctrl+click, Ctrl+drag a box) into one room; one room selected merges with the rooms it touches (of its area). They must be side by side. Asks first (which room to keep, what to do with their scenes). Ctrl+M on the map"
+msgstr ""
+
+#: world_panel.gd
+msgid "Dungeon..."
+msgstr ""
+
+#: world_panel.gd
+msgid "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished"
 msgstr ""
 
 #: world_panel.gd
@@ -7894,6 +7984,10 @@ msgstr ""
 
 #: world_panel.gd
 msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
+msgstr ""
+
+#: world_panel.gd
+msgid "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, saves, loops and a boss"
 msgstr ""
 
 #: world_panel.gd
@@ -8001,15 +8095,11 @@ msgid "Shown by MDSAreaTitle when the player arrives. Empty: the area's name"
 msgstr ""
 
 #: world_panel.gd
-msgid "Subtitle"
-msgstr ""
-
-#: world_panel.gd
 msgid "smaller line under the title"
 msgstr ""
 
 #: world_panel.gd
-msgid "Music"
+msgid "Subtitle"
 msgstr ""
 
 #: world_panel.gd
@@ -8017,11 +8107,11 @@ msgid "Loops while the player is in this area. MDSMusic crossfades between areas
 msgstr ""
 
 #: world_panel.gd
-msgid "Music volume (dB)"
+msgid "Music"
 msgstr ""
 
 #: world_panel.gd
-msgid "Boss music"
+msgid "Music volume (dB)"
 msgstr ""
 
 #: world_panel.gd
@@ -8029,11 +8119,7 @@ msgid "MDSMusic.play_boss() starts it from silence; end_boss() returns to the ar
 msgstr ""
 
 #: world_panel.gd
-msgid "Backdrop"
-msgstr ""
-
-#: world_panel.gd
-msgid "world default"
+msgid "Boss music"
 msgstr ""
 
 #: world_panel.gd
@@ -8041,11 +8127,19 @@ msgid "MDSBackdrop (.tres) drawn in the distance behind the area's rooms. A room
 msgstr ""
 
 #: world_panel.gd
-msgid "Parallax"
+msgid "world default"
+msgstr ""
+
+#: world_panel.gd
+msgid "Backdrop"
 msgstr ""
 
 #: world_panel.gd
 msgid "Parallax background behind every room of the area (MDSWorldGame adds it as each room loads; the Room view shows it): a preset like dusk_mountains or misty_forest, or a .tscn with an MDSParallaxBackground. A room can have its own, or none"
+msgstr ""
+
+#: world_panel.gd
+msgid "Parallax"
 msgstr ""
 
 #: world_panel.gd
@@ -8061,11 +8155,11 @@ msgid "Boss room bg"
 msgstr ""
 
 #: world_panel.gd
-msgid "world's boss rooms"
+msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
 msgstr ""
 
 #: world_panel.gd
-msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
+msgid "world's boss rooms"
 msgstr ""
 
 #: world_panel.gd
@@ -8085,11 +8179,11 @@ msgid "A Look override blended over the area's Look (MDS-SRP): withered, restore
 msgstr ""
 
 #: world_panel.gd
-msgid "0 lit, 0.05 to 0.8 dimmed (lights carve pools around the player and enemies). Empty: automatic, from the world's Dark room share. A room can have its own"
+msgid "Darkness"
 msgstr ""
 
 #: world_panel.gd
-msgid "Darkness"
+msgid "0 lit, 0.05 to 0.8 dimmed (lights carve pools around the player and enemies). Empty: automatic, from the world's Dark room share. A room can have its own"
 msgstr ""
 
 #: world_panel.gd
@@ -8105,7 +8199,7 @@ msgid "Shown by MDSObjectiveBanner on arrival and on the map until done"
 msgstr ""
 
 #: world_panel.gd
-msgid "Done when"
+msgid "The objective completes when the player has this ability (ability:dash or just dash), this stored object (object:Room/Node) or has defeated this boss (boss:Warden)"
 msgstr ""
 
 #: world_panel.gd
@@ -8113,11 +8207,7 @@ msgid "ability:x, object:id or boss:name"
 msgstr ""
 
 #: world_panel.gd
-msgid "The objective completes when the player has this ability (ability:dash or just dash), this stored object (object:Room/Node) or has defeated this boss (boss:Warden)"
-msgstr ""
-
-#: world_panel.gd
-msgid "Use for new rooms"
+msgid "Done when"
 msgstr ""
 
 #: world_panel.gd
@@ -8125,11 +8215,15 @@ msgid "Rooms drawn with the Room tool join this area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Assign selected room"
+msgid "Use for new rooms"
 msgstr ""
 
 #: world_panel.gd
 msgid "Move the selected room into this area"
+msgstr ""
+
+#: world_panel.gd
+msgid "Assign selected room"
 msgstr ""
 
 #: world_panel.gd
@@ -8185,11 +8279,11 @@ msgid "Create a new scene for this room with bounds guides and one MDSGate per g
 msgstr ""
 
 #: world_panel.gd
-msgid "Use an existing scene for this room"
+msgid "Assign scene..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Assign scene..."
+msgid "Use an existing scene for this room"
 msgstr ""
 
 #: world_panel.gd
@@ -8261,11 +8355,11 @@ msgid "0 lit, 0.05 to 0.8 dimmed: a subtractive light darkens the room and the p
 msgstr ""
 
 #: world_panel.gd
-msgid "Fit to scene"
+msgid "Resize the room to the scene's terrain"
 msgstr ""
 
 #: world_panel.gd
-msgid "Resize the room to the scene's terrain"
+msgid "Fit to scene"
 msgstr ""
 
 #: world_panel.gd
@@ -8281,15 +8375,11 @@ msgid "Remove this rectangle"
 msgstr ""
 
 #: world_panel.gd
-msgid "Add a transition on a side of the room"
-msgstr ""
-
-#: world_panel.gd
 msgid "Add gate"
 msgstr ""
 
 #: world_panel.gd
-msgid "Add/move map gates to match the scene's gate nodes (left1, right1, MDSGate...)"
+msgid "Add a transition on a side of the room"
 msgstr ""
 
 #: world_panel.gd
@@ -8297,11 +8387,15 @@ msgid "Import from scene"
 msgstr ""
 
 #: world_panel.gd
-msgid "Write to scene"
+msgid "Add/move map gates to match the scene's gate nodes (left1, right1, MDSGate...)"
 msgstr ""
 
 #: world_panel.gd
 msgid "Add an MDSGate node to the scene for every map gate it's missing (never deletes)"
+msgstr ""
+
+#: world_panel.gd
+msgid "Write to scene"
 msgstr ""
 
 #: world_panel.gd
@@ -8313,11 +8407,11 @@ msgid "Drag from this gate on the map to another gate to connect."
 msgstr ""
 
 #: world_panel.gd
-msgid "Unlink"
+msgid "Disconnect this gate"
 msgstr ""
 
 #: world_panel.gd
-msgid "Disconnect this gate"
+msgid "Unlink"
 msgstr ""
 
 #: world_panel.gd
@@ -8473,11 +8567,11 @@ msgid "Load every room's terrain into an off-screen physics space and check that
 msgstr ""
 
 #: world_panel.gd
-msgid "Room tileset"
+msgid "starter mossy cave tileset"
 msgstr ""
 
 #: world_panel.gd
-msgid "starter mossy cave tileset"
+msgid "Room tileset"
 msgstr ""
 
 #: world_panel.gd
@@ -8485,11 +8579,11 @@ msgid "TileSet (.tres) the Room view paints new rooms with, e.g. an asset pack's
 msgstr ""
 
 #: world_panel.gd
-msgid "Notch fill style"
+msgid "optional .freeform.tres"
 msgstr ""
 
 #: world_panel.gd
-msgid "optional .freeform.tres"
+msgid "Notch fill style"
 msgstr ""
 
 #: world_panel.gd
@@ -8501,11 +8595,11 @@ msgid "Save distance warning"
 msgstr ""
 
 #: world_panel.gd
-msgid "Layer names"
+msgid "Main, Dream"
 msgstr ""
 
 #: world_panel.gd
-msgid "Main, Dream"
+msgid "Layer names"
 msgstr ""
 
 #: world_panel.gd
@@ -8529,11 +8623,11 @@ msgid "Walls, floors and platforms get the side faces of solid blocks running ba
 msgstr ""
 
 #: world_panel.gd
-msgid "2.5D style"
+msgid "optional MDSDepthStyle .tres"
 msgstr ""
 
 #: world_panel.gd
-msgid "optional MDSDepthStyle .tres"
+msgid "2.5D style"
 msgstr ""
 
 #: world_panel.gd
