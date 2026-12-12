@@ -64,6 +64,7 @@ func _kit_mode(world: MDSWorld) -> void:
 		if not game.get_node_or_null(NodePath("UI/" + n)):
 			missing.append(n)
 	check(missing.is_empty(), "and the kit's UI under UI (missing: %s)" % ", ".join(missing))
+	check(game.get_node_or_null(^"Sfx") is MDSSfx and game.get_node_or_null(^"Music") is MDSMusic, "with sound effects (Sfx) beside the music")
 	add_child(game)
 	await game.room_loaded
 	await physics_frames(30)

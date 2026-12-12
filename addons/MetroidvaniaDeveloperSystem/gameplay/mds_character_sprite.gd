@@ -24,6 +24,7 @@ static func make(p_animations: MDSCharacterAnimations) -> MDSCharacterSprite:
 func _ready() -> void:
 	animation_finished.connect(_on_played)
 	animation_looped.connect(_on_played)
+	frame_changed.connect(_frame_sound)
 
 func setup(p_animations: MDSCharacterAnimations) -> void:
 	if animations and animations.changed.is_connected(_rebuild):
@@ -112,6 +113,22 @@ func _show(key: StringName, seconds: float, speed: float, restart: bool) -> void
 	if restart:
 		stop()
 	play(resolved)
+	_frame_sound()
+
+var _sounded := Vector3i(-1, -1, -1) ## the animation, frame and process frame of the last sound
+
+## Plays the sound on the frame showing ([member MDSAnimationClip.frame_sounds]), once.
+func _frame_sound() -> void:
+	if Engine.is_editor_hint() or not animations or not is_playing():
+		return
+	var clip := animations.get_clip(showing)
+	if not clip or clip.frame_sounds.is_empty() or not clip.frame_sounds.has(frame):
+		return
+	var at := Vector3i(hash(showing), frame, Engine.get_process_frames())
+	if at == _sounded:
+		return
+	_sounded = at
+	MDSSfx.play(clip.frame_sounds[frame], self)
 
 func _on_played() -> void:
 	if not _actions.is_empty() and _actions[-1]["once"]:

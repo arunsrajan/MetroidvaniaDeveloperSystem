@@ -181,10 +181,11 @@ func list_tools() -> Array:
 			"name": t.name,
 			"description": t.description,
 			"inputSchema": t.schema,
+			# No idempotentHint: MCP reads it only on tools that write, where it would be false, its
+			# default. The list stays smaller, and clients pay for it in every conversation.
 			"annotations": {
 				"readOnlyHint": read_only,
 				"destructiveHint": t.destructive,
-				"idempotentHint": read_only,
 				"openWorldHint": false,
 			},
 		})

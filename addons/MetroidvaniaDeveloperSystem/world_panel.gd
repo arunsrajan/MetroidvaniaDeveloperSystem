@@ -24,7 +24,7 @@ const SECTION_FULL := "Full view"
 enum WorldItem { NEW = 1000, OPEN, IMPORT_METSYS, RELOAD, IMPORT_IMAGE }
 enum ViewItem { LABELS, AREA_LABELS, TERRAIN, PREVIEWS, GATES, MARKERS, PINS, ISSUES, GRID, LEGEND, EXPLORED }
 enum ExportItem { JSON, PNG, DOT, MARKDOWN, GAME_TEXT }
-enum ScenesItem { RESCAN, ADD_SCENES, AUTO_CONNECT, SETTINGS, GAME_SCENE, AUTO_DOORS }
+enum ScenesItem { RESCAN, ADD_SCENES, AUTO_CONNECT, SETTINGS, GAME_SCENE, AUTO_DOORS, SOUND_BANK }
 enum ContextItem { OPEN, PLAY_HERE, RUN_SCENE, CREATE_SCENE, ASSIGN_SCENE, FIT, SET_START, ROUTE, LINK, DUPLICATE, DELETE, ADD_ROOM, ADD_PIN, REMOVE_PIN, ADD_GATE, COPY_ID, PAINT_ROOM, GENERATE_AREA, SELECT_AREA, AREA_CAVES, EDIT_ROOMS, MERGE_ROOMS, EDIT_AREA, MERGE_AREA, IMPORT_IMAGE, FULL_VIEW, MERGE_NEIGHBOURS }
 
 # Data
@@ -197,6 +197,8 @@ func _build_ui() -> void:
 	sp.add_separator()
 	sp.add_item("Create game scene (MDSWorldGame)...", ScenesItem.GAME_SCENE)
 	sp.add_item("World settings...", ScenesItem.SETTINGS)
+	sp.add_item("Sound bank", ScenesItem.SOUND_BANK)
+	sp.set_item_tooltip(sp.get_item_index(ScenesItem.SOUND_BANK), "Make or open the game's sound effects (MDSSoundBank) in the Inspector: every event the game asks for, silent until you give it a sound")
 	# MDS-SRP's tools (the same as Project > Tools > MDS Rendering).
 	var rendering := MDSRenderingTools.make_menu(_set_status)
 	sp.add_submenu_node_item("Rendering (MDS-SRP)", rendering)
@@ -2768,6 +2770,9 @@ func _play_from(id: String, world_pos: Vector2, prefer_save_point := false) -> v
 	_set_status(MDSPlayHere.play(p, uid, world.get_room_layer(id), local, world.get_setting("play_scene", ""), world.path))
 
 func _on_scenes_menu(item: int) -> void:
+	if item == ScenesItem.SOUND_BANK:
+		_open_sound_bank()
+		return
 	if not world:
 		_set_status("Create or open a world first.")
 		return
@@ -2794,6 +2799,22 @@ func _on_scenes_menu(item: int) -> void:
 				MDSUi.popup_fitted(game_scene_dialog, 450)
 			else:
 				_open_file_dialog("game_scene", EditorFileDialog.FILE_MODE_SAVE_FILE, ["*.tscn ; Scene"], default_p)
+
+## Makes the project's sound bank (or adds the default events it lacks) and opens it in the
+## Inspector.
+func _open_sound_bank() -> void:
+	var r := MDSSoundTools.ensure_bank()
+	if not r.ok:
+		_set_status(str(r.error))
+		return
+	EditorInterface.get_resource_filesystem().scan()
+	EditorInterface.edit_resource(load(str(r.path)))
+	if r.created:
+		_set_status("Made the sound bank %s with %d silent events, and set it in Project Settings. Give each event a sound in the Inspector." % [r.path, r.added])
+	elif int(r.added) > 0:
+		_set_status("Added %d new event(s) to the sound bank %s." % [r.added, r.path])
+	else:
+		_set_status("Opened the sound bank %s." % r.path)
 
 func _show_settings() -> void:
 	for c in settings_dialog.get_children():

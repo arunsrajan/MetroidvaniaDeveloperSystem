@@ -953,7 +953,7 @@ Everything saves automatically to the world file. It reloads if the file changes
 
 ### At runtime: MDSWorldGame (no MetSys needed)
 
-Non-linear mode comes with its own game runtime. **`MDSWorldGame`** is the counterpart of MetSys' `MetSysGame`, and it reads the same `.mdsworld.json` you edit in the panel. **Scenes > Create game scene...** generates a runnable one: an `MDSWorldGame` root with a placeholder player, a following camera, a room camera with a camera director, area music, and a UI with an in-game map, area titles and objective banners. Swap in your player and press F6.
+Non-linear mode comes with its own game runtime. **`MDSWorldGame`** is the counterpart of MetSys' `MetSysGame`, and it reads the same `.mdsworld.json` you edit in the panel. **Scenes > Create game scene...** generates a runnable one: an `MDSWorldGame` root with a placeholder player, a following camera, a room camera with a camera director, area music, sound effects, and a UI with an in-game map, area titles and objective banners. Swap in your player and press F6.
 
 ```
 Game (MDSWorldGame)     world_file, starting_room, starting_gate, player, camera, map_view, room_camera
@@ -962,6 +962,7 @@ Game (MDSWorldGame)     world_file, starting_room, starting_gate, player, camera
 ├── RoomCamera (MDSRoomCamera)   irregular-room zones and room transitions
 │   └── Director (MDSCameraDirector)   framing fights
 ├── Music (MDSMusic)    area music
+├── Sfx (MDSSfx)        sound effects (silent until the sound bank has sounds)
 └── UI                  Map (MDSWorldMapView), AreaTitle, ObjectiveBanner
 ```
 
@@ -1465,7 +1466,7 @@ A value can be a machine (`clockwork`), a machine with settings (`turbines(count
 Areas in the world file have presentation fields, set in the **Areas tab**: `title`, `subtitle`, `music` (a stream path), `music_volume_db` and `boss_music`.
 
 - **`MDSAreaTitle`** (a Control in the UI's CanvasLayer) fades the area's title in near the top of the screen when the player enters the area, Silksong-style, with the subtitle under it. `first_visit_only` titles each area once; `shown(area)` is emitted as it starts.
-- **`MDSMusic`** loops each area's music and crossfades (`crossfade_time`) when the area changes. Walking between rooms of one area, or into an area with the same music, never restarts it. `play_boss(stream)` starts a fight's music (the area's `boss_music` by default) from silence and is safe to call twice; `end_boss()` crossfades back. `bus` picks the audio bus.
+- **`MDSMusic`** loops each area's music and crossfades (`crossfade_time`) when the area changes. Walking between rooms of one area, or into an area with the same music, never restarts it. `play_boss(stream)` starts a fight's music (the area's `boss_music` by default) from silence and is safe to call twice; `end_boss()` crossfades back. It plays on the Music bus (`bus`; Master when the project has no Music bus).
 
 Both find the game by themselves (`MDSWorldGame.instance`); set `game` when you have several.
 
@@ -1550,7 +1551,7 @@ Game (MDSWorldGame)
 │   ├── Health (MDSHealth), Hurtbox (MDSHurtbox), Knockback (MDSKnockback)
 │   ├── Attacks (MDSAttackController), InputBuffer (MDSInputBuffer)
 │   └── WallCheckL, WallCheckR, LedgeCheck, CeilingCheck, InteractArea
-├── RoomCamera (MDSRoomCamera), Music (MDSMusic)
+├── RoomCamera (MDSRoomCamera), Music (MDSMusic), Sfx (MDSSfx)
 └── UI
     ├── Map (MDSWorldMapView), AreaTitle, ObjectiveBanner     (MDS's own)
     ├── Hud (MDSHud)                health masks, mana, currency, boss bar
@@ -1962,6 +1963,24 @@ Everything the kit shows the player (menus, notices, prompts, the HUD, the dialo
 - **Letters, not code points:** the typewriter shows a Hindi or Tamil letter with its joined marks at once, never half of one (`MDSGameText.letter_ends`).
 - **Fonts:** letters the theme's font lacks come from the player's system fonts, which Godot falls back to by itself. For the same look on every machine, set a font that covers your languages (Noto fonts cover them all) in your theme.
 
+### Sound effects
+
+**`MDSSfx`** (a child of the game, named Sfx; Create game scene adds it) plays the game's sound effects from an **`MDSSoundBank`**, and hears the kit by itself, so there is nothing to wire up. Each moment asks for an event by name:
+
+- **Player:** `player_jump`, `player_double_jump`, `player_land`, `player_footstep`, `player_dash`, `player_hurt`, `player_death`.
+- **Combat:** `attack_swing`, `attack_hit`, `parry`, `enemy_hurt`, `enemy_death`.
+- **World:** `pickup_item`, `pickup_currency`, `ability_gained`, `break_wall`, `switch`, `door` (gates and arena doors), `bench_save`.
+- **Menus and dialogue:** `ui_move`, `ui_confirm`, `ui_back`, `dialogue_blip`.
+
+An event (**`MDSSoundEvent`**) with no stream is silent, so a game can start with no sound files and add them one at a time. **Scenes > Sound bank** makes `res://sound_bank.tres` with every event, sets it in Project Settings (`metroidvania_developer_system/gameplay/audio/sound_bank`) and opens it in the Inspector. There you drop audio files on an event's `streams` and press **Play** to hear it. The **Issues** tab notes how many events have no sound yet.
+
+- **Variety and limits:** each play picks one of the event's streams at random, never the same one twice in a row, and a pitch between `pitch_min` and `pitch_max`. `cooldown` skips asks that come too soon, and `max_voices` stops the oldest when one more would sound.
+- **Where it sounds:** world sounds play where they happen (`positional`, `max_distance`) on the SFX bus; menu sounds play everywhere on the UI bus. The plugin adds the **Music**, **SFX** and **UI** buses when the project lacks them (each sends to Master at 0 dB), so the Options menu has a volume slider for each.
+- **Sounds of their own:** an attack's `swing_sound` and `hit_sound`, and an enemy data's `hurt_sound` and `death_sound`, win over the bank's events.
+- **Steps:** give the run animation step sounds on its frames (`MDSAnimationClip.frame_sounds`, such as `{1: &"player_footstep", 5: &"player_footstep"}`); without them a step plays every `footstep_stride` px. Any animation can play sounds on its frames this way.
+- **From code:** `MDSSfx.play(&"door", self)` or `MDSSfx.play(my_event, position)`. It does nothing when the game has no MDSSfx; `requested` reports every ask.
+- **MCP:** `mds_catalog` lists the events (kind `sound_events`), `mds_gameplay_setup` makes the bank (`sound_bank`), `mds_sound_event_set` sets an event.
+
 ### Runtime debug keys
 
 In debug builds, with the setting `metroidvania_developer_system/gameplay/debug_keys` on (`MDSGameplayDebug`):
@@ -2236,7 +2255,7 @@ Other MCP clients take the same command and arguments in their own config. So fa
 
 **What keeps your work safe:**
 
-- **Tiers.** `read`, `author` (the default) and `full`, set in the panel, or with `-- --tier=read` after the command. Only `full` may change `project.godot`, and only `mds_gameplay_setup`, which adds the Gameplay Kit's input actions, layers and settings.
+- **Tiers.** `read`, `author` (the default) and `full`, set in the panel, or with `-- --tier=read` after the command. Only `full` may change `project.godot`, and only `mds_gameplay_setup`, which adds the Gameplay Kit's input actions, layers and settings, and the sound bank.
 - **Files.** Only inside `res://`, and never `addons/`, `.godot/`, `.git/` or `.github/`.
 - **Undo.** Each tool call or batch can be undone with `mds_undo`, for as long as its files haven't changed since. The last 50 steps are kept in `.godot/mds_mcp/`, and a batch that fails puts its files back.
 - **Unsaved scenes.** A scene with unsaved changes isn't written over: the tool refuses until you save it, or until the agent asks you and retries with `on_unsaved: "save_first"`. Godot 4.6 can't tell which open scenes have changes, so there **every open scene counts as unsaved**.
@@ -2359,6 +2378,7 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── analysis.gd        # MDSAnalysis: progression, save distance, topology, routes
 │   ├── validator.gd       # MDSValidator: MetSys + shared checks
 │   ├── world_validator.gd # MDSWorldValidator: non-linear checks
+│   ├── sound_tools.gd     # MDSSoundTools: the project's sound bank, its events, the Issues note
 │   ├── geometry.gd        # MDSGeometry: simple-outline test, untwisting, unions, simplification
 │   ├── room_objects.gd    # MDSRoomObjects: a room's objects, their visual rects, protected areas
 │   ├── room_check.gd      # MDSRoomCheck: physics checks of a room (gates, headroom, climbs)
@@ -2388,6 +2408,7 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── mds_gate_barrier.gd # MDSGateBarrier: a gate shut until its requirements are met
 │   ├── mds_area_title.gd  # MDSAreaTitle: the area's title card
 │   ├── mds_music.gd       # MDSMusic: area music crossfades and boss music
+│   ├── mds_sfx.gd         # MDSSfx: sound effects from an MDSSoundBank, hearing the kit by itself
 │   ├── mds_objective_banner.gd # MDSObjectiveBanner: the area's objective
 │   ├── mds_room_pictures.gd # MDSRoomPictures: cached pictures of rooms, made in the background
 │   ├── mds_level_overview.gd # MDSLevelOverview: pull-back over the level (death screens, previews)

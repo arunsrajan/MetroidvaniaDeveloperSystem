@@ -14,6 +14,10 @@ extends Resource
 ## Experience given, with the LEVELS progression.
 @export var xp := 0
 @export_multiline var bestiary_text := ""
+## Its sound when hurt (empty: the bank's [code]enemy_hurt[/code]; see [MDSSfx]).
+@export var hurt_sound: MDSSoundEvent
+## Its sound when it dies (empty: the bank's [code]enemy_death[/code]).
+@export var death_sound: MDSSoundEvent
 
 func get_display_name() -> String:
 	return MDSGameText.t(display_name) if not display_name.is_empty() else id.capitalize()

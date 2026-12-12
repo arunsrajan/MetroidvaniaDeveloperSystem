@@ -7815,6 +7815,14 @@ msgid "World settings..."
 msgstr ""
 
 #: world_panel.gd
+msgid "Sound bank"
+msgstr ""
+
+#: world_panel.gd
+msgid "Make or open the game's sound effects (MDSSoundBank) in the Inspector: every event the game asks for, silent until you give it a sound"
+msgstr ""
+
+#: world_panel.gd
 msgid "World + analysis (JSON)"
 msgstr ""
 
@@ -7987,11 +7995,11 @@ msgid "Create an area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
+msgid "Generate..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate..."
+msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
 msgstr ""
 
 #: world_panel.gd
@@ -8083,11 +8091,11 @@ msgid "Select rooms in the Full view first (its Rooms tool: click, Ctrl+click, a
 msgstr ""
 
 #: world_panel.gd
-msgid "Map zone"
+msgid "e.g. GREENHOUSE"
 msgstr ""
 
 #: world_panel.gd
-msgid "e.g. GREENHOUSE"
+msgid "Map zone"
 msgstr ""
 
 #: world_panel.gd
@@ -8095,11 +8103,11 @@ msgid "Id your game uses for this area (Hollow Knight calls these map zones)."
 msgstr ""
 
 #: world_panel.gd
-msgid "Title"
+msgid "Shown by MDSAreaTitle when the player arrives. Empty: the area's name"
 msgstr ""
 
 #: world_panel.gd
-msgid "Shown by MDSAreaTitle when the player arrives. Empty: the area's name"
+msgid "Title"
 msgstr ""
 
 #: world_panel.gd
@@ -8123,19 +8131,11 @@ msgid "Music volume (dB)"
 msgstr ""
 
 #: world_panel.gd
-msgid "MDSMusic.play_boss() starts it from silence; end_boss() returns to the area's music"
-msgstr ""
-
-#: world_panel.gd
 msgid "Boss music"
 msgstr ""
 
 #: world_panel.gd
-msgid "MDSBackdrop (.tres) drawn in the distance behind the area's rooms. A room can have its own"
-msgstr ""
-
-#: world_panel.gd
-msgid "world default"
+msgid "MDSMusic.play_boss() starts it from silence; end_boss() returns to the area's music"
 msgstr ""
 
 #: world_panel.gd
@@ -8143,11 +8143,19 @@ msgid "Backdrop"
 msgstr ""
 
 #: world_panel.gd
-msgid "Parallax background behind every room of the area (MDSWorldGame adds it as each room loads; the Room view shows it): a preset like dusk_mountains or misty_forest, or a .tscn with an MDSParallaxBackground. A room can have its own, or none"
+msgid "world default"
+msgstr ""
+
+#: world_panel.gd
+msgid "MDSBackdrop (.tres) drawn in the distance behind the area's rooms. A room can have its own"
 msgstr ""
 
 #: world_panel.gd
 msgid "Parallax"
+msgstr ""
+
+#: world_panel.gd
+msgid "Parallax background behind every room of the area (MDSWorldGame adds it as each room loads; the Room view shows it): a preset like dusk_mountains or misty_forest, or a .tscn with an MDSParallaxBackground. A room can have its own, or none"
 msgstr ""
 
 #: world_panel.gd
@@ -8159,7 +8167,7 @@ msgid "Animated background behind every room of the area, soft and out of focus 
 msgstr ""
 
 #: world_panel.gd
-msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
+msgid "Boss room bg"
 msgstr ""
 
 #: world_panel.gd
@@ -8167,7 +8175,7 @@ msgid "world's boss rooms"
 msgstr ""
 
 #: world_panel.gd
-msgid "Boss room bg"
+msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
 msgstr ""
 
 #: world_panel.gd
@@ -8179,11 +8187,11 @@ msgid "Render pipeline Look of the area's rooms (MDS-SRP: glow, light shafts, he
 msgstr ""
 
 #: world_panel.gd
-msgid "Look override"
+msgid "A Look override blended over the area's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. A room can have its own"
 msgstr ""
 
 #: world_panel.gd
-msgid "A Look override blended over the area's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. A room can have its own"
+msgid "Look override"
 msgstr ""
 
 #: world_panel.gd
@@ -8195,7 +8203,7 @@ msgid "0 lit, 0.05 to 0.8 dimmed (lights carve pools around the player and enemi
 msgstr ""
 
 #: world_panel.gd
-msgid "Shown by MDSObjectiveBanner on arrival and on the map until done"
+msgid "Objective"
 msgstr ""
 
 #: world_panel.gd
@@ -8203,7 +8211,7 @@ msgid "e.g. Find the crypt key"
 msgstr ""
 
 #: world_panel.gd
-msgid "Objective"
+msgid "Shown by MDSObjectiveBanner on arrival and on the map until done"
 msgstr ""
 
 #: world_panel.gd
@@ -8219,11 +8227,11 @@ msgid "The objective completes when the player has this ability (ability:dash or
 msgstr ""
 
 #: world_panel.gd
-msgid "Rooms drawn with the Room tool join this area"
+msgid "Use for new rooms"
 msgstr ""
 
 #: world_panel.gd
-msgid "Use for new rooms"
+msgid "Rooms drawn with the Room tool join this area"
 msgstr ""
 
 #: world_panel.gd
@@ -8259,11 +8267,11 @@ msgid "Place the area name automatically again"
 msgstr ""
 
 #: world_panel.gd
-msgid "Rooms keep existing but leave the area"
+msgid "Delete area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Delete area"
+msgid "Rooms keep existing but leave the area"
 msgstr ""
 
 #: world_panel.gd
@@ -8279,15 +8287,11 @@ msgid "Select a room to edit it.\n\nR: draw a room, E: extend the selected room,
 msgstr ""
 
 #: world_panel.gd
-msgid "Create scene..."
-msgstr ""
-
-#: world_panel.gd
 msgid "Create a new scene for this room with bounds guides and one MDSGate per gate"
 msgstr ""
 
 #: world_panel.gd
-msgid "Assign scene..."
+msgid "Create scene..."
 msgstr ""
 
 #: world_panel.gd
@@ -8295,15 +8299,19 @@ msgid "Use an existing scene for this room"
 msgstr ""
 
 #: world_panel.gd
+msgid "Assign scene..."
+msgstr ""
+
+#: world_panel.gd
 msgid "Progression is computed from the start room"
 msgstr ""
 
 #: world_panel.gd
-msgid "Open the Room view to paint this room's terrain, background and decorations"
+msgid "Paint room"
 msgstr ""
 
 #: world_panel.gd
-msgid "Paint room"
+msgid "Open the Room view to paint this room's terrain, background and decorations"
 msgstr ""
 
 #: world_panel.gd
@@ -8371,11 +8379,11 @@ msgid "Fit to scene"
 msgstr ""
 
 #: world_panel.gd
-msgid "Drag on the map to add a rectangle to this room"
+msgid "Extend (E)"
 msgstr ""
 
 #: world_panel.gd
-msgid "Extend (E)"
+msgid "Drag on the map to add a rectangle to this room"
 msgstr ""
 
 #: world_panel.gd

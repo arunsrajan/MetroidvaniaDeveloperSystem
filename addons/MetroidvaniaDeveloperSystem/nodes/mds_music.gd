@@ -12,8 +12,8 @@ extends Node
 
 ## The game whose areas set the music. Empty: [member MDSWorldGame.instance].
 @export var game: MDSWorldGame
-## Audio bus of the music.
-@export var bus: StringName = &"Master"
+## Audio bus of the music. A bus the project lacks falls back to Master.
+@export var bus: StringName = &"Music"
 ## Seconds of crossfade between areas.
 @export var crossfade_time := 1.5
 ## Seconds a boss's music takes to rise from silence.
@@ -30,7 +30,7 @@ func _ready() -> void:
 	for i in 2:
 		var p := AudioStreamPlayer.new()
 		p.name = "Music%d" % i
-		p.bus = bus
+		p.bus = MDSSfx.bus_or_master(bus)
 		p.volume_db = -80.0
 		add_child(p)
 		var index := i
