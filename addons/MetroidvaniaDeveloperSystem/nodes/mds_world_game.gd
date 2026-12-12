@@ -1588,7 +1588,7 @@ func is_condition_met(condition: String) -> bool:
 			return is_object_stored(str(c[1]))
 		"boss":
 			return is_boss_defeated(str(c[1]))
-		"item", "flag":
+		"item", "flag", "quest":
 			var kit := MDSGameplay.find(self)
 			return kit != null and kit.is_condition_met(str(c[0]), str(c[1]))
 	var ability := str(c[1]).to_lower().replace(" ", "_")
@@ -1620,6 +1620,9 @@ func check_objectives() -> void:
 	for area in world.get_areas():
 		if not completed_objectives.has(area) and not get_objective(area).is_empty() and is_condition_met(get_objective_condition(area)):
 			complete_objective(area)
+	var kit := MDSGameplay.find(self)
+	if kit:
+		kit.check_quests()
 
 # --- Exploration file ------------------------------------------------------------------------------
 

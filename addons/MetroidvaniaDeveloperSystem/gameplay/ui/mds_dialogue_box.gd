@@ -190,8 +190,7 @@ func _go_to(index: int) -> void:
 	MDSGameplayUi.clear(_choices)
 	_hint.text = ""
 	var kit := MDSGameplayUi.kit_for(self)
-	if kit and not line.set_flag.is_empty():
-		kit.set_flag(line.set_flag)
+	line.apply(kit)
 	line_shown.emit(i, line)
 	_text.visible_characters = 0
 	_reveal_more(0.0)

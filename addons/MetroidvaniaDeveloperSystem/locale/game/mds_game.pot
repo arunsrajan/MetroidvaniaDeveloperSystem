@@ -34,6 +34,14 @@ msgstr ""
 msgid "Requires %s"
 msgstr ""
 
+#: gameplay/mds_gameplay.gd
+msgid "Quest started: %s"
+msgstr ""
+
+#: gameplay/mds_gameplay.gd
+msgid "Quest complete: %s"
+msgstr ""
+
 #: gameplay/npc/mds_npc.gd
 msgid "Talk"
 msgstr ""
@@ -314,6 +322,26 @@ msgid "No entries yet."
 msgstr ""
 
 #: gameplay/ui/mds_pause_menu.gd
+msgid "Quests"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "%s (done)"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "%s (not started)"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Entries"
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
+msgid "Done."
+msgstr ""
+
+#: gameplay/ui/mds_pause_menu.gd
 msgid "No enemies defeated yet."
 msgstr ""
 
@@ -452,6 +480,14 @@ msgstr ""
 
 #: nodes/mds_objective_banner.gd
 msgid "Objective complete"
+msgstr ""
+
+#: nodes/mds_objective_banner.gd
+msgid "Quest"
+msgstr ""
+
+#: nodes/mds_objective_banner.gd
+msgid "Quest complete"
 msgstr ""
 
 #: nodes/mds_room_camera.gd

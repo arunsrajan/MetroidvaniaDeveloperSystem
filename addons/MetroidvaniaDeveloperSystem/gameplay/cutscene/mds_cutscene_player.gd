@@ -273,8 +273,10 @@ func _dialogue_flags(d: MDSDialogueData, only_unseen := false) -> void:
 		from = d.lines.size() if box == null else maxi(0, int(box.get(&"line_index")) + 1)
 	for i in range(from, d.lines.size()):
 		var l := d.lines[i]
-		if l and l.choices.is_empty() and not l.set_flag.is_empty() and _met(l.condition):
+		if l and l.choices.is_empty() and _met(l.condition):
 			_set_flag(l.set_flag)
+			if l.start_quest and MDSGameplay.find_from(self):
+				MDSGameplay.find_from(self).start_quest(l.start_quest)
 
 func _fade(s: MDSCutsceneStep) -> void:
 	var r := _fade_layer()

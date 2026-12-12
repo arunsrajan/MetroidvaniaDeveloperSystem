@@ -4,7 +4,8 @@ class_name MDSDialogueLine
 extends Resource
 ## One line of a conversation ([MDSDialogueData]). It is skipped while [member condition] (an
 ## MDS condition string: [code]dash[/code], [code]item:red_key[/code], [code]flag:met_elder[/code],
-## [code]boss:Warden[/code]...) is unmet. Showing it sets [member set_flag]. [member choices]
+## [code]boss:Warden[/code]...) is unmet. Showing it sets [member set_flag] and starts
+## [member start_quest]. [member choices]
 ## ({text, next: line index or -1 to end, set_flag}) let the player answer.
 ##
 ## A line [member from_player] is the player's side of the conversation: the dialogue box names
@@ -20,4 +21,16 @@ extends Resource
 @export var reveal: MDSTextReveal
 @export var condition := ""
 @export var set_flag := ""
+## A quest showing it starts (learnt by the game if new).
+@export var start_quest: MDSQuestData
 @export var choices: Array[Dictionary] = []
+
+## Does what showing it does: sets [member set_flag] and starts [member start_quest] in
+## [param kit] (an [MDSGameplay]; nothing when null).
+func apply(kit: Node) -> void:
+	if kit == null:
+		return
+	if not set_flag.is_empty():
+		kit.call(&"set_flag", set_flag)
+	if start_quest:
+		kit.call(&"start_quest", start_quest)

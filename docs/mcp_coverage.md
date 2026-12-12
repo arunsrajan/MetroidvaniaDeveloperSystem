@@ -49,6 +49,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | Shortcut doors | `mds_room_place` (kind gameplay, `shortcut_door`) |
 | Secret covers | `mds_room_place` (kind gameplay, `secret_cover`) |
 | Cutscenes | `mds_cutscene_create`; `mds_room_place` (kind gameplay, `cutscene_trigger`) |
+| Quests | `mds_resource_create` (class `MDSQuestData`, steps as `{class: MDSQuestStep, set}`); a dialogue line's `start_quest` |
 | Sound bank and sound effects | `mds_catalog` (sound_events), `mds_gameplay_setup` (sound_bank), `mds_sound_event_set` |
 
 ## Rooms: Room view

@@ -11,6 +11,7 @@ extends Node
 ## item:red_key               the player has a red_key
 ## item:health_fragment>=4    at least 4 health fragments
 ## flag:bridge_lowered        the flag is set (truthy)
+## quest:lost_lantern         the quest is done
 ## [/codeblock]
 ## Those work wherever MDS takes a condition: gate [code]requires[/code], [MDSGateBarrier],
 ## area objectives, dialogue lines and shop entries. Every change emits its signal and lets the
@@ -33,11 +34,17 @@ signal boss_ended(boss: String, won: bool)
 signal notice(text: String)
 ## An experience level was reached (LEVELS progression).
 signal level_up(level: int)
+## A quest started ([method start_quest]).
+signal quest_started(id: String)
+## A quest's step [param step] (from 0) was done; [param step] + 1 is the one to do now.
+signal quest_step_completed(id: String, step: int)
+## A quest's last step was done and its rewards given.
+signal quest_completed(id: String)
 
 ## The key of its data in the save's [code]ext[/code].
 const SAVE_KEY := "gameplay"
 ## The version of its save data. Older data is brought up to it by [constant MIGRATIONS].
-const VERSION := 1
+const VERSION := 2
 ## Where the built-in abilities are ([MDSAbilityData] .tres files).
 const DATA_DIR := "res://addons/MetroidvaniaDeveloperSystem/gameplay/data/"
 
@@ -47,6 +54,11 @@ static var MIGRATIONS: Dictionary = {
 	0: func(d: Dictionary) -> Dictionary:
 		# Saves from before versions: the same fields, numbered.
 		d["version"] = 1
+		return d,
+	1: func(d: Dictionary) -> Dictionary:
+		# Quests came in version 2: none started yet.
+		d["quests"] = {}
+		d["version"] = 2
 		return d,
 }
 
@@ -68,6 +80,12 @@ static var MIGRATIONS: Dictionary = {
 @export var abilities_database: Array[MDSAbilityData] = []
 ## Experience levels, with the LEVELS progression.
 @export var level_curve: MDSLevelCurve
+## The game's quests ([MDSQuestData]): ones not [member MDSQuestData.hidden] show in the quest
+## log before they start, and ones with [member MDSQuestData.start_when] start by themselves. A
+## quest started from a dialogue line or code is learnt then.
+@export var quests_database: Array[MDSQuestData] = []
+## Put a quest marker on the map at the room of the step to do ([member MDSQuestStep.marker_room]).
+@export var quest_markers := true
 ## Show [MDSAbilityPopup] when an ability is gained.
 @export var show_ability_popups := true
 ## Seconds between the player's death and the trip back to its bench.
@@ -100,11 +118,15 @@ var deaths := 0
 var xp := 0
 ## Enemy id -> how many were defeated (the Bestiary).
 var bestiary: Dictionary = {}
+## Quest id -> {step: the step to do (its index; the step count once done), done: bool}.
+var quests: Dictionary = {}
 ## The boss fought now ("" when none), and its node (for the HUD's boss bar).
 var current_boss := ""
 var boss_node: Node
 
 var _items_db: Dictionary = {}
+var _quests_db: Dictionary = {}
+var _checking_quests := false
 var _abilities_db: Dictionary = {}
 var _enemies_db: Dictionary = {}
 var _builtins_loaded := false
@@ -154,6 +176,8 @@ func _ready() -> void:
 		register_item(d)
 	for d in abilities_database:
 		register_ability(d)
+	for q in quests_database:
+		register_quest(q)
 	if not game:
 		return
 	if not game.room_loaded.is_connected(_on_room_loaded):
@@ -187,6 +211,8 @@ func _changed() -> void:
 	var g := get_game()
 	if g:
 		g.check_objectives()
+	else:
+		check_quests()
 
 # --- Databases -------------------------------------------------------------------------------
 
@@ -368,6 +394,8 @@ func is_condition_met(kind: String, value: String) -> bool:
 			return get_item_count(req[0]) >= int(req[1])
 		"flag":
 			return truthy(get_flag(value))
+		"quest":
+			return is_quest_done(value)
 	return false
 
 ## Whether every condition in [param conditions] is met (in the running game; empty: true).
@@ -744,6 +772,163 @@ func defeat_until_rest(id: String) -> void:
 func on_rested() -> void:
 	rest_defeated.clear()
 
+# --- Quests -----------------------------------------------------------------------------------
+
+## Makes quest [param q] known (by [method MDSQuestData.get_id]).
+func register_quest(q: MDSQuestData) -> void:
+	if q and not q.get_id().is_empty():
+		_quests_db[q.get_id()] = q
+
+## The quest known as [param id], or null.
+func get_quest_data(id: String) -> MDSQuestData:
+	return _quests_db.get(normalize_id(id))
+
+## Every quest known, in the order they became known.
+func get_known_quests() -> Array[MDSQuestData]:
+	var out: Array[MDSQuestData] = []
+	for q: MDSQuestData in _quests_db.values():
+		out.append(q)
+	return out
+
+## Starts quest [param quest] (an [MDSQuestData], learnt if new, or a known id). Returns whether
+## it started now (not when it was started before or isn't known).
+func start_quest(quest: Variant) -> bool:
+	var q: MDSQuestData = quest if quest is MDSQuestData else get_quest_data(str(quest))
+	if q == null:
+		return false
+	register_quest(q)
+	var id := q.get_id()
+	if quests.has(id):
+		return false
+	quests[id] = {"step": 0, "done": false}
+	quest_started.emit(id)
+	notice.emit(MDSGameText.tf("Quest started: %s", [q.get_display_name()]))
+	_quest_marker(id)
+	check_quests()
+	return true
+
+func is_quest_started(id: String) -> bool:
+	return quests.has(normalize_id(id))
+
+func is_quest_done(id: String) -> bool:
+	return bool(quests.get(normalize_id(id), {}).get("done", false))
+
+## The index of the step to do of quest [param id]: -1 before it starts, the step count once done.
+func get_quest_step(id: String) -> int:
+	var e: Dictionary = quests.get(normalize_id(id), {})
+	return int(e.get("step", -1)) if not e.is_empty() else -1
+
+## The step to do of quest [param id], or null (not started, done or unknown).
+func get_current_quest_step(id: String) -> MDSQuestStep:
+	var q := get_quest_data(id)
+	var i := get_quest_step(id)
+	if q == null or is_quest_done(id) or i < 0 or i >= q.steps.size():
+		return null
+	return q.steps[i]
+
+## Completes the step to do of quest [param id] (for steps that game code completes). Returns
+## whether one was done.
+func complete_quest_step(id: String) -> bool:
+	id = normalize_id(id)
+	if get_current_quest_step(id) == null:
+		return false
+	_advance_quest(id)
+	check_quests()
+	return true
+
+## Starts the quests whose [member MDSQuestData.start_when] is met and completes every step whose
+## condition is met, one after another. [MDSWorldGame.check_objectives] calls it on every change.
+func check_quests() -> void:
+	if _checking_quests:
+		return
+	_checking_quests = true
+	var guard := 0
+	var moved := true
+	while moved and guard < 100:
+		moved = false
+		guard += 1
+		for q: MDSQuestData in _quests_db.values():
+			var id := q.get_id()
+			if not quests.has(id):
+				if not q.start_when.strip_edges().is_empty() and are_met(PackedStringArray([q.start_when])):
+					_checking_quests = false
+					start_quest(q)
+					_checking_quests = true
+					moved = true
+				continue
+			var step := get_current_quest_step(id)
+			if step and not step.done_when.strip_edges().is_empty() and are_met(PackedStringArray([step.done_when])):
+				_advance_quest(id)
+				moved = true
+	_checking_quests = false
+
+func _advance_quest(id: String) -> void:
+	var q := get_quest_data(id)
+	var e: Dictionary = quests[id]
+	var done_step := int(e.step)
+	e.step = done_step + 1
+	quest_step_completed.emit(id, done_step)
+	if int(e.step) >= q.steps.size():
+		e.done = true
+		_reward(q)
+		quest_completed.emit(id)
+		notice.emit(MDSGameText.tf("Quest complete: %s", [q.get_display_name()]))
+	_quest_marker(id)
+
+func _reward(q: MDSQuestData) -> void:
+	for item in q.reward_items:
+		add_item(str(item), int(q.reward_items[item]))
+	if q.reward_currency != 0:
+		add_currency(q.reward_currency)
+	for f in q.reward_flags:
+		var flag := f.strip_edges()
+		if flag.begins_with("!"):
+			set_flag(flag.substr(1), false)
+		elif not flag.is_empty():
+			set_flag(flag)
+
+## The quests the quest log shows: started ones and known ones that aren't hidden, each
+## {id, title, description, started, done, step, steps: [{text, done}]}; ones being done first.
+func get_quest_log() -> Array[Dictionary]:
+	var active: Array[Dictionary] = []
+	var rest: Array[Dictionary] = []
+	for q: MDSQuestData in _quests_db.values():
+		var id := q.get_id()
+		var started := quests.has(id)
+		if not started and q.hidden:
+			continue
+		var at := get_quest_step(id)
+		var steps: Array = []
+		for i in q.steps.size():
+			if q.steps[i] and started and i <= at:
+				steps.append({"text": MDSGameText.t(q.steps[i].text), "done": i < at})
+		var e := {"id": id, "title": q.get_display_name(), "description": MDSGameText.t(q.description), "started": started, "done": is_quest_done(id), "step": at, "steps": steps}
+		(active if started and not e.done else rest).append(e)
+	active.append_array(rest)
+	return active
+
+## The quest's map marker id.
+static func quest_marker_id(id: String) -> String:
+	return "quest_" + normalize_id(id)
+
+func _quest_marker(id: String) -> void:
+	var g := get_game()
+	if not quest_markers or g == null or not g.world:
+		return
+	var step := get_current_quest_step(id)
+	var marker := quest_marker_id(id)
+	if step == null or step.marker_room.is_empty() or not g.world.has_room(step.marker_room):
+		if g.map_pins.has(marker):
+			g.remove_map_pin(marker)
+		return
+	var q := get_quest_data(id)
+	g.add_map_marker(step.marker_room, "quest", step.marker_title if not step.marker_title.is_empty() else q.get_display_name(), step.text, {"id": marker})
+
+func _show_quest_markers() -> void:
+	for id in quests:
+		if get_quest_data(id):
+			_quest_marker(id)
+
 # --- Save data ------------------------------------------------------------------------------------
 
 func mds_save_key() -> String:
@@ -769,6 +954,7 @@ func mds_get_save_data() -> Dictionary:
 		"deaths": deaths,
 		"xp": xp,
 		"bestiary": bestiary.duplicate(),
+		"quests": quests.duplicate(true),
 	}
 
 ## Restores the kit's part of a save; empty data (a new game, a save made before the kit) starts
@@ -799,6 +985,11 @@ func mds_set_save_data(data: Dictionary) -> void:
 	deaths = int(d.get("deaths", 0))
 	xp = int(d.get("xp", 0))
 	bestiary = (d.get("bestiary", {}) as Dictionary).duplicate() if d.get("bestiary", {}) is Dictionary else {}
+	if d.get("quests", {}) is Dictionary:
+		for id in d.quests:
+			var e: Variant = d.quests[id]
+			if e is Dictionary:
+				quests[normalize_id(str(id))] = {"step": int(e.get("step", 0)), "done": bool(e.get("done", false))}
 	_after_load()
 
 ## [param data] brought up to [constant VERSION] by [constant MIGRATIONS].
@@ -828,6 +1019,7 @@ func _reset() -> void:
 	deaths = 0
 	xp = 0
 	bestiary.clear()
+	quests.clear()
 	current_boss = ""
 
 ## The player takes the loaded health; every listener hears of the change.
@@ -840,3 +1032,4 @@ func _after_load() -> void:
 	player_mana_changed.emit(mana, player_max_mana())
 	currency_changed.emit(currency)
 	equipment_changed.emit()
+	_show_quest_markers()

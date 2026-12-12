@@ -153,6 +153,27 @@ func _refresh_progression() -> void:
 				item.set_custom_color(0, Color(1, 0.5, 0.5))
 			item.set_metadata(0, {"rooms": o.rooms})
 
+	var quest_steps := analysis.get_quest_steps()
+	if not quest_steps.is_empty():
+		var head := progression_tree.create_item(root)
+		head.set_text(0, "Quests (%d)" % analysis.quests.size())
+		head.set_metadata(0, {})
+		var quest_item: TreeItem = null
+		var last := ""
+		for s in quest_steps:
+			if s.quest != last:
+				last = s.quest
+				quest_item = progression_tree.create_item(head)
+				quest_item.set_text(0, str(s.title))
+				quest_item.set_metadata(0, {})
+			var item := progression_tree.create_item(quest_item)
+			item.set_text(0, "%d. %s" % [int(s.step) + 1, _quest_step_status(s)])
+			item.set_tooltip_text(0, "%s\nDone when: %s" % [s.text, s.condition if not str(s.condition).is_empty() else "game code calls complete_quest_step()"])
+			if not str(s.problem).is_empty():
+				item.set_custom_color(0, Color(1, 0.5, 0.5))
+				quest_item.set_custom_color(0, Color(1, 0.5, 0.5))
+			item.set_metadata(0, {})
+
 	var topo := progression_tree.create_item(root)
 	topo.set_text(0, "Map topology")
 	topo.set_metadata(0, {})
@@ -167,8 +188,18 @@ func _objective_status(o: Dictionary) -> String:
 		return "%s - NEVER COMPLETES: %s" % [text, o.problem]
 	if str(o.kind).is_empty():
 		return "%s - completed by game code" % text
+	if o.kind == "quest":
+		return "%s - quest %s done%s" % [text, o.target, " (sphere %d)" % o.sphere if o.sphere >= 0 else ""]
 	var where := ", ".join(o.rooms.map(analysis.get_room_name)) if not o.rooms.is_empty() else "?"
 	return "%s - %s %s in %s%s" % [text, o.kind, o.target, where, " (sphere %d)" % o.sphere if o.sphere >= 0 else ""]
+
+func _quest_step_status(s: Dictionary) -> String:
+	var text := str(s.text) if not str(s.text).is_empty() else "(no text)"
+	if not str(s.problem).is_empty():
+		return "%s - NEVER COMPLETES: %s" % [text, s.problem]
+	if str(s.condition).is_empty():
+		return "%s - completed by game code" % text
+	return "%s - %s%s" % [text, s.condition, " (sphere %d)" % s.sphere if s.sphere >= 0 else ""]
 
 func _add_room_item(parent: TreeItem, id: String) -> void:
 	var item := progression_tree.create_item(parent)
@@ -281,6 +312,15 @@ func _refresh_stats() -> void:
 			if not str(o.problem).is_empty():
 				status = "[color=#ff8080]%s[/color]" % status
 			t += "[color=#%s]%s[/color]: %s\n" % [swatch.lightened(0.35).to_html(false), o.area, status]
+
+	var quest_steps := analysis.get_quest_steps()
+	if not quest_steps.is_empty():
+		t += "\n[b]Quests[/b]\n"
+		for s in quest_steps:
+			var status := _quest_step_status(s)
+			if not str(s.problem).is_empty():
+				status = "[color=#ff8080]%s[/color]" % status
+			t += "%s %d: %s\n" % [s.title, int(s.step) + 1, status]
 
 	t += "\n[b]Build status[/b]\n"
 	var status_counts: Dictionary = {}

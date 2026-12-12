@@ -118,8 +118,8 @@ func talk() -> void:
 	else:
 		var kit := get_gameplay()
 		for l in get_lines(d):
-			if kit and not l.set_flag.is_empty():
-				kit.set_flag(l.set_flag)
+			if l:
+				l.apply(kit)
 	talking = false
 	_show_prompt(player_near())
 	conversation_ended.emit()
