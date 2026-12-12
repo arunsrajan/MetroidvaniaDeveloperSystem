@@ -82,6 +82,10 @@ static func cases() -> Array:
 	out.append({"name": "fx_exposure", "look": "default", "setup": _fx.bind("exposure")})
 	out.append({"name": "fx_motion_off", "golden": "look_default", "look": "default", "setup": _fx.bind("motion_off")})
 	out.append({"name": "exposure_bright", "look": _exposure(MDSLooks.build("default"))})
+	# A boss fight in a real window (the boss moves demo's Showman), at two moments. Last: it
+	# loads a whole game. Needs --fixed-fps 60, so the fight takes the same steps on each run.
+	out.append({"name": "boss_fight_start", "look": "none", "frames": 2, "setup": _boss_fight.bind(45), "check": _check_boss})
+	out.append({"name": "boss_fight_later", "look": "none", "frames": 2, "setup": _boss_fight.bind(240), "check": _check_boss})
 	return out
 
 ## [param look] with an MDSRimLightPass after its light pass (or first).
@@ -423,3 +427,73 @@ static func _check_stats(_fixture: Node, pipeline: MDSPipeline) -> String:
 	if not MDSPipelineStats.text_of(pipeline).contains("total"):
 		return "the overlay doesn't show the total"
 	return ""
+
+const BOSS_DEMO := "res://examples/boss_moves_demo/game.tscn"
+const BOSS_ROOM := "Showman"
+
+## Whether every frame is a sixtieth of a second (--fixed-fps 60), looked at over a few frames.
+static func _fixed_fps(node: Node) -> bool:
+	for i in 4:
+		await node.get_tree().process_frame
+		if absf(node.get_process_delta_time() - 1.0 / 60.0) > 0.00001:
+			return false
+	return true
+
+## Plays the boss moves demo's Showman fight for [param ticks] physics steps in place of the
+## fixture's picture, then pauses the game for the picture.
+static func _boss_fight(fixture: Node, _pipeline: MDSPipeline, ticks: int) -> void:
+	seed(57)
+	MDSGameplaySetup.ensure_runtime_actions()
+	for c in fixture.get_children():
+		if c is CanvasItem or c is CanvasLayer:
+			c.set(&"visible", false)
+	(fixture.get(&"camera") as Camera2D).enabled = false
+	var game := (load(BOSS_DEMO) as PackedScene).instantiate() as MDSWorldGame
+	game.starting_room = BOSS_ROOM
+	game.load_on_start = false
+	game.fade_time = 0.0
+	game.save_file = "user://gpu_boss_fight_save.json"
+	game.exploration_file = ""
+	fixture.add_child(game)
+	await game.room_loaded
+	# A still camera on the whole arena, in place of the one that follows the player.
+	var rc := game.get_node_or_null(^"RoomCamera")
+	if rc:
+		rc.process_mode = Node.PROCESS_MODE_DISABLED
+	var room := Rect2(game.world.get_origin(BOSS_ROOM), game.world.get_room_bounds(BOSS_ROOM).size)
+	var view := fixture.get_viewport().get_visible_rect().size
+	var cam := Camera2D.new()
+	cam.position = room.get_center()
+	cam.zoom = Vector2.ONE * minf(view.x / room.size.x, view.y / room.size.y)
+	fixture.add_child(cam)
+	cam.make_current()
+	fixture.set_meta(&"fixed_fps", await _fixed_fps(fixture))
+	if game.player.get(&"health"):
+		game.player.health.invulnerable = true
+	for i in ticks:
+		await fixture.get_tree().physics_frame
+	fixture.get_tree().paused = true
+
+static func _check_boss(fixture: Node, _pipeline: MDSPipeline) -> String:
+	fixture.get_tree().paused = false
+	if not fixture.get_meta(&"fixed_fps", false):
+		return "run with --fixed-fps 60: the fight must take the same steps on each run"
+	var game: MDSWorldGame = null
+	for c in fixture.get_children():
+		if c is MDSWorldGame:
+			game = c
+	if not game or game.current_room != BOSS_ROOM or not game.room_node:
+		return "the demo did not load %s" % BOSS_ROOM
+	var boss := game.room_node.get_node_or_null(^"Boss") as Node2D
+	var arena := game.room_node.get_node_or_null(^"Arena") as MDSBossArena
+	if not boss or not arena or not arena.fighting:
+		return "the fight did not start"
+	var cam := fixture.get_viewport().get_camera_2d()
+	if not cam:
+		return "no camera"
+	var view_size := fixture.get_viewport().get_visible_rect().size / cam.zoom
+	var view := Rect2(cam.get_screen_center_position() - view_size / 2.0, view_size)
+	if not view.grow(32.0).has_point(boss.global_position):
+		return "the boss is not on screen (%s, the view %s)" % [boss.global_position, view]
+	return ""
+

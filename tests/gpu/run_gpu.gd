@@ -3,8 +3,10 @@ extends Node
 ## compares each picture with a golden PNG in tests/gpu/golden/. Needs Vulkan (CI uses Mesa's
 ## software driver, lavapipe):
 ## [codeblock]
-## xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 res://tests/gpu/run_gpu.tscn
+## xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 --fixed-fps 60 res://tests/gpu/run_gpu.tscn
 ## [/codeblock]
+## [code]--fixed-fps 60[/code] makes every frame one sixtieth of a second, so the boss fight cases
+## take the same steps on each run, however slowly the software driver draws.
 ## After "--": [code]--update[/code] writes the goldens instead (from lavapipe only), and a word
 ## keeps only the cases whose name contains it. A failure writes the picture and a diff image to
 ## tests/gpu/out/. Exits with 1 when a case failed.

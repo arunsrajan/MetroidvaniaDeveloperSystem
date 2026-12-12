@@ -1955,7 +1955,7 @@ Choose **Fight editor** in the first drop-down of the MDS panel to see a fight a
 - **Check it:** problems such as an empty pick, or two phases that start at the same health, are listed under the graph.
 - **Watch it run:** while the game runs from the editor, the moves a fighter is doing light up, with its phase, health, cooldowns and flags. Running games report this only when the debugger is attached.
 
-Nobody has judged how it looks or feels yet: it has only been tested headless. See [docs/combat_moves_plan.md](docs/combat_moves_plan.md) for what differs from the plan.
+Nobody has judged how it feels yet. Besides the headless tests, the GPU tests play the boss moves demo's Showman fight in a real window and compare two moments of it with golden pictures (see below). See [docs/combat_moves_plan.md](docs/combat_moves_plan.md) for what differs from the plan.
 
 #### Character animations
 
@@ -2390,6 +2390,12 @@ godot --headless --path . res://tests/run_all.tscn
 ```
 
 Run one test with its own scene (`res://tests/test_safe_save.tscn`), or pass a filter: `res://tests/run_all.tscn -- freeform`.
+
+The GPU tests render real frames (the Looks, and a boss fight from the boss moves demo) and compare them with the pictures in `tests/gpu/golden/`. They need Vulkan; CI runs them on Mesa's software driver (lavapipe), which made the goldens:
+
+```bash
+xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 --fixed-fps 60 res://tests/gpu/run_gpu.tscn
+```
 
 The plugin:
 
