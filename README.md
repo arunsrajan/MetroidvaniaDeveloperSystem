@@ -278,6 +278,64 @@ MDSAreaTools.link_touching(world, r.rooms, 0)     # doors to the areas it touche
 gen.fill(world, painted_cells, 0, "The Ashen Depths")   # cells you painted become rooms too
 ```
 
+### Procedural dungeons (Ori and Silksong styles)
+
+The area generator above cuts a shape into rooms and joins them at random. The **procedural dungeon generator** (`MDSDungeonGenerator`, in code for now) makes an area that plays like a metroidvania: a route split by locks, what opens each lock placed so the area can always be finished, saves, loops, shortcuts and a boss.
+
+It works in three steps:
+
+1. **A plan** (`MDSProgressionGenerator` writes an `MDSProgressionGraph`). Places and how they join, before there are rooms: the main route with its locks (an ability, a key or a lever), saves, parallel routes, loops (some only open with an ability found later, to come back for), side branches ending in reward spots, one-way shortcuts back to saves, and an escape run when the style has one. What opens each lock goes in a reward spot by an *assumed fill*: each item goes somewhere reachable while the items not yet placed are assumed held, so the plan can always be finished. The plan is then played round by round to check it.
+2. **The rooms.** An outline is cut into candidate rooms, more than the plan needs, and each place of the plan is laid on a room touching the rooms it joins. Rooms the plan doesn't use are left out, so the plan carves the area. A loop whose two ends don't touch gets a short corridor of free rooms; shortcuts open where a deep room happens to touch an earlier one. The laid-out area is played again and kept only if it can be finished.
+3. **The world.** The rooms are written as one undo step: types (save, hub, boss, treasure), grants (`dash`, `item:<area>_key_1`, `flag:<area>_lever_1`), doors with their requirements on both sides, one-way gates for shortcuts and the escape run, and a `gen` value on each room naming its place in the plan. The area keeps its seed, style and plan in its own `gen` value. A world with no start room gets the area's.
+
+**Styles** (`MDSStyleProfile`, a Resource you can save and tweak):
+
+| | `MDSStyleProfile.ori()` | `MDSStyleProfile.silksong()` |
+|---|---|---|
+| Rooms | 8 to 12 | 20 to 40 |
+| Room size | 2 to 3 screens across, 1 to 2 down | 1 to 2 screens across, 1 down |
+| Loops, routes | 1 to 2 loops, one route | 4 to 8 loops, three routes |
+| Locks | 2, mostly abilities | 4, a share are keys and levers |
+| Keys from locks | close by | close early, farther later |
+| Saves | before every lock and the boss | every few rooms, close before the boss |
+| Shortcuts | 0 to 1 | 2 to 4 |
+| Ending | boss, then a two-room escape run | boss |
+
+The styles are *in the spirit of* those games, read from how their maps play. Change any field, or start from `MDSStyleProfile.new()`.
+
+```gdscript
+var gen := MDSDungeonGenerator.new()
+gen.profile = MDSStyleProfile.silksong()
+gen.abilities = ["dash", "wall_jump", "double_jump"]   # handed out in this order
+gen.held = []                                         # abilities the player already has
+gen.seed_value = 12
+gen.room_count = 25                                   # or 0 for the style's range
+var report := gen.generate(world, "The Weavers' Hollow", Vector2i(0, 0))   # top-left paint cell
+print(report.ok, " ", report.rooms.size(), " rooms ", report.issues)
+
+# Or plan first, change the plan, then lay it out.
+var planner := MDSProgressionGenerator.new()
+planner.profile = MDSStyleProfile.ori()
+planner.seed_value = 3
+var plan := planner.generate()
+print(plan.check().ok, " ", plan.loop_count(), " loops")
+gen.layout(world, plan, "The Spirit Grove", Vector2i(60, 0))
+```
+
+The report lists any plan edge it couldn't hold (`dropped`, with a sentence each in `issues`): a loop is dropped only when no corridor reaches round, and the area can still be finished without it. The same seed makes the same area.
+
+**Can a player get through? (`MDSTraversal`).** It turns the Gameplay Kit's movement numbers into tiles (jump height v²/2g, jump length, dash length, a second jump, wall jumps, grapple reach, gliding) and works out, for each pair of a room's gates, the smallest ability sets that get a player from one to the other (`signature()`, using `MDSRoomPainter.climb_reach`). `store()` keeps it in the room's `traverse` value. `MDSTraversal.check_world(world)` then holds every door's ability requirements against those signatures: a door that needs dash where both its rooms can be crossed without dash is **too easy**, one that nothing gets to is **blocked**. Rooms without a signature are left out.
+
+```gdscript
+var t := MDSTraversal.from_config(load("res://my_movement.tres"), 32.0)   # an MDSMovementConfig
+var open := MDSTraversal.open_cells(terrain_layer, Rect2i(0, 0, 36, 20))
+t.store(world, "Ashen_Depths_03", open)
+for issue in MDSTraversal.check_world(world):
+	print(issue.room, " ", issue.gate, " ", issue.problem, " ", issue.requires)
+```
+
+Room interiors are not painted by the generator. `profile.cave_fills(kind)` gives the cave style that suits a room of the plan (`outdoor` and `linear` for Ori, `cave`, `rooms` and `arena` for Silksong) for `MDSRoomPainter.generate_cave`.
+
 ### Importing a map image
 
 **World > Import map image...** turns a picture of a map into rooms on the map: a PNG exported from MDS or MetSys, a map made in another tool or drawn in a paint program, a screenshot of a game's map. You can also drop the picture on the map (from the FileSystem dock, or from outside Godot), or right-click empty space > **Import map image here...**.
@@ -2275,6 +2333,11 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── area_generator.gd  # MDSAreaGenerator: area outlines (curves, slants, blocks) split into rooms with doors
 │   ├── room_sketches.gd   # MDSRoomSketches: outlines drawn in the Full view, made rooms on the map
 │   ├── area_tools.gd      # MDSAreaTools: areas as one piece (cells, outline, sliding, auto doors)
+│   ├── dungeon_generator.gd     # MDSDungeonGenerator: a playable area from a plan, laid onto rooms
+│   ├── progression_graph.gd     # MDSProgressionGraph: an area's plan (places, locks, grants), played to check it
+│   ├── progression_generator.gd # MDSProgressionGenerator: plans for a style, items placed by assumed fill
+│   ├── style_profile.gd   # MDSStyleProfile: how a generated area feels (Ori and Silksong presets)
+│   ├── traversal.gd       # MDSTraversal: what each ability set can cross; gate honesty check
 │   ├── room_painter.gd    # MDSRoomPainter: paints a room scene's tile layers, generates caves, spritesheets
 │   ├── terrain_shapes.gd  # MDSTerrainShapes: rectangle, irregular and curved-side shape brushes
 │   ├── tileset_factory.gd # MDSTilesetFactory: starter pixel-art "mossy cave" tileset
