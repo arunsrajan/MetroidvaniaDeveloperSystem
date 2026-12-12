@@ -1866,6 +1866,8 @@ func _fill_effect_list(cat: int) -> void:
 			["Hazard (spikes)", "gameplay:hazard", "mds_hazard.svg", "MDSHazard: spikes/thorns that hurt and respawn"],
 			["Checkpoint", "gameplay:checkpoint", "mds_checkpoint.svg", "MDSCheckpoint: respawn point in hazard rooms"],
 			["Grapple point", "gameplay:grapple_point", "mds_grapple_point.svg", "MDSGrapplePoint: anchor for the grapple hook"],
+			["Map pickup", "gameplay:map_pickup", "mds_map_pickup.svg", "MDSMapPickup: reveals an area's map when picked up"],
+			["Map station", "gameplay:map_station", "mds_map_station.svg", "MDSMapStation: a map board that reveals an area's map on interact"],
 			["Enemy (Walker)", "gameplay:enemy_walker", "mds_walker.svg", "Walker template enemy"],
 			["Enemy (Flyer)", "gameplay:enemy_flyer", "mds_flyer.svg", "Flyer template enemy"],
 			["Enemy (Turret)", "gameplay:enemy_turret", "mds_turret.svg", "Turret template enemy"],

@@ -6216,19 +6216,19 @@ msgid "Role"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Untwist the selected shape: an outline that crosses itself has no fill and no collision. The largest part stays; other parts become shapes of their own; slivers go"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Repair"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Untwist every shape of the room whose outline crosses itself (drawn red)"
+msgid "Untwist the selected shape: an outline that crosses itself has no fill and no collision. The largest part stays; other parts become shapes of their own; slivers go"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Repair all"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Untwist every shape of the room whose outline crosses itself (drawn red)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6265,11 +6265,11 @@ msgid "New..."
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit..."
+msgid "Set up the animations of the animated object picked (its spritesheets and frames). The objects placed change with it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Set up the animations of the animated object picked (its spritesheets and frames). The objects placed change with it"
+msgid "Edit..."
 msgstr ""
 
 #: ui/room_view.gd
@@ -6346,11 +6346,11 @@ msgid "Place, move and turn by whole tiles, on the grid. Off: by pixels, anywher
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
+msgid "To grid"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "To grid"
+msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6459,19 +6459,19 @@ msgid "Mirror the curve along the side (ramps rise the other way)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Erase the painted tiles that point at tiles the tileset no longer has (their sheet was removed, or its tile size was made bigger so fewer tiles fit). They draw nothing and have no collision, and Godot logs \"The TileSetAtlasSource atlas has no tile at ...\" for them. Saving also rewrites the tileset without the tiles it can no longer load. Ctrl+Z undoes it"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Remove broken tiles"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear hidden tiles"
+msgid "Erase the painted tiles that point at tiles the tileset no longer has (their sheet was removed, or its tile size was made bigger so fewer tiles fit). They draw nothing and have no collision, and Godot logs \"The TileSetAtlasSource atlas has no tile at ...\" for them. Saving also rewrites the tileset without the tiles it can no longer load. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Clear hidden tiles"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6507,19 +6507,19 @@ msgid "Generate the caves of every room shown again, with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Generate cave"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "New variation"
+msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Generate again with another random layout"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "New variation"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6635,11 +6635,11 @@ msgid "Stand every object that stands (save points, shops, NPCs, benches, spawn 
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Separate objects that stand in or behind each other: doors, machines and enemies stay; save points and shops, then everything else, step along their floor to the nearest clear spot. A decoration with nowhere to go is removed. Ctrl+Z undoes it"
+msgid "Declutter"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Declutter"
+msgid "Separate objects that stand in or behind each other: doors, machines and enemies stay; save points and shops, then everything else, step along their floor to the nearest clear spot. A decoration with nowhere to go is removed. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6663,13 +6663,13 @@ msgid "Undo the last stroke or shape (Ctrl+Z)"
 msgstr ""
 
 #: ui/room_view.gd
-#: ui/world_canvas.gd
-#: world_panel.gd
-msgid "Redo"
+msgid "Redo (Ctrl+Y)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Redo (Ctrl+Y)"
+#: ui/world_canvas.gd
+#: world_panel.gd
+msgid "Redo"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6681,20 +6681,20 @@ msgid "Reload the scene, dropping unsaved painting"
 msgstr ""
 
 #: ui/room_view.gd
+msgid "Open the room scene in Godot's editor (saves first)"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "Edit in 2D"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Open the room scene in Godot's editor (saves first)"
+msgid "Show the tile palette (spritesheets)"
 msgstr ""
 
 #: ui/room_view.gd
 #: ui/tile_palette.gd
 msgid "Tile palette"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Show the tile palette (spritesheets)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6866,15 +6866,11 @@ msgid "Ability pickup"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Item pickup"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "MDSPickup: item or collectible"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Health fragment"
+msgid "Item pickup"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6882,7 +6878,7 @@ msgid "MDSPickup: health fragment"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Breakable wall"
+msgid "Health fragment"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6890,11 +6886,15 @@ msgid "MDSBreakable: wall that breaks on attack"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Cracked floor"
+msgid "Breakable wall"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "MDSBreakable: floor that breaks on ground pound"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Cracked floor"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6914,15 +6914,11 @@ msgid "MDSHazard: spikes/thorns that hurt and respawn"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSCheckpoint: respawn point in hazard rooms"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Checkpoint"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSGrapplePoint: anchor for the grapple hook"
+msgid "MDSCheckpoint: respawn point in hazard rooms"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6930,7 +6926,23 @@ msgid "Grapple point"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Walker template enemy"
+msgid "MDSGrapplePoint: anchor for the grapple hook"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Map pickup"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSMapPickup: reveals an area's map when picked up"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Map station"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSMapStation: a map board that reveals an area's map on interact"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6938,7 +6950,7 @@ msgid "Enemy (Walker)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Flyer template enemy"
+msgid "Walker template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6946,7 +6958,7 @@ msgid "Enemy (Flyer)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Turret template enemy"
+msgid "Flyer template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6954,7 +6966,7 @@ msgid "Enemy (Turret)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Charger template enemy"
+msgid "Turret template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6962,11 +6974,15 @@ msgid "Enemy (Charger)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Ambusher template enemy"
+msgid "Charger template enemy"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Enemy (Ambusher)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Ambusher template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7018,15 +7034,11 @@ msgid "MDSTimedPlatform: appears and vanishes on a cycle, or follows a flag"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSFallingPlatform: drops a moment after the player lands on it"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Falling platform"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSElevator: rides between stops in the room, with a call switch at each"
+msgid "MDSFallingPlatform: drops a moment after the player lands on it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7034,7 +7046,7 @@ msgid "Elevator"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSSpring: launches the player to a set height"
+msgid "MDSElevator: rides between stops in the room, with a call switch at each"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7042,11 +7054,15 @@ msgid "Spring"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSConveyor: a belt that carries what stands on it"
+msgid "MDSSpring: launches the player to a set height"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Conveyor"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSConveyor: a belt that carries what stands on it"
 msgstr ""
 
 #: ui/room_view.gd
