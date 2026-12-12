@@ -61,6 +61,8 @@ static func kind_of(node: Node) -> String:
 		return "item"
 	if node is MDSAbilityPickup:
 		return "ability"
+	if node is MDSSecretCover:
+		return "secret"
 	if node is MDSBreakable:
 		var b := node as MDSBreakable
 		return "secret" if b.kind == "wall" and b.requires.is_empty() else ""

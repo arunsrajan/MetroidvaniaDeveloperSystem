@@ -5938,6 +5938,10 @@ msgid "Nothing selected. Click tiles, free tiles, stamps, pictures or shapes (Sh
 msgstr ""
 
 #: ui/room_canvas.gd
+msgid "Secret cover placed over the selection: its foreground fades when the player walks in. Drag its handles to fit it (Effect tool)."
+msgstr ""
+
+#: ui/room_canvas.gd
 msgid "Select free tiles first (tiles placed with Place, or moved off the grid)."
 msgstr ""
 
@@ -6358,6 +6362,14 @@ msgid "Remove the selected tiles and items (Delete key; Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
+msgid "Make secret cover"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Place a secret cover over the selected foreground tiles and shapes: they fade away when the player walks in, and stay open in the save"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "Environment Effects"
 msgstr ""
 
@@ -6459,19 +6471,19 @@ msgid "Mirror the curve along the side (ramps rise the other way)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove broken tiles"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Erase the painted tiles that point at tiles the tileset no longer has (their sheet was removed, or its tile size was made bigger so fewer tiles fit). They draw nothing and have no collision, and Godot logs \"The TileSetAtlasSource atlas has no tile at ...\" for them. Saving also rewrites the tileset without the tiles it can no longer load. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
+msgid "Remove broken tiles"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Clear hidden tiles"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Remove the tiles of the tile layers hidden in the scene (their eye shut in the Scene dock, or Visible off in the Inspector): they never show, but every one of them is saved in the scene. Then save. Ctrl+Z undoes it"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6507,19 +6519,19 @@ msgid "Generate the caves of every room shown again, with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate cave"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Replace the tiles with a cave built from the room's shape on the map: walls, floor, ledges, openings at its gates, paths between them, then background, decorations, foreground and stamps. Uses the fills picked for each layer (and the stamps picked for the Stamps tool), as the options below say"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate again with another random layout"
+msgid "Generate cave"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "New variation"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Generate again with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6774,11 +6786,11 @@ msgid "Generate map also makes a scene for each new room and a cave in it, joine
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit selected"
+msgid "Edit the rooms selected (Rooms tool) in the Room view"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit the rooms selected (Rooms tool) in the Room view"
+msgid "Edit selected"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6890,11 +6902,11 @@ msgid "Breakable wall"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Cracked floor"
+msgid "MDSBreakable: floor that breaks on ground pound"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBreakable: floor that breaks on ground pound"
+msgid "Cracked floor"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6914,11 +6926,19 @@ msgid "MDSHazard: spikes/thorns that hurt and respawn"
 msgstr ""
 
 #: ui/room_view.gd
+msgid "Checkpoint"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "MDSCheckpoint: respawn point in hazard rooms"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Checkpoint"
+msgid "Secret cover"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSSecretCover: the foreground over a hidden place fades as the player walks in, and stays open"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6946,11 +6966,11 @@ msgid "MDSMapPickup: reveals an area's map when picked up"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Map station"
+msgid "MDSMapStation: a map board that reveals an area's map on interact"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSMapStation: a map board that reveals an area's map on interact"
+msgid "Map station"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6994,19 +7014,19 @@ msgid "Enemy (Ambusher)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Boss arena"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "MDSBossArena: locks doors during boss fight"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSNPC: dialogue and interaction"
+msgid "Boss arena"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "NPC"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSNPC: dialogue and interaction"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7042,11 +7062,11 @@ msgid "Timed platform"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Falling platform"
+msgid "MDSFallingPlatform: drops a moment after the player lands on it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSFallingPlatform: drops a moment after the player lands on it"
+msgid "Falling platform"
 msgstr ""
 
 #: ui/room_view.gd

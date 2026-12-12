@@ -426,7 +426,11 @@ func _init() -> void:
 	remove.pressed.connect(func() -> void:
 		if painter:
 			canvas.delete_selection())
-	_select_row = MDSSidePanel.row(controls, [to_grid, remove])
+	var cover := MDSUi.button("Make secret cover", "Place a secret cover over the selected foreground tiles and shapes: they fade away when the player walks in, and stay open in the save")
+	cover.pressed.connect(func() -> void:
+		if painter:
+			canvas.make_secret_cover())
+	_select_row = MDSSidePanel.row(controls, [to_grid, remove, cover])
 	_select_hint = MDSUi.hint("")
 	_select_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_child(_select_hint)
@@ -1865,6 +1869,7 @@ func _fill_effect_list(cat: int) -> void:
 			["Switch", "gameplay:switch", "mds_switch.svg", "MDSSwitch: sets a flag on hit or interact"],
 			["Hazard (spikes)", "gameplay:hazard", "mds_hazard.svg", "MDSHazard: spikes/thorns that hurt and respawn"],
 			["Checkpoint", "gameplay:checkpoint", "mds_checkpoint.svg", "MDSCheckpoint: respawn point in hazard rooms"],
+			["Secret cover", "gameplay:secret_cover", "mds_secret_cover.svg", "MDSSecretCover: the foreground over a hidden place fades as the player walks in, and stays open"],
 			["Shortcut door", "gameplay:shortcut_door", "mds_shortcut_door.svg", "MDSShortcutDoor: a barrier with a switch on one side; opens only from that side and stays open"],
 			["Grapple point", "gameplay:grapple_point", "mds_grapple_point.svg", "MDSGrapplePoint: anchor for the grapple hook"],
 			["Map pickup", "gameplay:map_pickup", "mds_map_pickup.svg", "MDSMapPickup: reveals an area's map when picked up"],
