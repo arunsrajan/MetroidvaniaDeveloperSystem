@@ -19,11 +19,14 @@ extends CharacterBody2D
 ## ability is a state that can only be entered while the player has it ([method has_ability]).
 ##
 ## With [MDSWorldGame] it keeps its velocity through gates (the game restores it on arrival), and
-## while the game changes rooms it is Locked (no input, no gravity, velocity untouched). On a bench
+## while the game changes rooms it is Locked (no input, no gravity, velocity untouched). A
+## cutscene locks it too ([method lock_input]): it stands, falls and stops, and takes no input. On a bench
 ## it sits ([method mds_bench_rest]) and is healed ([method heal_full]). Hits from MDS's environment
 ## effects reach its [MDSHealth] ([method mds_environment_hurt], [method take_damage]).
 
 signal landed
+## Arrived where [method walk_to] sent it.
+signal walked
 signal jumped
 signal died
 ## Back on safe ground after a hazard (spikes, a pit, lava).
@@ -99,6 +102,10 @@ var _height := 1.0
 var _safe_timer := 0.0
 var _exceptions: Dictionary = {} ## one-way platform -> seconds left of dropping through it
 var _buffs: Array = [] ## {stat, amount, left}
+var _locks: Dictionary = {} ## reason -> true, while something holds the player still
+## While locked: the x it walks to ([method walk_to]; NAN: none) and how fast.
+var walk_target := NAN
+var walk_speed := 0.0
 
 func _init() -> void:
 	add_to_group(&"player")
@@ -260,7 +267,7 @@ func _bind_game() -> void:
 func _physics_process(delta: float) -> void:
 	_tick(delta)
 	buffer.record(delta, can_take_input())
-	if game and game.changing_room and machine.has_state(&"Locked") and not machine.is_in(&"Locked") and not machine.is_in(&"Dead"):
+	if is_locked() and machine.has_state(&"Locked") and not machine.is_in(&"Locked") and not machine.is_in(&"Dead"):
 		machine.force(&"Locked")
 	machine.physics_step(delta)
 	# Standing up again after a crouch or a slide, once there is room.
@@ -289,6 +296,36 @@ func _tick(delta: float) -> void:
 			_refresh_config()
 
 # --- Input ---------------------------------------------------------------------------------------
+
+## Holds the player still for [param reason] (a cutscene, say): it takes no input until every
+## reason is let go with [method unlock_input]. Locking twice for one reason counts once.
+func lock_input(reason: StringName) -> void:
+	_locks[reason] = true
+
+## Lets go of [param reason]'s hold ([method lock_input]).
+func unlock_input(reason: StringName) -> void:
+	_locks.erase(reason)
+
+## The reasons holding it still now.
+func lock_reasons() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(_locks.keys())
+	return out
+
+## While it is locked ([method lock_input]), walks to [param x] (global) at [param speed] px/s
+## (0: its run speed). [signal walked] is emitted on arrival.
+func walk_to(x: float, speed := 0.0) -> void:
+	walk_target = x
+	walk_speed = speed if speed > 0.0 else config.max_run_speed
+
+## Whether it is walking somewhere ([method walk_to]).
+func is_walking() -> bool:
+	return not is_nan(walk_target)
+
+## Whether it is held still: a room change, or a [method lock_input] reason.
+func is_locked() -> bool:
+	return (game != null and game.changing_room) or not _locks.is_empty()
+
 
 ## Whether the player listens to its controls now (not locked, resting, dead or paused).
 func can_take_input() -> bool:

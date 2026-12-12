@@ -103,6 +103,22 @@ func _resources() -> void:
 	check(nested.values.moves[0]["class"] == "MDSMoveWait", "and read back: %s" % nested)
 	await refused("mds_resource_create", {"path": WORK + "/data_files/bad.tres", "class": "MDSMoveSequence", "set": {"moves": [{"class": "MDSItemData"}]}}, "bad_value")
 
+	# A cutscene from flat steps.
+	var talk := WORK + "/data_files/talk.tres"
+	await ok("mds_resource_create", {"path": talk, "class": "MDSDialogueData", "set": {"id": "talk"}})
+	var cs := WORK + "/data_files/intro.tres"
+	var steps := [{"kind": "lock_player"}, {"kind": "DIALOGUE", "dialogue": talk, "speaker": "Guide"}, {"kind": "BRANCH", "condition": "flag:x", "goto": "end"},
+		{"kind": "WAIT", "seconds": 0.5, "wait": false, "label": "end"}, {"kind": "FADE", "fade_alpha": 0.5, "fade_color": "#102030"}]
+	var built: Dictionary = await ok("mds_cutscene_create", {"path": cs, "id": "intro", "steps": steps})
+	var scene: MDSCutscene = ResourceLoader.load(cs, "", ResourceLoader.CACHE_MODE_REPLACE)
+	check(built.steps == 5 and built.problems.is_empty() and scene.steps.size() == 5, "a cutscene is made from flat steps: %s" % built)
+	check(scene.steps[1].kind == MDSCutsceneStep.Kind.DIALOGUE and scene.steps[1].dialogue.resource_path == talk and scene.steps[1].speaker == NodePath("Guide"), "a step's fields are set for its kind")
+	check(not scene.steps[3].wait and scene.steps[3].label == "end" and scene.steps[4].fade_color.is_equal_approx(Color("#102030")), "label, wait and colours too")
+	var warned: Dictionary = await ok("mds_cutscene_create", {"path": cs, "overwrite": true, "steps": [{"kind": "BRANCH", "goto": "nowhere"}]})
+	check(warned.problems.size() == 1 and str(warned.problems[0]).contains("nowhere"), "problems are named: %s" % warned)
+	await refused("mds_cutscene_create", {"path": cs, "overwrite": true, "steps": [{"kind": "JUGGLE"}]}, "bad_value")
+	await refused("mds_cutscene_create", {"path": cs, "overwrite": true, "steps": [{"kind": "WAIT", "dialogue": talk}]}, "bad_value")
+
 func _scenes() -> void:
 	var path := WORK + "/s/thing.tscn"
 	await refused("mds_scene_create", {"path": path}, "bad_arguments")

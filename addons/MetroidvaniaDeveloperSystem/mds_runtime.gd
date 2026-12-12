@@ -31,8 +31,9 @@ static var active_request: Dictionary = {}
 
 ## Written by the editor panel.
 ## [param world_path]: the world the room belongs to, so a game scene made for another world still
-## plays it.
-static func write_play_request(scene_path: String, room_uid: String, cell: Vector3i, position: Vector2, game_scene := "", world_path := "") -> Error:
+## plays it. [param cutscene]: the path (from the room) of an [MDSCutscenePlayer] or
+## [MDSCutsceneTrigger] to play once the room is in, for a cutscene's Preview.
+static func write_play_request(scene_path: String, room_uid: String, cell: Vector3i, position: Vector2, game_scene := "", world_path := "", cutscene := "") -> Error:
 	var file := FileAccess.open(REQUEST_PATH, FileAccess.WRITE)
 	if not file:
 		return FileAccess.get_open_error()
@@ -43,6 +44,7 @@ static func write_play_request(scene_path: String, room_uid: String, cell: Vecto
 		"position": [position.x, position.y],
 		"game_scene": game_scene,
 		"world": world_path,
+		"cutscene": cutscene,
 		"time": Time.get_unix_time_from_system(),
 	}))
 	return OK
@@ -50,7 +52,7 @@ static func write_play_request(scene_path: String, room_uid: String, cell: Vecto
 static func has_play_request() -> bool:
 	return FileAccess.file_exists(REQUEST_PATH)
 
-## Returns {scene_path, room_uid, cell: Vector3i, layer, position: Vector2, game_scene} and deletes the
+## Returns {scene_path, room_uid, cell: Vector3i, layer, position: Vector2, game_scene, world, cutscene} and deletes the
 ## request, or an empty Dictionary when there is no fresh request.
 static func take_play_request() -> Dictionary:
 	if not FileAccess.file_exists(REQUEST_PATH):
@@ -76,4 +78,5 @@ static func take_play_request() -> Dictionary:
 		"position": Vector2(float(p[0]), float(p[1])),
 		"game_scene": parsed.get("game_scene", ""),
 		"world": parsed.get("world", ""),
+		"cutscene": parsed.get("cutscene", ""),
 	}
