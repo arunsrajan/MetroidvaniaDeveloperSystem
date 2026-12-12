@@ -2394,8 +2394,11 @@ Run one test with its own scene (`res://tests/test_safe_save.tscn`), or pass a f
 The GPU tests render real frames (the Looks, and a boss fight from the boss moves demo) and compare them with the pictures in `tests/gpu/golden/`. They need Vulkan; CI runs them on Mesa's software driver (lavapipe), which made the goldens:
 
 ```bash
-xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 --fixed-fps 60 res://tests/gpu/run_gpu.tscn
+xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 res://tests/gpu/run_gpu.tscn
+xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 --fixed-fps 60 res://tests/gpu/run_gpu.tscn -- boss_fight
 ```
+
+The boss fight runs on its own, with every frame a sixtieth of a second, so it takes the same steps on each run; the first command skips it.
 
 The plugin:
 

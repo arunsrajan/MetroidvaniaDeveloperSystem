@@ -83,9 +83,9 @@ static func cases() -> Array:
 	out.append({"name": "fx_motion_off", "golden": "look_default", "look": "default", "setup": _fx.bind("motion_off")})
 	out.append({"name": "exposure_bright", "look": _exposure(MDSLooks.build("default"))})
 	# A boss fight in a real window (the boss moves demo's Showman), at two moments. Last: it
-	# loads a whole game. Needs --fixed-fps 60, so the fight takes the same steps on each run.
-	out.append({"name": "boss_fight_start", "look": "none", "frames": 2, "setup": _boss_fight.bind(45), "check": _check_boss})
-	out.append({"name": "boss_fight_later", "look": "none", "frames": 2, "setup": _boss_fight.bind(240), "check": _check_boss})
+	# loads a whole game. Only with --fixed-fps 60, so the fight takes the same steps on each run.
+	out.append({"name": "boss_fight_start", "look": "none", "frames": 2, "fixed_fps": true, "setup": _boss_fight.bind(45), "check": _check_boss})
+	out.append({"name": "boss_fight_later", "look": "none", "frames": 2, "fixed_fps": true, "setup": _boss_fight.bind(240), "check": _check_boss})
 	return out
 
 ## [param look] with an MDSRimLightPass after its light pass (or first).
@@ -433,11 +433,7 @@ const BOSS_ROOM := "Showman"
 
 ## Whether every frame is a sixtieth of a second (--fixed-fps 60), looked at over a few frames.
 static func _fixed_fps(node: Node) -> bool:
-	for i in 4:
-		await node.get_tree().process_frame
-		if absf(node.get_process_delta_time() - 1.0 / 60.0) > 0.00001:
-			return false
-	return true
+	return await (load("res://tests/gpu/run_gpu.gd") as GDScript).frames_fixed(node)
 
 ## Plays the boss moves demo's Showman fight for [param ticks] physics steps in place of the
 ## fixture's picture, then pauses the game for the picture.
