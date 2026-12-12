@@ -42,16 +42,20 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	DirAccess.make_dir_recursive_absolute(OUT)
-	var fixed := await frames_fixed(self)
+	# Looked at only when a case needs it: some Looks change with the time since the start.
+	var fixed: Variant = null
 	var failed: PackedStringArray = []
 	var count := 0
 	var skipped := 0
 	for c: Dictionary in Cases.cases():
 		if not filter.is_empty() and not String(c["name"]).contains(filter):
 			continue
-		if c.get("fixed_fps", false) and not fixed:
-			skipped += 1
-			continue
+		if c.get("fixed_fps", false):
+			if fixed == null:
+				fixed = await frames_fixed(self)
+			if not fixed:
+				skipped += 1
+				continue
 		count += 1
 		var got: Array = await _render(c)
 		var img: Image = got[0]

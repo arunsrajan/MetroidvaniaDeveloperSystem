@@ -456,11 +456,12 @@ static func _boss_fight(fixture: Node, _pipeline: MDSPipeline, ticks: int) -> vo
 	var rc := game.get_node_or_null(^"RoomCamera")
 	if rc:
 		rc.process_mode = Node.PROCESS_MODE_DISABLED
+	# The arena floor, 800 x 450 px of it, where the player and the boss fight.
 	var room := Rect2(game.world.get_origin(BOSS_ROOM), game.world.get_room_bounds(BOSS_ROOM).size)
 	var view := fixture.get_viewport().get_visible_rect().size
 	var cam := Camera2D.new()
-	cam.position = room.get_center()
-	cam.zoom = Vector2.ONE * minf(view.x / room.size.x, view.y / room.size.y)
+	cam.position = Vector2(room.get_center().x, game.player.global_position.y - 120.0)
+	cam.zoom = Vector2.ONE * (view.x / 800.0)
 	fixture.add_child(cam)
 	cam.make_current()
 	fixture.set_meta(&"fixed_fps", await _fixed_fps(fixture))
@@ -468,6 +469,10 @@ static func _boss_fight(fixture: Node, _pipeline: MDSPipeline, ticks: int) -> vo
 		game.player.health.invulnerable = true
 	for i in ticks:
 		await fixture.get_tree().physics_frame
+	# The fight, not the screens over it (the HUD, the map, the area's title).
+	for layer in game.find_children("*", "CanvasLayer", true, false):
+		if layer.get_children().any(func(n: Node) -> bool: return n is Control):
+			(layer as CanvasLayer).visible = false
 	fixture.get_tree().paused = true
 
 static func _check_boss(fixture: Node, _pipeline: MDSPipeline) -> String:
