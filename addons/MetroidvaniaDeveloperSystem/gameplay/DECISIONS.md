@@ -190,6 +190,33 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
 - **A boss's defeat lines start as it starts dying**; the box pauses the game, so it fades away
   after them.
 
+## Sound effects
+
+- **Every sound is an event asked for by name, and every default event starts silent.** The kit
+  ships no audio files: a game gets the whole set of moments wired up at once, and adding a stream
+  to an event is all it takes to hear one. A game with no `MDSSfx`, or with a silent bank, sounds
+  exactly as before.
+- **`MDSSfx` hears the kit's nodes from outside** (the tree's `node_added`), through their existing
+  signals, instead of each state or node playing its own sound. The states and nodes stay as they
+  were, a game's own player subclass or enemy gets the same sounds, and turning `auto_connect` off
+  leaves only the sounds a game plays itself. A node is marked with the MDSSfx that heard it, so a
+  node that leaves and comes back into the tree is never heard twice.
+- **A double jump is told from a ground jump by the air jumps it used up**: the jump state takes
+  one before it jumps, so `MDSSfx` keeps each player's `air_jumps_left` from the frame before and
+  compares. `player_land` only plays on the floor (grabbing a ledge, a rope or a grapple point
+  counts as landing to the player) and not for the first touch of the ground as the game starts.
+- **Steps come from the run animation's frames when it has step sounds**, so they match the feet;
+  otherwise a stride timer (distance run, `footstep_stride`) stands in, so a game without
+  animations still has steps.
+- **Menu sounds come from the screens' own focus and buttons**, not a helper each menu calls: a
+  focus change between two controls of one screen is `ui_move` (the first focus as a screen opens
+  is quiet), a button press is `ui_confirm`, and a screen closing is `ui_back`, unless a button
+  closed it (one click, not two).
+- **The plugin adds the Music, SFX and UI buses** a project lacks, each sending to Master at 0 dB,
+  and saves the bus layout, so the Options menu gets a slider per bus with no setup and nothing
+  sounds louder or softer. `MDSMusic` now plays on Music, and both fall back to Master when the
+  bus is missing.
+
 ## Editor integration and Demo world
 
 - **`MDSAnalysis` boss grants:** `MDSAnalysis` treats room `boss_names` from room meta as grants

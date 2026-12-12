@@ -7781,13 +7781,13 @@ msgstr ""
 msgid "World file (.mdsworld.json)"
 msgstr ""
 
-#: world_panel.gd
-msgid "Scan, place and connect scenes"
-msgstr ""
-
 #. Godot scenes (.tscn files) of the game.
 #: world_panel.gd
 msgid "Scenes"
+msgstr ""
+
+#: world_panel.gd
+msgid "Scan, place and connect scenes"
 msgstr ""
 
 #: world_panel.gd
@@ -7812,6 +7812,14 @@ msgstr ""
 
 #: world_panel.gd
 msgid "World settings..."
+msgstr ""
+
+#: world_panel.gd
+msgid "Sound bank"
+msgstr ""
+
+#: world_panel.gd
+msgid "Make or open the game's sound effects (MDSSoundBank) in the Inspector: every event the game asks for, silent until you give it a sound"
 msgstr ""
 
 #: world_panel.gd
@@ -7860,8 +7868,9 @@ msgstr ""
 msgid "Gate"
 msgstr ""
 
+#. A note marker that the designer pins on the map.
 #: world_panel.gd
-msgid "Paint area"
+msgid "Pin"
 msgstr ""
 
 #. Paint tiles or colors.
@@ -7869,9 +7878,8 @@ msgstr ""
 msgid "Paint"
 msgstr ""
 
-#. A note marker that the designer pins on the map.
 #: world_panel.gd
-msgid "Pin"
+msgid "Paint area"
 msgstr ""
 
 #: world_panel.gd
@@ -7891,11 +7899,11 @@ msgid "Merge the rooms selected (Ctrl+click, Ctrl+drag a box) into one room; one
 msgstr ""
 
 #: world_panel.gd
-msgid "Dungeon..."
+msgid "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished"
+msgid "Dungeon..."
 msgstr ""
 
 #: world_panel.gd
@@ -7979,11 +7987,11 @@ msgid "Create an area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate..."
+msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
+msgid "Generate..."
 msgstr ""
 
 #: world_panel.gd
@@ -8151,15 +8159,15 @@ msgid "Animated background behind every room of the area, soft and out of focus 
 msgstr ""
 
 #: world_panel.gd
-msgid "Boss room bg"
-msgstr ""
-
-#: world_panel.gd
 msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
 msgstr ""
 
 #: world_panel.gd
 msgid "world's boss rooms"
+msgstr ""
+
+#: world_panel.gd
+msgid "Boss room bg"
 msgstr ""
 
 #: world_panel.gd
@@ -8187,7 +8195,7 @@ msgid "0 lit, 0.05 to 0.8 dimmed (lights carve pools around the player and enemi
 msgstr ""
 
 #: world_panel.gd
-msgid "Objective"
+msgid "Shown by MDSObjectiveBanner on arrival and on the map until done"
 msgstr ""
 
 #: world_panel.gd
@@ -8195,11 +8203,11 @@ msgid "e.g. Find the crypt key"
 msgstr ""
 
 #: world_panel.gd
-msgid "Shown by MDSObjectiveBanner on arrival and on the map until done"
+msgid "Objective"
 msgstr ""
 
 #: world_panel.gd
-msgid "The objective completes when the player has this ability (ability:dash or just dash), this stored object (object:Room/Node) or has defeated this boss (boss:Warden)"
+msgid "Done when"
 msgstr ""
 
 #: world_panel.gd
@@ -8207,7 +8215,7 @@ msgid "ability:x, object:id or boss:name"
 msgstr ""
 
 #: world_panel.gd
-msgid "Done when"
+msgid "The objective completes when the player has this ability (ability:dash or just dash), this stored object (object:Room/Node) or has defeated this boss (boss:Warden)"
 msgstr ""
 
 #: world_panel.gd
@@ -8219,11 +8227,11 @@ msgid "Use for new rooms"
 msgstr ""
 
 #: world_panel.gd
-msgid "Move the selected room into this area"
+msgid "Assign selected room"
 msgstr ""
 
 #: world_panel.gd
-msgid "Assign selected room"
+msgid "Move the selected room into this area"
 msgstr ""
 
 #: world_panel.gd
@@ -8251,11 +8259,11 @@ msgid "Place the area name automatically again"
 msgstr ""
 
 #: world_panel.gd
-msgid "Delete area"
+msgid "Rooms keep existing but leave the area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Rooms keep existing but leave the area"
+msgid "Delete area"
 msgstr ""
 
 #: world_panel.gd
@@ -8291,11 +8299,11 @@ msgid "Progression is computed from the start room"
 msgstr ""
 
 #: world_panel.gd
-msgid "Paint room"
+msgid "Open the Room view to paint this room's terrain, background and decorations"
 msgstr ""
 
 #: world_panel.gd
-msgid "Open the Room view to paint this room's terrain, background and decorations"
+msgid "Paint room"
 msgstr ""
 
 #: world_panel.gd
@@ -8339,11 +8347,11 @@ msgid "Animated background behind this room, soft and out of focus. Empty: for a
 msgstr ""
 
 #: world_panel.gd
-msgid "Camera zoom"
+msgid "auto"
 msgstr ""
 
 #: world_panel.gd
-msgid "auto"
+msgid "Camera zoom"
 msgstr ""
 
 #: world_panel.gd
@@ -8659,11 +8667,11 @@ msgid "Render pipeline Look (MDS-SRP: glow, light shafts, heat haze, color grade
 msgstr ""
 
 #: world_panel.gd
-msgid "The Look's"
+msgid "Render quality"
 msgstr ""
 
 #: world_panel.gd
-msgid "Render quality"
+msgid "The Look's"
 msgstr ""
 
 #: world_panel.gd

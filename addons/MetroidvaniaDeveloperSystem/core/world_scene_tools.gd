@@ -929,6 +929,11 @@ static func create_game_scene(world: MDSWorld, scene_path: String, include_gamep
 	music.name = "Music"
 	game.add_child(music)
 	music.owner = game
+	# Sound effects: silent default events until the game's sound bank gives them streams.
+	var sfx := MDSSfx.new()
+	sfx.name = "Sfx"
+	game.add_child(sfx)
+	sfx.owner = game
 	var ui := CanvasLayer.new()
 	ui.name = "UI"
 	game.add_child(ui)

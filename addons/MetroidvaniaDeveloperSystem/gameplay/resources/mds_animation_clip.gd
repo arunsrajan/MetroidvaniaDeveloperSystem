@@ -64,6 +64,13 @@ enum Direction { FORWARD, REVERSE, PING_PONG }
 	set(v):
 		loop = v
 		emit_changed()
+## Sounds on its frames: the frame's number as it plays (from 0) -> the event [MDSSfx] plays
+## when that frame shows, such as [code]{1: &"player_footstep", 5: &"player_footstep"}[/code] on a
+## run. A run with step sounds here plays no stride steps.
+@export var frame_sounds: Dictionary[int, StringName] = {}:
+	set(v):
+		frame_sounds = v
+		emit_changed()
 ## Fit: it plays once over the whole move, attack or death, however long that is. Where the length
 ## isn't known (a run, a leap) it plays at its own fps.
 @export var timing: Timing = Timing.OWN_FPS:
