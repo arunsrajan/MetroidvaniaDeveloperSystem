@@ -2,17 +2,28 @@
 class_name MDSDungeonGenerateDialog
 extends ConfirmationDialog
 ## The settings of a procedural dungeon ([MDSDungeonGenerator]) made from the panel (the Dungeon...
-## buttons of Map tools and the Areas tab): style (Ori or Silksong), the area's name, the abilities
-## found in it and those the player already has, how many rooms and the seed. It shows what the
-## plan would hold (rooms, locks, loops, saves) before Generate lays it out beside the map of the
-## world open in the panel, as one undo step.
+## buttons of Map tools and the Areas tab): style (Flowing or Interlocked), the area's name, the
+## abilities found in it and those the player already has, how many rooms and the seed. It shows
+## what the plan would hold (rooms, locks, loops, saves) and a preview of the rooms it would lay
+## out, before Generate lays them out beside the map of the world open in the panel, as one undo
+## step.
 
 ## After Generate: the report of [method MDSDungeonGenerator.generate] ({ok, area, rooms, room_of,
 ## dropped, plan, check, attempts, issues}).
 signal generated(report: Dictionary)
 
 ## The styles offered, in the order of the Style list: [preset name, label].
-const STYLES := [["ori", "Ori: few large rooms, one route, an escape run"], ["silksong", "Silksong: many small rooms, loops, keys and levers"]]
+const STYLES := [["flowing", "Flowing: few large rooms, one route, an escape run"], ["interlocked", "Interlocked: many small rooms, loops, keys and levers"]]
+## Preview colors by plan node kind (room fills).
+const KIND_COLORS := {
+	"start": Color(0.25, 0.62, 0.32), "save": Color(0.22, 0.42, 0.85), "boss": Color(0.8, 0.18, 0.2),
+	"hub": Color(0.2, 0.55, 0.6), "item": Color(0.85, 0.7, 0.2), "reward": Color(0.85, 0.7, 0.2),
+	"secret": Color(0.6, 0.4, 0.75), "": Color(0.36, 0.38, 0.45),
+}
+## Preview colors of doors: open, locked, one way.
+const DOOR_OPEN := Color(0.85, 0.85, 0.9)
+const DOOR_LOCKED := Color(1.0, 0.62, 0.15)
+const DOOR_ONE_WAY := Color(0.95, 0.4, 0.85)
 ## The abilities ticked when the dialog first opens (MDSDungeonGenerator's own list).
 const DEFAULT_FOUND: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple"]
 
@@ -30,13 +41,24 @@ var _rooms: SpinBox
 var _seed: SpinBox
 var _start: CheckBox
 var _info: Label
+var _plan_text := ""
+var _plan_ok := false
+var _preview_box: Control
+var _preview: Dictionary = {}
+var _preview_timer: Timer
+var _preview_job := 0 ## bumped by each new preview; a finished layout for an older one is dropped
+var _preview_tasks: Array[int] = [] ## WorkerThreadPool tasks still laying out a preview
 var _syncing := false
 
 func _init() -> void:
 	title = "Generate dungeon"
 	ok_button_text = "Generate"
 	dialog_hide_on_ok = false
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", int(16 * MDSUi.editor_scale()))
 	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(content)
 	content.add_child(MDSUi.hint("An area that plays like a metroidvania: a route split by locks (abilities, keys, levers), what opens each lock placed so the area can always be finished, saves, loops, shortcuts and a boss. It goes beside the map, as one undo step."))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -49,7 +71,7 @@ func _init() -> void:
 	_style = OptionButton.new()
 	for i in STYLES.size():
 		_style.add_item(STYLES[i][1], i)
-	_style.tooltip_text = "Ori: 8 to 12 rooms of 2 to 3 screens, one main route, a lock per segment, a boss and a one-way escape run. Silksong: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms"
+	_style.tooltip_text = "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms"
 	_style.item_selected.connect(func(_i: int) -> void: _changed())
 	grid.add_child(_style)
 	grid.add_child(MDSUi.label("Name"))
@@ -109,9 +131,27 @@ func _init() -> void:
 	_start.button_pressed = true
 	content.add_child(_start)
 	_info = MDSUi.hint("")
-	_info.custom_minimum_size.x = 420
+	_info.custom_minimum_size.x = 380 * MDSUi.editor_scale()
 	content.add_child(_info)
-	MDSUi.scroll_content(self, content)
+	var side := VBoxContainer.new()
+	columns.add_child(side)
+	side.add_child(MDSUi.label("Preview"))
+	_preview_box = Control.new()
+	_preview_box.custom_minimum_size = Vector2(400, 400) * MDSUi.editor_scale()
+	_preview_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_preview_box.tooltip_text = "The rooms Generate would lay out with these settings, beside the map"
+	_preview_box.draw.connect(_draw_preview)
+	_preview_box.resized.connect(func() -> void: _preview_box.queue_redraw())
+	side.add_child(_preview_box)
+	var legend := MDSUi.hint("Rooms: green start, blue save, red boss, yellow ability, key or lever, teal hub. Doors: orange locked, pink one way.")
+	legend.custom_minimum_size.x = 400 * MDSUi.editor_scale()
+	side.add_child(legend)
+	_preview_timer = Timer.new()
+	_preview_timer.one_shot = true
+	_preview_timer.wait_time = 0.25
+	_preview_timer.timeout.connect(_start_preview_task)
+	add_child(_preview_timer)
+	MDSUi.scroll_content(self, columns)
 	confirmed.connect(generate_now)
 
 func _spin(lo: float, hi: float) -> SpinBox:
@@ -125,7 +165,7 @@ func _spin(lo: float, hi: float) -> SpinBox:
 ## Opens the dialog for a dungeon at paint cell [param p_at] on [param p_layer] of [param p_world].
 func open(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 	setup(p_world, p_at, p_layer)
-	MDSUi.popup_fitted(self, 560)
+	MDSUi.popup_fitted(self, 940)
 
 ## What [method open] does but showing it: fills the fields for [param p_world] (also for tests).
 func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
@@ -146,11 +186,14 @@ func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 		_name.text = names.random_name(world)
 	_syncing = false
 	_refresh()
+	_queue_preview()
 
-## Picks the style by its preset name ("ori" or "silksong").
+## Picks the style by its preset name ("flowing" or "interlocked"; the old names "ori" and
+## "silksong" pick the same styles).
 func set_style(preset: String) -> void:
+	var style := MDSStyleProfile.preset(preset).style_name
 	for i in STYLES.size():
-		if STYLES[i][0] == preset:
+		if STYLES[i][0] == style:
 			_style.select(i)
 	_changed()
 
@@ -205,6 +248,50 @@ func _changed() -> void:
 	if _syncing or not world:
 		return
 	_refresh()
+	_queue_preview()
+
+func _queue_preview() -> void:
+	if is_inside_tree():
+		_preview_timer.start()
+	else:
+		refresh_preview()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for task in _preview_tasks:
+			WorkerThreadPool.wait_for_task_completion(task)
+
+# A big layout takes a few seconds, so the dialog lays the preview out on a worker thread and
+# keeps answering meanwhile.
+func _start_preview_task() -> void:
+	if not world:
+		return
+	_preview_job += 1
+	var job := _preview_job
+	var gen := make_generator()
+	var area := get_area_name()
+	var p_world := world
+	var p_at := at
+	var me := weakref(self)
+	_info.text = _plan_text + " Laying out the preview..."
+	var task := WorkerThreadPool.add_task(func() -> void:
+		var result := gen.preview(p_world, area, p_at)
+		var dialog: Object = me.get_ref()
+		if dialog:
+			dialog.call_deferred("_preview_done", job, result))
+	_preview_tasks.append(task)
+
+func _preview_done(job: int, result: Dictionary) -> void:
+	for task in _preview_tasks.duplicate():
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+			_preview_tasks.erase(task)
+	if job == _preview_job:
+		_show_preview(result)
+
+## Whether a preview is still being laid out.
+func is_preview_pending() -> bool:
+	return not _preview_tasks.is_empty() or not _preview_timer.is_stopped()
 
 func _refresh() -> void:
 	var gen := make_generator()
@@ -225,11 +312,147 @@ func _refresh() -> void:
 	var names: Array[String] = []
 	for r: String in locks:
 		names.append(MDSDungeonGenerator.requirement_label(r))
-	_info.text = "Plan: %d rooms before corridors, locks in order: %s; %d loop(s), %d save room(s)%s. %s" % [plan.get_node_ids().size(),
+	_plan_text = "Plan: %d rooms before corridors, locks in order: %s; %d loop(s), %d save room(s)%s. %s" % [plan.get_node_ids().size(),
 		", ".join(names) if not names.is_empty() else "none",
 		plan.loop_count(), saves, ", a boss" if gen.profile.boss else "",
 		"It can be finished." if report.ok else "It can't be finished: try another seed or more abilities."]
+	_info.text = _plan_text
+	_plan_ok = report.ok
 	get_ok_button().disabled = not report.ok
+
+## Lays the dungeon out as Generate would, without writing it, and redraws the preview, now
+## (the dialog does this on a worker thread a moment after a setting changes).
+func refresh_preview() -> void:
+	_preview_timer.stop()
+	_preview_job += 1
+	if not world:
+		return
+	_show_preview(make_generator().preview(world, get_area_name(), at))
+
+func _show_preview(result: Dictionary) -> void:
+	_preview = result
+	if _preview.is_empty():
+		_info.text = _plan_text + " No layout fits these settings: try another seed, fewer rooms or the other style."
+		get_ok_button().disabled = true
+	elif _plan_ok:
+		var doors := 0
+		var locked := 0
+		for e: Dictionary in _preview.plan.edges:
+			doors += 1
+			if not e.requires.is_empty():
+				locked += 1
+		_info.text = _plan_text + " Laid out: %d rooms, %d doors (%d locked)." % [_preview.plan.nodes.size(), doors, locked]
+		get_ok_button().disabled = false
+	_preview_box.queue_redraw()
+
+## The last preview: {} when nothing fits, else what [method MDSDungeonGenerator.preview] returns.
+func get_preview() -> Dictionary:
+	return _preview
+
+func _draw_preview() -> void:
+	var area := Rect2(Vector2.ZERO, _preview_box.size)
+	_preview_box.draw_rect(area, Color(0.07, 0.07, 0.09))
+	if _preview.is_empty():
+		return
+	var rooms: Array = _preview.rooms
+	var plan: MDSProgressionGraph = _preview.plan
+	var assign: Dictionary = _preview.assign
+	var room_node: Dictionary = {} ## room index -> plan node id
+	for id: String in assign:
+		room_node[assign[id]] = id
+	var lo := Vector2i(2147483647, 2147483647)
+	var hi := -lo
+	var room_at: Dictionary = {} ## cell -> room index
+	for i: int in room_node:
+		for c: Vector2i in rooms[i]:
+			room_at[c] = i
+			lo = lo.min(c)
+			hi = hi.max(c)
+	if room_at.is_empty():
+		return
+	var span := Vector2(hi - lo + Vector2i.ONE)
+	var k := minf((area.size.x - 16.0) / span.x, (area.size.y - 16.0) / span.y)
+	var offset := (area.size - span * k) / 2.0
+	var to_screen := func(c: Vector2) -> Vector2: return offset + (c - Vector2(lo)) * k
+	# Rooms: a fill per cell, colored by what the room is in the plan.
+	for c: Vector2i in room_at:
+		var node := plan.get_node(room_node[room_at[c]])
+		var kind := str(node.kind)
+		var fill: Color = KIND_COLORS.get(kind, KIND_COLORS[""])
+		if not node.grants.is_empty() and kind not in ["start", "save", "boss"]:
+			fill = KIND_COLORS.item
+		_preview_box.draw_rect(Rect2(to_screen.call(Vector2(c)), Vector2(k, k)), fill)
+	# Room walls: where a cell's neighbour is another room or empty.
+	var wall := Color(0.05, 0.05, 0.07)
+	var width := maxf(1.0, k * 0.12)
+	for c: Vector2i in room_at:
+		var p: Vector2 = to_screen.call(Vector2(c))
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if room_at.get(c + d, -1) == room_at[c]:
+				continue
+			var a := p
+			var b := p
+			if d == Vector2i.LEFT:
+				b = p + Vector2(0, k)
+			elif d == Vector2i.RIGHT:
+				a = p + Vector2(k, 0)
+				b = p + Vector2(k, k)
+			elif d == Vector2i.UP:
+				b = p + Vector2(k, 0)
+			else:
+				a = p + Vector2(0, k)
+				b = p + Vector2(k, k)
+			_preview_box.draw_line(a, b, wall, width)
+	# Doors: a mark on the wall the two rooms share.
+	for e: Dictionary in plan.edges:
+		if not assign.has(e.a) or not assign.has(e.b):
+			continue
+		var ra: int = assign[e.a]
+		var rb: int = assign[e.b]
+		var spot := Vector2.INF
+		var best := INF
+		var ca := _room_center(rooms[ra])
+		var cb := _room_center(rooms[rb])
+		var mid := (ca + cb) / 2.0
+		for c: Vector2i in rooms[ra]:
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if room_at.get(c + d, -1) == rb:
+					var here := Vector2(c) + Vector2(0.5, 0.5) + Vector2(d) * 0.5
+					var dist := here.distance_squared_to(mid)
+					if dist < best:
+						best = dist
+						spot = here
+		if spot == Vector2.INF:
+			continue
+		var color := DOOR_ONE_WAY if e.one_way else (DOOR_LOCKED if not e.requires.is_empty() else DOOR_OPEN)
+		var r := maxf(2.0, k * (0.4 if not e.requires.is_empty() or e.one_way else 0.28))
+		_preview_box.draw_circle(to_screen.call(spot), r, color)
+	# Labels: the boss, and what each reward room grants.
+	var font := get_theme_default_font()
+	var font_size := int(clampf(k * 1.1, 9.0, 13.0) * MDSUi.editor_scale())
+	for i: int in room_node:
+		var node := plan.get_node(room_node[i])
+		var text := ""
+		if node.kind == "boss":
+			text = "Boss"
+		elif node.kind == "start":
+			text = "Start"
+		elif not node.grants.is_empty():
+			text = MDSDungeonGenerator.requirement_label(str(node.grants[0]))
+		if text.is_empty():
+			continue
+		var at_p: Vector2 = to_screen.call(_room_center(rooms[i]))
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		# Kept inside the preview, so a label on an edge room isn't cut off.
+		var pos := Vector2(clampf(at_p.x - w / 2.0, 3.0, maxf(3.0, area.size.x - w - 3.0)), at_p.y + font_size * 0.35)
+		_preview_box.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.85))
+		_preview_box.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
+
+static func _room_center(cells: Dictionary) -> Vector2:
+	var sum := Vector2.ZERO
+	for c: Vector2i in cells:
+		sum += Vector2(c) + Vector2(0.5, 0.5)
+	return sum / maxf(1.0, cells.size())
 
 ## Makes the dungeon now (what Generate does). Returns the generator's report ({} without a world).
 func generate_now() -> Dictionary:

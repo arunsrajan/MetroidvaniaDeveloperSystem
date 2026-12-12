@@ -2,7 +2,7 @@
 class_name MDSDungeonGenerator
 extends RefCounted
 ## The procedural dungeon generator: makes a whole area of the world map for a style
-## ([MDSStyleProfile.ori], [MDSStyleProfile.silksong] or your own). First the plan
+## ([MDSStyleProfile.flowing], [MDSStyleProfile.interlocked] or your own). First the plan
 ## ([MDSProgressionGenerator]): the main route, its locks, what opens them, saves, loops,
 ## branches and shortcuts, checked to be finishable. Then the rooms: an area outline is cut
 ## into candidate rooms ([MDSAreaGenerator]) and the plan is laid onto them, each place of
@@ -16,7 +16,7 @@ extends RefCounted
 ## Plain data, no editor needed.
 ## [codeblock]
 ## var gen := MDSDungeonGenerator.new()
-## gen.profile = MDSStyleProfile.ori()
+## gen.profile = MDSStyleProfile.flowing()
 ## gen.seed_value = 12
 ## var report := gen.generate(world, "The Ashen Depths", Vector2i(0, 0))
 ## print(report.ok, " ", report.rooms.size(), " rooms")
@@ -43,19 +43,44 @@ var _rng := RandomNumberGenerator.new()
 ## Plans an area and lays it out in [param world] with its top-left paint cell at
 ## [param at]. See [method layout] for the report.
 func generate(world: MDSWorld, area := "", at := Vector2i.ZERO) -> Dictionary:
+	if area.is_empty():
+		var namer := MDSAreaGenerator.new()
+		namer.seed_value = seed_value
+		area = namer.random_name(world)
+	return layout(world, make_plan(area), area, at)
+
+## The plan this generator would make for [param area] (its keys and levers are named after it).
+func make_plan(area: String) -> MDSProgressionGraph:
 	var planner := MDSProgressionGenerator.new()
 	planner.profile = profile
 	planner.abilities = abilities
 	planner.held = held
 	planner.seed_value = seed_value
 	planner.room_count = room_count
-	if area.is_empty():
-		var namer := MDSAreaGenerator.new()
-		namer.seed_value = seed_value
-		area = namer.random_name(world)
 	planner.prefix = key_prefix(area)
-	var plan := planner.generate()
-	return layout(world, plan, area, at)
+	return planner.generate()
+
+## What [method generate] would lay out, without writing anything: {} when no layout fits;
+## else {rooms (cell sets, in paint cells of [param world]), assign (plan node -> index in
+## rooms), plan (the laid-out [MDSProgressionGraph], with any corridors and shortcuts),
+## dropped, check, cover, outline}. The same settings make the same rooms as Generate.
+func preview(world: MDSWorld, area: String, at := Vector2i.ZERO) -> Dictionary:
+	return best_layout(world, make_plan(area), at)
+
+## The best of [member attempts] layouts of [param plan] (fewest edges left out), unwritten;
+## {} when none fits. See [method preview].
+func best_layout(world: MDSWorld, plan: MDSProgressionGraph, at := Vector2i.ZERO) -> Dictionary:
+	var best: Dictionary = {}
+	for attempt in attempts:
+		var tried := _try(world, plan, at, attempt)
+		if tried.is_empty():
+			continue
+		tried["attempts"] = attempt + 1
+		if best.is_empty() or tried.dropped.size() < best.dropped.size():
+			best = tried
+		if best.dropped.is_empty():
+			break
+	return best
 
 ## The start of the names of an area's keys and levers ("moss_grotto_" for "The Moss Grotto").
 static func key_prefix(area: String) -> String:
@@ -77,20 +102,12 @@ static func requirement_label(req: String) -> String:
 ## out plan played: see [method MDSProgressionGraph.check]), attempts, issues (text)}.
 ## Nothing is written when no attempt works (ok false).
 func layout(world: MDSWorld, plan: MDSProgressionGraph, area: String, at := Vector2i.ZERO) -> Dictionary:
-	var report := {"ok": false, "area": area, "rooms": [], "room_of": {}, "dropped": [], "plan": plan.to_dict(), "check": {}, "attempts": 0, "issues": []}
-	var best: Dictionary = {}
-	for attempt in attempts:
-		report.attempts = attempt + 1
-		var tried := _try(world, plan, at, attempt)
-		if tried.is_empty():
-			continue
-		if best.is_empty() or tried.dropped.size() < best.dropped.size():
-			best = tried
-		if best.dropped.is_empty():
-			break
+	var report := {"ok": false, "area": area, "rooms": [], "room_of": {}, "dropped": [], "plan": plan.to_dict(), "check": {}, "attempts": attempts, "issues": []}
+	var best := best_layout(world, plan, at)
 	if best.is_empty():
 		report.issues.append("No layout fits the plan (%d nodes) in %d attempts." % [plan.nodes.size(), attempts])
 		return report
+	report.attempts = best.attempts
 	world.checkpoint()
 	var written := _write(world, best.plan, area, best)
 	report.ok = true
@@ -331,7 +348,7 @@ func _embed(plan: MDSProgressionGraph, rooms: Array, adj: Array, strict := false
 		centers.append(_center(r))
 	# The entrance: the leftmost room for a flowing style, else a room on the edge.
 	var starts: Array = range(rooms.size())
-	if profile.style_name == "ori":
+	if profile.is_flowing():
 		starts.sort_custom(func(a: int, b: int) -> bool: return centers[a].x < centers[b].x)
 		starts = starts.slice(0, mini(4, starts.size()))
 	else:
@@ -406,7 +423,7 @@ func _place(plan: MDSProgressionGraph, order: Array[String], parent: Dictionary,
 		for q in pulls:
 			score -= centers[r].distance_to(centers[q]) * 0.35
 		score += centers[r].distance_to(centers[root]) * 0.08
-		if profile.style_name == "ori" and not node.get("optional", false):
+		if profile.is_flowing() and not node.get("optional", false):
 			score += (centers[r].x - centers[from].x) * 0.25
 		score += _rng.randf() * 2.0
 		options.append([score, r])

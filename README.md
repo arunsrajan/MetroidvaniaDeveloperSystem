@@ -278,11 +278,11 @@ MDSAreaTools.link_touching(world, r.rooms, 0)     # doors to the areas it touche
 gen.fill(world, painted_cells, 0, "The Ashen Depths")   # cells you painted become rooms too
 ```
 
-### Procedural dungeons (Ori and Silksong styles)
+### Procedural dungeons (Flowing and Interlocked styles)
 
 The area generator above cuts a shape into rooms and joins them at random. The **procedural dungeon generator** (`MDSDungeonGenerator`) makes an area that plays like a metroidvania: a route split by locks, what opens each lock placed so the area can always be finished, saves, loops, shortcuts and a boss.
 
-**From the panel:** press **Dungeon...** (in Map tools, or on the Areas tab beside Generate...). Pick the style (Ori or Silksong), the area's name, the number of rooms (0 for the style's range), the seed, and which abilities are found in the area and which the player already has. The dialog shows the plan as you change it (rooms, locks in order, loops, saves, a boss) and whether it can be finished; OK stays off when it can't. The new area goes in the first free space beside the map, on the layer you're viewing, and one Ctrl+Z takes it back. It isn't joined to your existing rooms by a door yet; add one with the Gate tool. The older Generate... tool, which cuts a shape into rooms at random, is still there.
+**From the panel:** press **Dungeon...** (in Map tools, or on the Areas tab beside Generate...). Pick the style (Flowing or Interlocked), the area's name, the number of rooms (0 for the style's range), the seed, and which abilities are found in the area and which the player already has. The dialog shows the plan as you change it (rooms, locks in order, loops, saves, a boss) and whether it can be finished, and a preview of the rooms it will lay out, with the start, saves, the boss and reward rooms colored, and locked and one-way doors marked. The preview is the same layout Generate makes; big layouts take a moment, so it is drawn on a worker thread. Generate stays off when the plan can't be finished or no layout fits. The new area goes in the first free space beside the map, on the layer you're viewing, and one Ctrl+Z takes it back. It isn't joined to your existing rooms by a door yet; add one with the Gate tool. The older Generate... tool, which cuts a shape into rooms at random, is still there.
 
 It works in three steps:
 
@@ -292,7 +292,7 @@ It works in three steps:
 
 **Styles** (`MDSStyleProfile`, a Resource you can save and tweak):
 
-| | `MDSStyleProfile.ori()` | `MDSStyleProfile.silksong()` |
+| | `MDSStyleProfile.flowing()` | `MDSStyleProfile.interlocked()` |
 |---|---|---|
 | Rooms | 8 to 12 | 20 to 40 |
 | Room size | 2 to 3 screens across, 1 to 2 down | 1 to 2 screens across, 1 down |
@@ -303,11 +303,11 @@ It works in three steps:
 | Shortcuts | 0 to 1 | 2 to 4 |
 | Ending | boss, then a two-room escape run | boss |
 
-The styles are *in the spirit of* those games, read from how their maps play. Change any field, or start from `MDSStyleProfile.new()`.
+Flowing suits fast, momentum-driven movement through a few big rooms; Interlocked suits dense maps you criss-cross and come back to. Change any field, or start from `MDSStyleProfile.new()`. The older names `MDSStyleProfile.ori()` and `.silksong()` (and `preset("ori")`, `preset("silksong")`) still work and make the same two styles.
 
 ```gdscript
 var gen := MDSDungeonGenerator.new()
-gen.profile = MDSStyleProfile.silksong()
+gen.profile = MDSStyleProfile.interlocked()
 gen.abilities = ["dash", "wall_jump", "double_jump"]   # handed out in this order
 gen.held = []                                         # abilities the player already has
 gen.seed_value = 12
@@ -317,7 +317,7 @@ print(report.ok, " ", report.rooms.size(), " rooms ", report.issues)
 
 # Or plan first, change the plan, then lay it out.
 var planner := MDSProgressionGenerator.new()
-planner.profile = MDSStyleProfile.ori()
+planner.profile = MDSStyleProfile.flowing()
 planner.seed_value = 3
 var plan := planner.generate()
 print(plan.check().ok, " ", plan.loop_count(), " loops")
@@ -336,7 +336,7 @@ for issue in MDSTraversal.check_world(world):
 	print(issue.room, " ", issue.gate, " ", issue.problem, " ", issue.requires)
 ```
 
-Room interiors are not painted by the generator. `profile.cave_fills(kind)` gives the cave style that suits a room of the plan (`outdoor` and `linear` for Ori, `cave`, `rooms` and `arena` for Silksong) for `MDSRoomPainter.generate_cave`.
+Room interiors are not painted by the generator. `profile.cave_fills(kind)` gives the cave style that suits a room of the plan (`outdoor` and `linear` for Flowing, `cave`, `rooms` and `arena` for Interlocked) for `MDSRoomPainter.generate_cave`.
 
 ### Importing a map image
 
@@ -2338,7 +2338,7 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── dungeon_generator.gd     # MDSDungeonGenerator: a playable area from a plan, laid onto rooms
 │   ├── progression_graph.gd     # MDSProgressionGraph: an area's plan (places, locks, grants), played to check it
 │   ├── progression_generator.gd # MDSProgressionGenerator: plans for a style, items placed by assumed fill
-│   ├── style_profile.gd   # MDSStyleProfile: how a generated area feels (Ori and Silksong presets)
+│   ├── style_profile.gd   # MDSStyleProfile: how a generated area feels (Flowing and Interlocked presets)
 │   ├── traversal.gd       # MDSTraversal: what each ability set can cross; gate honesty check
 │   ├── room_painter.gd    # MDSRoomPainter: paints a room scene's tile layers, generates caves, spritesheets
 │   ├── terrain_shapes.gd  # MDSTerrainShapes: rectangle, irregular and curved-side shape brushes

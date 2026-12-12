@@ -13,7 +13,7 @@ extends RefCounted
 ## Plain data, no editor needed.
 ## [codeblock]
 ## var gen := MDSProgressionGenerator.new()
-## gen.profile = MDSStyleProfile.silksong()
+## gen.profile = MDSStyleProfile.interlocked()
 ## gen.abilities = ["dash", "wall_jump"]
 ## gen.seed_value = 4
 ## var plan := gen.generate()
@@ -254,7 +254,7 @@ func _add_loops(budget: int) -> int:
 ## Side branches ending in reward spots, at most the profile's share of dead ends.
 func _add_branches(budget: int, total: int) -> void:
 	var max_ends := maxi(1, int(ceil(total * profile.dead_end_share)))
-	var longest := 2 if profile.style_name == "ori" else 3
+	var longest := 2 if profile.is_flowing() else 3
 	var need_spots := _lock_reqs.size() + 1
 	while budget > 0:
 		var anchors := _anchors()

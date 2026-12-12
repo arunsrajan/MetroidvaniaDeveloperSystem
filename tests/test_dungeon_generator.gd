@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 ## The procedural dungeon generator: progression plans (MDSProgressionGraph,
-## MDSProgressionGenerator with its assumed fill), the Ori and Silksong style profiles
+## MDSProgressionGenerator with its assumed fill), the Flowing and Interlocked style profiles
 ## (MDSStyleProfile), what a player can cross with which abilities and whether gates tell the
 ## truth (MDSTraversal), and whole areas laid out in a world (MDSDungeonGenerator).
 
@@ -13,7 +13,7 @@ func _run() -> void:
 	_traversal()
 	_gate_honesty()
 	_ori_area()
-	_silksong_area()
+	_interlocked_area()
 	_beside_other_rooms()
 
 func _plan_by_hand() -> void:
@@ -38,8 +38,8 @@ func _plan_by_hand() -> void:
 func _plans_finishable() -> void:
 	var t := Time.get_ticks_msec()
 	var bad: Array = []
-	for style in ["ori", "silksong"]:
-		var seeds := 1000 if style == "ori" else 300
+	for style in ["flowing", "interlocked"]:
+		var seeds := 1000 if style == "flowing" else 300
 		for s in seeds:
 			var gen := MDSProgressionGenerator.new()
 			gen.profile = MDSStyleProfile.preset(style)
@@ -47,7 +47,7 @@ func _plans_finishable() -> void:
 			var plan := gen.generate()
 			if not plan.check().ok:
 				bad.append("%s %d" % [style, s])
-	check(bad.is_empty(), "1000 Ori and 300 Silksong plans can all be finished (%s) in %d ms" % [", ".join(bad.slice(0, 5)), Time.get_ticks_msec() - t])
+	check(bad.is_empty(), "1000 Flowing and 300 Interlocked plans can all be finished (%s) in %d ms" % [", ".join(bad.slice(0, 5)), Time.get_ticks_msec() - t])
 
 ## Counts of what a plan has.
 func _stats(plan: MDSProgressionGraph) -> Dictionary:
@@ -61,42 +61,42 @@ func _stats(plan: MDSProgressionGraph) -> Dictionary:
 	return {"kinds": kinds, "edges": edge_kinds}
 
 func _plan_styles() -> void:
-	var ori_ok := true
-	var silk_ok := true
-	var ori_loops := 0
-	var silk_loops := 0
-	var silk_keys := 0
-	var silk_shortcuts := 0
+	var flow_ok := true
+	var dense_ok := true
+	var flow_loops := 0
+	var dense_loops := 0
+	var dense_keys := 0
+	var dense_shortcuts := 0
 	for s in 20:
 		var gen := MDSProgressionGenerator.new()
-		gen.profile = MDSStyleProfile.ori()
+		gen.profile = MDSStyleProfile.flowing()
 		gen.seed_value = s
 		var plan := gen.generate()
 		var st := _stats(plan)
 		var escape := plan.get_node_ids().filter(func(id: String) -> bool: return "escape" in plan.get_node(id).tags)
 		var last: String = plan.get_node_ids().filter(func(id: String) -> bool: return not plan.get_node(id).optional).back()
-		ori_ok = ori_ok and plan.nodes.size() <= gen.profile.rooms_max + 3 and int(st.kinds.get("boss", 0)) == 1 and escape.size() == 2 and "escape" in plan.get_node(last).tags
-		ori_ok = ori_ok and plan.dead_ends().size() <= plan.meta.locks.size() + 3
-		ori_loops += plan.loop_count()
-		gen.profile = MDSStyleProfile.silksong()
+		flow_ok = flow_ok and plan.nodes.size() <= gen.profile.rooms_max + 3 and int(st.kinds.get("boss", 0)) == 1 and escape.size() == 2 and "escape" in plan.get_node(last).tags
+		flow_ok = flow_ok and plan.dead_ends().size() <= plan.meta.locks.size() + 3
+		flow_loops += plan.loop_count()
+		gen.profile = MDSStyleProfile.interlocked()
 		plan = gen.generate()
 		st = _stats(plan)
 		var saves: Array = plan.get_node_ids().filter(func(id: String) -> bool: return plan.get_node(id).kind in ["save", "start"])
 		var to_save := plan.distances(saves)
 		var farthest: int = to_save.values().max()
-		silk_ok = silk_ok and plan.nodes.size() >= 20 and saves.size() >= 2 and farthest <= 4 and int(st.kinds.get("boss", 0)) == 1
-		silk_loops += plan.loop_count()
-		silk_shortcuts += int(st.edges.get("shortcut", 0))
+		dense_ok = dense_ok and plan.nodes.size() >= 20 and saves.size() >= 2 and farthest <= 4 and int(st.kinds.get("boss", 0)) == 1
+		dense_loops += plan.loop_count()
+		dense_shortcuts += int(st.edges.get("shortcut", 0))
 		for r in plan.requirements():
 			if r.begins_with("item:") or r.begins_with("flag:"):
-				silk_keys += 1
-	check(ori_ok, "Ori plans: about 8 to 12 rooms, one boss, an escape run of two rooms at the end, few dead ends")
-	check(ori_loops >= 20, "Ori plans have a loop or two (%d in 20 plans)" % ori_loops)
-	check(silk_ok, "Silksong plans: 20 or more rooms, every room within four of a save, one boss")
-	check(silk_loops >= 20 * 4 and silk_shortcuts >= 20 * 2 and silk_keys >= 20, "Silksong plans have many loops (%d), shortcuts (%d) and keys or levers (%d) in 20 plans" % [silk_loops, silk_shortcuts, silk_keys])
-	# Saves before locks in Ori: the room in front of each lock's gate.
+				dense_keys += 1
+	check(flow_ok, "Flowing plans: about 8 to 12 rooms, one boss, an escape run of two rooms at the end, few dead ends")
+	check(flow_loops >= 20, "Flowing plans have a loop or two (%d in 20 plans)" % flow_loops)
+	check(dense_ok, "Interlocked plans: 20 or more rooms, every room within four of a save, one boss")
+	check(dense_loops >= 20 * 4 and dense_shortcuts >= 20 * 2 and dense_keys >= 20, "Interlocked plans have many loops (%d), shortcuts (%d) and keys or levers (%d) in 20 plans" % [dense_loops, dense_shortcuts, dense_keys])
+	# Saves before locks in Flowing: the room in front of each lock's gate.
 	var gen := MDSProgressionGenerator.new()
-	gen.profile = MDSStyleProfile.ori()
+	gen.profile = MDSStyleProfile.flowing()
 	gen.seed_value = 5
 	var plan := gen.generate()
 	var saved := true
@@ -105,7 +105,7 @@ func _plan_styles() -> void:
 			continue
 		if not plan.get_node(e.a).kind in ["save", "start"]:
 			saved = false
-	check(saved, "Ori puts a save in front of each lock")
+	check(saved, "Flowing puts a save in front of each lock")
 	# Abilities held on arrival are never handed out.
 	gen.held = ["dash"]
 	plan = gen.generate()
@@ -113,10 +113,10 @@ func _plan_styles() -> void:
 
 func _plan_same_seed() -> void:
 	var a := MDSProgressionGenerator.new()
-	a.profile = MDSStyleProfile.silksong()
+	a.profile = MDSStyleProfile.interlocked()
 	a.seed_value = 9
 	var b := MDSProgressionGenerator.new()
-	b.profile = MDSStyleProfile.silksong()
+	b.profile = MDSStyleProfile.interlocked()
 	b.seed_value = 9
 	check(JSON.stringify(a.generate().to_dict()) == JSON.stringify(b.generate().to_dict()), "the same seed makes the same plan")
 	b.seed_value = 10
@@ -124,15 +124,22 @@ func _plan_same_seed() -> void:
 
 func _profiles() -> void:
 	var world := MDSWorld.new()
-	var ori := MDSStyleProfile.ori()
-	var sizes := ori.room_cells(world)
-	check(sizes[0] == Vector2i(8, 4) and sizes[1] == Vector2i(12, 8), "Ori rooms are 2 to 3 screens across and 1 to 2 down (%s, %s paint cells)" % [sizes[0], sizes[1]])
-	var silk := MDSStyleProfile.silksong()
-	check(silk.rooms_min > ori.rooms_max and silk.loops_min > ori.loops_max and silk.ability_share < ori.ability_share and silk.save_every > 0 and ori.escape_run and not silk.escape_run, "Silksong areas are bigger, loop more, use more keys and levers and save more often; Ori ends with an escape run")
-	var copy := MDSStyleProfile.from_dict(silk.to_dict())
-	check(JSON.stringify(copy.to_dict()) == JSON.stringify(silk.to_dict()), "a profile survives being saved and loaded")
-	check(ori.cave_fills("path").cave.style == "outdoor" and ori.cave_fills("boss").cave.style == "arena" and silk.cave_fills("hub").cave.style == "rooms", "rooms get cave styles to suit them")
-	check(MDSStyleProfile.preset("Hollow Knight").style_name == "silksong" and MDSStyleProfile.preset("nope").style_name == "custom", "presets by name")
+	var flow := MDSStyleProfile.flowing()
+	var sizes := flow.room_cells(world)
+	check(sizes[0] == Vector2i(8, 4) and sizes[1] == Vector2i(12, 8), "Flowing rooms are 2 to 3 screens across and 1 to 2 down (%s, %s paint cells)" % [sizes[0], sizes[1]])
+	var dense := MDSStyleProfile.interlocked()
+	check(dense.rooms_min > flow.rooms_max and dense.loops_min > flow.loops_max and dense.ability_share < flow.ability_share and dense.save_every > 0 and flow.escape_run and not dense.escape_run, "Interlocked areas are bigger, loop more, use more keys and levers and save more often; Flowing ends with an escape run")
+	var copy := MDSStyleProfile.from_dict(dense.to_dict())
+	check(JSON.stringify(copy.to_dict()) == JSON.stringify(dense.to_dict()), "a profile survives being saved and loaded")
+	check(flow.cave_fills("path").cave.style == "outdoor" and flow.cave_fills("boss").cave.style == "arena" and dense.cave_fills("hub").cave.style == "rooms", "rooms get cave styles to suit them")
+	check(MDSStyleProfile.preset("Hollow Knight").style_name == "interlocked" and MDSStyleProfile.preset("nope").style_name == "custom", "presets by name")
+	var old_flow := MDSStyleProfile.ori()
+	var old_dense := MDSStyleProfile.silksong()
+	check(old_flow.style_name == "flowing" and old_flow.rooms_max == flow.rooms_max and old_dense.style_name == "interlocked" and old_dense.rooms_min == dense.rooms_min, "the old preset names still make the same styles")
+	check(MDSStyleProfile.preset("ori").style_name == "flowing" and MDSStyleProfile.preset("Silksong").style_name == "interlocked", "the old names still work as preset names")
+	var saved_old := MDSStyleProfile.flowing()
+	saved_old.style_name = "ori"
+	check(saved_old.is_flowing() and flow.is_flowing() and not dense.is_flowing(), "a profile saved under the old name still lays out as flowing")
 
 ## Open cells of a box (x0..x1, y0..y1).
 func _box(x0: int, y0: int, x1: int, y1: int, into: Dictionary = {}) -> Dictionary:
@@ -199,12 +206,12 @@ func _play(world: MDSWorld) -> MDSAnalysis:
 func _ori_area() -> void:
 	var world := MDSWorld.new()
 	var gen := MDSDungeonGenerator.new()
-	gen.profile = MDSStyleProfile.ori()
+	gen.profile = MDSStyleProfile.flowing()
 	gen.seed_value = 3
 	var t := Time.get_ticks_msec()
 	var report := gen.generate(world, "The Spirit Grove")
 	var ids: Array = report.rooms
-	check(report.ok and ids.size() >= 8 and ids.size() <= 16, "an Ori area is laid out (%d rooms, %d ms)" % [ids.size(), Time.get_ticks_msec() - t])
+	check(report.ok and ids.size() >= 8 and ids.size() <= 16, "an Flowing area is laid out (%d rooms, %d ms)" % [ids.size(), Time.get_ticks_msec() - t])
 	check(report.dropped.is_empty(), "every edge of its plan is held by touching rooms (%s)" % [report.issues])
 	check(ids.all(func(id: String) -> bool: return world.get_room_area(id) == "The Spirit Grove" and world.get_room_value(id, "gen", {}).has("node")), "each room is in the area and knows its place in the plan")
 	var bosses := ids.filter(func(id: String) -> bool: return world.get_room_value(id, "type", "") == "boss")
@@ -232,16 +239,16 @@ func _ori_area() -> void:
 	world.undo()
 	check(world.get_room_ids().is_empty(), "one undo takes the whole area away")
 
-func _silksong_area() -> void:
+func _interlocked_area() -> void:
 	var world := MDSWorld.new()
 	var gen := MDSDungeonGenerator.new()
-	gen.profile = MDSStyleProfile.silksong()
+	gen.profile = MDSStyleProfile.interlocked()
 	gen.seed_value = 1
 	gen.room_count = 25
 	var t := Time.get_ticks_msec()
 	var report := gen.generate(world, "The Weavers' Hollow")
 	var ids: Array = report.rooms
-	check(report.ok and ids.size() >= 25, "a 25-room Silksong area is laid out (%d rooms, %d ms)" % [ids.size(), Time.get_ticks_msec() - t])
+	check(report.ok and ids.size() >= 25, "a 25-room Interlocked area is laid out (%d rooms, %d ms)" % [ids.size(), Time.get_ticks_msec() - t])
 	var a := _play(world)
 	check(a.locked.is_empty() and a.disconnected.is_empty(), "played from the start, every room is reached (locked %s, cut off %s)" % [a.locked, a.disconnected])
 	var plan := MDSProgressionGraph.from_dict(report.plan)
@@ -264,7 +271,7 @@ func _silksong_area() -> void:
 	# The same seed lays out the same area.
 	var again := MDSWorld.new()
 	var gen2 := MDSDungeonGenerator.new()
-	gen2.profile = MDSStyleProfile.silksong()
+	gen2.profile = MDSStyleProfile.interlocked()
 	gen2.seed_value = 1
 	gen2.room_count = 25
 	gen2.generate(again, "The Weavers' Hollow")
@@ -275,7 +282,7 @@ func _beside_other_rooms() -> void:
 	var cell := world.get_paint_cell()
 	world.add_room("Old", Rect2(Vector2.ZERO, cell * Vector2(12, 8)), 0, "Old Town")
 	var gen := MDSDungeonGenerator.new()
-	gen.profile = MDSStyleProfile.ori()
+	gen.profile = MDSStyleProfile.flowing()
 	gen.seed_value = 8
 	var report := gen.generate(world, "The New Reach", Vector2i(0, 0))
 	var old_cells := world.get_room_cells("Old")

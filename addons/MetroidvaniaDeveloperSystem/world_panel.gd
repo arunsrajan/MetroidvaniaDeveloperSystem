@@ -294,7 +294,7 @@ func _build_ui() -> void:
 			canvas.merge_selection()
 			canvas.grab_focus())
 	tool_grid.add_child(MDSSidePanel.fill(merge))
-	var dungeon := MDSUi.button("Dungeon...", "Generate a dungeon beside the map: an area that plays like a metroidvania (Ori or Silksong style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished")
+	var dungeon := MDSUi.button("Dungeon...", "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished")
 	dungeon.pressed.connect(open_dungeon_dialog)
 	tool_grid.add_child(MDSSidePanel.fill(dungeon))
 	undo_button = MDSUi.button("Undo", "Undo (Ctrl+Z on the map)")
@@ -672,7 +672,7 @@ func _build_areas_tab() -> void:
 		if world:
 			open_generate_dialog(_free_box()))
 	row.add_child(generate)
-	var dungeon := MDSUi.button("Dungeon...", "Generate a dungeon beside the map: an area that plays like a metroidvania (Ori or Silksong style), with locks, saves, loops and a boss")
+	var dungeon := MDSUi.button("Dungeon...", "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, saves, loops and a boss")
 	dungeon.pressed.connect(open_dungeon_dialog)
 	row.add_child(dungeon)
 	area_tree = Tree.new()

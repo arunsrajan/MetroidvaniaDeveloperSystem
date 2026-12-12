@@ -3,10 +3,10 @@ class_name MDSStyleProfile
 extends Resource
 ## How a generated area feels: how many rooms, how big, how many loops and routes, what
 ## kind of gates, how far keys sit from their locks, how often saves come. Two presets:
-## [method ori] (few big rooms, one main route, ability gates, a save before each hard run,
-## an escape run at the end) and [method silksong] (many screen-sized rooms, loops and
-## parallel routes, keys and levers as well as abilities, shortcuts back to benches, more
-## dead ends and optional rooms). [MDSProgressionGenerator] and [MDSDungeonGenerator] read it.
+## [method flowing] (few big rooms, one main route, ability gates, a save before each hard
+## run, an escape run at the end) and [method interlocked] (many screen-sized rooms, loops
+## and parallel routes, keys and levers as well as abilities, shortcuts back to benches,
+## more dead ends and optional rooms). [MDSProgressionGenerator] and [MDSDungeonGenerator] read it.
 ##
 ## Room sizes are in screens (the world's default room size); the generators turn them into
 ## paint cells.
@@ -67,10 +67,11 @@ extends Resource
 ## A run of open ground at least this many screens long (0: no check), for flowing movement.
 @export var flow_screens := 0.0
 
-## A few big rooms in one flowing route gated by abilities (in the spirit of Ori).
-static func ori() -> MDSStyleProfile:
+## Flowing: a few big rooms in one long route for fast movement, gated by abilities, with
+## a save before each hard run and an escape run after the boss.
+static func flowing() -> MDSStyleProfile:
 	var p := MDSStyleProfile.new()
-	p.style_name = "ori"
+	p.style_name = "flowing"
 	p.rooms_min = 8
 	p.rooms_max = 12
 	p.room_min_screens = Vector2(2, 1)
@@ -100,11 +101,11 @@ static func ori() -> MDSStyleProfile:
 	p.flow_screens = 2.0
 	return p
 
-## Many screen-sized rooms, loops, parallel routes, keys and levers, shortcuts back to
-## benches (in the spirit of Hollow Knight: Silksong).
-static func silksong() -> MDSStyleProfile:
+## Interlocked: many screen-sized rooms woven together by loops and parallel routes, keys
+## and levers as well as abilities, and shortcuts back to benches.
+static func interlocked() -> MDSStyleProfile:
 	var p := MDSStyleProfile.new()
-	p.style_name = "silksong"
+	p.style_name = "interlocked"
 	p.rooms_min = 20
 	p.rooms_max = 40
 	p.room_min_screens = Vector2(1, 1)
@@ -133,14 +134,30 @@ static func silksong() -> MDSStyleProfile:
 	p.flow_screens = 0.0
 	return p
 
-## A preset by name ("ori", "silksong"); a copy of the custom defaults otherwise.
+## Old name of [method flowing], kept so existing scripts still work.
+## @deprecated: Use [method flowing].
+static func ori() -> MDSStyleProfile:
+	return flowing()
+
+## Old name of [method interlocked], kept so existing scripts still work.
+## @deprecated: Use [method interlocked].
+static func silksong() -> MDSStyleProfile:
+	return interlocked()
+
+## A preset by name ("flowing", "interlocked"; the old names "ori" and "silksong" still
+## work); a copy of the custom defaults otherwise.
 static func preset(preset_name: String) -> MDSStyleProfile:
 	match preset_name.to_lower():
-		"ori":
-			return ori()
-		"silksong", "hollow_knight", "hollow knight":
-			return silksong()
+		"flowing", "ori":
+			return flowing()
+		"interlocked", "silksong", "hollow_knight", "hollow knight":
+			return interlocked()
 	return MDSStyleProfile.new()
+
+## True for the flowing preset (and profiles saved under its old name): the entrance is
+## the leftmost room and the main route runs left to right.
+func is_flowing() -> bool:
+	return style_name in ["flowing", "ori"]
 
 ## Room sizes in paint cells for [param world] (its default room size and paint cell).
 func room_cells(world: MDSWorld) -> Array[Vector2i]:
@@ -156,7 +173,7 @@ func apply_to(gen: MDSAreaGenerator, world: MDSWorld) -> void:
 	gen.room_max = sizes[1]
 	gen.shape = area_shape
 	gen.shafts = shafts
-	gen.irregularity = 0.2 if style_name == "ori" else 0.3
+	gen.irregularity = 0.2 if is_flowing() else 0.3
 
 ## The fills for [method MDSRoomPainter.generate_cave] that suit a generated room of
 ## [param kind] (a [MDSProgressionGraph] node kind).

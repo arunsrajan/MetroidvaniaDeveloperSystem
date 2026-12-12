@@ -2182,6 +2182,7 @@ msgstr ""
 
 #. A boss enemy, or a room with one.
 #: metsys_panel.gd
+#: ui/dungeon_generate_dialog.gd
 #: world_panel.gd
 msgid "Boss"
 msgstr ""
@@ -4269,7 +4270,8 @@ msgstr ""
 
 #: ui/convert_dialog.gd
 #: ui/decorate_dialog.gd
-#: ui/trace_dialog.gd
+#: ui/dungeon_generate_dialog.gd
+# and 1 more files
 msgid "Preview"
 msgstr ""
 
@@ -4375,7 +4377,7 @@ msgid "Style"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "Ori: 8 to 12 rooms of 2 to 3 screens, one main route, a lock per segment, a boss and a one-way escape run. Silksong: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms"
+msgid "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
@@ -4419,6 +4421,18 @@ msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
 msgid "Start the game here if the world has no start room"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The rooms Generate would lay out with these settings, beside the map"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Rooms: green start, blue save, red boss, yellow ability, key or lever, teal hub. Doors: orange locked, pink one way."
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "Start"
 msgstr ""
 
 #: ui/fight_fields.gd
@@ -7793,7 +7807,7 @@ msgid "Dungeon..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate a dungeon beside the map: an area that plays like a metroidvania (Ori or Silksong style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished"
+msgid "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, the abilities, keys and levers that open them, saves, loops, shortcuts and a boss. It can always be finished"
 msgstr ""
 
 #: world_panel.gd
@@ -7885,7 +7899,7 @@ msgid "Generate..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate a dungeon beside the map: an area that plays like a metroidvania (Ori or Silksong style), with locks, saves, loops and a boss"
+msgid "Generate a dungeon beside the map: an area that plays like a metroidvania (Flowing or Interlocked style), with locks, saves, loops and a boss"
 msgstr ""
 
 #: world_panel.gd
