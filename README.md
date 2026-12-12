@@ -336,7 +336,24 @@ for issue in MDSTraversal.check_world(world):
 	print(issue.room, " ", issue.gate, " ", issue.problem, " ", issue.requires)
 ```
 
-Room interiors are not painted by the generator. `profile.cave_fills(kind)` gives the cave style that suits a room of the plan (`outdoor` and `linear` for Flowing, `cave`, `rooms` and `arena` for Interlocked) for `MDSRoomPainter.generate_cave`.
+**Room scenes for the generated rooms.** Tick **Create room scenes** in the Dungeon dialog and, once the map rooms are written, each room gets a scene in the scene folder, a cave painted through it in the style of its place in the plan (`profile.cave_fills(kind)`: `outdoor` and `linear` for Flowing, `cave`, `rooms` and `arena` for Interlocked, on top of the Room view's fills), and the objects the plan calls for:
+
+- a save room gets an `MDSBench`;
+- an ability it hands out gets an `MDSAbilityPickup` (the ability's resource from `gameplay/data/`), a key an `MDSPickup` of a key item, a lever an `MDSSwitch` setting its flag;
+- the boss room gets an `MDSBossArena` across its floor with an `MDSBoss` in it;
+- a door with requirements gets an `MDSGateBarrier` just inside it, under its `MDSGate`, which opens when the requirement is met.
+
+Objects stand on floors the player reaches from the doors (the room check's reachability), away from the doors and from each other. Then every room is checked as the Issues tab's Geometry check does it, and the status bar names any room with a problem. The map rooms can be taken back with Ctrl+Z; the scenes stay. Objects it placed are marked (`mds_generated_object` metadata), so building again replaces them and keeps what you added by hand. In code:
+
+```gdscript
+var report := gen.generate(world, "The Spirit Grove")
+var ids: Array[String] = []
+ids.assign(report.rooms)
+var built := MDSGeneratedScenes.build(world, ids, func(id: String) -> String: return "res://rooms/%s.tscn" % id)
+print(built.placed, built.issues)   # room -> [{kind, name, pos}], room -> [{kind, message, pos}]
+```
+
+The room check (here and in the Issues tab) treats an `MDSGateBarrier` as open: it asks whether the way through is there once the door opens.
 
 ### Importing a map image
 

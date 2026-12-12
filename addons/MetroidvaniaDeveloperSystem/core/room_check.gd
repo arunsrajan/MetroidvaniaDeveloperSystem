@@ -194,6 +194,8 @@ static func _gone(node: Node, painter: MDSRoomPainter) -> bool:
 func _add_node(node: Node, root: Node, skip_painted: bool, painter: MDSRoomPainter = null) -> void:
 	if MDSLegacy.has_meta_key(node, &"mds_blockout") or _gone(node, painter) or skip_nodes.has(node):
 		return
+	if node is MDSGateBarrier:
+		return # a locked door: the check asks whether the way is there once it opens
 	if node is TileMapLayer:
 		if not skip_painted:
 			_add_tile_layer(node, MDSRoomObjects.local_transform(node, root))

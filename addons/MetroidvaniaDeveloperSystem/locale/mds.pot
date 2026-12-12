@@ -4508,6 +4508,14 @@ msgid "Start the game here if the world has no start room"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
+msgid "Create room scenes: a cave in each room, with its bench, pickups, levers, boss arena and door barriers"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "After the map rooms are written, each gets a scene in the scene folder, a cave painted with the Room view's fills, and the objects its place in the plan calls for. Then every room is checked, as the Issues tab's Geometry check does. Scenes can't be taken back with Ctrl+Z."
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
 msgid "The rooms Generate would lay out with these settings, beside the map"
 msgstr ""
 

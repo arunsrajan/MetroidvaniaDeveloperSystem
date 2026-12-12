@@ -916,9 +916,43 @@ func _on_dungeon_generated(r: Dictionary) -> void:
 	for q: String in plan.meta.get("locks", []):
 		locks.append(MDSDungeonGenerator.requirement_label(q))
 	var dropped: Array = r.get("dropped", [])
-	_set_status("Generated %s: %d room(s), locks %s, %d loop(s)%s; it can be finished. Ctrl+Z takes it back." % [r.area, r.rooms.size(),
+	var text := "Generated %s: %d room(s), locks %s, %d loop(s)%s; it can be finished. Ctrl+Z takes it back." % [r.area, r.rooms.size(),
 		", ".join(locks) if not locks.is_empty() else "none", plan.loop_count(),
-		" (%d left out)" % dropped.size() if not dropped.is_empty() else ""])
+		" (%d left out)" % dropped.size() if not dropped.is_empty() else ""]
+	if not r.get("make_scenes", false):
+		_set_status(text)
+		return
+	_set_status(text + " Making the room scenes...")
+	await get_tree().process_frame
+	if room_view.has_unsaved():
+		room_view.save()
+	var fills: Dictionary = room_view.generation_fills()
+	var tiles_path := str(world.get_setting("room_tileset", ""))
+	var tiles := MDSTilesetFactory.get_or_create(tiles_path if not tiles_path.is_empty() else MDSRoomView.DEFAULT_TILESET)
+	if room_view.painter:
+		room_view.close_room(false)
+	var ids: Array[String] = []
+	ids.assign(r.rooms)
+	var built := MDSGeneratedScenes.build(world, ids, _default_scene_path, fills, tiles, hash(r.area), self)
+	var changed: Array = []
+	for id in ids:
+		if not world.get_scene_path(id).is_empty():
+			changed.append(world.get_scene_path(id))
+	for path in changed:
+		EditorInterface.get_resource_filesystem().update_file(path)
+	await _scan_paths(changed)
+	var placed := 0
+	for id in built.placed:
+		placed += (built.placed[id] as Array).size()
+	text = "Generated %s: %d room scene(s), %d object(s) placed (benches, pickups, levers, boss arena, door barriers)" % [r.area, built.generated.size(), placed]
+	if not built.issues.is_empty():
+		text += ". %d room(s) have problems the Issues tab lists under Geometry: %s" % [built.issues.size(), ", ".join(built.issues.keys())]
+	if not built.failed.is_empty():
+		var why: PackedStringArray = []
+		for id in built.failed:
+			why.append("%s: %s" % [id, built.failed[id]])
+		text += ". Not done: " + "; ".join(why)
+	_set_status(text + ". The map rooms can be taken back with Ctrl+Z; the scenes stay.")
 
 ## A box of free space beside the layer's rooms, for an area generated from the Areas tab.
 func _free_box() -> Rect2i:

@@ -6,6 +6,8 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Added
 
+- **Room scenes for generated dungeons** (`MDSGeneratedScenes`): the Dungeon dialog's new **Create room scenes** option gives each generated room a scene, a cave in the cave style of its place in the plan, and its objects: an `MDSBench` in save rooms, an `MDSAbilityPickup` for each ability it hands out, a key `MDSPickup`, an `MDSSwitch` for a lever, an `MDSBossArena` with an `MDSBoss` in the boss room, and an `MDSGateBarrier` on each door with requirements. Objects stand on floors the player reaches, away from the doors. Every room is then checked as the Issues tab does, and rooms with problems are named. Building again replaces only the objects it placed.
+
 - **Status effects** (`MDSStatusEffect`, `MDSCureEffect`): poison and burn hurt every tick, slow cuts speed, freeze holds still. `MDSHealth` holds them (`apply_status`, `has_status`, `remove_status`, `clear_statuses`, `get_speed_factor`, `is_frozen`; signals `status_applied`, `status_ended`, `statuses_changed`), scaled by the target's resistance to the status's damage type (0 is immune) and stacked by its `stacking` rule. `MDSAttackData.status` and `status_chance`, and `MDSHazard.status` and `damage_type`, apply them on a hit. Ticks give no invulnerability and no hurt reaction. The player runs slower and loses control while frozen; an enemy's moves slow or stop. The target is tinted with particles, `MDSSfx` plays `status_<id>` (four new default sound events), and `MDSHud` shows the player's statuses with their time left (`show_statuses`). Statuses end at a bench, on death and with `MDSCureEffect`. Built-ins `poison`, `burn`, `freeze` and `slow` in `gameplay/data/status/`. Status names are part of the game's translation catalog.
 
 - **Quests** (`MDSQuestData`, `MDSQuestStep`): a quest is a title, a description, steps done one after another and rewards (items, money, flags). `MDSGameplay` starts them (`start_quest`, `quests_database`, a quest's own `start_when`, or a dialogue line's new `start_quest`), completes each step when its `done_when` condition is met or code calls `complete_quest_step`, gives the rewards, and saves where each stands (save version 2, migrated). Signals `quest_started`, `quest_step_completed` and `quest_completed`. A quest marker sits on the map at the current step's room, `MDSObjectiveBanner` shows quest steps (`show_quests`), and the pause menu's Journal lists quests above the lore entries. New condition `quest:<id>` for doors, objectives and dialogue. The Progress tab lists quest steps with their sphere, and the Issues tab names a step that can never complete or a door waiting for a quest that doesn't exist. Quest text is part of the game's translation catalog.
@@ -65,6 +67,10 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
   - Light-giving environment effects (light shafts, wisps, fireflies, embers, forge sparks, lava, lava falls, lightning) draw on the emissive layer too (`MDSEnvironmentEffect.glows()`); `MDSBackdropView` hands its distance to a running pipeline.
   - MCP: `look` on worlds, areas and rooms, `render_quality` on worlds, `mds_catalog` kind `render_looks`.
   - `examples/srp/srp_demo.tscn` shows it; `tools/srp/make_presets.gd` writes the Looks' .tres.
+
+### Changed
+
+- The room check (the Issues tab's Geometry check and `MDSRoomCheck`) treats an `MDSGateBarrier` as open: a locked door no longer counts as a blocked passage or an exit out of reach.
 
 ## [3.6.0] - 2026-12-09
 
