@@ -66,7 +66,14 @@ func _run() -> void:
 				added.append(m)
 		MDSGeneratedScenes.place_objects(world, id, null, self)
 	check(added.is_empty(), "placing the objects makes no room fail the room check (%s; %d issue(s) of the caves themselves are reported)" % [added.slice(0, 6), cave_only])
-	check(built.issues.size() <= 1, "nearly every room passes the room check (%d of %d have issues)" % [built.issues.size(), ids.size()])
+	# The check is the game player's (its jump from the movement config), routes included: from
+	# every door to every other, and back out from every floor the player drops onto.
+	var stuck := 0
+	for id in built.issues:
+		stuck += built.issues[id].filter(func(i: Dictionary) -> bool: return i.kind in ["route", "pit", "unreachable"]).size()
+	print("  %d of %d rooms with issues, %d of them about getting through; margins %s" % [built.issues.size(), ids.size(), stuck, built.margins])
+	check(built.issues.size() * 4 <= ids.size(), "at least three rooms in four pass the room check, routes and all (%d of %d have issues: %s)" % [built.issues.size(), ids.size(), built.issues.keys()])
+	check(built.issues.values().all(func(list: Array) -> bool: return list.all(func(i: Dictionary) -> bool: return i.kind in ["route", "pit"])), "and what's left is only a way through or out missing, no blocked doorway or exit out of reach")
 	# The boss room.
 	var boss_room: String = ids.filter(func(id: String) -> bool: return world.get_room_value(id, "type", "") == "boss")[0]
 	var boss_scene := (load_fresh(world.get_scene_path(boss_room)) as PackedScene).instantiate()

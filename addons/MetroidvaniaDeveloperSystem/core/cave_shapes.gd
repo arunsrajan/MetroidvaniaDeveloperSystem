@@ -38,8 +38,9 @@ const NECKS := {"i": [[Vector2(0.5, 0.12), Vector2(0.5, 0.5)]]}
 ## cave at all, the shape not used: "outdoor" (an open world's surface: sky, hills, ledges) or
 ## "arena" (a fight room: a flat floor, platforms in tiers), see [MDSOpenLayouts]. Or "rooms":
 ## straight-walled chambers split out of the room's box, joined by corridors and shafts, see
-## [MDSRectRooms].
-const STYLES := [["cave", "Cave (nonlinear, ledges)"], ["linear", "Linear (straight, wall climb)"], ["outdoor", "Outdoor (open sky, hills)"], ["arena", "Arena (flat floor, tiers)"], ["rooms", "Rooms (rectilinear chambers)"]]
+## [MDSRectRooms]. Or "screens": the room built a screen at a time, walled all round and filled
+## edge to edge, its floor at the height the screen grid's side doors stand, see [MDSScreenRooms].
+const STYLES := [["cave", "Cave (nonlinear, ledges)"], ["linear", "Linear (straight, wall climb)"], ["outdoor", "Outdoor (open sky, hills)"], ["arena", "Arena (flat floor, tiers)"], ["rooms", "Rooms (rectilinear chambers)"], ["screens", "Screens (walled, filled edge to edge)"]]
 ## The styles that aren't caves (see [constant STYLES]).
 const OPEN_STYLES: PackedStringArray = ["outdoor", "arena"]
 # l10n: text
@@ -57,7 +58,7 @@ const PICKABLE: PackedStringArray = ["t", "u", "h", "l", "i", "cross", "ring", "
 ## Whether [param cave] (Generate cave's "cave" fill: {shape, shapes, rotation, count, width,
 ## style}) asks for shapes.
 static func wanted(cave: Dictionary) -> bool:
-	if is_open(cave) or MDSCaveSkeleton.wanted(cave) or MDSRectRooms.wanted(cave):
+	if is_open(cave) or MDSCaveSkeleton.wanted(cave) or MDSRectRooms.wanted(cave) or MDSScreenRooms.wanted(cave):
 		return true
 	var kind := str(cave.get("shape", "natural"))
 	if kind == "several":
@@ -66,7 +67,7 @@ static func wanted(cave: Dictionary) -> bool:
 
 ## Whether [param cave] carves linear rooms, to wall-climb (see [constant STYLES]).
 static func wall_climb(cave: Dictionary) -> bool:
-	return wanted(cave) and str(cave.get("style", "cave")) == "linear"
+	return wanted(cave) and (str(cave.get("style", "cave")) == "linear" or bool(cave.get("wall_climb", false)))
 
 ## Whether [param cave] asks for a room that isn't a cave: "outdoor" or "arena" (see
 ## [MDSOpenLayouts]).

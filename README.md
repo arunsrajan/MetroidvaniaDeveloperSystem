@@ -278,11 +278,11 @@ MDSAreaTools.link_touching(world, r.rooms, 0)     # doors to the areas it touche
 gen.fill(world, painted_cells, 0, "The Ashen Depths")   # cells you painted become rooms too
 ```
 
-### Procedural dungeons (Flowing and Interlocked styles)
+### Procedural dungeons (Flowing, Interlocked and Screens styles)
 
 The area generator above cuts a shape into rooms and joins them at random. The **procedural dungeon generator** (`MDSDungeonGenerator`) makes an area that plays like a metroidvania: a route split by locks, what opens each lock placed so the area can always be finished, saves, loops, shortcuts and a boss.
 
-**From the panel:** press **Dungeon...** (in Map tools, or on the Areas tab beside Generate...). Pick the style (Flowing or Interlocked), the area's name and color (it starts on a color far from your other areas), the number of rooms (0 for the style's range), the seed, and which abilities are found in the area and which the player already has. The dialog shows the plan as you change it (rooms, locks in order, loops, saves, a boss) and whether it can be finished, and, in two tabs, a preview of the rooms it will lay out (the start, saves, the boss and reward rooms colored, plain rooms in the area's color, locked and one-way doors marked) and the plan's graph (its places from the start on the left outward, links that need a lock in orange and named by what opens them, one-way links in pink with an arrow, optional places hollow). The preview is the same layout Generate makes; big layouts take a moment, so it is drawn on a worker thread. Generate stays off when the plan can't be finished or no layout fits. The new area goes in the first free space beside the map, on the layer you're viewing, and one Ctrl+Z takes it back. It isn't joined to your existing rooms by a door yet; add one with the Gate tool. The older Generate... tool, which cuts a shape into rooms at random, is still there.
+**From the panel:** press **Dungeon...** (in Map tools, or on the Areas tab beside Generate...). Pick the style (Flowing, Interlocked or Screens), the area's name and color (it starts on a color far from your other areas), the number of rooms (0 for the style's range), the seed, and which abilities are found in the area and which the player already has. The dialog shows the plan as you change it (rooms, locks in order, loops, saves, a boss) and whether it can be finished, and, in two tabs, a preview of the rooms it will lay out (the start, saves, the boss and reward rooms colored, plain rooms in the area's color, locked and one-way doors marked) and the plan's graph (its places from the start on the left outward, links that need a lock in orange and named by what opens them, one-way links in pink with an arrow, optional places hollow). The preview is the same layout Generate makes; big layouts take a moment, so it is drawn on a worker thread. Generate stays off when the plan can't be finished or no layout fits. The new area goes in the first free space beside the map, on the layer you're viewing, and one Ctrl+Z takes it back. It isn't joined to your existing rooms by a door yet; add one with the Gate tool. The older Generate... tool, which cuts a shape into rooms at random, is still there.
 
 It works in three steps:
 
@@ -303,13 +303,26 @@ It works in three steps:
 | Shortcuts | 0 to 1 | 2 to 4 |
 | Ending | boss, then a two-room escape run | boss |
 
-Flowing suits fast, momentum-driven movement through a few big rooms; Interlocked suits dense maps you criss-cross and come back to. Change any field, or start from `MDSStyleProfile.new()`. The older names `MDSStyleProfile.ori()` and `.silksong()` (and `preset("ori")`, `preset("silksong")`) still work and make the same two styles.
+Flowing suits fast, momentum-driven movement through a few big rooms; Interlocked suits dense maps you criss-cross and come back to.
+
+A third style, `MDSStyleProfile.screens()` (**Screens** in the dialogs), plays like Interlocked (12 to 20 rooms, loops, keys and levers) but builds rooms the way hand-made platformer rooms are: each room is a rectangle of whole screens (the world's default room size), 1 to 3 across and 1 to 3 down, with no L shapes or steps, and doors where the screen grid puts them (side doors three quarters of the way down a screen, on its edge; floor and ceiling doors halfway along), so neighbouring rooms line up at their openings. Its room scenes are painted in the `screens` cave style (`MDSScreenRooms`): walls and a ceiling all round, the cave filling the room edge to edge, a floor along the bottom screens that rises and falls a jump at a time with now and then a hill in steps, rock hanging from the ceiling, jutting from the walls and floating in the middle, and, in a room more than one screen tall, shelves off the walls at each upper screen's floor with planks across the gap between them. Doorways, ledges and planks join the doors as in any other style, and the room check runs on each room.
+
+With **Create room scenes**, a Screens area's rooms are cut as passages through solid rock, as on a hand-drawn map (`MDSStyleProfile.passages`, `MDSScreenRooms.passage()`), one screen or several: each screen row is open from wall to wall, its ceiling a few tiles under the screen's top, with a shaft up to each ceiling door and down to each floor door, and a shaft joining the floors, opening three tiles wide between two lips of floor. The way up to a ceiling door or to the floor above is a straight shaft between two bare walls, with no slanting steps: the player drops down it and climbs back up its walls with wall jump (planks up it only where two side doors leave no room for its walls). A long stretch of floor is left plain, made a hall, given a step of rock to hop, or made higher at one end with a block hanging after it, so no two rooms come out the same. What each room's doors need shapes it, whether the ability is found in this area or an earlier one:
+
+- **Dash**: a pit of spikes past the doorway, too wide to jump; falling in puts the player back on safe ground.
+- **Wall jump**: the shaft up to a ceiling door is narrow and left bare, rock on each side of it and nothing in it, climbed up its walls.
+- **Double jump**: a wall before a side door higher than one jump; rock steps up to a ceiling door too far apart for one jump.
+- **Grapple**: a higher wall before a side door with a ring over it (`MDSGrapplePoint`); rings up a bare ceiling shaft.
+
+Every room of the area, its boss arena too, is drawn in two flat colors, one behind the passages and one for the rock with a tile of edge, and no plants (`passage_back`, `passage_rock`). The boss arena gets no tiers of platforms: only the ledges up to a ceiling door, and a plank across a floor doorway (`MDSOpenLayouts.arena(..., tiers)`). Pick them in the Dungeon dialog (**Rock, space**) or, per area, in the World dialog.
+
+Change any field, or start from `MDSStyleProfile.new()`. The older names `MDSStyleProfile.ori()` and `.silksong()` (and `preset("ori")`, `preset("silksong")`) still work and make the same two styles.
 
 ```gdscript
 var gen := MDSDungeonGenerator.new()
 gen.profile = MDSStyleProfile.interlocked()
 gen.abilities = ["dash", "wall_jump", "double_jump"]   # handed out in this order
-gen.held = []                                         # abilities the player already has
+gen.held = []                                         # abilities the player already has (the game's start abilities when the area holds the start room)
 gen.seed_value = 12
 gen.room_count = 25                                   # or 0 for the style's range
 var report := gen.generate(world, "The Weavers' Hollow", Vector2i(0, 0))   # top-left paint cell
@@ -343,7 +356,7 @@ for issue in MDSTraversal.check_world(world):
 - the boss room gets an `MDSBossArena` across its floor with an `MDSBoss` in it;
 - a door with requirements gets an `MDSGateBarrier` just inside it, under its `MDSGate`, which opens when the requirement is met.
 
-Objects stand on floors the player reaches from the doors (the room check's reachability), away from the doors and from each other. Then every room is checked as the Issues tab's Geometry check does it, and the status bar names any room with a problem. The map rooms can be taken back with Ctrl+Z; the scenes stay. Objects it placed are marked (`mds_generated_object` metadata), so building again replaces them and keeps what you added by hand. In code:
+Objects stand on floors the player reaches from the doors and gets back from (the room check's reachability), away from the doors and from each other. Then every room is checked as the Issues tab's Geometry check does it, with the game's own player (`MDSRoomCheck.player_from_movement()`, unless the world's `player` setting says otherwise) and the route check on (`check_routes`): from each door the player must reach every other door, walking, jumping, dropping off edges and down through one-way floors, and get back out from every floor it can drop onto. Caves are painted to pass it: steps no higher than a jump, ledges up out of deep drops, room to pass under low rock, and one-way planks in narrow climbing shafts. Thin floating rock in the player's way becomes one-way planks they jump up through, planks no one can reach from the doors are left out, and planks up a shaft sit on alternate sides, a zigzag rather than a ladder. A room that still fails is painted again with wider passages and with ledges where the player got stuck, and the best try is kept. The status bar names any room left with a problem. The map rooms can be taken back with Ctrl+Z; the scenes stay. Objects it placed are marked (`mds_generated_object` metadata), so building again replaces them and keeps what you added by hand. In code:
 
 ```gdscript
 var report := gen.generate(world, "The Spirit Grove")
@@ -362,7 +375,9 @@ The room check (here and in the Issues tab) treats an `MDSGateBarrier` as open: 
 - each area is planned knowing the abilities the player has when they arrive, and laid out beside the area it opens off with its start room touching it, so the door between them leads into its start;
 - the whole world is then played from the first area's start as the Progress tab does it, and kept only when every room is reached.
 
-The dialog shows which area hands out what and which door opens each area. **Create room scenes** works here too, each room's cave in its own area's style.
+The dialog shows which area hands out what and which door opens each area, and, as the Dungeon dialog does, a preview of the world it will make: a **Rooms** tab with each area's rooms in its colour and a **Plan graph** tab, for the whole world or the area picked in **Show**. Click a room on either to select it: the line under the preview names its area, its place in the plan, what it hands out and what its doors need (`MDSWorldGenerator.preview()` gives the same layout in code). **Create room scenes** works here too, each room's cave in its own area's style. Each area's row has its map color (it starts on a color far from your other areas and from the areas above it) and, for a Screens area, the colors of its rock and of its open space (`gen.colors`, `gen.rock_colors`, `gen.back_colors`).
+
+The layout is made on a worker thread while you change the settings, and **Generate** writes that same layout at once (`MDSWorldGenerator.apply_preview()`); if you change something just before, it waits for the new layout and then writes it. **Create room scenes** then builds one room at a time with a count in the status bar, so the editor stays usable while a big world is built.
 
 ```gdscript
 var gen := MDSWorldGenerator.new()
@@ -1635,6 +1650,8 @@ With `MDSWorldGame` it keeps its velocity through gates, is `Locked` while the g
 
 Each movement ability is a player state that can only be entered while the game has the ability (`MDSWorldGame.has_ability()`, or equipment worn that lends it). Built in (`gameplay/data/*.tres`): `double_jump`, `wall_jump`, `dash`, `air_dash`, `slide` (down + dash), `ledge_grab`, `climb` (`MDSClimbable`), `swim` (`MDSWater` with `swimmable` on), `glide` (jump held while falling), `grapple` (`MDSGrapplePoint`), `ground_pound` (down + dash in the air; breaks `cracked_floor`), `super_attack` (attacks break `reinforced` walls), plus `charge_attack` and `parry` for the attack controller.
 
+To start the player with an ability, tick it **Already has** in the Dungeon or World dialog when making the area the game starts in, or set it in code with `world.set_start_abilities(["wall_jump"])`. The game gives the world's start abilities on every new game and with every save loaded; a room scene played on its own has them too (with `MDSPlayer.abilities_without_game`).
+
 Room objects:
 
 - **`MDSAbilityPickup`** (`ability`: an `MDSAbilityData`): grants it, shows `MDSAbilityPopup`, and stays gone (`store_object()`).
@@ -2426,7 +2443,8 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── dungeon_generator.gd     # MDSDungeonGenerator: a playable area from a plan, laid onto rooms
 │   ├── progression_graph.gd     # MDSProgressionGraph: an area's plan (places, locks, grants), played to check it
 │   ├── progression_generator.gd # MDSProgressionGenerator: plans for a style, items placed by assumed fill
-│   ├── style_profile.gd   # MDSStyleProfile: how a generated area feels (Flowing and Interlocked presets)
+│   ├── style_profile.gd   # MDSStyleProfile: how a generated area feels (Flowing, Interlocked and Screens presets)
+│   ├── screen_rooms.gd    # MDSScreenRooms: the Screens cave style, rooms walled and filled screen by screen
 │   ├── traversal.gd       # MDSTraversal: what each ability set can cross; gate honesty check
 │   ├── room_painter.gd    # MDSRoomPainter: paints a room scene's tile layers, generates caves, spritesheets
 │   ├── terrain_shapes.gd  # MDSTerrainShapes: rectangle, irregular and curved-side shape brushes

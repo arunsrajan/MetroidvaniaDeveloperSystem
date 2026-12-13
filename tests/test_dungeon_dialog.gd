@@ -2,7 +2,8 @@ extends "res://tests/test_case.gd"
 ## The panel's Generate dungeon dialog (MDSDungeonGenerateDialog, the Dungeon... buttons of Map
 ## tools and the Areas tab): it fills its fields for the world, shows what the plan holds, sets up
 ## the generator as its fields say, and Generate lays the area out beside the map as one undo
-## step, the same area for the same settings.
+## step, the same area for the same settings. A Screens area takes the colors of its rock and open
+## space.
 
 func _run() -> void:
 	_labels()
@@ -210,7 +211,14 @@ func _color_and_graph() -> void:
 	check(d.make_generator().area_color == start, "the generator gets the color")
 	var teal := Color(0.1, 0.7, 0.65)
 	d.set_area_color(teal)
+	d.set_style("screens")
+	var rock := Color(0.25, 0.1, 0.1)
+	var back := Color(0.1, 0.12, 0.3)
+	d.set_passage_colors(rock, back)
+	var prof := d.make_generator().profile
+	check(d.is_passage_colors_shown() and prof.passage_rock == rock and prof.passage_back == back, "a Screens area takes the rock and open-space colors picked")
 	d.set_style("interlocked")
+	check(not d.is_passage_colors_shown(), "and only a Screens area shows them")
 	d.set_seed(2)
 	d.set_area_name("The Teal Caves")
 	var plan := d.get_plan()

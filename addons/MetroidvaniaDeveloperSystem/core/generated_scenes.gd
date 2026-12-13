@@ -9,10 +9,13 @@ extends RefCounted
 ##   [MDSPickup] of a key item, a lever ([code]flag:<id>[/code]) an [MDSSwitch];
 ## - a boss room gets an [MDSBossArena] across its floor with an [MDSBoss] in it;
 ## - a door with requirements gets an [MDSGateBarrier] just inside it, under its [MDSGate].
-## Objects stand on floors the player reaches from the doors ([MDSRoomCheck]'s reachability),
-## away from the doors and from each other. Then each room is checked ([method MDSRoomCheck.run]):
-## what blocks a passage, an exit out of reach or an object with no ground is reported, as the
-## Issues tab's Geometry check reports it.
+## Objects stand on floors the player reaches from the doors and gets back out from
+## ([MDSRoomCheck]'s routes), away from the doors and from each other. Then each room is checked
+## ([method MDSRoomCheck.run], routes included) for the player of [method player_for]: what blocks
+## a passage, an exit out of reach, a door the player can't get to from another, a floor they
+## drop onto and can't leave, an object out of reach or with no ground. A room that fails is
+## painted again with more room for the player (taller tunnels, shorter climbs:
+## [constant MDSRoomPainter.MARGIN_KEY]), up to [constant MAX_MARGIN], and the best kept.
 ##
 ## Objects it places carry [constant META] (their kind), so building again replaces them and keeps
 ## what was placed by hand. Plain data, no editor needed.
@@ -33,34 +36,105 @@ const OBJECT_SIZE := Vector2(64, 96)
 ## How far inside its door a barrier stands.
 const BARRIER_INSET := 40.0
 const BARRIER_THICKNESS := 32.0
+## The most extra room (tiles) a room's cave is painted again with when the route check finds
+## fault with it.
+const MAX_MARGIN := 2
+## The room check's kinds that stop the player getting through a room (see [method build]).
+const BLOCKING: PackedStringArray = ["passage", "climb", "route", "unreachable", "pit", "placement"]
+
+## The player generated rooms are made and checked for: the world's [code]settings.player[/code]
+## when it has one, else an [MDSPlayer] as it comes ([method MDSRoomCheck.player_from_movement]:
+## a 28 x 60 body that jumps about 90 px).
+static func player_for(world: MDSWorld) -> Dictionary:
+	var p: Dictionary = world.get_setting("player", {})
+	return p if not p.is_empty() else MDSRoomCheck.player_from_movement()
+
+## How many of [param issues] stop the player getting through ([constant BLOCKING]).
+static func blocking_count(issues: Array) -> int:
+	var n := 0
+	for i: Dictionary in issues:
+		if str(i.kind) in BLOCKING:
+			n += 1
+	return n
 
 ## Makes and paints a scene for each room of [param ids] that lacks one ([param path_for]: id ->
 ## scene path), in the cave style of its place in the plan ([method room_fills]); see
 ## [method MDSWorldSceneTools.generate_area_caves] for [param fills],
 ## [param tiles] and [param seed_value]), then places its objects ([method place_objects]) and
-## checks it. [param host]: a node in the tree for the physics checks (empty: one is made under
-## the tree's root). Returns {made, generated (room ids), failed (id -> why), placed (id ->
-## [{kind, name, pos}]), issues (id -> [{kind, message, pos}])}.
+## checks it, painting it again with more room for the player where the check finds a way
+## blocked (see the class description). [param host]: a node in the tree for the physics checks
+## (empty: one is made under the tree's root). Returns {made, generated (room ids), failed (id ->
+## why), placed (id -> [{kind, name, pos}]), issues (id -> [{kind, message, pos}]), margins (id ->
+## the extra room its cave was painted with)}.
 static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills: Dictionary = {}, tiles: TileSet = null, seed_value := 0, host: Node = null) -> Dictionary:
-	var caves := {"made": [], "generated": [], "failed": {}}
-	for id in ids:
-		var one: Array[String] = [id]
-		var r := MDSWorldSceneTools.generate_area_caves(world, one, path_for, room_fills(world, id, fills), tiles, false, seed_value)
-		caves.made.append_array(r.made)
-		caves.generated.append_array(r.generated)
-		caves.failed.merge(r.failed)
-	var report := {"made": caves.made, "generated": caves.generated, "failed": caves.failed, "placed": {}, "issues": {}}
+	var report := {"made": [], "generated": [], "failed": {}, "placed": {}, "issues": {}, "margins": {}}
 	var own_host := host == null
 	if own_host:
 		host = _make_host()
-	for id: String in caves.generated:
-		var r := place_objects(world, id, tiles, host)
-		if r.has("error"):
-			report.failed[id] = r.error
+	var player := player_for(world)
+	for id in ids:
+		var one: Array[String] = [id]
+		var room := room_fills(world, id, fills)
+		room["player"] = player
+		# Tries: the cave as it comes, then with ledges put up where the check found the player
+		# stuck (twice), then with more room, and ledges again.
+		var tries := [[0, false], [0, true], [0, true], [1, false], [1, true], [MAX_MARGIN, false], [MAX_MARGIN, true]]
+		var best_try := -1
+		var best_count := 1 << 30
+		var best_room: Dictionary = {}
+		var last: Dictionary = {}
+		var hints: Dictionary = {}
+		var made_counted := false
+		var tried := 0
+		for t in tries.size():
+			var margin: int = tries[t][0]
+			if margin > MAX_MARGIN or (tries[t][1] and hints.get("stuck", []).is_empty()):
+				continue
+			room[MDSRoomPainter.MARGIN_KEY] = margin
+			room[MDSRoomPainter.HINTS_KEY] = hints if tries[t][1] else {}
+			var r := MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, tiles, false, seed_value)
+			if not made_counted:
+				report.made.append_array(r.made)
+				made_counted = true
+			if not r.failed.is_empty():
+				report.failed.merge(r.failed)
+				last = {}
+				break
+			last = place_objects(world, id, tiles, host)
+			tried = t
+			if last.has("error"):
+				break
+			var count := blocking_count(last.issues)
+			if count < best_count:
+				best_count = count
+				best_try = t
+				best_room = room.duplicate()
+			if count == 0:
+				break
+			# Stuck floors of this margin's cave so far (the same seed paints the same cave, so
+			# the earlier ones still stand); none carried over to another margin.
+			var next_margin: int = tries[t + 1][0] if t + 1 < tries.size() else -1
+			if next_margin == margin:
+				var all_stuck: Array = hints.get("stuck", []).duplicate()
+				all_stuck.append_array(last.stuck)
+				hints = {"stuck": all_stuck, "good": last.good}
+			else:
+				hints = {"stuck": last.stuck, "good": last.good}
+		if last.is_empty():
 			continue
-		report.placed[id] = r.placed
-		if not r.issues.is_empty():
-			report.issues[id] = r.issues
+		report.generated.append(id)
+		if last.has("error"):
+			report.failed[id] = last.error
+			continue
+		# The best try wasn't the last: painted again as it was.
+		if best_try >= 0 and best_try != tried:
+			room = best_room
+			MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, tiles, false, seed_value)
+			last = place_objects(world, id, tiles, host)
+		report.margins[id] = int(tries[maxi(0, best_try)][0])
+		report.placed[id] = last.placed
+		if not last.issues.is_empty():
+			report.issues[id] = last.issues
 	if own_host:
 		host.queue_free()
 	return report
@@ -129,13 +203,23 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 	_remove_placed(painter.root)
 	var rects := world.get_local_rects(id)
 	var passages := MDSRoomCheck.passages_from_world(world, id)
-	var check := MDSRoomCheck.new(world.get_setting("player", {}))
+	var check := MDSRoomCheck.new(player_for(world))
+	check.check_routes = true
 	check.room_rects = rects
 	check.passages = passages
 	check.build_from_painter(painter, host)
 	check.run()
+	# Where the player gets stuck and where not, for painting the cave again (see build).
+	var stuck: Array = []
+	var good: Array = []
+	for f: Dictionary in check.surfaces:
+		if f.get("round_trip", false):
+			good.append_array(f.points)
+		elif f.reachable:
+			stuck.append_array(f.points)
 	var spots := _spots(check, passages)
 	var placed: Array = []
+	var added: Array[Node] = []
 	var taken: Array[Vector2] = []
 	var no_room: Array = []
 	for want: Dictionary in objects_for(world, id):
@@ -146,11 +230,26 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 		taken.append(at)
 		var node := _make(world, id, want, at, check)
 		_add(painter.root, node, str(want.kind))
+		added.append(node)
 		placed.append({"kind": want.kind, "name": String(node.name), "pos": node.position})
 	for b: Dictionary in barriers_for(world, id):
 		var node := _barrier(painter.root, world, id, b, check)
 		if node:
+			added.append(node)
 			placed.append({"kind": "barrier", "name": String(node.name), "pos": MDSRoomObjects.local_transform(node, painter.root).origin})
+	# Rings to grapple where the cave was cut for them (see MDSRoomPainter.HOOKS_META).
+	for at: Vector2 in painter.root.get_meta(MDSRoomPainter.HOOKS_META, PackedVector2Array()):
+		var ring := MDSGrapplePoint.new()
+		ring.name = "GrapplePoint"
+		ring.position = at
+		_add(painter.root, ring, "grapple_point")
+		added.append(ring)
+		placed.append({"kind": "grapple_point", "name": String(ring.name), "pos": at})
+	# Checked again as the Issues tab does, with the objects standing in it. Where they bring no
+	# collision of their own, the room's floors and walls are as the check found them, so it runs
+	# again on its copy, with every jump it already tried answered from the first run.
+	var again := added.all(func(n: Node) -> bool: return not MDSRoomCheck.adds_collision(n))
+	var checked: Array = check.run_again_with_objects(painter.root, id, painter).duplicate() if again else []
 	check.free_proxy()
 	painter.dirty = true
 	var err := painter.save()
@@ -158,15 +257,16 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 	var issues: Array = []
 	for kind in no_room:
 		issues.append({"kind": "placement", "message": "%s: no floor the player reaches has room for the %s" % [id, kind], "pos": Vector2.ZERO})
-	issues.append_array(check_room(world, id, host))
+	issues.append_array(checked if again else check_room(world, id, host))
 	if own_host:
 		host.queue_free()
 	if err != OK:
 		return {"error": "could not save %s (error %d)" % [path, err]}
-	return {"placed": placed, "issues": issues}
+	return {"placed": placed, "issues": issues, "stuck": stuck, "good": good}
 
 ## Checks room [param id]'s saved scene as the Issues tab does ([method MDSRoomCheck.run]): its
-## passages, its standing objects and its climbs. Returns [{kind, message, pos}].
+## passages, its standing objects and its climbs, and its routes ([member MDSRoomCheck.check_routes])
+## for the player of [method player_for]. Returns [{kind, message, pos}].
 static func check_room(world: MDSWorld, id: String, host: Node = null) -> Array:
 	var path := world.get_scene_path(id)
 	if path.is_empty() or not ResourceLoader.exists(path):
@@ -179,7 +279,8 @@ static func check_room(world: MDSWorld, id: String, host: Node = null) -> Array:
 	if packed:
 		var scene := packed.instantiate(PackedScene.GEN_EDIT_STATE_DISABLED)
 		scene.set_meta(&"fake_map", true)
-		var c := MDSRoomCheck.new(world.get_setting("player", {}))
+		var c := MDSRoomCheck.new(player_for(world))
+		c.check_routes = true
 		c.room_rects = world.get_local_rects(id)
 		c.passages = MDSRoomCheck.passages_from_world(world, id)
 		c.build_from_scene(scene, host)
@@ -213,11 +314,17 @@ static func _find_placed(node: Node, out: Array[Node]) -> void:
 			_find_placed(c, out)
 
 ## Floor points the player reaches with room above them, away from the doors, the widest floors
-## first; floors it doesn't reach when it reaches none.
+## first: those the player gets back out of the room from ([member MDSRoomCheck.check_routes]),
+## else those reached, else floors it doesn't reach.
 static func _spots(check: MDSRoomCheck, passages: Array) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	for reach in [true, false]:
-		var floors := check.surfaces.filter(func(s: Dictionary) -> bool: return s.reachable == reach)
+	# Floors the player gets to and back out from first, then those only reached, then the rest.
+	for pass_i in 3:
+		var floors := check.surfaces.filter(func(s: Dictionary) -> bool:
+			match pass_i:
+				0: return s.get("round_trip", false)
+				1: return s.reachable and not s.get("round_trip", false)
+			return not s.reachable)
 		floors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.points.size() > b.points.size())
 		for s: Dictionary in floors:
 			for q: Vector2 in s.points:

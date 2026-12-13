@@ -633,6 +633,10 @@ func scene_file_exists(p: String) -> bool:
 		_scene_files[p] = e
 	return e[0]
 
+## Tells the views that [member data] was replaced as a whole (as [method undo] does).
+func notify_replaced() -> void:
+	_touch()
+
 func _touch() -> void:
 	revision += 1
 	_scene_files.clear()

@@ -287,6 +287,7 @@ func _ready() -> void:
 	if world.get_room_ids().is_empty():
 		push_error("MDSWorldGame: world file '%s' has no rooms." % world_file)
 		return
+	_give_start_abilities()
 	_find_player_and_camera()
 	if map_view and map_view.world_file != world_file:
 		# Its map shows the world played (it may name none, or another).
@@ -1397,6 +1398,14 @@ func grant_ability(ability: String) -> void:
 func has_ability(ability: String) -> bool:
 	return abilities.has(ability)
 
+## Gives the abilities the world starts the player with ([method MDSAnnotations.get_start_abilities]:
+## the Dungeon and World dialogs' Already has for the start area). Quietly: they were never found.
+func _give_start_abilities() -> void:
+	if not world:
+		return
+	for a in world.get_start_abilities():
+		abilities[a] = true
+
 ## Stable id for a node in the current room ("Room_01/Items/HeartPiece"), or in a room
 ## loaded around it ([member stream_rooms]), for remembering collected items, opened walls and
 ## defeated enemies across rooms and saves. A node carried into another room keeps the id it
@@ -2114,6 +2123,8 @@ func _apply_save(data: Dictionary) -> void:
 	visited_rooms.merge(explored)
 	for a in data.get("abilities", []):
 		abilities[a] = true
+	# A new game, or a save made before the world started the player with them.
+	_give_start_abilities()
 	for o in data.get("stored", []):
 		stored_objects[o] = true
 	for a in data.get("objectives", []):

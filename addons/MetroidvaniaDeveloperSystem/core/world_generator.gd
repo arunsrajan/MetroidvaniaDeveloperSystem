@@ -43,6 +43,14 @@ var held: PackedStringArray = []
 var styles: Array = []
 ## The name of each area; an empty or missing name gets a random one.
 var names: PackedStringArray = []
+## The color of each area on the map; a missing or transparent one gets a color far from the
+## other areas'.
+var colors: Array = []
+## The colors of each area's rock and open space where its style cuts passages (the Screens
+## style, see [member MDSStyleProfile.passage_rock] and [member MDSStyleProfile.passage_back]);
+## a missing or transparent one keeps the style's own.
+var rock_colors: Array = []
+var back_colors: Array = []
 var seed_value := 0
 ## Rooms in each area (0: each style's own range).
 var room_count := 0
@@ -90,6 +98,23 @@ func profile_for(index: int) -> MDSStyleProfile:
 		return MDSStyleProfile.preset(s)
 	return MDSStyleProfile.flowing() if index % 2 == 0 else MDSStyleProfile.interlocked()
 
+## Area [param index]'s profile with its rock and open-space colors ([member rock_colors],
+## [member back_colors]).
+func _colored_profile(index: int) -> MDSStyleProfile:
+	var profile := profile_for(index)
+	var rock := _color_at(rock_colors, index)
+	var back := _color_at(back_colors, index)
+	if rock.a > 0.0 or back.a > 0.0:
+		profile = profile.duplicate()
+		if rock.a > 0.0:
+			profile.passage_rock = rock
+		if back.a > 0.0:
+			profile.passage_back = back
+	return profile
+
+static func _color_at(list: Array, index: int) -> Color:
+	return list[index] if index < list.size() and list[index] is Color else Color.TRANSPARENT
+
 func _style_name(index: int) -> String:
 	return profile_for(index).style_name
 
@@ -117,6 +142,85 @@ func generate(world: MDSWorld, at := Vector2i.ZERO) -> Dictionary:
 	report.issues.append_array(why)
 	return report
 
+## What [method generate] would lay out, without changing [param world]: the world is generated
+## in a copy of it. The same settings make the same areas as Generate. Returns {ok, issues, areas:
+## [{name, style, color, found, parent (area index; -1 for the first), requires (the door into
+## it), plan ([MDSProgressionGraph] as laid out), rooms (indices into rooms)}], plus the view the
+## generate dialogs draw ([MDSPlanViews]): rooms [{cells, kind, grants, area, node, id,
+## optional}], doors [{a, b, requires, one_way}] (the doors inside each area and those between
+## areas) and area_colors; and plan, every area's plan joined into one graph (node ids
+## "<area index>:<node id>", joined by the doors between areas). [method apply_preview] then writes
+## that world without laying it out again (it keeps the generated copy's data and Generate's report
+## for that, in "world_data" and "report", with the world's [member MDSWorld.revision] it was made
+## from in "revision").
+func preview(world: MDSWorld, at := Vector2i.ZERO) -> Dictionary:
+	var copy := MDSWorld.new()
+	var revision := world.revision
+	copy.data = world.data.duplicate(true)
+	var r := generate(copy, at)
+	var out := {"ok": r.ok, "issues": r.issues, "areas": [], "rooms": [], "doors": [], "area_colors": [], "plan": null,
+		"report": r, "world_data": copy.data if r.ok else {}, "revision": revision}
+	if not r.ok:
+		return out
+	var joined := MDSProgressionGraph.new()
+	var room_index: Dictionary = {} ## room id -> index in out.rooms
+	var area_index: Dictionary = {} ## area name -> index
+	var first_start := ""
+	for ai in r.areas.size():
+		var info: Dictionary = r.areas[ai]
+		area_index[info.name] = ai
+		var gen: Dictionary = copy.get_areas()[info.name].get("gen", {})
+		var plan := MDSProgressionGraph.from_dict(gen.get("plan", {}))
+		var color := copy.get_area_color(info.name)
+		var entry := {"name": info.name, "style": info.style, "color": color, "found": info.found,
+			"parent": area_index.get(info.parent, -1), "requires": info.entry.get("requires", []), "plan": plan, "rooms": []}
+		out.area_colors.append(color)
+		var room_of: Dictionary = {} ## node id -> room id
+		for id: String in info.rooms:
+			var rg: Dictionary = copy.get_room_value(id, "gen", {})
+			var node_id := str(rg.get("node", ""))
+			var node := plan.get_node(node_id) if plan.has_node(node_id) else {"kind": "", "grants": [], "optional": false}
+			room_of[node_id] = id
+			room_index[id] = out.rooms.size()
+			entry.rooms.append(out.rooms.size())
+			out.rooms.append({"cells": copy.get_room_cells(id), "kind": str(node.kind), "grants": node.grants,
+				"area": ai, "node": node_id, "id": id, "optional": node.get("optional", false)})
+		for node_id in plan.get_node_ids():
+			var node := plan.get_node(node_id)
+			joined.add_node("%d:%s" % [ai, node_id], node.kind, node.grants, node.get("optional", false), int(node.get("segment", 0)))
+		for e: Dictionary in plan.edges:
+			joined.add_edge("%d:%s" % [ai, e.a], "%d:%s" % [ai, e.b], e.requires, e.one_way, str(e.get("kind", "path")))
+			if room_of.has(e.a) and room_of.has(e.b):
+				out.doors.append({"a": room_index[room_of[e.a]], "b": room_index[room_of[e.b]], "requires": e.requires, "one_way": e.one_way})
+		if ai == 0:
+			first_start = "0:%s" % plan.start
+		out.areas.append(entry)
+	# The doors between areas.
+	for ai in r.areas.size():
+		var door: Dictionary = r.areas[ai].entry
+		if door.is_empty() or not room_index.has(door.from) or not room_index.has(door.to):
+			continue
+		out.doors.append({"a": room_index[door.from], "b": room_index[door.to], "requires": door.requires, "one_way": false})
+		var a: Dictionary = out.rooms[room_index[door.from]]
+		var b: Dictionary = out.rooms[room_index[door.to]]
+		joined.add_edge("%d:%s" % [a.area, a.node], "%d:%s" % [b.area, b.node], door.requires, false, "area")
+	# Every area's start is a "start" node, so the world's start is set once they are all in.
+	joined.start = first_start
+	out.plan = joined
+	return out
+
+## Writes the world a [method preview] of [param world] laid out, as one undo step, without laying
+## it out again, and returns what [method generate] returned for it. The world has to be as it was
+## when the preview was made (its [member MDSWorld.revision] the same): otherwise, or when the
+## preview failed, nothing is written and {} is returned.
+static func apply_preview(world: MDSWorld, laid: Dictionary) -> Dictionary:
+	if not laid.get("ok", false) or (laid.get("world_data", {}) as Dictionary).is_empty() or int(laid.get("revision", -1)) != world.revision:
+		return {}
+	world.checkpoint()
+	world.data = (laid.world_data as Dictionary).duplicate(true)
+	world.notify_replaced()
+	return (laid.report as Dictionary).duplicate(true)
+
 func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 	var report := {"ok": false, "areas": [], "rooms": [], "start": "", "check": {}, "doors": [], "attempts": attempt + 1, "issues": []}
 	var plan := make_plan(attempt)
@@ -125,9 +229,14 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 	for entry: Dictionary in plan:
 		var i: int = entry.index
 		var gen := MDSDungeonGenerator.new()
-		gen.profile = profile_for(i)
+		gen.profile = _colored_profile(i)
+		var color := _color_at(colors, i)
+		if color.a > 0.0:
+			gen.area_color = color
 		gen.abilities = entry.found
 		gen.held = entry.held
+		# The next area's door asks for what this one hands out, so hand all of it out.
+		gen.give_all = true
 		gen.seed_value = int(hash("mds_world_area:%d:%d:%d" % [seed_value, attempt, i]) & 0x7fffffff)
 		gen.room_count = room_count
 		gen.layer = layer
@@ -160,6 +269,9 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 		report.rooms.append_array(info.rooms)
 	if set_start and not had_start:
 		world.set_start_room(report.start)
+	# The game starts in the first area: what the player has there is what the game starts with.
+	if world.get_start_room() == report.start:
+		world.set_start_abilities(held)
 	var check := check_world(world, report.rooms, report.start)
 	report.check = check
 	if not check.unreached.is_empty():

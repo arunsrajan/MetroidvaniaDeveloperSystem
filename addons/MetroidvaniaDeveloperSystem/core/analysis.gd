@@ -290,6 +290,9 @@ func _compute_spheres() -> void:
 		spheres_of_steps.resize(q.steps.size())
 		spheres_of_steps.fill(-1)
 		quest_step_spheres[q.get_id()] = spheres_of_steps
+	# What the world starts the player with (the generate dialogs' Already has) is had from sphere 0.
+	for a in annotations.get_start_abilities():
+		have[a] = 1
 	var sphere := 0
 	sphere_of[start_room_id] = 0
 	while true:

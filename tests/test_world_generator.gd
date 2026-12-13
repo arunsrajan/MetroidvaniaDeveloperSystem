@@ -2,13 +2,15 @@ extends "res://tests/test_case.gd"
 ## Several connected areas generated at once (MDSWorldGenerator): the abilities shared out between
 ## the areas, each area opening off an earlier one through a locked door into its start, every
 ## room reachable from the first area's start, the same world for the same seed, and the whole
-## world one undo step.
+## world one undo step. Each area hands out every ability it was given, even in a style that
+## rarely locks with abilities, so the world is finished on the first try.
 
 func _run() -> void:
 	_plan()
 	_world()
 	_same_seed()
 	_beside_other_rooms()
+	_all_handed_out()
 	await _dialog()
 
 func _plan() -> void:
@@ -118,15 +120,49 @@ func _beside_other_rooms() -> void:
 	check(not failed.ok and not failed.issues.is_empty() and world.get_room_ids().size() == before, "a world that can't be made writes nothing and says why")
 	check(world.can_undo() == undo_before, "and leaves no undo step behind")
 
+func _all_handed_out() -> void:
+	# Screens locks only some doors with abilities; on its own its plan may hand out none.
+	var planner := MDSProgressionGenerator.new()
+	planner.profile = MDSStyleProfile.preset("screens")
+	planner.abilities = ["dash", "wall_jump"]
+	var given_alone := 0
+	var given_all := 0
+	for s in 12:
+		planner.seed_value = s
+		planner.give_all = false
+		given_alone += _abilities_in(planner.generate())
+		planner.give_all = true
+		given_all += _abilities_in(planner.generate())
+	check(given_alone < 24 and given_all == 24, "a world's area plan hands out every ability it was given (alone %d of 24, in a world %d)" % [given_alone, given_all])
+	var gen := MDSWorldGenerator.new()
+	gen.area_count = 3
+	gen.styles = ["screens"]
+	gen.seed_value = 3
+	var world := MDSWorld.new()
+	var r := gen.generate(world)
+	check(r.ok and r.attempts == 1, "a Screens world is finished on the first try (%d tries)" % r.attempts)
+	var gained: Array = r.check.get("gained", [])
+	for a: Dictionary in r.areas:
+		for ability in a.found:
+			check(ability in gained, "%s is handed out in %s" % [ability, a.name])
+
+func _abilities_in(plan: MDSProgressionGraph) -> int:
+	var n := 0
+	for id in plan.get_node_ids():
+		for g in plan.get_node(id).grants:
+			if not str(g).begins_with("item:") and not str(g).begins_with("flag:"):
+				n += 1
+	return n
+
 func _dialog() -> void:
 	var world := MDSWorld.new()
 	var d := MDSWorldGenerateDialog.new()
 	add_child(d)
 	d.setup(world, Vector2i(0, 0), 0)
 	await get_tree().process_frame
-	check(d.get_area_count() == 3 and d.get_info().split("\n").size() == 3, "the dialog starts on three areas and says what each hands out")
+	check(d.get_area_count() == 3 and _area_lines(d) == 3, "the dialog starts on three areas and says what each hands out")
 	d.set_area_count(4)
-	check(d.get_info().split("\n").size() == 4 and d.get_area_style(3) == "interlocked", "more areas add rows, alternating the styles")
+	check(_area_lines(d) == 4 and d.get_area_style(3) == "interlocked", "more areas add rows, alternating the styles")
 	d.set_area_count(2)
 	d.set_area_style(1, "flowing")
 	d.set_area_name(0, "The Low Road")
@@ -145,3 +181,7 @@ func _dialog() -> void:
 	check(r.ok and r.areas[0].name == "The Low Road" and world.get_area_rooms("The Low Road").size() > 0, "the first area takes the name given")
 	check(r.ok and r.areas[1].found.is_empty() and r.check.unreached.is_empty(), "an area with no ability of its own, only keys and levers, still makes a world that can be finished")
 	d.queue_free()
+
+## The info's lines about the areas ("1. Flowing, hands out ..."), not those about the preview.
+func _area_lines(d: MDSWorldGenerateDialog) -> int:
+	return Array(d.get_info().split("\n")).filter(func(l: String) -> bool: return l.length() > 1 and l[0].is_valid_int() and l[1] == ".").size()

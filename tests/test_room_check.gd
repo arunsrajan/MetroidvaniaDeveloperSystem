@@ -16,6 +16,7 @@ func _run() -> void:
 	PhysicsServer2D.set_active(true)
 	_climb_needs_ledges()
 	_demo_reports_nothing()
+	_routes()
 	_issues_tab_and_painter()
 	host.queue_free()
 
@@ -34,6 +35,15 @@ func _issues_tab_and_painter() -> void:
 	var job := {"path": path, "name": id, "rects": world.get_local_rects(id), "passages": MDSRoomCheck.passages_from_world(world, id), "player": {}}
 	var found := MDSGeometryChecker.check_now(job, host)
 	check(found.any(func(i: Dictionary) -> bool: return i.kind == "passage" and i.message.begins_with("Shaft_01: gate right1")), "the background check finds the blocked gate")
+	# A room checked as it is made (the World panel does it while building) is kept, so the
+	# next batch has nothing to check again.
+	var checker := MDSGeometryChecker.new()
+	add_child(checker)
+	var kept := checker.check_job_now(job)
+	check(kept.size() == found.size() and not checker.is_stale(job) and checker.issues_of(path).size() == found.size(), "a room checked right away keeps its result for the Issues tab")
+	checker.check([job])
+	check(not checker._running and checker._queue.is_empty(), "a batch does not check that room again")
+	checker.queue_free()
 	var meta := MDSSceneScanner.new().analyze_scene(path, false)
 	meta.geometry = found
 	var db := {path: meta}
@@ -152,3 +162,75 @@ func _demo_reports_nothing() -> void:
 		check(c.issues.is_empty(), "%s reports nothing: %s" % [path.get_file(), _kinds(c)])
 		c.free_proxy()
 		scene.free()
+
+## A corridor from left1 to right1 over a dip in its floor, checked as the game's player moves.
+func _corridor(dip: float, width: float) -> Node2D:
+	var room := Node2D.new()
+	room.name = "Corridor"
+	var a := 576.0 - width * 0.5
+	var b := 576.0 + width * 0.5
+	_rock(room, Rect2(-96, 576, a + 96, 400)) # floor left of the dip
+	_rock(room, Rect2(b, 576, 1248 - b, 400)) # floor right of the dip
+	_rock(room, Rect2(a - 10, 576 + dip, width + 20, 400)) # the dip's bottom
+	_rock(room, Rect2(-96, -96, 160, 552)) # left wall, open below 456
+	_rock(room, Rect2(1088, -96, 160, 552)) # right wall, open below 456
+	_rock(room, Rect2(-96, -96, 1344, 160)) # ceiling
+	return room
+
+func _route_check(room: Node2D) -> MDSRoomCheck:
+	var c := MDSRoomCheck.new(MDSRoomCheck.player_from_movement())
+	c.check_routes = true
+	c.room_rects = [Rect2(0, 0, 1152, 900)]
+	c.passages = [
+		{"name": "left1", "pos": Vector2(0, 520), "side": "left"},
+		{"name": "right1", "pos": Vector2(1152, 520), "side": "right"},
+	]
+	c.build_from_scene(room, host)
+	c.run("Test")
+	return c
+
+## The route check follows the game's own player: a dip it walks through is fine, a pit deeper than
+## its jump is a dead end, and the far door is then out of reach.
+func _routes() -> void:
+	var game := MDSRoomCheck.player_from_movement()
+	var c0 := MDSRoomCheck.new(game)
+	check_near(c0.get_max_jump_height(), MDSMovementConfig.new().jump_height(), 1.0, "the check's player jumps as high as the game's player (%.1f px)" % c0.get_max_jump_height())
+	check(Vector2(game.size[0], game.size[1]) == Vector2(28, 60), "and has the game player's body")
+	var room := _corridor(48, 400)
+	var c := _route_check(room)
+	var stuck := c.issues.filter(func(i: Dictionary) -> bool: return i.kind in ["route", "pit", "unreachable"])
+	check(stuck.is_empty(), "a dip lower than a jump is walked through both ways: %s" % [_kinds(c)])
+	check(c.surfaces.all(func(s: Dictionary) -> bool: return s.get("round_trip", false)), "every floor has a way back")
+	c.free_proxy()
+	room.free()
+	room = _corridor(240, 400)
+	c = _route_check(room)
+	check(_has(c, "pit", "drop onto"), "a pit deeper than a jump is a dead end: %s" % [_kinds(c)])
+	check(_has(c, "route", "left1") or _has(c, "route", "right1"), "and the doors on either side don't connect")
+	c.free_proxy()
+	room.free()
+	# A one-way floor wall to wall under the high door: the player drops through it (down and jump).
+	room = Node2D.new()
+	room.name = "Drop"
+	_rock(room, Rect2(-96, 576, 1344, 400)) # floor
+	_rock(room, Rect2(-96, -96, 160, 236)) # left wall over the high door (140..300)
+	_rock(room, Rect2(-96, 300, 160, 700)) # left wall under it
+	_rock(room, Rect2(1088, -96, 160, 552)) # right wall, open below 456
+	_rock(room, Rect2(-96, -96, 1344, 160)) # ceiling
+	_rock(room, Rect2(64, 300, 1024, 16), true) # the one-way floor
+	c = MDSRoomCheck.new(MDSRoomCheck.player_from_movement())
+	c.check_routes = true
+	c.room_rects = [Rect2(0, 0, 1152, 900)]
+	c.passages = [{"name": "left1", "pos": Vector2(0, 260), "side": "left"}, {"name": "right1", "pos": Vector2(1152, 520), "side": "right"}]
+	c.build_from_scene(room, host)
+	c.run("Test")
+	check(not _has(c, "route", "from left1 to right1"), "the player drops through a one-way floor to the door under it: %s" % [_kinds(c)])
+	check(_has(c, "route", "from right1 to left1"), "but doesn't get back up to the high door")
+	c.free_proxy()
+	room.free()
+	# The old check (player of the world settings, no routes) sees nothing wrong with it.
+	room = _corridor(240, 400)
+	c = _check(room)
+	check(not _has(c, "pit", "drop onto") and not _has(c, "route", "no way"), "routes are only checked when asked")
+	c.free_proxy()
+	room.free()

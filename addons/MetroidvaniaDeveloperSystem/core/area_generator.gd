@@ -423,6 +423,65 @@ func partition(cells: Dictionary, cover: Dictionary = {}) -> Array:
 	_merge_irregular(rooms, hi.x * hi.y)
 	return rooms
 
+## Rooms that are rectangles of whole screens, for the "screens" style (see
+## [method MDSStyleProfile.screens]): [param cells] (paint cells) are taken a screen at a time,
+## [param per] paint cells to a screen on the world's screen grid, a screen when at least half of
+## it is in [param cells] and none of it in [param taken]. Each room is one screen or a row of
+## them (up to [member room_max]'s x screens wide), or, for [member shafts] of them, a column (a
+## tall room, up to three screens). Returns the rooms' cells, every cell of their screens.
+func partition_screens(cells: Dictionary, per: Vector2i, taken: Dictionary = {}) -> Array:
+	_reseed("screens")
+	per = per.max(Vector2i.ONE)
+	var count: Dictionary = {}
+	for c: Vector2i in cells:
+		var sc := Vector2i(floori(float(c.x) / per.x), floori(float(c.y) / per.y))
+		count[sc] = int(count.get(sc, 0)) + 1
+	var free: Dictionary = {}
+	for sc: Vector2i in count:
+		if int(count[sc]) * 2 < per.x * per.y:
+			continue
+		var clear := true
+		for y in per.y:
+			for x in per.x:
+				if taken.has(sc * per + Vector2i(x, y)):
+					clear = false
+		if clear:
+			free[sc] = true
+	free = largest_component(free)
+	var wide := maxi(1, int(round(float(room_max.x) / per.x)))
+	var tall := maxi(1, int(round(float(room_max.y) / per.y)))
+	var order: Array = free.keys()
+	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+	var rooms: Array = []
+	for sc: Vector2i in order:
+		if not free.has(sc):
+			continue
+		var want := Vector2i(_rng.randi_range(1, wide), _rng.randi_range(1, tall))
+		if _rng.randf() < shafts:
+			want = Vector2i(1, _rng.randi_range(2, 3))
+		var w := 0
+		while w < want.x and free.has(sc + Vector2i(w, 0)):
+			w += 1
+		var h := 1
+		while h < want.y:
+			var row_free := true
+			for i in w:
+				if not free.has(sc + Vector2i(i, h)):
+					row_free = false
+			if not row_free:
+				break
+			h += 1
+		var room: Dictionary = {}
+		for y in h:
+			for x in w:
+				var k := sc + Vector2i(x, y)
+				free.erase(k)
+				for cy in per.y:
+					for cx in per.x:
+						room[k * per + Vector2i(cx, cy)] = true
+		rooms.append(room)
+	return rooms
+
 static func _weight(room: Dictionary, cover: Dictionary) -> float:
 	if cover.is_empty():
 		return float(room.size())

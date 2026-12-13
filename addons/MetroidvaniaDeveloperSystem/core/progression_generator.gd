@@ -28,6 +28,10 @@ var profile: MDSStyleProfile = MDSStyleProfile.new()
 var abilities: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple"]
 ## Abilities the player already has on arrival: never handed out again, but loops may need them.
 var held: PackedStringArray = []
+## When true, every ability in [member abilities] gets a lock while there are locks left for
+## it (a world needs its area to hand out what the next area's door asks for); when false, the
+## profile's ability_share decides each lock.
+var give_all := false
 ## Put in front of key and lever names ("item:<prefix>key_1"), so areas don't share keys.
 var prefix := ""
 var seed_value := 0
@@ -117,7 +121,10 @@ func _plan_locks() -> void:
 		if not a in held:
 			giveable.append(a)
 	for i in profile.locks:
-		var use_ability := next_ability < giveable.size() and _rng.randf() < profile.ability_share
+		var roll := _rng.randf()
+		var left := giveable.size() - next_ability
+		var must := give_all and left >= profile.locks - i
+		var use_ability := next_ability < giveable.size() and (roll < profile.ability_share or must)
 		if use_ability:
 			_lock_reqs.append(giveable[next_ability])
 			_ability_locks[i] = true

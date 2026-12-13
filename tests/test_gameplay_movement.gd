@@ -203,6 +203,23 @@ func _drop_through() -> void:
 	_release(&"move_down")
 	await _settle(40)
 	check(player.is_on_floor() and player.global_position.y > 440.0, "down + jump drops through to the floor below (y %.0f)" % player.global_position.y)
+	# A platform freed while the player is still dropping through it (a room change, a plank
+	# that crumbles) is let go of quietly, without touching the freed object.
+	var spare := _block(player.get_parent(), Rect2(6550, 400, 300, 16))
+	(spare.get_child(0) as CollisionShape2D).one_way_collision = true
+	await _place(Vector2(6700, 340))
+	_press(&"move_down")
+	await physics_frames(2)
+	_press(&"jump")
+	await physics_frames(2)
+	_release(&"jump")
+	_release(&"move_down")
+	var held: Dictionary = player.get("_exceptions")
+	var had := held.size()
+	spare.free()
+	await physics_frames(3)
+	check(had >= 1 and (player.get("_exceptions") as Dictionary).is_empty(), "a platform freed during the drop is dropped from the list without an error (%d held)" % had)
+	await _settle(30)
 
 func _slope() -> void:
 	await _place(Vector2(8800, 450))

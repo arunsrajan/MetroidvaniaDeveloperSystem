@@ -13,17 +13,13 @@ extends ConfirmationDialog
 signal generated(report: Dictionary)
 
 ## The styles offered, in the order of the Style list: [preset name, label].
-const STYLES := [["flowing", "Flowing: few large rooms, one route, an escape run"], ["interlocked", "Interlocked: many small rooms, loops, keys and levers"]]
-## Preview colors by plan node kind (room fills).
-const KIND_COLORS := {
-	"start": Color(0.25, 0.62, 0.32), "save": Color(0.22, 0.42, 0.85), "boss": Color(0.8, 0.18, 0.2),
-	"hub": Color(0.2, 0.55, 0.6), "item": Color(0.85, 0.7, 0.2), "reward": Color(0.85, 0.7, 0.2),
-	"secret": Color(0.6, 0.4, 0.75), "": Color(0.36, 0.38, 0.45),
-}
+const STYLES := [["flowing", "Flowing: few large rooms, one route, an escape run"], ["interlocked", "Interlocked: many small rooms, loops, keys and levers"], ["screens", "Screens: rooms of whole screens, walled and filled"]]
+## Preview colors by plan node kind (room fills); see [MDSPlanViews].
+const KIND_COLORS := MDSPlanViews.KIND_COLORS
 ## Preview colors of doors: open, locked, one way.
-const DOOR_OPEN := Color(0.85, 0.85, 0.9)
-const DOOR_LOCKED := Color(1.0, 0.62, 0.15)
-const DOOR_ONE_WAY := Color(0.95, 0.4, 0.85)
+const DOOR_OPEN := MDSPlanViews.DOOR_OPEN
+const DOOR_LOCKED := MDSPlanViews.DOOR_LOCKED
+const DOOR_ONE_WAY := MDSPlanViews.DOOR_ONE_WAY
 ## The abilities ticked when the dialog first opens (MDSDungeonGenerator's own list).
 const DEFAULT_FOUND: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple"]
 
@@ -36,6 +32,10 @@ var _world_label: Label
 var _style: OptionButton
 var _name: LineEdit
 var _color: ColorPickerButton
+var _passage_label: Label
+var _passage_row: HBoxContainer
+var _rock: ColorPickerButton ## the rock's color (passages: the Screens style)
+var _back: ColorPickerButton ## the open space's color (passages)
 var _found: Dictionary = {} ## ability -> CheckBox "found here"
 var _held: Dictionary = {} ## ability -> CheckBox "already has"
 var _rooms: SpinBox
@@ -76,7 +76,7 @@ func _init() -> void:
 	_style = OptionButton.new()
 	for i in STYLES.size():
 		_style.add_item(STYLES[i][1], i)
-	_style.tooltip_text = "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms"
+	_style.tooltip_text = "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms. Screens: 12 to 20 rooms, each a rectangle of 1 to 3 screens across and 1 to 3 down, walled all round and filled edge to edge, its openings lined up with the screen grid"
 	_style.item_selected.connect(func(_i: int) -> void: _changed())
 	grid.add_child(_style)
 	grid.add_child(MDSUi.label("Name"))
@@ -101,6 +101,20 @@ func _init() -> void:
 		_preview_box.queue_redraw()
 		_graph_box.queue_redraw())
 	grid.add_child(_color)
+	_passage_label = MDSUi.label("Rock, space")
+	grid.add_child(_passage_label)
+	_passage_row = HBoxContainer.new()
+	_rock = ColorPickerButton.new()
+	_rock.color = MDSScreenRooms.ROCK_COLOR
+	_rock.tooltip_text = "The color of the area's rock: the solid mass around its passages"
+	_back = ColorPickerButton.new()
+	_back.color = MDSScreenRooms.BACK_COLOR
+	_back.tooltip_text = "The color of the area's open space: behind the passages the player moves through"
+	for b: ColorPickerButton in [_rock, _back]:
+		b.edit_alpha = false
+		b.custom_minimum_size = Vector2(60, 24) * MDSUi.editor_scale()
+		_passage_row.add_child(b)
+	grid.add_child(_passage_row)
 	grid.add_child(MDSUi.label("Rooms"))
 	_rooms = _spin(0, 60)
 	_rooms.tooltip_text = "How many rooms. 0: the style's own range"
@@ -127,7 +141,7 @@ func _init() -> void:
 		var found := CheckBox.new()
 		found.tooltip_text = "Found in this area, behind or before a lock"
 		var held := CheckBox.new()
-		held.tooltip_text = "The player has it on arriving"
+		held.tooltip_text = "The player has it on arriving. When the game starts in this area, the game starts the player with it"
 		found.toggled.connect(func(on: bool) -> void:
 			if on and held.button_pressed:
 				held.set_pressed_no_signal(false)
@@ -159,6 +173,7 @@ func _init() -> void:
 	_preview_box = Control.new()
 	_preview_box.name = "Rooms"
 	_preview_box.custom_minimum_size = Vector2(400, 400) * MDSUi.editor_scale()
+	_preview_box.clip_contents = true
 	_preview_box.tooltip_text = "The rooms Generate would lay out with these settings, beside the map"
 	_preview_box.draw.connect(_draw_preview)
 	_preview_box.resized.connect(func() -> void: _preview_box.queue_redraw())
@@ -166,6 +181,7 @@ func _init() -> void:
 	_graph_box = Control.new()
 	_graph_box.name = "Plan graph"
 	_graph_box.custom_minimum_size = Vector2(400, 400) * MDSUi.editor_scale()
+	_graph_box.clip_contents = true
 	_graph_box.tooltip_text = "The progression plan: its places from the start (left) outward, and how they join. Orange links are locks, named by what opens them where there is room; hollow dots are optional places"
 	_graph_box.draw.connect(_draw_graph)
 	_graph_box.resized.connect(func() -> void: _graph_box.queue_redraw())
@@ -204,15 +220,18 @@ func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 	_world_label.text = world.path.get_file() if not world.path.is_empty() else "(not saved yet)"
 	_color.color = MDSAreaGenerator.free_color(world, world.get_areas().size())
 	if first:
+		# What the world already starts the player with stays ticked as had.
+		var start := world.get_start_abilities()
 		for a: String in _found:
-			_found[a].button_pressed = a in DEFAULT_FOUND
-			_held[a].button_pressed = false
+			_found[a].button_pressed = a in DEFAULT_FOUND and not a in start
+			_held[a].button_pressed = a in start
 		_seed.value = randi() % 1000000
 	if first or _name.text.strip_edges().is_empty() or world.has_area(_name.text.strip_edges()):
 		var names := MDSAreaGenerator.new()
 		names.seed_value = int(_seed.value)
 		_name.text = names.random_name(world)
 	_syncing = false
+	_show_passage_colors()
 	_refresh()
 	_queue_preview()
 
@@ -296,9 +315,30 @@ func make_generator() -> MDSDungeonGenerator:
 	gen.layer = layer
 	gen.set_start = _start.button_pressed
 	gen.area_color = _color.color
+	gen.profile.passage_rock = _rock.color
+	gen.profile.passage_back = _back.color
 	return gen
 
+## The colors of a Screens area's rock and open space.
+func set_passage_colors(rock: Color, back: Color) -> void:
+	_rock.color = rock
+	_back.color = back
+
+## {rock, back}: the colors of a Screens area's rock and open space.
+func get_passage_colors() -> Dictionary:
+	return {"rock": _rock.color, "back": _back.color}
+
+## Whether the rock and open-space colors show (a Screens area).
+func is_passage_colors_shown() -> bool:
+	return _passage_row.visible
+
+func _show_passage_colors() -> void:
+	var on := get_style() == "screens"
+	_passage_label.visible = on
+	_passage_row.visible = on
+
 func _changed() -> void:
+	_show_passage_colors()
 	if _syncing or not world:
 		return
 	_refresh()
@@ -406,209 +446,13 @@ func get_preview() -> Dictionary:
 	return _preview
 
 func _draw_preview() -> void:
-	var area := Rect2(Vector2.ZERO, _preview_box.size)
-	_preview_box.draw_rect(area, Color(0.07, 0.07, 0.09))
-	if _preview.is_empty():
-		return
-	var rooms: Array = _preview.rooms
-	var plan: MDSProgressionGraph = _preview.plan
-	var assign: Dictionary = _preview.assign
-	var room_node: Dictionary = {} ## room index -> plan node id
-	for id: String in assign:
-		room_node[assign[id]] = id
-	var lo := Vector2i(2147483647, 2147483647)
-	var hi := -lo
-	var room_at: Dictionary = {} ## cell -> room index
-	for i: int in room_node:
-		for c: Vector2i in rooms[i]:
-			room_at[c] = i
-			lo = lo.min(c)
-			hi = hi.max(c)
-	if room_at.is_empty():
-		return
-	var span := Vector2(hi - lo + Vector2i.ONE)
-	var k := minf((area.size.x - 16.0) / span.x, (area.size.y - 16.0) / span.y)
-	var offset := (area.size - span * k) / 2.0
-	var to_screen := func(c: Vector2) -> Vector2: return offset + (c - Vector2(lo)) * k
-	# Rooms: a fill per cell, colored by what the room is in the plan.
-	for c: Vector2i in room_at:
-		var node := plan.get_node(room_node[room_at[c]])
-		var fill := _kind_color(node)
-		_preview_box.draw_rect(Rect2(to_screen.call(Vector2(c)), Vector2(k, k)), fill)
-	# Room walls: where a cell's neighbour is another room or empty.
-	var wall := Color(0.05, 0.05, 0.07)
-	var width := maxf(1.0, k * 0.12)
-	for c: Vector2i in room_at:
-		var p: Vector2 = to_screen.call(Vector2(c))
-		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-			if room_at.get(c + d, -1) == room_at[c]:
-				continue
-			var a := p
-			var b := p
-			if d == Vector2i.LEFT:
-				b = p + Vector2(0, k)
-			elif d == Vector2i.RIGHT:
-				a = p + Vector2(k, 0)
-				b = p + Vector2(k, k)
-			elif d == Vector2i.UP:
-				b = p + Vector2(k, 0)
-			else:
-				a = p + Vector2(0, k)
-				b = p + Vector2(k, k)
-			_preview_box.draw_line(a, b, wall, width)
-	# Doors: a mark on the wall the two rooms share.
-	for e: Dictionary in plan.edges:
-		if not assign.has(e.a) or not assign.has(e.b):
-			continue
-		var ra: int = assign[e.a]
-		var rb: int = assign[e.b]
-		var spot := Vector2.INF
-		var best := INF
-		var ca := _room_center(rooms[ra])
-		var cb := _room_center(rooms[rb])
-		var mid := (ca + cb) / 2.0
-		for c: Vector2i in rooms[ra]:
-			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if room_at.get(c + d, -1) == rb:
-					var here := Vector2(c) + Vector2(0.5, 0.5) + Vector2(d) * 0.5
-					var dist := here.distance_squared_to(mid)
-					if dist < best:
-						best = dist
-						spot = here
-		if spot == Vector2.INF:
-			continue
-		var color := DOOR_ONE_WAY if e.one_way else (DOOR_LOCKED if not e.requires.is_empty() else DOOR_OPEN)
-		var r := maxf(2.0, k * (0.4 if not e.requires.is_empty() or e.one_way else 0.28))
-		_preview_box.draw_circle(to_screen.call(spot), r, color)
-	# Labels: the boss, and what each reward room grants.
-	var font := get_theme_default_font()
-	var font_size := int(clampf(k * 1.1, 9.0, 13.0) * MDSUi.editor_scale())
-	for i: int in room_node:
-		var node := plan.get_node(room_node[i])
-		var text := ""
-		if node.kind == "boss":
-			text = "Boss"
-		elif node.kind == "start":
-			text = "Start"
-		elif not node.grants.is_empty():
-			text = MDSDungeonGenerator.requirement_label(str(node.grants[0]))
-		if text.is_empty():
-			continue
-		var at_p: Vector2 = to_screen.call(_room_center(rooms[i]))
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		# Kept inside the preview, so a label on an edge room isn't cut off.
-		var pos := Vector2(clampf(at_p.x - w / 2.0, 3.0, maxf(3.0, area.size.x - w - 3.0)), at_p.y + font_size * 0.35)
-		_preview_box.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.85))
-		_preview_box.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
+	MDSPlanViews.draw_rooms(_preview_box, MDSPlanViews.from_dungeon_preview(_preview, _color.color))
 
-# A room's or a plan place's color: by what it is, and the area's color for plain ones.
-func _kind_color(node: Dictionary) -> Color:
-	var kind := str(node.kind)
-	if not node.grants.is_empty() and kind not in ["start", "save", "boss"]:
-		return KIND_COLORS.item
-	if KIND_COLORS.has(kind) and kind != "":
-		return KIND_COLORS[kind]
-	return _color.color.darkened(0.25) if _color else KIND_COLORS[""]
-
-# Columns by hops from the start, left to right; in each column the places are sorted by where
-# their neighbours in the column before sit, so fewer links cross.
 func _graph_positions(plan: MDSProgressionGraph, area: Rect2) -> Dictionary:
-	var dist := plan.distances([plan.start])
-	var columns: Dictionary = {}
-	var deepest := 0
-	for id in plan.get_node_ids():
-		var d: int = dist.get(id, 0)
-		deepest = maxi(deepest, d)
-		if not columns.has(d):
-			columns[d] = []
-		columns[d].append(id)
-	var row: Dictionary = {} ## id -> 0..1 down its column
-	var pos: Dictionary = {}
-	var margin := Vector2(22, 18) * MDSUi.editor_scale()
-	var inner := area.grow_individual(-margin.x, -margin.y, -margin.x, -margin.y)
-	for d in deepest + 1:
-		var ids: Array = columns.get(d, [])
-		var key: Dictionary = {}
-		for id: String in ids:
-			var sum := 0.0
-			var n := 0
-			for nb: Dictionary in plan.neighbors(id):
-				if row.has(nb.to) and dist.get(nb.to, 0) < d:
-					sum += row[nb.to]
-					n += 1
-			key[id] = sum / n if n > 0 else 0.5
-		ids.sort_custom(func(a: String, b: String) -> bool: return key[a] < key[b] if key[a] != key[b] else a < b)
-		for i in ids.size():
-			row[ids[i]] = (i + 0.5) / ids.size()
-			var x := inner.position.x + (inner.size.x * d / maxf(1.0, deepest))
-			pos[ids[i]] = Vector2(x, inner.position.y + inner.size.y * row[ids[i]])
-	return pos
+	return MDSPlanViews.graph_positions(plan, area)
 
 func _draw_graph() -> void:
-	var area := Rect2(Vector2.ZERO, _graph_box.size)
-	_graph_box.draw_rect(area, Color(0.07, 0.07, 0.09))
-	if not _plan or _plan.nodes.is_empty():
-		return
-	var pos := _graph_positions(_plan, area)
-	var font := get_theme_default_font()
-	var font_size := int(10 * MDSUi.editor_scale())
-	var r := clampf(minf(area.size.x, area.size.y) / (3.0 * sqrt(float(_plan.nodes.size()))), 4.0, 11.0) * MDSUi.editor_scale()
-	# Labels: the places' names claim their spot first; a lock's name goes on its link only
-	# where it overlaps nothing already named, so the graph stays readable.
-	var taken: Array[Rect2] = []
-	var labels: Array = [] ## [position, text, color]
-	var place := func(p: Vector2, text: String, color: Color, must: bool) -> void:
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var at_p := Vector2(clampf(p.x - w / 2.0, 2.0, maxf(2.0, area.size.x - w - 2.0)), p.y)
-		var box := Rect2(at_p + Vector2(-1, -font_size), Vector2(w + 2, font_size + 3))
-		for t in taken:
-			if t.intersects(box) and not must:
-				return
-		taken.append(box)
-		labels.append([at_p, text, color])
-	for id: String in pos:
-		taken.append(Rect2(pos[id] - Vector2(r, r), Vector2(r, r) * 2.0))
-	for id: String in pos:
-		var node := _plan.get_node(id)
-		var text := ""
-		if node.kind == "start":
-			text = "Start"
-		elif node.kind == "boss":
-			text = "Boss"
-		elif not node.grants.is_empty():
-			text = MDSDungeonGenerator.requirement_label(str(node.grants[0]))
-		if not text.is_empty():
-			place.call(pos[id] + Vector2(0, r + font_size), text, Color.WHITE, true)
-	# Links first, under the places.
-	for e: Dictionary in _plan.edges:
-		var a: Vector2 = pos[e.a]
-		var b: Vector2 = pos[e.b]
-		var locked: bool = not e.requires.is_empty()
-		var color := DOOR_ONE_WAY if e.one_way else (DOOR_LOCKED if locked else Color(0.6, 0.62, 0.68))
-		_graph_box.draw_line(a, b, color, 2.0 if locked or e.one_way else 1.2, true)
-		if e.one_way and a.distance_to(b) > r * 2.5:
-			var dir := (b - a).normalized()
-			var tip := b - dir * r
-			var side := dir.orthogonal() * r * 0.6
-			_graph_box.draw_colored_polygon(PackedVector2Array([tip, tip - dir * r * 1.2 + side, tip - dir * r * 1.2 - side]), color)
-		if locked:
-			place.call((a + b) / 2.0 + Vector2(0, -3), MDSDungeonGenerator.requirement_label(str(e.requires[0])), DOOR_LOCKED.lightened(0.3), false)
-	# Places: a dot each, colored by what it is; optional ones hollow.
-	for id: String in pos:
-		var node := _plan.get_node(id)
-		_graph_box.draw_circle(pos[id], r, _kind_color(node))
-		_graph_box.draw_arc(pos[id], r, 0.0, TAU, 24, Color(0.02, 0.02, 0.03), 1.5, true)
-		if node.get("optional", false):
-			_graph_box.draw_circle(pos[id], r * 0.45, Color(0.07, 0.07, 0.09))
-	for l: Array in labels:
-		_graph_box.draw_string_outline(font, l[0], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.9))
-		_graph_box.draw_string(font, l[0], l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, l[2])
-
-static func _room_center(cells: Dictionary) -> Vector2:
-	var sum := Vector2.ZERO
-	for c: Vector2i in cells:
-		sum += Vector2(c) + Vector2(0.5, 0.5)
-	return sum / maxf(1.0, cells.size())
+	MDSPlanViews.draw_graph(_graph_box, _plan, _color.color)
 
 ## Makes the dungeon now (what Generate does). Returns the generator's report ({} without a world).
 func generate_now() -> Dictionary:
