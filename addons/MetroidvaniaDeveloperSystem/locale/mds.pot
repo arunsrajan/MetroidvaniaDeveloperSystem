@@ -45,6 +45,10 @@ msgid "Rooms (rectilinear chambers)"
 msgstr ""
 
 #: core/cave_shapes.gd
+msgid "Screens (walled, filled edge to edge)"
+msgstr ""
+
+#: core/cave_shapes.gd
 msgid "Natural (from the room's outline)"
 msgstr ""
 
@@ -4472,7 +4476,7 @@ msgid "Style"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms"
+msgid "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms. Screens: 12 to 20 rooms, each a rectangle of 1 to 3 screens across and 1 to 3 down, walled all round and filled edge to edge, its openings lined up with the screen grid"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
@@ -7977,7 +7981,7 @@ msgid "Green start, blue save, red boss, yellow ability, key or lever, teal hub;
 msgstr ""
 
 #: ui/world_generate_dialog.gd
-msgid "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers"
+msgid "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers. Screens: rooms of whole screens, walled and filled edge to edge"
 msgstr ""
 
 #: ui/world_generate_dialog.gd

@@ -1794,6 +1794,28 @@ func layer(n: String) -> TileMapLayer:
 func tile_size() -> Vector2:
 	return Vector2(tile_set.tile_size)
 
+## The screens of room [param id]'s box [param lo] to [param hi] (Terrain cells), on the world's
+## screen grid (its default room size), as [method MDSScreenRooms.rock] takes them: {rows: [[top,
+## bottom, floor]], cols: [[left, right]]}, a screen row's floor two rows under where a side door
+## of it stands (see [method MDSAreaTools.add_screen_door]).
+func screen_grid(world: MDSWorld, id: String, lo: Vector2i, hi: Vector2i) -> Dictionary:
+	var screen := world.get_default_room_size()
+	var origin := world.get_origin(id)
+	var top_left := cell_rect("Terrain", lo).position + origin
+	var bottom_right := cell_rect("Terrain", hi).end + origin
+	var rows: Array = []
+	for r in range(floori(top_left.y / screen.y + 0.001), ceili(bottom_right.y / screen.y - 0.001)):
+		var t := cell_at("Terrain", Vector2(0, r * screen.y + 1.0) - origin).y
+		var b := cell_at("Terrain", Vector2(0, (r + 1) * screen.y - 1.0) - origin).y
+		var f := cell_at("Terrain", Vector2(0, (r + 0.75) * screen.y) - origin).y + 2
+		rows.append([maxi(t, lo.y), mini(b, hi.y), clampi(f, lo.y, hi.y)])
+	var cols: Array = []
+	for k in range(floori(top_left.x / screen.x + 0.001), ceili(bottom_right.x / screen.x - 0.001)):
+		var l := cell_at("Terrain", Vector2(k * screen.x + 1.0, 0) - origin).x
+		var r := cell_at("Terrain", Vector2((k + 1) * screen.x - 1.0, 0) - origin).x
+		cols.append([maxi(l, lo.x), mini(r, hi.x)])
+	return {"rows": rows, "cols": cols}
+
 ## Tile cell under a scene-local position on [param layer_name].
 func cell_at(layer_name: String, local_pos: Vector2) -> Vector2i:
 	var l: TileMapLayer = layers[layer_name]
@@ -2201,6 +2223,11 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		var climb := climb_params(world)
 		rect_room = MDSRectRooms.build(inside, lo, hi, cave, gate_cells, rng, int(climb.tall), int(climb.step), int(climb.reach))
 		solid = rect_room.solid
+	elif MDSScreenRooms.wanted(cave):
+		# A room built a screen at a time, walled all round and filled edge to edge (see
+		# MDSScreenRooms), on the world's screen grid.
+		var climb := climb_params(world)
+		solid = MDSScreenRooms.rock(inside, lo, hi, screen_grid(world, id, lo, hi), gate_cells, rng, int(climb.tall), int(climb.reach), plank_cells)
 	elif MDSCaveShapes.is_open(cave):
 		# Not a cave: an open world's surface, or an arena (see MDSOpenLayouts).
 		var climb := climb_params(world)
@@ -2357,7 +2384,9 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		# straight-walled rooms, outdoors or in arenas, whose ledges are laid out on purpose.
 		if rect_room.is_empty() and not MDSCaveShapes.is_open(cave):
 			var before := plank_cells.duplicate()
-			var taken := thin_rock_to_planks(inside, solid, out_keep, plank_cells, int(climb.tall), 2, out_ends, int(climb.reach))
+			# A screens room's floating blocks stand well above the ground: they stay rock.
+			var thick := 0 if MDSScreenRooms.wanted(cave) else 2
+			var taken := thin_rock_to_planks(inside, solid, out_keep, plank_cells, int(climb.tall), thick, out_ends, int(climb.reach)) if thick > 0 else ([] as Array[Vector2i])
 			if not taken.is_empty() and joined_before and not gates_joined(inside, solid, out_ends, int(climb.reach), MDSCaveShapes.wall_climb(cave)):
 				for c in taken:
 					solid[c] = true

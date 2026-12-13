@@ -13,7 +13,7 @@ extends ConfirmationDialog
 signal generated(report: Dictionary)
 
 ## The styles offered, in the order of the Style list: [preset name, label].
-const STYLES := [["flowing", "Flowing: few large rooms, one route, an escape run"], ["interlocked", "Interlocked: many small rooms, loops, keys and levers"]]
+const STYLES := [["flowing", "Flowing: few large rooms, one route, an escape run"], ["interlocked", "Interlocked: many small rooms, loops, keys and levers"], ["screens", "Screens: rooms of whole screens, walled and filled"]]
 ## Preview colors by plan node kind (room fills); see [MDSPlanViews].
 const KIND_COLORS := MDSPlanViews.KIND_COLORS
 ## Preview colors of doors: open, locked, one way.
@@ -72,7 +72,7 @@ func _init() -> void:
 	_style = OptionButton.new()
 	for i in STYLES.size():
 		_style.add_item(STYLES[i][1], i)
-	_style.tooltip_text = "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms"
+	_style.tooltip_text = "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms. Screens: 12 to 20 rooms, each a rectangle of 1 to 3 screens across and 1 to 3 down, walled all round and filled edge to edge, its openings lined up with the screen grid"
 	_style.item_selected.connect(func(_i: int) -> void: _changed())
 	grid.add_child(_style)
 	grid.add_child(MDSUi.label("Name"))

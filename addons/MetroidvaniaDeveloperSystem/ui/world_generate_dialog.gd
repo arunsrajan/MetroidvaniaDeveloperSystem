@@ -296,7 +296,7 @@ func _rebuild_rows() -> void:
 		for k in MDSDungeonGenerateDialog.STYLES.size():
 			style.add_item(MDSDungeonGenerateDialog.STYLES[k][1], k)
 		style.select(i % 2)
-		style.tooltip_text = "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers"
+		style.tooltip_text = "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers. Screens: rooms of whole screens, walled and filled edge to edge"
 		style.item_selected.connect(func(_k: int) -> void: _changed())
 		row.add_child(style)
 		var name := LineEdit.new()

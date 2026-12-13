@@ -278,11 +278,11 @@ MDSAreaTools.link_touching(world, r.rooms, 0)     # doors to the areas it touche
 gen.fill(world, painted_cells, 0, "The Ashen Depths")   # cells you painted become rooms too
 ```
 
-### Procedural dungeons (Flowing and Interlocked styles)
+### Procedural dungeons (Flowing, Interlocked and Screens styles)
 
 The area generator above cuts a shape into rooms and joins them at random. The **procedural dungeon generator** (`MDSDungeonGenerator`) makes an area that plays like a metroidvania: a route split by locks, what opens each lock placed so the area can always be finished, saves, loops, shortcuts and a boss.
 
-**From the panel:** press **Dungeon...** (in Map tools, or on the Areas tab beside Generate...). Pick the style (Flowing or Interlocked), the area's name and color (it starts on a color far from your other areas), the number of rooms (0 for the style's range), the seed, and which abilities are found in the area and which the player already has. The dialog shows the plan as you change it (rooms, locks in order, loops, saves, a boss) and whether it can be finished, and, in two tabs, a preview of the rooms it will lay out (the start, saves, the boss and reward rooms colored, plain rooms in the area's color, locked and one-way doors marked) and the plan's graph (its places from the start on the left outward, links that need a lock in orange and named by what opens them, one-way links in pink with an arrow, optional places hollow). The preview is the same layout Generate makes; big layouts take a moment, so it is drawn on a worker thread. Generate stays off when the plan can't be finished or no layout fits. The new area goes in the first free space beside the map, on the layer you're viewing, and one Ctrl+Z takes it back. It isn't joined to your existing rooms by a door yet; add one with the Gate tool. The older Generate... tool, which cuts a shape into rooms at random, is still there.
+**From the panel:** press **Dungeon...** (in Map tools, or on the Areas tab beside Generate...). Pick the style (Flowing, Interlocked or Screens), the area's name and color (it starts on a color far from your other areas), the number of rooms (0 for the style's range), the seed, and which abilities are found in the area and which the player already has. The dialog shows the plan as you change it (rooms, locks in order, loops, saves, a boss) and whether it can be finished, and, in two tabs, a preview of the rooms it will lay out (the start, saves, the boss and reward rooms colored, plain rooms in the area's color, locked and one-way doors marked) and the plan's graph (its places from the start on the left outward, links that need a lock in orange and named by what opens them, one-way links in pink with an arrow, optional places hollow). The preview is the same layout Generate makes; big layouts take a moment, so it is drawn on a worker thread. Generate stays off when the plan can't be finished or no layout fits. The new area goes in the first free space beside the map, on the layer you're viewing, and one Ctrl+Z takes it back. It isn't joined to your existing rooms by a door yet; add one with the Gate tool. The older Generate... tool, which cuts a shape into rooms at random, is still there.
 
 It works in three steps:
 
@@ -303,7 +303,11 @@ It works in three steps:
 | Shortcuts | 0 to 1 | 2 to 4 |
 | Ending | boss, then a two-room escape run | boss |
 
-Flowing suits fast, momentum-driven movement through a few big rooms; Interlocked suits dense maps you criss-cross and come back to. Change any field, or start from `MDSStyleProfile.new()`. The older names `MDSStyleProfile.ori()` and `.silksong()` (and `preset("ori")`, `preset("silksong")`) still work and make the same two styles.
+Flowing suits fast, momentum-driven movement through a few big rooms; Interlocked suits dense maps you criss-cross and come back to.
+
+A third style, `MDSStyleProfile.screens()` (**Screens** in the dialogs), plays like Interlocked (12 to 20 rooms, loops, keys and levers) but builds rooms the way hand-made platformer rooms are: each room is a rectangle of whole screens (the world's default room size), 1 to 3 across and 1 to 3 down, with no L shapes or steps, and doors where the screen grid puts them (side doors three quarters of the way down a screen, on its edge; floor and ceiling doors halfway along), so neighbouring rooms line up at their openings. Its room scenes are painted in the `screens` cave style (`MDSScreenRooms`): walls and a ceiling all round, the cave filling the room edge to edge, a floor along the bottom screens that rises and falls a jump at a time with now and then a hill in steps, rock hanging from the ceiling, jutting from the walls and floating in the middle, and, in a room more than one screen tall, shelves off the walls at each upper screen's floor with planks across the gap between them. Doorways, ledges and planks join the doors as in any other style, and the room check runs on each room.
+
+Change any field, or start from `MDSStyleProfile.new()`. The older names `MDSStyleProfile.ori()` and `.silksong()` (and `preset("ori")`, `preset("silksong")`) still work and make the same two styles.
 
 ```gdscript
 var gen := MDSDungeonGenerator.new()
@@ -2426,7 +2430,8 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── dungeon_generator.gd     # MDSDungeonGenerator: a playable area from a plan, laid onto rooms
 │   ├── progression_graph.gd     # MDSProgressionGraph: an area's plan (places, locks, grants), played to check it
 │   ├── progression_generator.gd # MDSProgressionGenerator: plans for a style, items placed by assumed fill
-│   ├── style_profile.gd   # MDSStyleProfile: how a generated area feels (Flowing and Interlocked presets)
+│   ├── style_profile.gd   # MDSStyleProfile: how a generated area feels (Flowing, Interlocked and Screens presets)
+│   ├── screen_rooms.gd    # MDSScreenRooms: the Screens cave style, rooms walled and filled screen by screen
 │   ├── traversal.gd       # MDSTraversal: what each ability set can cross; gate honesty check
 │   ├── room_painter.gd    # MDSRoomPainter: paints a room scene's tile layers, generates caves, spritesheets
 │   ├── terrain_shapes.gd  # MDSTerrainShapes: rectangle, irregular and curved-side shape brushes

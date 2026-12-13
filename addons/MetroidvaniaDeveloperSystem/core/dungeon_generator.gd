@@ -164,7 +164,15 @@ func _try(world: MDSWorld, plan: MDSProgressionGraph, at: Vector2i, attempt: int
 	cells = MDSAreaGenerator.largest_component(cells)
 	if cells.is_empty():
 		return {}
-	var rooms := gen.partition(cells, cover)
+	var rooms: Array
+	if profile.screen_rooms:
+		# Rooms of whole screens on the world's screen grid (see MDSAreaGenerator.partition_screens).
+		var all: Dictionary = {}
+		for c: Vector2i in MDSAreaGenerator.shape_cells_of(local_cover, size):
+			all[c + at] = true
+		rooms = gen.partition_screens(all, screen_cells(world), taken)
+	else:
+		rooms = gen.partition(cells, cover)
 	if rooms.size() < plan.nodes.size():
 		return {}
 	var adj: Array = []
@@ -485,6 +493,10 @@ static func room_type(kind: String) -> String:
 			return "secret"
 	return ""
 
+## Paint cells to a screen (the world's default room size) of [param world].
+static func screen_cells(world: MDSWorld) -> Vector2i:
+	return Vector2i((world.get_default_room_size() / world.get_paint_cell()).round()).max(Vector2i.ONE)
+
 func _write(world: MDSWorld, plan: MDSProgressionGraph, area: String, laid: Dictionary) -> Dictionary:
 	if not area.is_empty() and not world.has_area(area):
 		world.add_area(area, area_color if area_color.a > 0.0 else MDSAreaGenerator.free_color(world, seed_value))
@@ -503,7 +515,7 @@ func _write(world: MDSWorld, plan: MDSProgressionGraph, area: String, laid: Dict
 			hi = hi.max(c)
 		var id := world.add_room(MDSAreaGenerator.room_base(area), Rect2(Vector2(lo) * s, Vector2(hi - lo + Vector2i.ONE) * s), layer, area)
 		world.set_room_cells(id, cells)
-		if outline.size() >= 3 and MDSAreaGenerator._weight(cells, cover) < cells.size() - 0.001:
+		if not profile.screen_rooms and outline.size() >= 3 and MDSAreaGenerator._weight(cells, cover) < cells.size() - 0.001:
 			world.set_room_shape(id, MDSAreaGenerator.room_outline(cells, outline, s))
 		var node := plan.get_node(node_id)
 		var type := room_type(str(node.kind))
@@ -523,7 +535,7 @@ func _write(world: MDSWorld, plan: MDSProgressionGraph, area: String, laid: Dict
 	for e: Dictionary in plan.edges:
 		var a: String = room_of[e.a]
 		var b: String = room_of[e.b]
-		var pair := MDSAreaTools.add_door(world, a, b, false, rooms[laid.assign[e.a]], rooms[laid.assign[e.b]], share)
+		var pair := MDSAreaTools.add_screen_door(world, a, b, rooms[laid.assign[e.a]], rooms[laid.assign[e.b]], screen_cells(world)) if profile.screen_rooms else MDSAreaTools.add_door(world, a, b, false, rooms[laid.assign[e.a]], rooms[laid.assign[e.b]], share)
 		if pair.is_empty():
 			continue
 		if not e.requires.is_empty():

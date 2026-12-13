@@ -4,9 +4,11 @@ extends Resource
 ## How a generated area feels: how many rooms, how big, how many loops and routes, what
 ## kind of gates, how far keys sit from their locks, how often saves come. Two presets:
 ## [method flowing] (few big rooms, one main route, ability gates, a save before each hard
-## run, an escape run at the end) and [method interlocked] (many screen-sized rooms, loops
+## run, an escape run at the end), [method interlocked] (many screen-sized rooms, loops
 ## and parallel routes, keys and levers as well as abilities, shortcuts back to benches,
-## more dead ends and optional rooms). [MDSProgressionGenerator] and [MDSDungeonGenerator] read it.
+## more dead ends and optional rooms) and [method screens] (rooms of whole screens, as hand-made
+## platformer rooms: one screen, a row of them or a column, walled all round and filled edge to
+## edge, their openings lined up with the screen grid). [MDSProgressionGenerator] and [MDSDungeonGenerator] read it.
 ##
 ## Room sizes are in screens (the world's default room size); the generators turn them into
 ## paint cells.
@@ -21,6 +23,10 @@ extends Resource
 @export var room_max_screens := Vector2(2, 2)
 ## Share of tall, narrow rooms (vertical shafts).
 @export_range(0.0, 1.0) var shafts := 0.12
+## Rooms are rectangles of whole screens, one or a row or a column of them, with doors lined
+## up with the screen grid (see [method MDSAreaGenerator.partition_screens],
+## [method MDSAreaTools.add_screen_door]).
+@export var screen_rooms := false
 ## The area's outline (see [enum MDSAreaGenerator.Shape]).
 @export var area_shape: MDSAreaGenerator.Shape = MDSAreaGenerator.Shape.HYBRID
 @export_group("Layout")
@@ -134,6 +140,31 @@ static func interlocked() -> MDSStyleProfile:
 	p.flow_screens = 0.0
 	return p
 
+## Screens: rooms of whole screens like hand-made platformer rooms (one screen, two or three
+## side by side, or a column of two or three), each walled all round and filled edge to edge
+## (cave style "screens", see [MDSScreenRooms]), their openings on the screen grid; loops, keys
+## and levers as well as abilities, as Interlocked.
+static func screens() -> MDSStyleProfile:
+	var p := interlocked()
+	p.style_name = "screens"
+	p.rooms_min = 12
+	p.rooms_max = 20
+	p.room_min_screens = Vector2(1, 1)
+	p.room_max_screens = Vector2(3, 2)
+	p.shafts = 0.25
+	p.screen_rooms = true
+	p.loops_min = 2
+	p.loops_max = 4
+	p.routes = 2
+	p.shortcuts_min = 1
+	p.shortcuts_max = 2
+	p.locks = 3
+	p.save_every = 4
+	p.interior_path = "screens"
+	p.interior_hub = "screens"
+	p.interior_boss = "arena"
+	return p
+
 ## Old name of [method flowing], kept so existing scripts still work.
 ## @deprecated: Use [method flowing].
 static func ori() -> MDSStyleProfile:
@@ -144,14 +175,16 @@ static func ori() -> MDSStyleProfile:
 static func silksong() -> MDSStyleProfile:
 	return interlocked()
 
-## A preset by name ("flowing", "interlocked"; the old names "ori" and "silksong" still
-## work); a copy of the custom defaults otherwise.
+## A preset by name ("flowing", "interlocked", "screens"; the old names "ori" and "silksong"
+## still work); a copy of the custom defaults otherwise.
 static func preset(preset_name: String) -> MDSStyleProfile:
 	match preset_name.to_lower():
 		"flowing", "ori":
 			return flowing()
 		"interlocked", "silksong", "hollow_knight", "hollow knight":
 			return interlocked()
+		"screens":
+			return screens()
 	return MDSStyleProfile.new()
 
 ## True for the flowing preset (and profiles saved under its old name): the entrance is
@@ -173,7 +206,7 @@ func apply_to(gen: MDSAreaGenerator, world: MDSWorld) -> void:
 	gen.room_max = sizes[1]
 	gen.shape = area_shape
 	gen.shafts = shafts
-	gen.irregularity = 0.2 if is_flowing() else 0.3
+	gen.irregularity = 0.0 if screen_rooms else (0.2 if is_flowing() else 0.3)
 
 ## The fills for [method MDSRoomPainter.generate_cave] that suit a generated room of
 ## [param kind] (a [MDSProgressionGraph] node kind).

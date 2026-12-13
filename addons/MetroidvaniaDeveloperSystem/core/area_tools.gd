@@ -297,6 +297,48 @@ static func add_door(world: MDSWorld, a: String, b: String, auto_link := false, 
 		world.set_gate_value(b, gb, AUTO_LINK, true)
 	return [ga, gb]
 
+## Like [method add_door], for rooms of whole screens (see
+## [method MDSAreaGenerator.partition_screens]): the door goes where the openings of hand-made
+## platformer rooms go, lined up with the screen grid, so rooms made apart fit together. A side
+## door is on the lowest screen the two rooms share a side of, three quarters of the way down it
+## (just above the floor the "screens" style lays there, see [MDSScreenRooms]); a door in a
+## floor or a ceiling is in the middle of the leftmost shared screen. [param per]: paint cells
+## to a screen.
+static func add_screen_door(world: MDSWorld, a: String, b: String, a_cells: Dictionary, b_cells: Dictionary, per: Vector2i) -> Array:
+	var s := world.get_paint_cell()
+	var screen := Vector2(per) * s
+	var sides: Dictionary = {}
+	var floors: Dictionary = {}
+	for c: Vector2i in a_cells:
+		for d in DIRS:
+			if not b_cells.has(c + d):
+				continue
+			var sc := Vector2i(floori(float(c.x) / per.x), floori(float(c.y) / per.y))
+			if d.x != 0:
+				sides[sc] = d
+			else:
+				floors[sc] = d
+	var pos := Vector2.ZERO
+	var dir := Vector2i.ZERO
+	if not sides.is_empty():
+		var keys: Array = sides.keys()
+		keys.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return p.y > q.y)
+		var sc: Vector2i = keys[0]
+		dir = sides[sc]
+		pos = Vector2(screen.x * (sc.x + (1 if dir.x > 0 else 0)), screen.y * (sc.y + 0.75))
+	elif not floors.is_empty():
+		var keys: Array = floors.keys()
+		keys.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return p.x < q.x)
+		var sc: Vector2i = keys[0]
+		dir = floors[sc]
+		pos = Vector2(screen.x * (sc.x + 0.5), screen.y * (sc.y + (1 if dir.y > 0 else 0)))
+	else:
+		return []
+	var ga := world.add_gate(a, pos, SIDE_OF[dir], "", false)
+	var gb := world.add_gate(b, pos, SIDE_OF[-dir], "", false)
+	world.connect_gates(a, ga, b, gb)
+	return [ga, gb]
+
 ## How much of [param cell] room [param id]'s outline on the map covers, 0 to 1 (1 without one).
 static func shape_cover(world: MDSWorld, id: String, cell: Vector2i) -> float:
 	if not world.has_room_shape(id):
