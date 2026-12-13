@@ -119,6 +119,9 @@ var plank_cells: Dictionary = {}
 ## or with a climbing margin (see [constant MARGIN_KEY]).
 var _ladder_planks := false
 const PLANK_META := &"mds_generated_plank"
+## Root meta: where a generated passage wants grapple rings (scene-local positions, see
+## [method MDSGeneratedScenes.place_objects]).
+const HOOKS_META := &"mds_grapple_rings"
 
 const COLOR_SOURCE_NAME := "MDS colors"
 const MAX_UNDO := 60
@@ -2107,6 +2110,12 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	player_settings = fills.get("player", {})
 	climb_margin = maxi(0, int(fills.get(MARGIN_KEY, 0)))
 	plank_cells = {}
+	# A passage's rock (see MDSScreenRooms.passage), kept where the doorways are cut.
+	var passage_rock: Dictionary = {}
+	var hooks: Array = [] ## grapple rings a passage wants (cells)
+	var spike_pits: Array = [] ## spiked cells a passage wants (a pit to dash over)
+	if root.has_meta(HOOKS_META):
+		root.remove_meta(HOOKS_META)
 	_ladder_planks = climb_margin > 0 or not fills.get(HINTS_KEY, {}).get("stuck", []).is_empty()
 	var rock: Dictionary = fills.get("terrain", {})
 	if not has_terrains() and (rock.is_empty() or str(rock.get("type", "")) == "terrain"):
@@ -2164,7 +2173,7 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		var gp := world.get_gate_local_pos(id, g)
 		var gc := cell_at("Terrain", gp + {"left": Vector2(ts.x, 0), "right": Vector2(-ts.x, 0), "top": Vector2(0, ts.y), "bot": Vector2(0, -ts.y)}.get(world.get_gate_side(id, g), Vector2.ZERO) * 0.5)
 		var side := world.get_gate_side(id, g)
-		gate_cells.append({"cell": gc, "side": side})
+		gate_cells.append({"cell": gc, "side": side, "requires": world.get_gate(id, g).get("requires", [])})
 		# The doorway: its mouth (the opening's cells at the edge), and the gate's box across it.
 		var mouth := Rect2()
 		for a in range(-2, 2):
@@ -2227,7 +2236,21 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		# A room built a screen at a time, walled all round and filled edge to edge (see
 		# MDSScreenRooms), on the world's screen grid.
 		var climb := climb_params(world)
-		solid = MDSScreenRooms.rock(inside, lo, hi, screen_grid(world, id, lo, hi), gate_cells, rng, int(climb.tall), int(climb.reach), plank_cells)
+		var grid := screen_grid(world, id, lo, hi)
+		if MDSScreenRooms.passage_wanted(cave):
+			# Cut as passages through solid rock; a shaft up to a door that needs wall jump is
+			# climbed up its walls.
+			solid = MDSScreenRooms.passage(inside, lo, hi, grid, gate_cells, rng, int(climb.tall), int(climb.reach), int(climb.step), plank_cells, hooks, spike_pits)
+			passage_rock = solid.duplicate()
+			var rings := PackedVector2Array()
+			for c: Vector2i in hooks:
+				rings.append(cell_rect("Terrain", c).get_center())
+			if not rings.is_empty():
+				root.set_meta(HOOKS_META, rings)
+			cave = cave.duplicate()
+			cave["wall_climb"] = gate_cells.any(func(g: Dictionary) -> bool: return g.side == "top" and "wall_jump" in g.requires)
+		else:
+			solid = MDSScreenRooms.rock(inside, lo, hi, grid, gate_cells, rng, int(climb.tall), int(climb.reach), plank_cells)
 	elif MDSCaveShapes.is_open(cave):
 		# Not a cave: an open world's surface, or an arena (see MDSOpenLayouts).
 		var climb := climb_params(world)
@@ -2321,6 +2344,10 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 			ledges -= 1
 	for c in open:
 		solid.erase(c)
+	# A passage keeps its rock past the doorways (a block hanging near a side door).
+	for c: Vector2i in passage_rock:
+		if c.x >= lo.x + MDSScreenRooms.WALL and c.x <= hi.x - MDSScreenRooms.WALL and c.y >= lo.y + MDSScreenRooms.WALL and c.y <= hi.y - MDSScreenRooms.WALL:
+			solid[c] = true
 	for c in part_ground:
 		solid[c] = true
 	# Keep the ground under side gates so players can walk in.
@@ -2338,13 +2365,14 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		if not solid.has(c):
 			inside[c] = true
 	# Doors in the floor or the ceiling: a ladder of ledges up the doorway (see [method door_ledges]).
-	var ladder := door_ledges(world, id, inside)
+	var ladder := door_ledges(world, id, inside) if passage_rock.is_empty() else ([] as Array[Vector2i])
 	for c in ladder:
 		solid[c] = true
 	if bool(fills.get("paths", true)):
 		# A room too narrow on the map for its paths (a neck two tiles wide to climb): again, its
 		# shape widened into its rectangles.
-		var joined := connect_gates(world, id, inside, solid, open, part_ends, MDSCaveShapes.wall_climb(cave))
+		# A passage's door that needs an ability is got to with it: no way carved to it.
+		var joined := connect_gates(world, id, inside, solid, open, part_ends, MDSCaveShapes.wall_climb(cave), not passage_rock.is_empty())
 		for g in world.get_gates(id):
 			joined = joined and not gate_end(world, id, g, inside).is_empty()
 		if not joined and widen < 4 and inside.size() < box.size():
@@ -2359,6 +2387,9 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		var climb := climb_params(world)
 		var out_ends: Array = part_ends.duplicate()
 		for g in world.get_gates(id):
+			# A passage's door that needs an ability: no ledges up to it (it is climbed with it).
+			if not passage_rock.is_empty() and not world.get_gate(id, g).get("requires", []).is_empty():
+				continue
 			var e := gate_end(world, id, g, inside)
 			if not e.is_empty():
 				out_ends.append(e)
@@ -2369,7 +2400,7 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 			out_keep[c] = true
 		# Gentler steps, unless a tile of them closes a way the doors had (a doorway's floor).
 		var joined_before := gates_joined(inside, solid, out_ends, int(climb.reach), MDSCaveShapes.wall_climb(cave))
-		var smoothed := smooth_floors(inside, solid, out_keep, int(climb.reach), int(climb.tall))
+		var smoothed := smooth_floors(inside, solid, out_keep, int(climb.reach), int(climb.tall)) if passage_rock.is_empty() else ([] as Array[Vector2i])
 		if joined_before and not smoothed.is_empty() and not gates_joined(inside, solid, out_ends, int(climb.reach), MDSCaveShapes.wall_climb(cave)):
 			for c in smoothed:
 				solid.erase(c)
@@ -2381,8 +2412,8 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		open_pinches(inside, solid, out_keep, maxi(2, int(climb.tall) - 1))
 		# Thin floating rock becomes planks, which the player passes up through instead of hitting
 		# their head on; then the planks no one reaches go (platforms that lead nowhere). Not in
-		# straight-walled rooms, outdoors or in arenas, whose ledges are laid out on purpose.
-		if rect_room.is_empty() and not MDSCaveShapes.is_open(cave):
+		# straight-walled rooms, outdoors, arenas or passages, whose ledges are laid out on purpose.
+		if rect_room.is_empty() and not MDSCaveShapes.is_open(cave) and passage_rock.is_empty():
 			var before := plank_cells.duplicate()
 			# A screens room's floating blocks stand well above the ground: they stay rock.
 			var thick := 0 if MDSScreenRooms.wanted(cave) else 2
@@ -2395,6 +2426,8 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	# Hazards last, where they can't cut the paths just made (see MDSRoomHazards). None on a try
 	# after the route check found the player stuck (see HINTS_KEY): they may be what cut the way.
 	_clear_generated_hazards()
+	if not spike_pits.is_empty():
+		_spawn_hazards([{"kind": "pit", "cells": spike_pits}])
 	var stuck_before: Array = fills.get(HINTS_KEY, {}).get("stuck", [])
 	if MDSRoomHazards.wanted(cave) and paths_joined and stuck_before.is_empty():
 		var climb := climb_params(world)
@@ -2442,12 +2475,21 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 				if n.x >= lo.x and n.x <= hi.x and n.y >= lo.y and n.y <= hi.y:
 					back[n] = true
 	var back_fill: Dictionary = fills.get("background", background)
-	paint_fill("Background", back.keys(), back_fill if not back_fill.is_empty() else {"type": "kind", "kind": "foliage"}, rng)
 	var fore_fill: Dictionary = fills.get("foreground", {})
+	# A passage, or a room of an area drawn in passage colors (its boss arena): one color behind
+	# it, its rock solid color but for a tile of edge, no plants.
+	var flat := not passage_rock.is_empty() or cave.has("rock_color")
+	if flat:
+		back_fill = {"type": "color", "color": Color.from_string(str(cave.get("back_color", "")), MDSScreenRooms.BACK_COLOR)}
+		fore_fill = {"type": "color", "color": Color.from_string(str(cave.get("rock_color", "")), MDSScreenRooms.ROCK_COLOR), "edge": 1}
+	paint_fill("Background", back.keys(), back_fill if not back_fill.is_empty() else {"type": "kind", "kind": "foliage"}, rng)
 	if not fore_fill.is_empty():
 		clear_layer("Foreground")
 		_generate_foreground(inside, solid, lo, hi, fore_fill, rng)
-	auto_decorate(rng.randi(), true, inside, fills.get("decor", {}))
+	if not flat:
+		auto_decorate(rng.randi(), true, inside, fills.get("decor", {}))
+	else:
+		clear_layer("Decor")
 	var stamps: Dictionary = fills.get("stamps", {})
 	if stamps.get("set") is MDSStampSet:
 		_generate_stamps(inside, solid, stamps, rng)
@@ -2537,8 +2579,20 @@ func _generate_foreground(inside: Dictionary, solid: Dictionary, lo: Vector2i, h
 				if solid.has(n) and not depth.has(n) and n.x >= lo.x and n.x <= hi.x and n.y >= lo.y and n.y <= hi.y:
 					depth[n] = int(depth[c]) + 1
 					queue.append(n)
+		# "edge": rock left showing, tiles (8 ways round, so corners keep theirs); default two
+		# tiles (4 ways).
+		var edge := int(fill.get("edge", 0))
 		for c: Vector2i in solid:
-			if int(depth.get(c, 99)) >= 3:
+			if edge > 0:
+				var deep := true
+				for dy in range(-edge, edge + 1):
+					for dx in range(-edge, edge + 1):
+						var n := c + Vector2i(dx, dy)
+						if n.x >= lo.x and n.x <= hi.x and n.y >= lo.y and n.y <= hi.y and not solid.has(n):
+							deep = false
+				if deep:
+					cells.append(c)
+			elif int(depth.get(c, 99)) >= 3:
 				cells.append(c)
 	else:
 		var keys: Array = inside.keys()
@@ -2606,14 +2660,17 @@ func _generate_stamps(inside: Dictionary, solid: Dictionary, stamps: Dictionary,
 ## gate through the room's own cells (off its edges, in long straight runs): tunnels as tall as
 ## the player, floored over drops too deep to climb out of, and shafts with ledges to climb.
 ## [param extra_ends] are more places to join ({cell, side, mouth}, like [method gate_end]'s),
-## such as the doors between a merged room's parts. Returns whether they all are, in the end.
-func connect_gates(world: MDSWorld, id: String, inside: Dictionary, solid: Dictionary, keep: Dictionary = {}, extra_ends: Array = [], wall_climb := false) -> bool:
+## such as the doors between a merged room's parts. [param skip_locked]: doors that need an ability
+## are left out (a passage's, got to with it). Returns whether they all are, in the end.
+func connect_gates(world: MDSWorld, id: String, inside: Dictionary, solid: Dictionary, keep: Dictionary = {}, extra_ends: Array = [], wall_climb := false, skip_locked := false) -> bool:
 	var climb := climb_params(world)
 	var tall: int = climb.tall
 	var reach: int = climb.reach
 	var step: int = climb.step
 	var ends: Array = []
 	for g in world.get_gates(id):
+		if skip_locked and not world.get_gate(id, g).get("requires", []).is_empty():
+			continue
 		var e := gate_end(world, id, g, inside)
 		if not e.is_empty():
 			ends.append(e)
@@ -3464,12 +3521,15 @@ static func climb_reach(open: Dictionary, from: Vector2i, jump_h := 4, jump_w :=
 	return seen
 
 ## How high a player standing at [param s] gets in [param open]: a jump of [param jump_h], or,
-## with [param wall_climb], up a wall beside it as high as the wall and the room go.
+## with [param wall_climb], up a wall beside it as high as the wall and the room go (a wall
+## beside their feet or their head, a tile above: one that starts above a jump is caught by the
+## head).
 static func _rise(open: Dictionary, s: Vector2i, jump_h: int, wall_climb := false) -> int:
 	var rise := 0
+	var walled := func(c: Vector2i) -> bool: return not open.has(c + Vector2i.LEFT) or not open.has(c + Vector2i.RIGHT)
 	while open.has(s + Vector2i(0, -(rise + 1))):
 		var at := s + Vector2i(0, -(rise + 1))
-		if rise >= jump_h and not (wall_climb and (not open.has(at + Vector2i.LEFT) or not open.has(at + Vector2i.RIGHT))):
+		if rise >= jump_h and not (wall_climb and (walled.call(at) or walled.call(at + Vector2i.UP))):
 			break
 		rise += 1
 	return rise

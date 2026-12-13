@@ -12,7 +12,11 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var p := MDSStyleProfile.preset("screens")
 	check(p != null and p.style_name == "screens" and p.screen_rooms and p.cave_fills("path").cave.style == "screens" and p.cave_fills("hub").cave.style == "screens", "the screens preset paints its rooms in the Screens cave style")
+	var boss: Dictionary = p.cave_fills("boss").cave
+	check(boss.style == "arena" and not boss.has("passages") and boss.get("rock_color", "") == p.cave_fills("path").cave.rock_color, "its boss arena stays open, drawn in the passages' colors")
 	_rock()
+	_passage()
+	_abilities()
 	_area()
 
 ## The rock of a room two screens tall, one wide, with a door on each side.
@@ -52,6 +56,147 @@ func _rock() -> void:
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 7
 	check(MDSScreenRooms.rock(inside, lo, hi, screens, gates, rng2, 3, 2) == solid, "the same seed gives the same rock")
+
+## A one-screen room with a door on each side, cut as passages: once with its top door locked
+## behind wall jump, once open.
+func _passage() -> void:
+	var tiles := MDSTilesetFactory.get_or_create(DIR + "/tiles.tres")
+	for locked in [true, false]:
+		var world := MDSWorld.new()
+		world.data.areas["Old Ruins"] = {"color": "#8899aa"}
+		world.add_room("Cross", Rect2(0, 0, 1152, 648), 0, "Old Ruins")
+		world.add_gate("Cross", Vector2(0, 486), "left", "left1", false)
+		world.add_gate("Cross", Vector2(1152, 486), "right", "right1", false)
+		world.add_gate("Cross", Vector2(576, 0), "top", "top1", false)
+		world.add_gate("Cross", Vector2(576, 648), "bot", "bot1", false)
+		if locked:
+			world.set_gate_value("Cross", "top1", "requires", ["wall_jump"])
+		var root := Node2D.new()
+		root.name = "Cross"
+		var path := DIR + "/cross_%s.tscn" % ("locked" if locked else "open")
+		save_scene(root, path)
+		root.free()
+		world.set_room_scene("Cross", path)
+		var p := MDSRoomPainter.open(path, tiles)
+		p.generate_cave(world, "Cross", 3, 0, 0, {}, {"cave": {"style": "screens", "passages": true}, "player": MDSGeneratedScenes.player_for(world)})
+		var what := "locked top door" if locked else "open top door"
+		check(p.paths_joined, "passage, %s: its doors joined" % what)
+		var solid: Dictionary = {}
+		for c in p.layers.Terrain.get_used_cells():
+			solid[c] = true
+		# The floor: the lowest open row at the left door, plus one.
+		var f := 19
+		while f > 0 and solid.has(Vector2i(4, f - 1)):
+			f -= 1
+		var shaft_open := true
+		var shaft_planks := 0
+		for x in range(16, 21):
+			for y in range(2, f):
+				shaft_open = shaft_open and not solid.has(Vector2i(x, y))
+				if p.plank_cells.has(Vector2i(x, y)):
+					shaft_planks += 1
+		check(shaft_open, "passage, %s: the shaft up is open from the floor to the top door" % what)
+		if locked:
+			check(shaft_planks == 0, "passage, %s: nothing in the shaft up, climbed up its walls" % what)
+		else:
+			check(shaft_planks > 0, "passage, %s: planks up the shaft (%d cells)" % [what, shaft_planks])
+		# The room's last row (its bottom wall's lowest).
+		var bottom := f
+		while solid.has(Vector2i(4, bottom + 1)):
+			bottom += 1
+		var across := true
+		for x in range(16, 21):
+			across = across and p.plank_cells.has(Vector2i(x, bottom - 1))
+		for x in range(17, 20):
+			across = across and not solid.has(Vector2i(x, f))
+		across = across and solid.has(Vector2i(16, f)) and solid.has(Vector2i(20, f))
+		check(across, "passage, %s: the shaft down opens in the floor between two lips, a plank across it just above the doorway" % what)
+		var rock_inside := 0
+		for y in range(3, f - 7):
+			for x in range(3, 14):
+				if solid.has(Vector2i(x, y)):
+					rock_inside += 1
+		check(rock_inside == 11 * (f - 10), "passage, %s: solid rock beside the shaft (%d cells)" % [what, rock_inside])
+		check(p.layers.Foreground.get_used_cells().size() > 100 and p.layers.Decor.get_used_cells().is_empty(), "passage, %s: rock colored deep in, no plants" % what)
+		var inside := p.room_cells(world, "Cross")
+		var climb := p.climb_params(world)
+		var ends := [p.gate_end(world, "Cross", "left1", inside), p.gate_end(world, "Cross", "top1", inside)]
+		var walking := p.gates_joined(inside, solid, ends, int(climb.reach), false)
+		var climbing := p.gates_joined(inside, solid, ends, int(climb.reach), true)
+		if locked:
+			check(not walking and climbing, "passage, %s: the top door reached climbing the walls, not without" % what)
+		else:
+			check(walking, "passage, %s: the top door reached by jumping" % what)
+		p.save()
+		p.free_instance()
+		var placed := MDSGeneratedScenes.place_objects(world, "Cross", tiles, self)
+		var barrier: bool = placed.get("placed", []).any(func(o: Dictionary) -> bool: return o.kind == "barrier")
+		check(barrier == locked, "passage, %s: a barrier at the top door only when locked" % what)
+		var blocking: Array = placed.get("issues", []).filter(func(i: Dictionary) -> bool: return str(i.kind) in MDSGeneratedScenes.BLOCKING)
+		check(blocking.is_empty(), "passage, %s: the room check finds no way blocked (%s)" % [what, blocking.map(func(i: Dictionary) -> String: return i.message)])
+
+
+## A passage room shaped by what its doors need: a pit of spikes too wide to jump before a dash
+## door, a wall too high for one jump before a double jump door, rings to hook up to a grapple
+## door, planks too far apart for one jump up to a double jump door.
+func _abilities() -> void:
+	var lo := Vector2i.ZERO
+	var hi := Vector2i(71, 19)
+	var inside: Dictionary = {}
+	for y in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			inside[Vector2i(x, y)] = true
+	var screens := {"rows": [[0, 19, 17]], "cols": [[0, 35], [36, 71]]}
+	var made := func(gates: Array) -> Dictionary:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4
+		var planks: Dictionary = {}
+		var hooks: Array = []
+		var spikes: Array = []
+		var solid := MDSScreenRooms.passage(inside, lo, hi, screens, gates, rng, 3, 2, 3, planks, hooks, spikes)
+		return {"solid": solid, "planks": planks, "hooks": hooks, "spikes": spikes}
+	var f := 17
+	# Dash at the left door.
+	var dash: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left", "requires": ["dash"]}, {"cell": Vector2i(71, 15), "side": "right"}])
+	var pit: Array = dash.spikes
+	var xs: Array = pit.map(func(c: Vector2i) -> int: return c.x)
+	var wide: bool = not pit.is_empty() and xs.max() - xs.min() + 1 >= 5
+	var open_pit := pit.all(func(c: Vector2i) -> bool: return c.y == f and not dash.solid.has(c) and dash.solid.has(c + Vector2i.DOWN))
+	check(wide and open_pit and xs.min() >= MDSScreenRooms.DOOR_REACH, "passage, dash door: a pit of spikes past the doorway, too wide to jump (%s)" % [xs])
+	var plain: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(71, 15), "side": "right"}])
+	check(plain.spikes.is_empty() and plain.hooks.is_empty(), "passage, open doors: no pit, no rings")
+	# Double jump at the right door: a wall up from the floor, higher than one jump.
+	var dj: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(71, 15), "side": "right", "requires": ["double_jump"]}])
+	var wall := 0
+	for x in range(hi.x - 12, hi.x - MDSScreenRooms.DOOR_REACH + 1):
+		var h := 0
+		while dj.solid.has(Vector2i(x, f - 1 - h)) and h < 10:
+			h += 1
+		wall = maxi(wall, h)
+	check(wall >= 4, "passage, double jump door: a wall before it higher than one jump (%d rows)" % wall)
+	# Grapple at the right door: a ring over its wall.
+	var gr: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(71, 15), "side": "right", "requires": ["grapple"]}])
+	check(gr.hooks.size() == 1 and not gr.solid.has(gr.hooks[0]) and gr.hooks[0].x > hi.x - 14, "passage, grapple door: a ring to hook over the wall before it (%s)" % [gr.hooks])
+	# A top door: grapple rings up a bare shaft; double jump planks too far apart for one jump.
+	var up_g: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(20, 0), "side": "top", "requires": ["grapple"]}])
+	var in_shaft: Array = up_g.planks.keys().filter(func(c: Vector2i) -> bool: return absi(c.x - 20) <= 2 and c.y < f - 4)
+	check(up_g.hooks.size() >= 1 and in_shaft.is_empty(), "passage, grapple top door: rings up a bare shaft (%d)" % up_g.hooks.size())
+	var rows_of := func(d: Dictionary) -> Array:
+		var ys: Dictionary = {}
+		for c: Vector2i in d.planks:
+			if absi(c.x - 20) <= 2 and c.y < f - 4:
+				ys[c.y] = true
+		var out: Array = ys.keys()
+		out.sort()
+		return out
+	var up_dj: Array = rows_of.call(made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(20, 0), "side": "top", "requires": ["double_jump"]}]))
+	var up_open: Array = rows_of.call(made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(20, 0), "side": "top"}]))
+	var gap := func(ys: Array) -> int:
+		var g := 0
+		for i in ys.size() - 1:
+			g = maxi(g, int(ys[i + 1]) - int(ys[i]))
+		return g
+	check(not up_dj.is_empty() and gap.call(up_dj) > 2 and gap.call(up_open) <= 3 and up_dj.size() < up_open.size(), "passage, double jump top door: planks up the shaft too far apart for one jump (%s, open %s)" % [up_dj, up_open])
 
 func _area() -> void:
 	var world := MDSWorld.new()

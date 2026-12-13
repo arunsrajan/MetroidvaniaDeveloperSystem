@@ -67,7 +67,7 @@ static func wanted(cave: Dictionary) -> bool:
 
 ## Whether [param cave] carves linear rooms, to wall-climb (see [constant STYLES]).
 static func wall_climb(cave: Dictionary) -> bool:
-	return wanted(cave) and str(cave.get("style", "cave")) == "linear"
+	return wanted(cave) and (str(cave.get("style", "cave")) == "linear" or bool(cave.get("wall_climb", false)))
 
 ## Whether [param cave] asks for a room that isn't a cave: "outdoor" or "arena" (see
 ## [MDSOpenLayouts]).

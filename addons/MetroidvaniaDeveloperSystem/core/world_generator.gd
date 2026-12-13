@@ -43,6 +43,14 @@ var held: PackedStringArray = []
 var styles: Array = []
 ## The name of each area; an empty or missing name gets a random one.
 var names: PackedStringArray = []
+## The color of each area on the map; a missing or transparent one gets a color far from the
+## other areas'.
+var colors: Array = []
+## The colors of each area's rock and open space where its style cuts passages (the Screens
+## style, see [member MDSStyleProfile.passage_rock] and [member MDSStyleProfile.passage_back]);
+## a missing or transparent one keeps the style's own.
+var rock_colors: Array = []
+var back_colors: Array = []
 var seed_value := 0
 ## Rooms in each area (0: each style's own range).
 var room_count := 0
@@ -89,6 +97,23 @@ func profile_for(index: int) -> MDSStyleProfile:
 	if s is String and not str(s).is_empty():
 		return MDSStyleProfile.preset(s)
 	return MDSStyleProfile.flowing() if index % 2 == 0 else MDSStyleProfile.interlocked()
+
+## Area [param index]'s profile with its rock and open-space colors ([member rock_colors],
+## [member back_colors]).
+func _colored_profile(index: int) -> MDSStyleProfile:
+	var profile := profile_for(index)
+	var rock := _color_at(rock_colors, index)
+	var back := _color_at(back_colors, index)
+	if rock.a > 0.0 or back.a > 0.0:
+		profile = profile.duplicate()
+		if rock.a > 0.0:
+			profile.passage_rock = rock
+		if back.a > 0.0:
+			profile.passage_back = back
+	return profile
+
+static func _color_at(list: Array, index: int) -> Color:
+	return list[index] if index < list.size() and list[index] is Color else Color.TRANSPARENT
 
 func _style_name(index: int) -> String:
 	return profile_for(index).style_name
@@ -187,7 +212,10 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 	for entry: Dictionary in plan:
 		var i: int = entry.index
 		var gen := MDSDungeonGenerator.new()
-		gen.profile = profile_for(i)
+		gen.profile = _colored_profile(i)
+		var color := _color_at(colors, i)
+		if color.a > 0.0:
+			gen.area_color = color
 		gen.abilities = entry.found
 		gen.held = entry.held
 		gen.seed_value = int(hash("mds_world_area:%d:%d:%d" % [seed_value, attempt, i]) & 0x7fffffff)

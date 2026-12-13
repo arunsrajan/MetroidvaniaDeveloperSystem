@@ -49,7 +49,8 @@ var head_clearance := 90.0
 
 ## The room's shape (scene-local rectangles).
 var room_rects: Array[Rect2] = []
-## Ways in and out: [{name, pos (scene-local), side ("left", "right", "top", "bot", "door")}].
+## Ways in and out: [{name, pos (scene-local), side ("left", "right", "top", "bot", "door"),
+## requires (abilities it needs, optional)}].
 var passages: Array = []
 ## Found by [method run]: [{kind, message, pos}].
 var issues: Array = []
@@ -67,7 +68,9 @@ var launchers: Array = []
 ## each passage, every other passage is reached and gone out through, every standing object is
 ## reached and left again, and no floor the player can get to (falling into a pit) leaves them
 ## with no way back to a passage. The way the player moves (walking, jumping, falling, at the
-## size and jump set here) is all that counts: no abilities.
+## size and jump set here) is all that counts: no abilities, so a passage that needs one
+## ([code]requires[/code]) isn't checked as one the player gets out through, nor as one they
+## come in through.
 var check_routes := false
 
 var proxy: Node2D
@@ -121,7 +124,7 @@ static func player_from_movement(movement: MDSMovementConfig = null, body := Vec
 static func passages_from_world(world: MDSWorld, id: String) -> Array:
 	var out: Array = []
 	for g in world.get_gates(id):
-		out.append({"name": g, "pos": world.get_gate_local_pos(id, g), "side": world.get_gate_side(id, g)})
+		out.append({"name": g, "pos": world.get_gate_local_pos(id, g), "side": world.get_gate_side(id, g), "requires": world.get_gate(id, g).get("requires", [])})
 	return out
 
 ## The passages of a MetSys room, in its scene's coordinates.
@@ -620,7 +623,8 @@ func _reachability(prefix: String) -> void:
 				queue.append(t)
 	# Exits up out of the room.
 	for p in passages:
-		if p.side != "top":
+		# A door that needs an ability (wall jump up a bare shaft) isn't climbed to without it.
+		if p.side != "top" or not p.get("requires", []).is_empty():
 			continue
 		var out := false
 		for s in surfaces:
@@ -812,7 +816,8 @@ func _routes(prefix: String) -> void:
 					break
 			if out:
 				gone.append(q.name)
-			else:
+			elif q.get("requires", []).is_empty() and p.get("requires", []).is_empty():
+				# A door that needs an ability is got to and from with it.
 				_issue("route", "%sno way from %s to %s: walking, jumping and falling, the player coming in through %s never gets out through %s" % [prefix, p.name, q.name, p.name, q.name], q.pos)
 		routes.from[p.name] = gone
 	# Pits: a floor reached with no way back out of the room from it. Each surface reached is

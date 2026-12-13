@@ -32,6 +32,10 @@ var _world_label: Label
 var _style: OptionButton
 var _name: LineEdit
 var _color: ColorPickerButton
+var _passage_label: Label
+var _passage_row: HBoxContainer
+var _rock: ColorPickerButton ## the rock's color (passages: the Screens style)
+var _back: ColorPickerButton ## the open space's color (passages)
 var _found: Dictionary = {} ## ability -> CheckBox "found here"
 var _held: Dictionary = {} ## ability -> CheckBox "already has"
 var _rooms: SpinBox
@@ -97,6 +101,20 @@ func _init() -> void:
 		_preview_box.queue_redraw()
 		_graph_box.queue_redraw())
 	grid.add_child(_color)
+	_passage_label = MDSUi.label("Rock, space")
+	grid.add_child(_passage_label)
+	_passage_row = HBoxContainer.new()
+	_rock = ColorPickerButton.new()
+	_rock.color = MDSScreenRooms.ROCK_COLOR
+	_rock.tooltip_text = "The color of the area's rock: the solid mass around its passages"
+	_back = ColorPickerButton.new()
+	_back.color = MDSScreenRooms.BACK_COLOR
+	_back.tooltip_text = "The color of the area's open space: behind the passages the player moves through"
+	for b: ColorPickerButton in [_rock, _back]:
+		b.edit_alpha = false
+		b.custom_minimum_size = Vector2(60, 24) * MDSUi.editor_scale()
+		_passage_row.add_child(b)
+	grid.add_child(_passage_row)
 	grid.add_child(MDSUi.label("Rooms"))
 	_rooms = _spin(0, 60)
 	_rooms.tooltip_text = "How many rooms. 0: the style's own range"
@@ -209,6 +227,7 @@ func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 		names.seed_value = int(_seed.value)
 		_name.text = names.random_name(world)
 	_syncing = false
+	_show_passage_colors()
 	_refresh()
 	_queue_preview()
 
@@ -292,9 +311,30 @@ func make_generator() -> MDSDungeonGenerator:
 	gen.layer = layer
 	gen.set_start = _start.button_pressed
 	gen.area_color = _color.color
+	gen.profile.passage_rock = _rock.color
+	gen.profile.passage_back = _back.color
 	return gen
 
+## The colors of a Screens area's rock and open space.
+func set_passage_colors(rock: Color, back: Color) -> void:
+	_rock.color = rock
+	_back.color = back
+
+## {rock, back}: the colors of a Screens area's rock and open space.
+func get_passage_colors() -> Dictionary:
+	return {"rock": _rock.color, "back": _back.color}
+
+## Whether the rock and open-space colors show (a Screens area).
+func is_passage_colors_shown() -> bool:
+	return _passage_row.visible
+
+func _show_passage_colors() -> void:
+	var on := get_style() == "screens"
+	_passage_label.visible = on
+	_passage_row.visible = on
+
 func _changed() -> void:
+	_show_passage_colors()
 	if _syncing or not world:
 		return
 	_refresh()

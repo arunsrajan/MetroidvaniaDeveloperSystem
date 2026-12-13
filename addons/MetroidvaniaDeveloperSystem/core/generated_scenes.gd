@@ -234,6 +234,13 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 		var node := _barrier(painter.root, world, id, b, check)
 		if node:
 			placed.append({"kind": "barrier", "name": String(node.name), "pos": MDSRoomObjects.local_transform(node, painter.root).origin})
+	# Rings to grapple where the cave was cut for them (see MDSRoomPainter.HOOKS_META).
+	for at: Vector2 in painter.root.get_meta(MDSRoomPainter.HOOKS_META, PackedVector2Array()):
+		var ring := MDSGrapplePoint.new()
+		ring.name = "GrapplePoint"
+		ring.position = at
+		_add(painter.root, ring, "grapple_point")
+		placed.append({"kind": "grapple_point", "name": String(ring.name), "pos": at})
 	check.free_proxy()
 	painter.dirty = true
 	var err := painter.save()

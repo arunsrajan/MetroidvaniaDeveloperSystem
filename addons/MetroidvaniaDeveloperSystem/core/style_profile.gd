@@ -27,6 +27,14 @@ extends Resource
 ## up with the screen grid (see [method MDSAreaGenerator.partition_screens],
 ## [method MDSAreaTools.add_screen_door]).
 @export var screen_rooms := false
+## With [member screen_rooms] and a "screens" interior: rooms are cut as passages through solid
+## rock (see [method MDSScreenRooms.passage]), each shaped by the abilities its doors need. Every
+## room of the area, its boss arena too, is drawn in [member passage_back] and
+## [member passage_rock].
+@export var passages := false
+## A passage's color behind it, and of its rock deep in.
+@export var passage_back := MDSScreenRooms.BACK_COLOR
+@export var passage_rock := MDSScreenRooms.ROCK_COLOR
 ## The area's outline (see [enum MDSAreaGenerator.Shape]).
 @export var area_shape: MDSAreaGenerator.Shape = MDSAreaGenerator.Shape.HYBRID
 @export_group("Layout")
@@ -153,6 +161,7 @@ static func screens() -> MDSStyleProfile:
 	p.room_max_screens = Vector2(3, 2)
 	p.shafts = 0.25
 	p.screen_rooms = true
+	p.passages = true
 	p.loops_min = 2
 	p.loops_max = 4
 	p.routes = 2
@@ -217,6 +226,12 @@ func cave_fills(kind: String) -> Dictionary:
 	elif kind == "boss":
 		style = interior_boss
 	var cave := {"style": style}
+	if screen_rooms and passages:
+		# Every room of the area in the same two colors, its boss arena too.
+		if style == "screens":
+			cave["passages"] = true
+		cave["back_color"] = passage_back.to_html(false)
+		cave["rock_color"] = passage_rock.to_html(false)
 	if style == "outdoor" or style == "linear":
 		cave["shape"] = "skeleton"
 	return {"cave": cave}
@@ -228,6 +243,8 @@ func to_dict() -> Dictionary:
 			var v: Variant = get(p.name)
 			if v is Vector2 or v is Vector2i:
 				out[p.name] = [v.x, v.y]
+			elif v is Color:
+				out[p.name] = (v as Color).to_html()
 			else:
 				out[p.name] = v
 	return out
@@ -247,5 +264,7 @@ static func from_dict(d: Dictionary) -> MDSStyleProfile:
 			v = int(v)
 		elif cur is float and (v is float or v is int):
 			v = float(v)
+		elif cur is Color and v is String:
+			v = Color.from_string(v, cur)
 		p.set(k, v)
 	return p

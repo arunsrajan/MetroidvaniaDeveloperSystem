@@ -4488,6 +4488,18 @@ msgstr ""
 msgid "The area's color on the map. It starts on a color far from your other areas"
 msgstr ""
 
+#: ui/dungeon_generate_dialog.gd
+msgid "Rock, space"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The color of the area's rock: the solid mass around its passages"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The color of the area's open space: behind the passages the player moves through"
+msgstr ""
+
 #. The rooms of the game's world map (a cave, a hall); a list or a tab. Not hotel rooms.
 #: ui/dungeon_generate_dialog.gd
 #: ui/full_view_tools.gd
@@ -7929,7 +7941,7 @@ msgid "Another world"
 msgstr ""
 
 #: ui/world_generate_dialog.gd
-msgid "Each area's style and name. An empty name gets a random one."
+msgid "Each area's style, color on the map and name. An empty name gets a random one. A Screens area also takes the colors of its rock and of its open space."
 msgstr ""
 
 #: ui/world_generate_dialog.gd

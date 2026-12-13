@@ -307,6 +307,15 @@ Flowing suits fast, momentum-driven movement through a few big rooms; Interlocke
 
 A third style, `MDSStyleProfile.screens()` (**Screens** in the dialogs), plays like Interlocked (12 to 20 rooms, loops, keys and levers) but builds rooms the way hand-made platformer rooms are: each room is a rectangle of whole screens (the world's default room size), 1 to 3 across and 1 to 3 down, with no L shapes or steps, and doors where the screen grid puts them (side doors three quarters of the way down a screen, on its edge; floor and ceiling doors halfway along), so neighbouring rooms line up at their openings. Its room scenes are painted in the `screens` cave style (`MDSScreenRooms`): walls and a ceiling all round, the cave filling the room edge to edge, a floor along the bottom screens that rises and falls a jump at a time with now and then a hill in steps, rock hanging from the ceiling, jutting from the walls and floating in the middle, and, in a room more than one screen tall, shelves off the walls at each upper screen's floor with planks across the gap between them. Doorways, ledges and planks join the doors as in any other style, and the room check runs on each room.
 
+With **Create room scenes**, a Screens area's rooms are cut as passages through solid rock, as on a hand-drawn map (`MDSStyleProfile.passages`, `MDSScreenRooms.passage()`), one screen or several: a corridor along each screen row's floor that a door reaches, a shaft up to each ceiling door and down to each floor door, and a shaft joining the floors, opening three tiles wide between two lips of floor. A long stretch of corridor is left plain, made a hall, given a step of rock to hop, or made higher at one end with a block hanging after it, so no two rooms come out the same. What each room's doors need shapes it, whether the ability is found in this area or an earlier one:
+
+- **Dash**: a pit of spikes past the doorway, too wide to jump; falling in puts the player back on safe ground.
+- **Wall jump**: the shaft up to a ceiling door is left bare, climbed up its walls.
+- **Double jump**: a wall before a side door higher than one jump; planks up a ceiling shaft too far apart for one jump.
+- **Grapple**: a higher wall before a side door with a ring over it (`MDSGrapplePoint`); rings up a bare ceiling shaft.
+
+Every room of the area, its boss arena too, is drawn in two flat colors, one behind the passages and one for the rock with a tile of edge, and no plants (`passage_back`, `passage_rock`). Pick them in the Dungeon dialog (**Rock, space**) or, per area, in the World dialog.
+
 Change any field, or start from `MDSStyleProfile.new()`. The older names `MDSStyleProfile.ori()` and `.silksong()` (and `preset("ori")`, `preset("silksong")`) still work and make the same two styles.
 
 ```gdscript
@@ -366,7 +375,7 @@ The room check (here and in the Issues tab) treats an `MDSGateBarrier` as open: 
 - each area is planned knowing the abilities the player has when they arrive, and laid out beside the area it opens off with its start room touching it, so the door between them leads into its start;
 - the whole world is then played from the first area's start as the Progress tab does it, and kept only when every room is reached.
 
-The dialog shows which area hands out what and which door opens each area, and, as the Dungeon dialog does, a preview of the world it will make: a **Rooms** tab with each area's rooms in its colour and a **Plan graph** tab, for the whole world or the area picked in **Show**. Click a room on either to select it: the line under the preview names its area, its place in the plan, what it hands out and what its doors need (`MDSWorldGenerator.preview()` gives the same layout in code). **Create room scenes** works here too, each room's cave in its own area's style.
+The dialog shows which area hands out what and which door opens each area, and, as the Dungeon dialog does, a preview of the world it will make: a **Rooms** tab with each area's rooms in its colour and a **Plan graph** tab, for the whole world or the area picked in **Show**. Click a room on either to select it: the line under the preview names its area, its place in the plan, what it hands out and what its doors need (`MDSWorldGenerator.preview()` gives the same layout in code). **Create room scenes** works here too, each room's cave in its own area's style. Each area's row has its map color (it starts on a color far from your other areas and from the areas above it) and, for a Screens area, the colors of its rock and of its open space (`gen.colors`, `gen.rock_colors`, `gen.back_colors`).
 
 ```gdscript
 var gen := MDSWorldGenerator.new()

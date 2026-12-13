@@ -31,6 +31,9 @@ var _held: Dictionary = {} ## ability -> CheckBox "already has"
 var _area_rows: VBoxContainer
 var _names: Array[LineEdit] = []
 var _styles: Array[OptionButton] = []
+var _colors: Array[ColorPickerButton] = [] ## each area's color on the map
+var _rocks: Array[ColorPickerButton] = [] ## each area's rock (passages: the Screens style)
+var _backs: Array[ColorPickerButton] = [] ## each area's open space (passages)
 var _start: CheckBox
 var _scenes: CheckBox
 var _info: Label
@@ -85,7 +88,7 @@ func _init() -> void:
 	reroll.pressed.connect(func() -> void: _seed.value = randi() % 1000000)
 	seed_row.add_child(reroll)
 	grid.add_child(seed_row)
-	content.add_child(MDSUi.hint("Each area's style and name. An empty name gets a random one."))
+	content.add_child(MDSUi.hint("Each area's style, color on the map and name. An empty name gets a random one. A Screens area also takes the colors of its rock and of its open space."))
 	_area_rows = VBoxContainer.new()
 	content.add_child(_area_rows)
 	content.add_child(MDSUi.hint("Abilities: those handed out are shared out between the areas in this order. Those the player already has open nothing."))
@@ -198,6 +201,8 @@ func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 			_found[a].button_pressed = a in MDSDungeonGenerateDialog.DEFAULT_FOUND
 			_held[a].button_pressed = false
 		_seed.value = randi() % 1000000
+		for i in _colors.size():
+			_colors[i].color = _free_color(i)
 	_syncing = false
 	_refresh()
 	_queue_preview()
@@ -217,6 +222,30 @@ func set_area_style(index: int, preset: String) -> void:
 		if MDSDungeonGenerateDialog.STYLES[i][0] == style:
 			_styles[index].select(i)
 	_changed()
+
+## Area [param index]'s color on the map.
+func set_area_color(index: int, color: Color) -> void:
+	if index < _colors.size():
+		_colors[index].color = color
+		_changed()
+
+func get_area_color(index: int) -> Color:
+	return _colors[index].color
+
+## The colors of area [param index]'s rock and open space, for a Screens area.
+func set_area_passage_colors(index: int, rock: Color, back: Color) -> void:
+	if index < _rocks.size():
+		_rocks[index].color = rock
+		_backs[index].color = back
+		_changed()
+
+## {rock, back}: area [param index]'s passage colors.
+func get_area_passage_colors(index: int) -> Dictionary:
+	return {"rock": _rocks[index].color, "back": _backs[index].color}
+
+## Whether area [param index] shows its rock and open-space colors (a Screens area).
+func is_area_passage_colors_shown(index: int) -> bool:
+	return _rocks[index].visible
 
 func get_area_style(index: int) -> String:
 	return MDSDungeonGenerateDialog.STYLES[maxi(0, _styles[index].selected)][0]
@@ -267,11 +296,20 @@ func make_generator() -> MDSWorldGenerator:
 	gen.held = held
 	var styles: Array = []
 	var names := PackedStringArray()
+	var colors: Array = []
+	var rocks: Array = []
+	var backs: Array = []
 	for i in gen.area_count:
 		styles.append(get_area_style(i))
 		names.append(_names[i].text.strip_edges())
+		colors.append(_colors[i].color)
+		rocks.append(_rocks[i].color)
+		backs.append(_backs[i].color)
 	gen.styles = styles
 	gen.names = names
+	gen.colors = colors
+	gen.rock_colors = rocks
+	gen.back_colors = backs
 	gen.seed_value = int(_seed.value)
 	gen.room_count = int(_rooms.value)
 	gen.layer = layer
@@ -283,6 +321,10 @@ func _changed() -> void:
 		return
 	if _styles.size() != get_area_count():
 		_rebuild_rows()
+	for i in _styles.size():
+		var screens := get_area_style(i) == "screens"
+		_rocks[i].visible = screens
+		_backs[i].visible = screens
 	_refresh()
 	_queue_preview()
 
@@ -299,6 +341,15 @@ func _rebuild_rows() -> void:
 		style.tooltip_text = "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers. Screens: rooms of whole screens, walled and filled edge to edge"
 		style.item_selected.connect(func(_k: int) -> void: _changed())
 		row.add_child(style)
+		var color := _picker("The area's color on the map. It starts on a color far from your other areas")
+		color.color = _free_color(i)
+		row.add_child(color)
+		var rock := _picker("The color of the area's rock: the solid mass around its passages")
+		rock.color = MDSScreenRooms.ROCK_COLOR
+		row.add_child(rock)
+		var back := _picker("The color of the area's open space: behind the passages the player moves through")
+		back.color = MDSScreenRooms.BACK_COLOR
+		row.add_child(back)
 		var name := LineEdit.new()
 		name.placeholder_text = "Random name"
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -308,10 +359,33 @@ func _rebuild_rows() -> void:
 		_area_rows.add_child(row)
 		_styles.append(style)
 		_names.append(name)
+		_colors.append(color)
+		_rocks.append(rock)
+		_backs.append(back)
 	while _styles.size() > count:
 		_area_rows.get_child(_area_rows.get_child_count() - 1).free()
 		_styles.pop_back()
 		_names.pop_back()
+		_colors.pop_back()
+		_rocks.pop_back()
+		_backs.pop_back()
+
+func _picker(tip: String) -> ColorPickerButton:
+	var b := ColorPickerButton.new()
+	b.edit_alpha = false
+	b.custom_minimum_size = Vector2(48, 24) * MDSUi.editor_scale()
+	b.tooltip_text = tip
+	b.color_changed.connect(func(_c: Color) -> void: _changed())
+	return b
+
+## A map color for area [param index] far from the world's areas and the areas before it here.
+func _free_color(index: int) -> Color:
+	var taken := MDSWorld.new()
+	if world:
+		taken.data = world.data.duplicate(true)
+	for i in mini(index, _colors.size()):
+		taken.add_area("_area_%d" % i, _colors[i].color)
+	return MDSAreaGenerator.free_color(taken, (world.get_areas().size() if world else 0) + index)
 
 func _refresh() -> void:
 	if not world:

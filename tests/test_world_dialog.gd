@@ -1,12 +1,14 @@
 extends "res://tests/test_case.gd"
 ## The World... dialog's room preview and plan graph, as the Dungeon... dialog has them: the world
 ## laid out in a copy before Generate (the world itself untouched), the same rooms Generate then
-## makes, an area shown alone, and a room selected by a click in either view and described.
+## makes, an area shown alone, and a room selected by a click in either view and described. Each
+## area's color on the map, and a Screens area's rock and open-space colors, as Generate uses them.
 
 func _run() -> void:
 	await _preview()
 	await _select()
 	await _later()
+	await _colors()
 
 func _close(d: MDSWorldGenerateDialog) -> void:
 	d.hide()
@@ -114,4 +116,35 @@ func _later() -> void:
 		frames += 1
 	var after: Array = d.get_preview().rooms.map(func(r: Dictionary) -> String: return r.id)
 	check(not d.is_preview_pending() and d.get_preview().ok and after != before, "the new layout shows when it is ready, without holding the editor up")
+	_close(d)
+
+func _colors() -> void:
+	var world := MDSWorld.new()
+	world.add_area("Old Halls", Color.from_hsv(0.0, 0.55, 0.72))
+	var d := _dialog(world)
+	d.set_area_count(2)
+	d.set_seed(5)
+	var a := d.get_area_color(0)
+	var b := d.get_area_color(1)
+	var far := func(x: Color, y: Color) -> float: return minf(absf(x.h - y.h), 1.0 - absf(x.h - y.h))
+	check(far.call(a, b) > 0.1 and far.call(a, world.get_area_color("Old Halls")) > 0.1 and far.call(b, world.get_area_color("Old Halls")) > 0.1, "each area starts on a map color far from the others (%s, %s)" % [a, b])
+	d.set_area_style(0, "flowing")
+	d.set_area_style(1, "screens")
+	check(not d.is_area_passage_colors_shown(0) and d.is_area_passage_colors_shown(1), "rock and open-space colors show for a Screens area only")
+	# 8-bit colors, as the world saves them.
+	var mine := Color8(51, 153, 77)
+	var rock := Color8(77, 26, 26)
+	var back := Color8(26, 26, 77)
+	d.set_area_color(1, mine)
+	d.set_area_passage_colors(1, rock, back)
+	d.refresh_preview()
+	var p := d.get_preview()
+	check(p.get("ok", false) and (p.area_colors[1] as Color).is_equal_approx(mine), "the preview draws the area in the color picked")
+	var r := d.generate_now()
+	check(r.ok, "the world is made")
+	var area: String = r.areas[1].name
+	check(world.get_area_color(area).is_equal_approx(mine), "Generate gives the area the color picked")
+	var room: String = r.areas[1].rooms[0]
+	var fills := MDSGeneratedScenes.room_fills(world, room)
+	check(Color(fills.cave.get("rock_color", "")).is_equal_approx(rock) and Color(fills.cave.get("back_color", "")).is_equal_approx(back), "and paints its passages in the rock and open-space colors picked (%s)" % [fills.cave])
 	_close(d)
