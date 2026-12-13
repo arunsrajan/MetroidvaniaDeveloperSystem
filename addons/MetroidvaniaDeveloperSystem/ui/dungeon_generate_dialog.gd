@@ -173,6 +173,7 @@ func _init() -> void:
 	_preview_box = Control.new()
 	_preview_box.name = "Rooms"
 	_preview_box.custom_minimum_size = Vector2(400, 400) * MDSUi.editor_scale()
+	_preview_box.clip_contents = true
 	_preview_box.tooltip_text = "The rooms Generate would lay out with these settings, beside the map"
 	_preview_box.draw.connect(_draw_preview)
 	_preview_box.resized.connect(func() -> void: _preview_box.queue_redraw())
@@ -180,6 +181,7 @@ func _init() -> void:
 	_graph_box = Control.new()
 	_graph_box.name = "Plan graph"
 	_graph_box.custom_minimum_size = Vector2(400, 400) * MDSUi.editor_scale()
+	_graph_box.clip_contents = true
 	_graph_box.tooltip_text = "The progression plan: its places from the start (left) outward, and how they join. Orange links are locks, named by what opens them where there is room; hollow dots are optional places"
 	_graph_box.draw.connect(_draw_graph)
 	_graph_box.resized.connect(func() -> void: _graph_box.queue_redraw())

@@ -219,6 +219,7 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 			stuck.append_array(f.points)
 	var spots := _spots(check, passages)
 	var placed: Array = []
+	var added: Array[Node] = []
 	var taken: Array[Vector2] = []
 	var no_room: Array = []
 	for want: Dictionary in objects_for(world, id):
@@ -229,10 +230,12 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 		taken.append(at)
 		var node := _make(world, id, want, at, check)
 		_add(painter.root, node, str(want.kind))
+		added.append(node)
 		placed.append({"kind": want.kind, "name": String(node.name), "pos": node.position})
 	for b: Dictionary in barriers_for(world, id):
 		var node := _barrier(painter.root, world, id, b, check)
 		if node:
+			added.append(node)
 			placed.append({"kind": "barrier", "name": String(node.name), "pos": MDSRoomObjects.local_transform(node, painter.root).origin})
 	# Rings to grapple where the cave was cut for them (see MDSRoomPainter.HOOKS_META).
 	for at: Vector2 in painter.root.get_meta(MDSRoomPainter.HOOKS_META, PackedVector2Array()):
@@ -240,7 +243,13 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 		ring.name = "GrapplePoint"
 		ring.position = at
 		_add(painter.root, ring, "grapple_point")
+		added.append(ring)
 		placed.append({"kind": "grapple_point", "name": String(ring.name), "pos": at})
+	# Checked again as the Issues tab does, with the objects standing in it. Where they bring no
+	# collision of their own, the room's floors and walls are as the check found them, so it runs
+	# again on its copy, with every jump it already tried answered from the first run.
+	var again := added.all(func(n: Node) -> bool: return not MDSRoomCheck.adds_collision(n))
+	var checked: Array = check.run_again_with_objects(painter.root, id, painter).duplicate() if again else []
 	check.free_proxy()
 	painter.dirty = true
 	var err := painter.save()
@@ -248,7 +257,7 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 	var issues: Array = []
 	for kind in no_room:
 		issues.append({"kind": "placement", "message": "%s: no floor the player reaches has room for the %s" % [id, kind], "pos": Vector2.ZERO})
-	issues.append_array(check_room(world, id, host))
+	issues.append_array(checked if again else check_room(world, id, host))
 	if own_host:
 		host.queue_free()
 	if err != OK:

@@ -149,12 +149,17 @@ func generate(world: MDSWorld, at := Vector2i.ZERO) -> Dictionary:
 ## generate dialogs draw ([MDSPlanViews]): rooms [{cells, kind, grants, area, node, id,
 ## optional}], doors [{a, b, requires, one_way}] (the doors inside each area and those between
 ## areas) and area_colors; and plan, every area's plan joined into one graph (node ids
-## "<area index>:<node id>", joined by the doors between areas).
+## "<area index>:<node id>", joined by the doors between areas). [method apply_preview] then writes
+## that world without laying it out again (it keeps the generated copy's data and Generate's report
+## for that, in "world_data" and "report", with the world's [member MDSWorld.revision] it was made
+## from in "revision").
 func preview(world: MDSWorld, at := Vector2i.ZERO) -> Dictionary:
 	var copy := MDSWorld.new()
+	var revision := world.revision
 	copy.data = world.data.duplicate(true)
 	var r := generate(copy, at)
-	var out := {"ok": r.ok, "issues": r.issues, "areas": [], "rooms": [], "doors": [], "area_colors": [], "plan": null}
+	var out := {"ok": r.ok, "issues": r.issues, "areas": [], "rooms": [], "doors": [], "area_colors": [], "plan": null,
+		"report": r, "world_data": copy.data if r.ok else {}, "revision": revision}
 	if not r.ok:
 		return out
 	var joined := MDSProgressionGraph.new()
@@ -204,6 +209,18 @@ func preview(world: MDSWorld, at := Vector2i.ZERO) -> Dictionary:
 	out.plan = joined
 	return out
 
+## Writes the world a [method preview] of [param world] laid out, as one undo step, without laying
+## it out again, and returns what [method generate] returned for it. The world has to be as it was
+## when the preview was made (its [member MDSWorld.revision] the same): otherwise, or when the
+## preview failed, nothing is written and {} is returned.
+static func apply_preview(world: MDSWorld, laid: Dictionary) -> Dictionary:
+	if not laid.get("ok", false) or (laid.get("world_data", {}) as Dictionary).is_empty() or int(laid.get("revision", -1)) != world.revision:
+		return {}
+	world.checkpoint()
+	world.data = (laid.world_data as Dictionary).duplicate(true)
+	world.notify_replaced()
+	return (laid.report as Dictionary).duplicate(true)
+
 func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 	var report := {"ok": false, "areas": [], "rooms": [], "start": "", "check": {}, "doors": [], "attempts": attempt + 1, "issues": []}
 	var plan := make_plan(attempt)
@@ -218,6 +235,8 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 			gen.area_color = color
 		gen.abilities = entry.found
 		gen.held = entry.held
+		# The next area's door asks for what this one hands out, so hand all of it out.
+		gen.give_all = true
 		gen.seed_value = int(hash("mds_world_area:%d:%d:%d" % [seed_value, attempt, i]) & 0x7fffffff)
 		gen.room_count = room_count
 		gen.layer = layer

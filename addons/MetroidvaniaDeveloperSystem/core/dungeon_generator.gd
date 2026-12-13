@@ -29,6 +29,8 @@ var profile: MDSStyleProfile = MDSStyleProfile.new()
 var abilities: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple"]
 ## Abilities the player already has on arrival.
 var held: PackedStringArray = []
+## Hand out every ability in [member abilities] (see [member MDSProgressionGenerator.give_all]).
+var give_all := false
 var seed_value := 0
 ## Exactly this many rooms (0: the profile's range).
 var room_count := 0
@@ -64,6 +66,7 @@ func make_plan(area: String) -> MDSProgressionGraph:
 	planner.profile = profile
 	planner.abilities = abilities
 	planner.held = held
+	planner.give_all = give_all
 	planner.seed_value = seed_value
 	planner.room_count = room_count
 	planner.prefix = key_prefix(area)
@@ -163,6 +166,11 @@ func _try(world: MDSWorld, plan: MDSProgressionGraph, at: Vector2i, attempt: int
 			cells[p] = true
 	cells = MDSAreaGenerator.largest_component(cells)
 	if cells.is_empty():
+		return {}
+	# Rooms cut from these cells can only take the start beside entrance_near where the cells
+	# touch it: when they don't, the attempt fails before the (slow) cutting into rooms. Rooms of
+	# whole screens may reach past the cells, so those are always cut.
+	if not entrance_near.is_empty() and not profile.screen_rooms and not _touches(cells, entrance_near):
 		return {}
 	var rooms: Array
 	if profile.screen_rooms:

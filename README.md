@@ -377,6 +377,8 @@ The room check (here and in the Issues tab) treats an `MDSGateBarrier` as open: 
 
 The dialog shows which area hands out what and which door opens each area, and, as the Dungeon dialog does, a preview of the world it will make: a **Rooms** tab with each area's rooms in its colour and a **Plan graph** tab, for the whole world or the area picked in **Show**. Click a room on either to select it: the line under the preview names its area, its place in the plan, what it hands out and what its doors need (`MDSWorldGenerator.preview()` gives the same layout in code). **Create room scenes** works here too, each room's cave in its own area's style. Each area's row has its map color (it starts on a color far from your other areas and from the areas above it) and, for a Screens area, the colors of its rock and of its open space (`gen.colors`, `gen.rock_colors`, `gen.back_colors`).
 
+The layout is made on a worker thread while you change the settings, and **Generate** writes that same layout at once (`MDSWorldGenerator.apply_preview()`); if you change something just before, it waits for the new layout and then writes it. **Create room scenes** then builds one room at a time with a count in the status bar, so the editor stays usable while a big world is built.
+
 ```gdscript
 var gen := MDSWorldGenerator.new()
 gen.area_count = 3

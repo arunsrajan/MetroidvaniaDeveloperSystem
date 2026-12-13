@@ -82,6 +82,14 @@ var _platforms: StaticBody2D
 var _probe: CharacterBody2D
 var _space: PhysicsDirectSpaceState2D
 var _jumps := 0
+## What the physics copy has already answered, kept until the copy is built again (or the room's
+## outline or the player changes), so a jump tried twice, in one run or in the next, is worked out
+## once: [from, target, ...] -> the result of [method simulate_jump] or [method simulate_side],
+## and x -> the floors of [method _floors_in_column].
+var _jump_cache: Dictionary = {}
+var _side_cache: Dictionary = {}
+var _floor_cache: Dictionary = {}
+var _cache_key: Array = []
 
 func _init(settings: Dictionary = {}) -> void:
 	configure(settings)
@@ -213,6 +221,7 @@ func free_proxy() -> void:
 
 func _begin() -> void:
 	free_proxy()
+	_clear_cache()
 	platforms.clear()
 	standing.clear()
 	launchers.clear()
@@ -429,6 +438,10 @@ func run(room_name := "") -> Array:
 	_jumps = 0
 	if not _space:
 		return issues
+	var key := [room_bounds(), player_size, jump_velocity, gravity, run_speed]
+	if key != _cache_key:
+		_clear_cache()
+		_cache_key = key
 	var prefix := room_name + ": " if not room_name.is_empty() else ""
 	for p in passages:
 		_check_passage(p, prefix)
@@ -441,6 +454,38 @@ func run(room_name := "") -> Array:
 		if check_routes:
 			_routes(prefix)
 	return issues
+
+func _clear_cache() -> void:
+	_jump_cache.clear()
+	_side_cache.clear()
+	_floor_cache.clear()
+	_cache_key = []
+
+## Runs the checks again after objects were added under [param root] (the scene or the painter's
+## root the copy was built from, with [param painter] for the Room view) that bring no collision of
+## their own ([method adds_collision]): their standing places are taken again, and every jump
+## the last run tried is answered from what it found. Returns what [method run] returns.
+func run_again_with_objects(root: Node, room_name := "", painter: MDSRoomPainter = null) -> Array:
+	standing.clear()
+	_collect_standing(root, painter)
+	return run(room_name)
+
+## Whether [param node] or a node under it gives the room something the check stands on, bumps
+## into or is thrown by (as [method build_from_scene] takes them in): a body with collision, tiles,
+## a freeform shape, a platform or a spring. A locked door's barrier doesn't count.
+static func adds_collision(node: Node) -> bool:
+	if node is MDSGateBarrier:
+		return false
+	if node is TileMapLayer or node is MDSFreeform or node.has_method(&"room_check_floors") or node.has_method(&"room_check_launch"):
+		return true
+	if node is StaticBody2D or node is AnimatableBody2D:
+		for c in node.get_children():
+			if c is CollisionShape2D or c is CollisionPolygon2D:
+				return true
+	for c in node.get_children():
+		if adds_collision(c):
+			return true
+	return false
 
 func _issue(kind: String, message: String, pos: Vector2) -> void:
 	issues.append({"kind": kind, "message": message, "pos": pos})
@@ -531,6 +576,8 @@ func _check_standing(s: Dictionary, prefix: String) -> void:
 
 ## Floors in a column: where solid starts with room for the player above, going down.
 func _floors_in_column(x: float, b: Rect2) -> PackedFloat32Array:
+	if _floor_cache.has(x):
+		return _floor_cache[x]
 	var out := PackedFloat32Array()
 	var y := b.position.y + 2.0
 	var was_solid := solid_at(Vector2(x + 0.31, y), GROUND | PLATFORM)
@@ -544,6 +591,7 @@ func _floors_in_column(x: float, b: Rect2) -> PackedFloat32Array:
 			if (in_room(Vector2(x, top - 4.0)) or in_room(Vector2(x, top - player_size.y * 0.5))) and box_free(Vector2(x, top - player_size.y / 2.0 - 1.5), Vector2(player_size.x * 0.6, player_size.y - 2.0)):
 				out.append(top)
 		was_solid = solid
+	_floor_cache[x] = out
 	return out
 
 ## Groups column floors into surfaces (runs of floor the player can walk along).
@@ -734,6 +782,14 @@ func _jump_out(s: Dictionary, p: Dictionary) -> bool:
 ## pos (feet), peak (highest feet y)}.
 func simulate_jump(from: Vector2, target_x: float, exit_y := -INF, up := -1.0, steer_above := INF) -> Dictionary:
 	_jumps += 1
+	var key := [from, target_x, exit_y, up, steer_above]
+	if _jump_cache.has(key):
+		return _jump_cache[key]
+	var result := _simulate_jump(from, target_x, exit_y, up, steer_above)
+	_jump_cache[key] = result
+	return result
+
+func _simulate_jump(from: Vector2, target_x: float, exit_y: float, up: float, steer_above: float) -> Dictionary:
 	var half := player_size.y / 2.0
 	_probe.global_position = from + Vector2(0, -half - 1.0)
 	var vel := Vector2(0, -(jump_velocity if up < 0.0 else up))
@@ -1032,6 +1088,15 @@ func _exit_from(s: Dictionary, p: Dictionary, h: float) -> bool:
 ## [param target_x]; true once the body's middle passes [param edge_x] going [param dir].
 func simulate_side(from: Vector2, target_x: float, edge_x: float, dir: float, up := -1.0) -> bool:
 	_jumps += 1
+	var key := [from, target_x, edge_x, dir, up]
+	if _side_cache.has(key):
+		return _side_cache[key]
+	var result := _simulate_side(from, target_x, edge_x, dir, up)
+	_side_cache[key] = result
+	return result
+
+func _simulate_side(from: Vector2, target_x: float, edge_x: float, dir: float, up: float) -> bool:
+	var bottom := room_bounds().end.y + 200.0
 	var half := player_size.y / 2.0
 	_probe.global_position = from + Vector2(0, -half - 1.0)
 	var vel := Vector2(0, -(jump_velocity if up < 0.0 else up))
@@ -1052,6 +1117,6 @@ func simulate_side(from: Vector2, target_x: float, edge_x: float, dir: float, up
 			vel = vel.slide(n)
 		if (_probe.global_position.x - edge_x) * dir > 0.0:
 			return true
-		if _probe.global_position.y > room_bounds().end.y + 200.0:
+		if _probe.global_position.y > bottom:
 			break
 	return false

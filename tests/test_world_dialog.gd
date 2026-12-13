@@ -3,12 +3,16 @@ extends "res://tests/test_case.gd"
 ## laid out in a copy before Generate (the world itself untouched), the same rooms Generate then
 ## makes, an area shown alone, and a room selected by a click in either view and described. Each
 ## area's color on the map, and a Screens area's rock and open-space colors, as Generate uses them.
+## Generate writes the world laid out for the preview, not laying it out again, and never on the
+## editor's thread; the views keep their drawing inside them; room scenes are checked once.
 
 func _run() -> void:
 	await _preview()
 	await _select()
 	await _later()
 	await _colors()
+	await _fast()
+	await _checked_once()
 
 func _close(d: MDSWorldGenerateDialog) -> void:
 	d.hide()
@@ -148,3 +152,78 @@ func _colors() -> void:
 	var fills := MDSGeneratedScenes.room_fills(world, room)
 	check(Color(fills.cave.get("rock_color", "")).is_equal_approx(rock) and Color(fills.cave.get("back_color", "")).is_equal_approx(back), "and paints its passages in the rock and open-space colors picked (%s)" % [fills.cave])
 	_close(d)
+
+func _fast() -> void:
+	var world := MDSWorld.new()
+	var d := _dialog(world)
+	d.set_area_count(2)
+	d.set_seed(5)
+	d.refresh_preview()
+	var p := d.get_preview()
+	check(d._preview_box.clip_contents and d._graph_box.clip_contents, "the room preview and the plan graph keep their drawing inside them (an area shown alone leaves the others outside)")
+	check(d.is_preview_current(), "the preview is the layout of the settings as they are")
+	# Generate writes that layout: no laying out again (the generator isn't run).
+	var t := Time.get_ticks_msec()
+	var r := d.generate_now()
+	var took := Time.get_ticks_msec() - t
+	var made: Array = Array(world.get_room_ids())
+	var ids: Array = p.rooms.map(func(x: Dictionary) -> String: return x.id)
+	made.sort()
+	ids.sort()
+	check(r.ok and made == ids and r.rooms.size() == ids.size() and not world.get_start_room().is_empty(), "Generate writes the world the preview laid out (%d rooms)" % made.size())
+	check(took < 1000, "and does it at once, without laying it out again (%d ms)" % took)
+	check(world.undo() and world.get_room_ids().is_empty(), "as one undo step")
+	_close(d)
+	# Generate pressed while the settings just changed: the world is laid out on the worker thread
+	# first, and written once it is ready; the editor's thread doesn't wait on it.
+	world = MDSWorld.new()
+	d = _dialog(world)
+	d.set_area_count(2)
+	d.set_seed(6)
+	var got: Array = []
+	d.generated.connect(func(rep: Dictionary) -> void: got.append(rep))
+	check(not d.is_preview_current(), "a change of settings makes the shown layout out of date")
+	d._on_generate_pressed()
+	check(got.is_empty() and world.get_room_ids().is_empty() and d.get_ok_button().disabled, "Generate pressed then waits for the layout, the world untouched meanwhile")
+	var waited := 0
+	while got.is_empty() and waited < 1200:
+		await get_tree().process_frame
+		waited += 1
+	check(got.size() == 1 and got[0].ok and world.get_room_ids().size() == (d.get_preview().rooms as Array).size(), "and writes it once it is laid out (%d rooms)" % world.get_room_ids().size())
+	_close(d)
+	# The world changed since the preview: laid out again for the world as it is.
+	world = MDSWorld.new()
+	d = _dialog(world)
+	d.set_area_count(2)
+	d.set_seed(7)
+	d.refresh_preview()
+	world.checkpoint()
+	world.add_area("Elsewhere", Color(0.3, 0.3, 0.3))
+	check(not d.is_preview_current(), "a change to the world makes the shown layout out of date")
+	r = d.generate_now()
+	check(r.ok and not world.get_room_ids().is_empty(), "Generate then lays the world out again (%d rooms)" % world.get_room_ids().size())
+	_close(d)
+
+# Room scenes: the check that runs after the objects are placed gives what a fresh check of the
+# saved scene gives (the Issues tab's), though it reuses the jumps the first check tried.
+func _checked_once() -> void:
+	var world := MDSWorld.new()
+	var gen := MDSWorldGenerator.new()
+	gen.area_count = 2
+	gen.abilities = MDSDungeonGenerateDialog.DEFAULT_FOUND
+	gen.seed_value = 3
+	var r := gen.generate(world, Vector2i.ZERO)
+	var ids: Array[String] = []
+	ids.assign(r.rooms.slice(0, 6))
+	var tiles := MDSTilesetFactory.get_or_create(TMP + "/world_dialog_tiles.tres")
+	var built := MDSGeneratedScenes.build(world, ids, func(id: String) -> String: return TMP + "/world_dialog_%s.tscn" % id, {}, tiles, 1, self)
+	var same := true
+	var objects := 0
+	for id in ids:
+		var after: Array = (built.issues.get(id, []) as Array).filter(func(i: Dictionary) -> bool: return i.kind != "placement").map(func(i: Dictionary) -> String: return i.message)
+		var fresh: Array = MDSGeneratedScenes.check_room(world, id, self).map(func(i: Dictionary) -> String: return i.message)
+		after.sort()
+		fresh.sort()
+		same = same and after == fresh
+		objects += (built.placed.get(id, []) as Array).size()
+	check(same and objects > 0, "a room scene's check after its %d objects are placed matches a fresh check of the saved scene" % objects)

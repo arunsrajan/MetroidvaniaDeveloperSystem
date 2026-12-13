@@ -969,7 +969,21 @@ func _make_room_scenes(ids: Array[String], what: String, text: String) -> void:
 	var tiles := MDSTilesetFactory.get_or_create(tiles_path if not tiles_path.is_empty() else MDSRoomView.DEFAULT_TILESET)
 	if room_view.painter:
 		room_view.close_room(false)
-	var built := MDSGeneratedScenes.build(world, ids, _default_scene_path, fills, tiles, hash(what), self)
+	# A room at a time, a frame between rooms, so the editor keeps drawing and answering while a
+	# world of many rooms is built; the status line counts them.
+	var built := {"made": [], "generated": [], "failed": {}, "placed": {}, "issues": {}, "margins": {}}
+	for i in ids.size():
+		_set_status("%s Making the room scenes: %d of %d (%s)..." % [text, i + 1, ids.size(), ids[i]])
+		await get_tree().process_frame
+		if not world.has_room(ids[i]):
+			continue
+		var one: Array[String] = [ids[i]]
+		var r := MDSGeneratedScenes.build(world, one, _default_scene_path, fills, tiles, hash(what), self)
+		for key in built:
+			if built[key] is Array:
+				built[key].append_array(r[key])
+			else:
+				built[key].merge(r[key])
 	var changed: Array = []
 	for id in ids:
 		if not world.get_scene_path(id).is_empty():

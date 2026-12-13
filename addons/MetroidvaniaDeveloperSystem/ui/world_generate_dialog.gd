@@ -50,6 +50,8 @@ var _selected := -1 ## the selected room (index into the preview's rooms)
 var _preview_timer: Timer
 var _preview_job := 0 ## bumped by each new preview; a finished layout for an older one is dropped
 var _preview_tasks: Array[int] = [] ## WorkerThreadPool tasks still laying out a preview
+var _shown_job := -1 ## the preview job whose layout is shown
+var _generate_when_laid := false ## Generate was pressed while the layout was still being made
 var _syncing := false
 
 func _init() -> void:
@@ -119,6 +121,7 @@ func _init() -> void:
 	_start = CheckBox.new()
 	_start.text = "Start the game in the first area if the world has no start room"
 	_start.button_pressed = true
+	_start.toggled.connect(func(_on: bool) -> void: _queue_preview())
 	content.add_child(_start)
 	_scenes = CheckBox.new()
 	_scenes.text = "Create room scenes: a cave in each room, with its bench, pickups, levers, boss arena and door barriers"
@@ -135,7 +138,7 @@ func _init() -> void:
 	add_child(_preview_timer)
 	_rebuild_rows()
 	MDSUi.scroll_content(self, columns)
-	confirmed.connect(generate_now)
+	confirmed.connect(_on_generate_pressed)
 
 # The right column: which area to show, the room preview and the plan graph, the selected room.
 func _make_views() -> Control:
@@ -154,6 +157,8 @@ func _make_views() -> Control:
 	_preview_box = Control.new()
 	_preview_box.name = "Rooms"
 	_preview_box.custom_minimum_size = Vector2(420, 400) * MDSUi.editor_scale()
+	# An area shown alone is fitted to the box; the other areas are drawn beyond it, cut off here.
+	_preview_box.clip_contents = true
 	_preview_box.tooltip_text = "The rooms Generate would lay out with these settings, beside the map. Click a room to select it"
 	_preview_box.draw.connect(func() -> void: MDSPlanViews.draw_rooms(_preview_box, _view, _focus, _selected))
 	_preview_box.resized.connect(func() -> void: _preview_box.queue_redraw())
@@ -162,6 +167,7 @@ func _make_views() -> Control:
 	_graph_box = Control.new()
 	_graph_box.name = "Plan graph"
 	_graph_box.custom_minimum_size = Vector2(420, 400) * MDSUi.editor_scale()
+	_graph_box.clip_contents = true
 	_graph_box.tooltip_text = "The progression plan: its places from the start (left) outward, and how they join. Orange links are locks, named by what opens them where there is room; hollow dots are optional places. Click a place to select its room"
 	_graph_box.draw.connect(_draw_graph)
 	_graph_box.resized.connect(func() -> void: _graph_box.queue_redraw())
@@ -414,6 +420,8 @@ func _queue_preview() -> void:
 		refresh_preview()
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		_generate_when_laid = false # closed while the layout was being made: nothing is written
 	if what == NOTIFICATION_PREDELETE:
 		for task in _preview_tasks:
 			WorkerThreadPool.wait_for_task_completion(task)
@@ -444,6 +452,10 @@ func _preview_done(job: int, result: Dictionary) -> void:
 			_preview_tasks.erase(task)
 	if job == _preview_job:
 		_show_preview(result)
+		_shown_job = job
+		if _generate_when_laid and _preview_timer.is_stopped():
+			_generate_when_laid = false
+			generate_now()
 
 ## Whether a preview is still being laid out.
 func is_preview_pending() -> bool:
@@ -457,6 +469,28 @@ func refresh_preview() -> void:
 	if not world:
 		return
 	_show_preview(make_generator().preview(world, at))
+	_shown_job = _preview_job
+
+## Whether the preview shown is the layout of the settings as they are now, of the world as it is
+## now: Generate then writes it as it is, without laying the world out again.
+func is_preview_current() -> bool:
+	return world != null and _shown_job == _preview_job and _preview_timer.is_stopped() and int(_preview.get("revision", -1)) == world.revision
+
+# Generate, pressed: the layout shown is written at once; while it is still being made (or the
+# settings or the world changed since), it is finished on the worker thread first, so the editor
+# never waits on it.
+func _on_generate_pressed() -> void:
+	if not world:
+		return
+	if is_preview_current():
+		generate_now()
+		return
+	_generate_when_laid = true
+	get_ok_button().disabled = true
+	if not _preview_timer.is_stopped() or _preview_tasks.is_empty() or int(_preview.get("revision", -1)) != world.revision:
+		_preview_timer.stop()
+		_start_preview_task()
+	_info.text = _plan_text + "\nLaying out the world; it is written as soon as it is ready..."
 
 func _show_preview(result: Dictionary) -> void:
 	var keep_focus := _focus
@@ -614,10 +648,16 @@ func _update_selected_text() -> void:
 		parts.append("optional")
 	_selected_label.text = "; ".join(parts) + "."
 
+## Generates the world now: the layout shown when it is current ([method is_preview_current]),
+## written without laying it out again, else laid out here.
 func generate_now() -> Dictionary:
 	if not world:
 		return {}
-	var report := make_generator().generate(world, at)
+	var report: Dictionary = {}
+	if is_preview_current():
+		report = MDSWorldGenerator.apply_preview(world, _preview) if _preview.get("ok", false) else (_preview.get("report", {}) as Dictionary)
+	if report.is_empty():
+		report = make_generator().generate(world, at)
 	if not report.ok:
 		_info.text = "Could not make the world: %s Try another seed, fewer areas or fewer rooms." % " ".join(report.issues)
 		return report

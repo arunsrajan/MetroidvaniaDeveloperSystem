@@ -2,13 +2,15 @@ extends "res://tests/test_case.gd"
 ## Several connected areas generated at once (MDSWorldGenerator): the abilities shared out between
 ## the areas, each area opening off an earlier one through a locked door into its start, every
 ## room reachable from the first area's start, the same world for the same seed, and the whole
-## world one undo step.
+## world one undo step. Each area hands out every ability it was given, even in a style that
+## rarely locks with abilities, so the world is finished on the first try.
 
 func _run() -> void:
 	_plan()
 	_world()
 	_same_seed()
 	_beside_other_rooms()
+	_all_handed_out()
 	await _dialog()
 
 func _plan() -> void:
@@ -117,6 +119,40 @@ func _beside_other_rooms() -> void:
 	var failed := bad.generate(world, Vector2i(520, 520))
 	check(not failed.ok and not failed.issues.is_empty() and world.get_room_ids().size() == before, "a world that can't be made writes nothing and says why")
 	check(world.can_undo() == undo_before, "and leaves no undo step behind")
+
+func _all_handed_out() -> void:
+	# Screens locks only some doors with abilities; on its own its plan may hand out none.
+	var planner := MDSProgressionGenerator.new()
+	planner.profile = MDSStyleProfile.preset("screens")
+	planner.abilities = ["dash", "wall_jump"]
+	var given_alone := 0
+	var given_all := 0
+	for s in 12:
+		planner.seed_value = s
+		planner.give_all = false
+		given_alone += _abilities_in(planner.generate())
+		planner.give_all = true
+		given_all += _abilities_in(planner.generate())
+	check(given_alone < 24 and given_all == 24, "a world's area plan hands out every ability it was given (alone %d of 24, in a world %d)" % [given_alone, given_all])
+	var gen := MDSWorldGenerator.new()
+	gen.area_count = 3
+	gen.styles = ["screens"]
+	gen.seed_value = 3
+	var world := MDSWorld.new()
+	var r := gen.generate(world)
+	check(r.ok and r.attempts == 1, "a Screens world is finished on the first try (%d tries)" % r.attempts)
+	var gained: Array = r.check.get("gained", [])
+	for a: Dictionary in r.areas:
+		for ability in a.found:
+			check(ability in gained, "%s is handed out in %s" % [ability, a.name])
+
+func _abilities_in(plan: MDSProgressionGraph) -> int:
+	var n := 0
+	for id in plan.get_node_ids():
+		for g in plan.get_node(id).grants:
+			if not str(g).begins_with("item:") and not str(g).begins_with("flag:"):
+				n += 1
+	return n
 
 func _dialog() -> void:
 	var world := MDSWorld.new()
