@@ -56,7 +56,8 @@ const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch",
 		if is_node_ready():
 			_apply_animations()
 @export var input_enabled := true
-## Abilities the player has when there is no [MDSWorldGame] (a room scene played on its own).
+## Abilities the player has when there is no [MDSWorldGame] (a room scene played on its own),
+## besides those the project's world starts the player with.
 @export var abilities_without_game: PackedStringArray = []
 ## Seconds standing on terrain before the spot counts as safe ground (where hazards send it back).
 @export var safe_ground_time := 0.2
@@ -357,13 +358,25 @@ func pressed(action: String, window := -1.0) -> bool:
 # --- Abilities -------------------------------------------------------------------------------------
 
 ## Whether the player has [param ability]: granted ([method MDSWorldGame.has_ability]) or lent by
-## equipment worn; without a game, [member abilities_without_game].
+## equipment worn; without a game, [member abilities_without_game] and those the project's world
+## starts the player with ([method MDSAnnotations.get_start_abilities]).
 func has_ability(ability: String) -> bool:
 	if ability.is_empty():
 		return true
 	if game:
 		return game.has_ability(ability) or (gameplay != null and gameplay.has_equipped_ability(ability))
-	return abilities_without_game.has(ability)
+	return abilities_without_game.has(ability) or _world_start_abilities().has(ability)
+
+var _world_start: Variant = null
+
+## The project world's start abilities, read once (none when it names no world file).
+func _world_start_abilities() -> PackedStringArray:
+	if _world_start == null:
+		_world_start = PackedStringArray()
+		var path := str(MDSLegacy.get_setting("metroidvania_developer_system/world_file", ""))
+		if not path.is_empty() and FileAccess.file_exists(path):
+			_world_start = MDSWorld.get_cached(path).get_start_abilities()
+	return _world_start
 
 # --- Movement helpers ---------------------------------------------------------------------------
 

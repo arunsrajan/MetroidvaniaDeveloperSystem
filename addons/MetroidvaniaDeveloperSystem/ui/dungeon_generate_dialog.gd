@@ -141,7 +141,7 @@ func _init() -> void:
 		var found := CheckBox.new()
 		found.tooltip_text = "Found in this area, behind or before a lock"
 		var held := CheckBox.new()
-		held.tooltip_text = "The player has it on arriving"
+		held.tooltip_text = "The player has it on arriving. When the game starts in this area, the game starts the player with it"
 		found.toggled.connect(func(on: bool) -> void:
 			if on and held.button_pressed:
 				held.set_pressed_no_signal(false)
@@ -220,9 +220,11 @@ func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 	_world_label.text = world.path.get_file() if not world.path.is_empty() else "(not saved yet)"
 	_color.color = MDSAreaGenerator.free_color(world, world.get_areas().size())
 	if first:
+		# What the world already starts the player with stays ticked as had.
+		var start := world.get_start_abilities()
 		for a: String in _found:
-			_found[a].button_pressed = a in DEFAULT_FOUND
-			_held[a].button_pressed = false
+			_found[a].button_pressed = a in DEFAULT_FOUND and not a in start
+			_held[a].button_pressed = a in start
 		_seed.value = randi() % 1000000
 	if first or _name.text.strip_edges().is_empty() or world.has_area(_name.text.strip_edges()):
 		var names := MDSAreaGenerator.new()

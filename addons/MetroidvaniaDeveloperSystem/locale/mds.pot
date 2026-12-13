@@ -4533,7 +4533,7 @@ msgid "Found in this area, behind or before a lock"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "The player has it on arriving"
+msgid "The player has it on arriving. When the game starts in this area, the game starts the player with it"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
@@ -7957,7 +7957,7 @@ msgid "Found somewhere in the world"
 msgstr ""
 
 #: ui/world_generate_dialog.gd
-msgid "The player has it from the start"
+msgid "The player has it from the start, in the game too"
 msgstr ""
 
 #: ui/world_generate_dialog.gd

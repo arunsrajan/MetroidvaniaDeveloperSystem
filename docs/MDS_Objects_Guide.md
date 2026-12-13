@@ -300,7 +300,7 @@ With `MDSWorldGame` it keeps its velocity through gates (the game restores it on
 | `stats` | MDSCombatStats |  | Health, mana and defense (its `MDSHealth` uses them). Empty: the game's (`MDSGameplay`), else 5 health. |
 | `body_size` |  | `Vector2(28, 60)` | The size of the body standing (its collision rectangle; the origin is its middle). |
 | `input_enabled` | bool | `true` | Off: the player ignores its controls (cutscenes). |
-| `abilities_without_game` | PackedStringArray | `[]` | Abilities the player has when there is no `MDSWorldGame` (a room scene played on its own). |
+| `abilities_without_game` | PackedStringArray | `[]` | Abilities the player has when there is no `MDSWorldGame` (a room scene played on its own), besides the project world's start abilities (the generate dialogs' **Already has**). |
 | `safe_ground_time` | float | `0.2` | Seconds standing on terrain before the spot counts as safe ground (where hazards send it back). |
 
 **Signals** (Node dock > Signals, to connect): `landed`, `jumped`, `died`, `respawned`, `state_changed(from: StringName, to: StringName)`

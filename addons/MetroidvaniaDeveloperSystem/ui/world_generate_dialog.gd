@@ -105,7 +105,7 @@ func _init() -> void:
 		var found := CheckBox.new()
 		found.tooltip_text = "Found somewhere in the world"
 		var held := CheckBox.new()
-		held.tooltip_text = "The player has it from the start"
+		held.tooltip_text = "The player has it from the start, in the game too"
 		found.toggled.connect(func(on: bool) -> void:
 			if on and held.button_pressed:
 				held.set_pressed_no_signal(false)
@@ -203,9 +203,11 @@ func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 	_syncing = true
 	_world_label.text = world.path.get_file() if not world.path.is_empty() else "(not saved yet)"
 	if first:
+		# What the world already starts the player with stays ticked as had.
+		var start := world.get_start_abilities()
 		for a: String in _found:
-			_found[a].button_pressed = a in MDSDungeonGenerateDialog.DEFAULT_FOUND
-			_held[a].button_pressed = false
+			_found[a].button_pressed = a in MDSDungeonGenerateDialog.DEFAULT_FOUND and not a in start
+			_held[a].button_pressed = a in start
 		_seed.value = randi() % 1000000
 		for i in _colors.size():
 			_colors[i].color = _free_color(i)

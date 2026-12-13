@@ -269,6 +269,9 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 		report.rooms.append_array(info.rooms)
 	if set_start and not had_start:
 		world.set_start_room(report.start)
+	# The game starts in the first area: what the player has there is what the game starts with.
+	if world.get_start_room() == report.start:
+		world.set_start_abilities(held)
 	var check := check_world(world, report.rooms, report.start)
 	report.check = check
 	if not check.unreached.is_empty():

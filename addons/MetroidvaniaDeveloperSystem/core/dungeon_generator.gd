@@ -553,6 +553,9 @@ func _write(world: MDSWorld, plan: MDSProgressionGraph, area: String, laid: Dict
 			world.set_gate_value(a, pair[0], "one_way", true)
 	if set_start and world.get_start_room().is_empty():
 		world.set_start_room(room_of[plan.start])
+	# The game starts in this area: what the player has on arriving is what the game starts with.
+	if world.get_start_room() in ids:
+		world.set_start_abilities(held)
 	if not area.is_empty():
 		world.set_area_value(area, "gen", {"seed": seed_value, "version": VERSION, "profile": profile.to_dict(), "plan": plan.to_dict()})
 	return {"rooms": ids, "room_of": room_of}

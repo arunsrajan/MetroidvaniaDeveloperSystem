@@ -165,6 +165,21 @@ func set_start_room(id: String) -> void:
 	data.start_room = id
 	_touch()
 
+## The abilities the player has from the start, before finding any ([code]start_abilities[/code]
+## in the settings): the generators' Already has abilities for the start area
+## ([member MDSDungeonGenerator.held], [member MDSWorldGenerator.held]). [MDSWorldGame] gives them
+## on a new game and with every save loaded, and a player played without a game has them too.
+func get_start_abilities() -> PackedStringArray:
+	var out := PackedStringArray()
+	for a: Variant in get_setting("start_abilities", []):
+		var id := str(a).strip_edges().to_lower().replace(" ", "_")
+		if not id.is_empty() and not id in out:
+			out.append(id)
+	return out
+
+func set_start_abilities(abilities: PackedStringArray) -> void:
+	set_setting("start_abilities", Array(abilities))
+
 func get_setting(key: String, default: Variant) -> Variant:
 	return data.get("settings", {}).get(key, default)
 

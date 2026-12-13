@@ -322,7 +322,7 @@ Change any field, or start from `MDSStyleProfile.new()`. The older names `MDSSty
 var gen := MDSDungeonGenerator.new()
 gen.profile = MDSStyleProfile.interlocked()
 gen.abilities = ["dash", "wall_jump", "double_jump"]   # handed out in this order
-gen.held = []                                         # abilities the player already has
+gen.held = []                                         # abilities the player already has (the game's start abilities when the area holds the start room)
 gen.seed_value = 12
 gen.room_count = 25                                   # or 0 for the style's range
 var report := gen.generate(world, "The Weavers' Hollow", Vector2i(0, 0))   # top-left paint cell
@@ -1649,6 +1649,8 @@ With `MDSWorldGame` it keeps its velocity through gates, is `Locked` while the g
 ### Abilities and pickups
 
 Each movement ability is a player state that can only be entered while the game has the ability (`MDSWorldGame.has_ability()`, or equipment worn that lends it). Built in (`gameplay/data/*.tres`): `double_jump`, `wall_jump`, `dash`, `air_dash`, `slide` (down + dash), `ledge_grab`, `climb` (`MDSClimbable`), `swim` (`MDSWater` with `swimmable` on), `glide` (jump held while falling), `grapple` (`MDSGrapplePoint`), `ground_pound` (down + dash in the air; breaks `cracked_floor`), `super_attack` (attacks break `reinforced` walls), plus `charge_attack` and `parry` for the attack controller.
+
+To start the player with an ability, tick it **Already has** in the Dungeon or World dialog when making the area the game starts in, or set it in code with `world.set_start_abilities(["wall_jump"])`. The game gives the world's start abilities on every new game and with every save loaded; a room scene played on its own has them too (with `MDSPlayer.abilities_without_game`).
 
 Room objects:
 
