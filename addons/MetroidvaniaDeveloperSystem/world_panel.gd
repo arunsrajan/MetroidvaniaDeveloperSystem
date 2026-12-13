@@ -984,6 +984,12 @@ func _make_room_scenes(ids: Array[String], what: String, text: String) -> void:
 				built[key].append_array(r[key])
 			else:
 				built[key].merge(r[key])
+		# The Issues tab's check of the new scene, now, while the editor is busy anyway: else
+		# every room is checked again after the build, and the map stutters until all are done.
+		if geometry_checks_enabled() and not world.get_scene_path(ids[i]).is_empty():
+			await get_tree().process_frame
+			if world.has_room(ids[i]):
+				geometry_checker.check_job_now(geometry_job(ids[i]))
 	var changed: Array = []
 	for id in ids:
 		if not world.get_scene_path(id).is_empty():
@@ -1885,8 +1891,12 @@ func geometry_jobs() -> Array:
 		var p := world.get_scene_path(id)
 		if p.is_empty() or not scene_database.has(p):
 			continue
-		jobs.append({"path": p, "name": id, "rects": world.get_local_rects(id), "passages": MDSRoomCheck.passages_from_world(world, id), "player": world.get_setting("player", {})})
+		jobs.append(geometry_job(id))
 	return jobs
+
+## The room check of room [param id]'s scene for the Issues tab (see MDSGeometryChecker).
+func geometry_job(id: String) -> Dictionary:
+	return {"path": world.get_scene_path(id), "name": id, "rects": world.get_local_rects(id), "passages": MDSRoomCheck.passages_from_world(world, id), "player": world.get_setting("player", {})}
 
 func _refresh_room_list() -> void:
 	room_tree.clear()

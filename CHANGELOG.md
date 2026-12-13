@@ -90,9 +90,12 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - The room check (the Issues tab's Geometry check and `MDSRoomCheck`) treats an `MDSGateBarrier` as open: a locked door no longer counts as a blocked passage or an exit out of reach.
 - **The World dialog is faster and keeps the editor responsive**: **Generate** writes the world its preview already laid out on the worker thread, at once, instead of laying it out again on the editor's thread (`MDSWorldGenerator.apply_preview()`; with settings changed since, it waits for the new layout with OK greyed out). **Create room scenes** builds one room a frame with a count in the status bar, so the editor keeps drawing. Each room is checked once, not again after its objects are placed, and the check reuses jumps it already tried (`MDSRoomCheck.run_again_with_objects`), which builds room scenes about twice as fast. Every area of a world hands out all the abilities it was given (`MDSProgressionGenerator.give_all`), so a Screens world no longer takes several tries, and an area laid beside an earlier one skips layouts that can't touch it.
 
+- **The map stays smooth after World or Dungeon makes room scenes**: each new room is given the Issues tab's Geometry check while it is built (`MDSGeometryChecker.check_job_now`), instead of every room being checked again afterwards, one per frame, which held each frame of the map for a tenth to a third of a second until all were done. Checks still made in the background pause after each one for as long as it took, so the editor keeps at least half its time.
+
 ### Fixed
 
 - The World and Dungeon dialogs' room preview and plan graph no longer draw past their box: with one area shown, the other areas spilled out over the dialog.
+- Dropping through a one-way platform (down + jump) no longer stops with "Trying to assign invalid previously freed instance" in `MDSPlayer._tick` when the platform is freed while the player is still falling through it, as when the room changes.
 
 ## [3.6.0] - 2026-12-09
 

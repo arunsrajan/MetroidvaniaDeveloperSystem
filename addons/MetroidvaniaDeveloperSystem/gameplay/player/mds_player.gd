@@ -281,11 +281,15 @@ func _tick(delta: float) -> void:
 	dash_cooldown_left = maxf(0.0, dash_cooldown_left - delta)
 	coyote_left = maxf(0.0, coyote_left - delta)
 	steer_lock_left = maxf(0.0, steer_lock_left - delta)
-	for b: Object in _exceptions.keys():
+	# Untyped on purpose: a platform freed while the player drops through it (a room change,
+	# a crumbling plank) is still a key here, and a typed loop variable errors on a freed object.
+	for b in _exceptions.keys():
+		if not is_instance_valid(b):
+			_exceptions.erase(b)
+			continue
 		_exceptions[b] = float(_exceptions[b]) - delta
-		if _exceptions[b] <= 0.0 or not is_instance_valid(b):
-			if is_instance_valid(b):
-				remove_collision_exception_with(b)
+		if _exceptions[b] <= 0.0:
+			remove_collision_exception_with(b)
 			_exceptions.erase(b)
 	if not _buffs.is_empty():
 		var expired := false

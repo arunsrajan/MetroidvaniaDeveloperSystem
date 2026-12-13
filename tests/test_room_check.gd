@@ -35,6 +35,15 @@ func _issues_tab_and_painter() -> void:
 	var job := {"path": path, "name": id, "rects": world.get_local_rects(id), "passages": MDSRoomCheck.passages_from_world(world, id), "player": {}}
 	var found := MDSGeometryChecker.check_now(job, host)
 	check(found.any(func(i: Dictionary) -> bool: return i.kind == "passage" and i.message.begins_with("Shaft_01: gate right1")), "the background check finds the blocked gate")
+	# A room checked as it is made (the World panel does it while building) is kept, so the
+	# next batch has nothing to check again.
+	var checker := MDSGeometryChecker.new()
+	add_child(checker)
+	var kept := checker.check_job_now(job)
+	check(kept.size() == found.size() and not checker.is_stale(job) and checker.issues_of(path).size() == found.size(), "a room checked right away keeps its result for the Issues tab")
+	checker.check([job])
+	check(not checker._running and checker._queue.is_empty(), "a batch does not check that room again")
+	checker.queue_free()
 	var meta := MDSSceneScanner.new().analyze_scene(path, false)
 	meta.geometry = found
 	var db := {path: meta}
