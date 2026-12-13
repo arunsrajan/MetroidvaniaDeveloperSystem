@@ -125,8 +125,9 @@ static func outdoor(inside: Dictionary, lo: Vector2i, hi: Vector2i, origin: Vect
 
 ## The rock of an arena (see [method outdoor] for the parameters): a flat floor three tiles
 ## thick, walls and a ceiling two thick, and platforms in tiers a jump apart, mirrored about the
-## middle, with room under each for the player.
-static func arena(inside: Dictionary, lo: Vector2i, hi: Vector2i, sides: Dictionary, gates: Array, rng: RandomNumberGenerator, tall := 4, reach := 6) -> Dictionary:
+## middle, with room under each for the player. Without [param tiers], the floor, walls and
+## ceiling alone: the painter adds only the ledges the doors need.
+static func arena(inside: Dictionary, lo: Vector2i, hi: Vector2i, sides: Dictionary, gates: Array, rng: RandomNumberGenerator, tall := 4, reach := 6, tiers := true) -> Dictionary:
 	var solid: Dictionary = {}
 	var floor_y := hi.y - 2
 	for x in range(lo.x, hi.x + 1):
@@ -136,7 +137,7 @@ static func arena(inside: Dictionary, lo: Vector2i, hi: Vector2i, sides: Diction
 	var mid := (lo.x + hi.x) / 2.0
 	var y := floor_y - maxi(tall + 1, reach - 1)
 	var tier := 0
-	while y > lo.y + tall + 3:
+	while tiers and y > lo.y + tall + 3:
 		var w := rng.randi_range(4, 7)
 		# Out from the middle, farther each tier: a staircase up both sides.
 		var off := width * (0.32 if tier % 2 == 0 else 0.12) + rng.randi_range(-2, 2)
@@ -148,7 +149,7 @@ static func arena(inside: Dictionary, lo: Vector2i, hi: Vector2i, sides: Diction
 		y -= maxi(tall + 1, reach - 1)
 		tier += 1
 	# A high one in the middle (for a boss to stand on, or the player to fight from).
-	if tier >= 2 and rng.randf() < 0.7:
+	if tiers and tier >= 2 and rng.randf() < 0.7:
 		var w := rng.randi_range(5, 8)
 		var top := y + maxi(tall + 1, reach - 1)
 		for x in range(roundi(mid - w / 2.0), roundi(mid + w / 2.0)):

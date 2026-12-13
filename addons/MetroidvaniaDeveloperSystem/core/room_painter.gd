@@ -2260,7 +2260,8 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 			var area_seed := int(cave.get("seed", hash(world.get_room_area(id))))
 			solid = MDSOpenLayouts.outdoor(inside, lo, hi, origin, sides, gate_cells, rng, area_seed, int(climb.tall), int(climb.reach), MDSOpenLayouts.neighbour_ground(world, id, sides, lo, hi, Vector2(ts)))
 		else:
-			solid = MDSOpenLayouts.arena(inside, lo, hi, sides, gate_cells, rng, int(climb.tall), int(climb.reach))
+			# In flat colours (Screens), no tiers: only the ledges a door needs.
+			solid = MDSOpenLayouts.arena(inside, lo, hi, sides, gate_cells, rng, int(climb.tall), int(climb.reach), not cave.has("rock_color"))
 	elif MDSCaveShapes.wanted(cave):
 		# The open space as shapes (a T, a U, an H...): see MDSCaveShapes.
 		var climb := climb_params(world)
@@ -2365,7 +2366,20 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		if not solid.has(c):
 			inside[c] = true
 	# Doors in the floor or the ceiling: a ladder of ledges up the doorway (see [method door_ledges]).
-	var ladder := door_ledges(world, id, inside) if passage_rock.is_empty() else ([] as Array[Vector2i])
+	# An arena in passage colors: a ladder up to a ceiling door only, the one way out there.
+	var flat_arena := passage_rock.is_empty() and cave.has("rock_color")
+	var ladder := door_ledges(world, id, inside, "top" if flat_arena else "") if passage_rock.is_empty() else ([] as Array[Vector2i])
+	if flat_arena:
+		# One plank across a floor doorway, a step under the floor, to land on coming up and to
+		# drop onto; no ladder up into the room.
+		for g in world.get_gates(id):
+			if world.get_gate_side(id, g) != "bot":
+				continue
+			var gc := cell_at("Terrain", world.get_gate_local_pos(id, g) - Vector2(0, tile_size().y) * 0.5)
+			for dx in range(-2, 3):
+				var c := Vector2i(gc.x + dx, gc.y - 1)
+				if inside.has(c):
+					plank_cells[c] = true
 	for c in ladder:
 		solid[c] = true
 	if bool(fills.get("paths", true)):
@@ -2818,7 +2832,8 @@ func climb_params(world: MDSWorld) -> Dictionary:
 ## (see [method climb_params]). Their rows and sides are fixed on the world's grid, not the
 ## room's, so the ledges of the room above and of the room below a door, generated each on its
 ## own, make one climb through it: a door can be gone down and come back up.
-func door_ledges(world: MDSWorld, id: String, inside: Dictionary) -> Array[Vector2i]:
+## With [param only] ("top" or "bot"), those of that side's gates alone.
+func door_ledges(world: MDSWorld, id: String, inside: Dictionary, only := "") -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var ts := tile_size()
 	var climb := climb_params(world)
@@ -2831,7 +2846,7 @@ func door_ledges(world: MDSWorld, id: String, inside: Dictionary) -> Array[Vecto
 		spots[gate_end(world, id, g, inside).get("cell", Vector2i(1 << 30, 0))] = true
 	for g in world.get_gates(id):
 		var side := world.get_gate_side(id, g)
-		if side != "top" and side != "bot":
+		if (side != "top" and side != "bot") or (not only.is_empty() and side != only):
 			continue
 		var gp := world.get_gate_local_pos(id, g)
 		var gc := cell_at("Terrain", gp + Vector2(0, ts.y if side == "top" else -ts.y) * 0.5)

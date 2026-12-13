@@ -99,7 +99,15 @@ func _passage() -> void:
 		if locked:
 			check(shaft_planks == 0, "passage, %s: nothing in the shaft up, climbed up its walls" % what)
 		else:
-			check(shaft_planks > 0, "passage, %s: planks up the shaft (%d cells)" % [what, shaft_planks])
+			# Steps lead up to the door: rock beside the shaft where a stair fits, planks where
+			# two side doors leave it no room (as in this one-screen room).
+			var steps := 0
+			for y in range(3, f - 3):
+				for x in range(4, 33):
+					var c := Vector2i(x, y)
+					if solid.has(c) and not solid.has(c + Vector2i.UP) and not solid.has(c + Vector2i.DOWN):
+						steps += 1
+			check(steps >= 6 or shaft_planks >= 6, "passage, %s: steps up to the door (%d planks, %d step cells)" % [what, shaft_planks, steps])
 		# The room's last row (its bottom wall's lowest).
 		var bottom := f
 		while solid.has(Vector2i(4, bottom + 1)):
@@ -111,12 +119,22 @@ func _passage() -> void:
 			across = across and not solid.has(Vector2i(x, f))
 		across = across and solid.has(Vector2i(16, f)) and solid.has(Vector2i(20, f))
 		check(across, "passage, %s: the shaft down opens in the floor between two lips, a plank across it just above the doorway" % what)
-		var rock_inside := 0
-		for y in range(3, f - 7):
-			for x in range(3, 14):
+		# The room open across its width a little over the floor; a shaft climbed up its walls
+		# stays narrow, rock each side of it down to a jump over the floor.
+		var open_row := 0
+		for x in range(3, 33):
+			if not solid.has(Vector2i(x, f - 3)):
+				open_row += 1
+		check(open_row >= 24, "passage, %s: the room open across its width (%d of 30 tiles)" % [what, open_row])
+		var pillar := 0
+		for y in range(3, f - 5):
+			for x in [14, 15, 21, 22]:
 				if solid.has(Vector2i(x, y)):
-					rock_inside += 1
-		check(rock_inside == 11 * (f - 10), "passage, %s: solid rock beside the shaft (%d cells)" % [what, rock_inside])
+					pillar += 1
+		if locked:
+			check(pillar == 4 * (f - 8), "passage, %s: rock each side of the narrow shaft (%d cells)" % [what, pillar])
+		else:
+			check(pillar < 2 * (f - 8), "passage, %s: no rock walls round the shaft (%d cells)" % [what, pillar])
 		check(p.layers.Foreground.get_used_cells().size() > 100 and p.layers.Decor.get_used_cells().is_empty(), "passage, %s: rock colored deep in, no plants" % what)
 		var inside := p.room_cells(world, "Cross")
 		var climb := p.climb_params(world)
@@ -138,7 +156,7 @@ func _passage() -> void:
 
 ## A passage room shaped by what its doors need: a pit of spikes too wide to jump before a dash
 ## door, a wall too high for one jump before a double jump door, rings to hook up to a grapple
-## door, planks too far apart for one jump up to a double jump door.
+## door, steps of rock too far apart for one jump up to a double jump door.
 func _abilities() -> void:
 	var lo := Vector2i.ZERO
 	var hi := Vector2i(71, 19)
@@ -181,10 +199,11 @@ func _abilities() -> void:
 	var up_g: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(20, 0), "side": "top", "requires": ["grapple"]}])
 	var in_shaft: Array = up_g.planks.keys().filter(func(c: Vector2i) -> bool: return absi(c.x - 20) <= 2 and c.y < f - 4)
 	check(up_g.hooks.size() >= 1 and in_shaft.is_empty(), "passage, grapple top door: rings up a bare shaft (%d)" % up_g.hooks.size())
+	# The rows of the steps of rock up to the door (floating, one tile thick).
 	var rows_of := func(d: Dictionary) -> Array:
 		var ys: Dictionary = {}
-		for c: Vector2i in d.planks:
-			if absi(c.x - 20) <= 2 and c.y < f - 4:
+		for c: Vector2i in d.solid:
+			if c.y >= 3 and c.y < f - 3 and c.x > 3 and c.x < hi.x - 3 and not d.solid.has(c + Vector2i.UP) and not d.solid.has(c + Vector2i.DOWN):
 				ys[c.y] = true
 		var out: Array = ys.keys()
 		out.sort()
@@ -196,7 +215,7 @@ func _abilities() -> void:
 		for i in ys.size() - 1:
 			g = maxi(g, int(ys[i + 1]) - int(ys[i]))
 		return g
-	check(not up_dj.is_empty() and gap.call(up_dj) > 2 and gap.call(up_open) <= 3 and up_dj.size() < up_open.size(), "passage, double jump top door: planks up the shaft too far apart for one jump (%s, open %s)" % [up_dj, up_open])
+	check(not up_dj.is_empty() and gap.call(up_dj) > 2 and gap.call(up_open) <= 3 and up_dj.size() < up_open.size(), "passage, double jump top door: rock steps up to it too far apart for one jump (%s, open %s)" % [up_dj, up_open])
 
 func _area() -> void:
 	var world := MDSWorld.new()

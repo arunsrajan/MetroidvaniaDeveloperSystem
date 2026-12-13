@@ -286,16 +286,27 @@ static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dic
 	for i in ur.size() - 1:
 		var a: int = ur[i]
 		var b: int = ur[i + 1]
-		# Where a shaft already stands on one of the two floors, or in a screen column's middle.
+		# In a screen column's middle or a little off it, away from a shaft climbed up its walls
+		# (the steps up to the hole stand in the room below).
 		var picks: Array = []
-		for x: int in anchors[a]:
-			if anchors[a][x] == "shaft":
-				picks.append(x)
-		for x: int in anchors[b]:
-			if anchors[b][x] == "shaft":
-				picks.append(x)
+		for col: Array in cols:
+			var mid := (int(col[0]) + int(col[1])) / 2
+			for off in [0, -8, 8]:
+				var cx := clampi(mid + off, lo.x + WALL + 3, hi.x - WALL - 3)
+				var near := false
+				for sh: Dictionary in shafts:
+					if sh.bare and absi(int(sh.x) - cx) < 12:
+						near = true
+				if not near and not picks.has(cx):
+					picks.append(cx)
+		# Where the steps up to the hole fit beside it (one side wide enough for all of them).
+		var steps := (floors[b] - 4 - (floors[a] + 2) + reach - 1) / maxi(reach, 1) + 1
+		var need := 2 * steps + 3
+		var fits: Array = picks.filter(func(cx: int) -> bool: return maxi(cx - lo.x - WALL, hi.x - WALL - cx) >= need)
+		if not fits.is_empty():
+			picks = fits
 		var x: int
-		if not picks.is_empty() and rng.randf() < 0.5:
+		if not picks.is_empty():
 			x = picks[rng.randi_range(0, picks.size() - 1)]
 		else:
 			var col: Array = cols[rng.randi_range(0, cols.size() - 1)]
@@ -303,33 +314,45 @@ static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dic
 		anchors[a][x] = "shaft"
 		anchors[b][x] = "shaft"
 		shafts.append({"x": x, "top": floors[a], "bottom": floors[b] - 1, "bare": false, "across": floors[a]})
-	# Shafts left bare: one side of each keeps its wall low, to catch with a jump.
-	var bare_x: Dictionary = {}
-	for sh: Dictionary in shafts:
-		if sh.bare:
-			bare_x[sh.x] = true
-	var notched: Dictionary = {} ## bare shaft x -> true once one side is higher beside it
 	var bumps: Dictionary = {} ## steps of rock on corridor floors
+	var stairs: Dictionary = {} ## shaft index -> true once steps of rock lead up to it
 	for r: int in ur:
 		var f: int = floors[r]
+		var top_row: int = int(rows[r][0])
 		var xs: Array = anchors[r].keys()
 		xs.sort()
-		var left_end: int = lo.x if anchors[r].has(lo.x) else maxi(lo.x + WALL, mini(int(xs[0]) - 12, int(xs[-1]) - 16))
-		var right_end: int = hi.x if anchors[r].has(hi.x) else mini(hi.x - WALL, maxi(int(xs[-1]) + 12, left_end + 16))
+		# The room's whole width, open up to near its top: a screen row's floor to a ceiling a
+		# tile or three under the rock above (the top wall, or the floor of the row above).
+		var plain_top := true
+		for sh: Dictionary in shafts:
+			if int(sh.bottom) == f - 1 and int(sh.across) < 0 and not sh.bare:
+				plain_top = false
+		var cb := (lo.y + WALL if r == 0 else top_row + 1) + (rng.randi_range(0, 2) if plain_top else 0)
+		var left_end := lo.x + WALL
+		var right_end := hi.x - WALL
 		var ceil: Dictionary = {}
 		for x in range(left_end, right_end + 1):
-			ceil[x] = f - head
+			ceil[x] = cb
+		var reserved: Array = [] ## [left x, right x] kept clear of steps and extra rock
 		if anchors[r].has(lo.x):
-			for x in range(lo.x, lo.x + 3):
+			for x in range(lo.x, lo.x + WALL):
 				ceil[x] = f - high
+			reserved.append([lo.x, lo.x + DOOR_REACH, true])
 		if anchors[r].has(hi.x):
-			for x in range(hi.x - 2, hi.x + 1):
+			for x in range(hi.x - WALL + 1, hi.x + 1):
 				ceil[x] = f - high
+			reserved.append([hi.x - DOOR_REACH, hi.x, true])
+		for x: int in drops:
+			if r == ur[-1]:
+				reserved.append([x - 4, x + 4, true])
+		for sh: Dictionary in shafts:
+			if int(sh.across) == f:
+				# A hole down to the row below.
+				reserved.append([int(sh.x) - 4, int(sh.x) + 4, true])
 		# A side door that needs an ability: what it gets past, past the doorway's own floor
 		# (DOOR_REACH): dash, a pit of spikes too wide to jump; double jump, a wall too high for
 		# one jump; grapple, a higher wall with a ring over it.
 		var blocks: Array = [] ## {kind, xs (door side first), wall}
-		var zone: Dictionary = {} ## door x -> [left x, right x] of what stands inside it
 		for g: Dictionary in gates:
 			var side := str(g.side)
 			var gc: Vector2i = g.cell
@@ -358,92 +381,108 @@ static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dic
 				cells.append(edge + inward * (DOOR_REACH + i))
 			var wall := reach + 2 if kind == "double_jump" else reach + 3
 			blocks.append({"kind": kind, "xs": cells, "wall": wall})
-			zone[edge] = [mini(edge, edge + inward * far), maxi(edge, edge + inward * far)]
-			if kind != "dash":
-				for i in range(DOOR_REACH - 3, DOOR_REACH + width + 3):
-					var x := edge + inward * i
-					ceil[x] = mini(int(ceil.get(x, f - head)), f - wall - head - (3 if kind == "grapple" else 0))
+			reserved.append([mini(edge, edge + inward * far), maxi(edge, edge + inward * far)])
 			if kind == "grapple":
 				hooks.append(Vector2i(edge + inward * (DOOR_REACH + 1), f - wall - 3))
-		# The stretches between doors and shafts: on a long one, higher beside one end, then
-		# a block hanging down; or a hall, higher in its middle; or a step of rock to hop.
-		var marks: Array = [] ## [left x, right x, what]
-		for x: int in xs:
-			if anchors[r][x] == "door":
-				if zone.has(x):
-					marks.append([zone[x][0], zone[x][1], "door"])
-				else:
-					marks.append([x, x + 2, "door"] if x == lo.x else [x - 2, x, "door"])
-			else:
-				marks.append([x - 3, x + 3, "shaft"])
-		var ends := [[left_end - 1, left_end - 1, "end"]]
-		ends.append_array(marks)
-		ends.append([right_end + 1, right_end + 1, "end"])
-		for k in ends.size() - 1:
-			var s: int = int(ends[k][1]) + 1
-			var e: int = int(ends[k + 1][0]) - 1
-			if e - s + 1 < 12:
+		# A shaft climbed up its walls (wall jump) or hooked up (grapple) stays a narrow way
+		# through the rock, its walls coming down to a jump over the floor.
+		for sh: Dictionary in shafts:
+			if sh.bare and int(sh.bottom) == f - 1:
+				var x: int = sh.x
+				for xx in range(x - 6, x + 7):
+					if ceil.has(xx):
+						ceil[xx] = f - head
+				reserved.append([x - 6, x + 6])
+		# Any other way up (an open ceiling door, one that needs double jump, a hole up to the
+		# row above): steps of rock up to it, no planks.
+		for i in shafts.size():
+			var sh: Dictionary = shafts[i]
+			if sh.bare or int(sh.bottom) != f - 1:
 				continue
-			var pick := rng.randf()
-			if pick < 0.2:
-				continue
-			if pick < 0.4:
-				# A hall: its middle higher, two tiles in from each end.
-				var up := rng.randi_range(3, 6)
-				for x in range(s + 2, e - 1):
-					ceil[x] = mini(int(ceil[x]), f - head - up)
-				continue
-			if pick < 0.55:
-				# A step of rock, one tile high, to hop over; as much room over it.
-				var w := rng.randi_range(3, mini(6, e - s - 5))
-				var at := rng.randi_range(s + 2, e - 2 - w)
-				for x in range(at, at + w):
-					bumps[Vector2i(x, f - 1)] = true
-					ceil[x] = mini(int(ceil[x]), f - head - 1)
-				continue
-			var left_what: String = ends[k][2]
-			var right_what: String = ends[k + 1][2]
-			var left_x: int = int(ends[k][0]) + 3
-			var right_x: int = int(ends[k + 1][0]) + 3
-			var at_left := left_what == "shaft" if left_what != right_what else rng.randf() < 0.5
-			# Not both sides of a bare shaft higher: its walls would start out of a jump's reach.
-			if at_left and left_what == "shaft" and bare_x.has(left_x) and notched.has(left_x):
-				at_left = false
-			if not at_left and right_what == "shaft" and bare_x.has(right_x) and notched.has(right_x):
-				at_left = true
-				if left_what == "shaft" and bare_x.has(left_x) and notched.has(left_x):
+			var x: int = sh.x
+			var top: int = (lo.y + reach + 1) if int(sh.across) < 0 else int(sh.across) + 2
+			var climb := int(sh.get("rise", -1)) if int(sh.get("rise", -1)) > 0 else reach
+			var room_left := x - left_end
+			var room_right := right_end - x
+			var tries: Array = [-1, 1] if room_left >= room_right else [1, -1]
+			for e: int in tries:
+				var made := stair(x, top, f, e, climb, left_end, right_end, reserved)
+				if made.is_empty():
 					continue
-			if at_left and left_what == "shaft":
-				notched[left_x] = true
-			if not at_left and right_what == "shaft":
-				notched[right_x] = true
-			var notch := rng.randi_range(2, 4)
-			for x in range(s, e + 1):
-				var from_notch := (x - s) if at_left else (e - x)
-				ceil[x] = f - high if from_notch < notch else f - gap
+				stairs[i] = true
+				for c: Vector2i in made.cells:
+					bumps[c] = true
+				var lim := lo.y + WALL if r == 0 else floors[r - 1] + 1
+				for cx: int in made.ceil:
+					if ceil.has(cx):
+						ceil[cx] = mini(int(ceil[cx]), maxi(lim, int(made.ceil[cx])))
+				reserved.append(made.span)
+				break
+		# The rest of the floor: now and then rock hanging from the ceiling, a step to hop or a
+		# block of rock over the floor, so no two rooms come out the same.
+		reserved.sort_custom(func(p: Array, q: Array) -> bool: return int(p[0]) < int(q[0]))
+		var free: Array = []
+		var at := left_end + 1
+		for span: Array in reserved:
+			if int(span[0]) - 1 - at >= 10:
+				free.append([at, int(span[0]) - 2])
+			at = maxi(at, int(span[1]) + 2)
+		if right_end - 1 - at >= 10:
+			free.append([at, right_end - 1])
+		for span: Array in free:
+			var s: int = span[0]
+			var e: int = span[1]
+			var pick := rng.randf()
+			if pick < 0.25:
+				continue
+			var w := rng.randi_range(3, mini(8, e - s - 3))
+			var x0 := rng.randi_range(s + 1, e - w)
+			if pick < 0.55:
+				# Rock hanging from the ceiling, room to walk under it.
+				var low := f - head - rng.randi_range(2, 5)
+				for x in range(x0, x0 + w):
+					ceil[x] = maxi(int(ceil[x]), low)
+			elif pick < 0.8:
+				# A step of rock, one or two tiles high, to hop over.
+				var h := rng.randi_range(1, 2)
+				for x in range(x0, x0 + w):
+					for y in range(f - h, f):
+						bumps[Vector2i(x, y)] = true
+			else:
+				# A block of rock over the floor, two thick, room under it to walk.
+				var y0 := f - head - rng.randi_range(2, 4)
+				if y0 - 2 > cb + 1:
+					for x in range(x0, x0 + w):
+						bumps[Vector2i(x, y0)] = true
+						bumps[Vector2i(x, y0 - 1)] = true
 		for x: int in ceil:
 			for y in range(int(ceil[x]), f):
 				solid.erase(Vector2i(x, y))
-		for b: Dictionary in blocks:
-			var cells: Array = b.xs
+		for bl: Dictionary in blocks:
+			var cells: Array = bl.xs
 			for i in cells.size():
 				var x: int = cells[i]
-				if b.kind == "dash":
+				if bl.kind == "dash":
 					solid.erase(Vector2i(x, f))
 					spikes.append(Vector2i(x, f))
 				else:
-					for y in range(f - int(b.wall), f):
+					for y in range(f - int(bl.wall), f):
 						solid[Vector2i(x, y)] = true
 	for c: Vector2i in bumps:
 		solid[c] = true
-	for sh: Dictionary in shafts:
+	for i in shafts.size():
+		var sh: Dictionary = shafts[i]
 		var x: int = sh.x
+		var stepped: bool = stairs.has(i)
+		# A hole up to the row above opens three tiles wide; steps of rock come up under it.
+		var y0 := int(sh.top)
+		var y1 := int(sh.top) if stepped and int(sh.across) >= 0 else int(sh.bottom)
 		for xx in range(x - 2, x + 3):
-			for y in range(int(sh.top), int(sh.bottom) + 1):
-				solid.erase(Vector2i(xx, y))
+			for y in range(y0, y1 + 1):
+				if not bumps.has(Vector2i(xx, y)):
+					solid.erase(Vector2i(xx, y))
 		if int(sh.across) >= 0:
-			# The upper floor goes on past the shaft's mouth as a lip each side: the player
-			# drops down the middle and jumps across it.
+			# The upper floor goes on past the hole as a lip each side.
 			solid[Vector2i(x - 2, int(sh.across))] = true
 			solid[Vector2i(x + 2, int(sh.across))] = true
 		if sh.get("hook", false):
@@ -451,7 +490,8 @@ static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dic
 			while hy > int(sh.top) + 1:
 				hooks.append(Vector2i(x, hy))
 				hy -= 7
-		if not sh.bare:
+		if not sh.bare and not stepped:
+			# No room for steps: planks across the shaft to jump up through.
 			var gap_rows := int(sh.get("rise", -1))
 			if gap_rows < 0:
 				gap_rows = rise
@@ -476,3 +516,59 @@ static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dic
 		solid[Vector2i(x - 2, f)] = true
 		solid[Vector2i(x + 2, f)] = true
 	return solid
+
+## Steps of rock up to a way up at column [param x]: the top one two tiles wide beside the
+## column at row [param top], the others two wide and [param step] rows apart, going down
+## toward [param e] (-1 left, 1 right) to a block two high on the floor (row [param f]) to hop
+## onto, two tiles past the lowest step, every step high enough to walk under. Each step is climbed with a jump onto
+## the next; nothing hangs over a step where the player jumps from it. {} when they don't fit
+## between [param left] and [param right] or would cross [param reserved] ([[left x, right x,
+## floor only, [left x, right x] kept clear of the block on the floor]]: a span kept clear on the
+## floor alone takes steps over it).
+## Otherwise {cells, span: [left x, right x], ceil: {x: the highest row the ceiling may start
+## at for the climb}}.
+static func stair(x: int, top: int, f: int, e: int, step: int, left: int, right: int, reserved: Array = []) -> Dictionary:
+	var rows: Array[int] = [top]
+	while rows[-1] + step <= f - 2 - step:
+		rows.append(rows[-1] + step)
+	if rows[-1] < f - 2 - step:
+		rows.append(f - 2 - step)
+	var cells: Array[Vector2i] = []
+	var ceil: Dictionary = {}
+	for cx in range(x - 3, x + 4):
+		ceil[cx] = top - 1
+	var lo_x := x
+	var hi_x := x
+	for j in rows.size() + 1:
+		var cols: Array[int] = [x - e, x - 2 * e]
+		if j == rows.size():
+			# Two tiles clear of the lowest step, so the floor beside the block has head room
+			# to jump onto it.
+			cols = [x + e * (2 * j + 1), x + e * (2 * j + 2)]
+		elif j > 0:
+			cols = [x + e * (2 * j - 1), x + e * 2 * j]
+		var ys: Array[int] = [f - 2, f - 1]
+		if j < rows.size():
+			ys = [rows[j]]
+		for cx: int in cols:
+			lo_x = mini(lo_x, cx)
+			hi_x = maxi(hi_x, cx)
+			for y: int in ys:
+				cells.append(Vector2i(cx, y))
+			if j > 0 and j < rows.size():
+				# Room to stand on the step and jump from it.
+				for nx in [cx, cx - e]:
+					ceil[nx] = mini(int(ceil.get(nx, rows[j])), rows[j] - 3 - step)
+	if lo_x < left or hi_x > right:
+		return {}
+	# Steps high over the floor may stand over a doorway's floor or a hole; the block on the
+	# floor may not, nor anything over a way kept clear.
+	var foot: Array[int] = [x + e * (2 * rows.size() + 1), x + e * (2 * rows.size() + 2)]
+	for span: Array in reserved:
+		var floor_only: bool = span.size() > 2 and span[2]
+		var a := mini(foot[0], foot[1]) if floor_only else lo_x
+		var b := maxi(foot[0], foot[1]) if floor_only else hi_x
+		var gap := 0 if floor_only else 1
+		if a - gap <= int(span[1]) and b + gap >= int(span[0]):
+			return {}
+	return {"cells": cells, "span": [lo_x - 1, hi_x + 1], "ceil": ceil}
