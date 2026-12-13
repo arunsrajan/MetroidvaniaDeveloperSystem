@@ -41,6 +41,15 @@ func _crossable(world: MDSWorld, id: String, painter: MDSRoomPainter) -> Array:
 	var solid: Dictionary = {}
 	for c in painter.layers.Terrain.get_used_cells():
 		solid[c] = true
+	# The one-way planks it put in are floors too (thin rock made planks, ladders up shafts).
+	painter.plank_cells = {}
+	var ts := painter.tile_size()
+	for n in painter.root.get_children():
+		if n.has_meta(MDSRoomPainter.PLANK_META):
+			var x: float = n.position.x - n.size.x / 2.0 + ts.x / 2.0
+			while x < n.position.x + n.size.x / 2.0:
+				painter.plank_cells[painter.cell_at("Terrain", Vector2(x, n.position.y))] = true
+				x += ts.x
 	var ends: Array = []
 	for g in world.get_gates(id):
 		var e := painter.gate_end(world, id, g, inside)
