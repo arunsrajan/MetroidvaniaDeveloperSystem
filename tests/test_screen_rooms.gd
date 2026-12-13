@@ -171,8 +171,9 @@ func _abilities() -> void:
 		var planks: Dictionary = {}
 		var hooks: Array = []
 		var spikes: Array = []
-		var solid := MDSScreenRooms.passage(inside, lo, hi, screens, gates, rng, 3, 2, 3, planks, hooks, spikes)
-		return {"solid": solid, "planks": planks, "hooks": hooks, "spikes": spikes}
+		var walls: Array = []
+		var solid := MDSScreenRooms.passage(inside, lo, hi, screens, gates, rng, 3, 2, 3, planks, hooks, spikes, walls)
+		return {"solid": solid, "planks": planks, "hooks": hooks, "spikes": spikes, "walls": walls}
 	var f := 17
 	# Dash at the left door.
 	var dash: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left", "requires": ["dash"]}, {"cell": Vector2i(71, 15), "side": "right"}])
@@ -208,14 +209,28 @@ func _abilities() -> void:
 		var out: Array = ys.keys()
 		out.sort()
 		return out
-	var up_dj: Array = rows_of.call(made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(20, 0), "side": "top", "requires": ["double_jump"]}]))
-	var up_open: Array = rows_of.call(made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(20, 0), "side": "top"}]))
+	var dj_up: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(20, 0), "side": "top", "requires": ["double_jump"]}])
+	var up_dj: Array = rows_of.call(dj_up)
+	var open_up: Dictionary = made.call([{"cell": Vector2i(0, 15), "side": "left"}, {"cell": Vector2i(20, 0), "side": "top"}])
+	var up_open: Array = rows_of.call(open_up)
 	var gap := func(ys: Array) -> int:
 		var g := 0
 		for i in ys.size() - 1:
 			g = maxi(g, int(ys[i + 1]) - int(ys[i]))
 		return g
-	check(not up_dj.is_empty() and gap.call(up_dj) > 2 and gap.call(up_open) <= 3 and up_dj.size() < up_open.size(), "passage, double jump top door: rock steps up to it too far apart for one jump (%s, open %s)" % [up_dj, up_open])
+	check(not up_dj.is_empty() and gap.call(up_dj) > 2 and dj_up.walls.is_empty(), "passage, double jump top door: rock steps up to it too far apart for one jump (%s)" % [up_dj])
+	# An open top door with room for steps: no slanting steps, a straight shaft between two walls,
+	# open from the floor to the door, with nothing in it and walls each side down to a jump over
+	# the floor.
+	var sw: Array = open_up.walls
+	var straight: bool = sw.size() == 1 and int(sw[0].x) == 20 and up_open.is_empty()
+	if straight:
+		for y in range(int(sw[0].top), int(sw[0].bottom) + 1):
+			for x in range(18, 23):
+				straight = straight and not open_up.solid.has(Vector2i(x, y)) and not open_up.planks.has(Vector2i(x, y))
+		for y in range(3, f - 5):
+			straight = straight and open_up.solid.has(Vector2i(17, y)) and open_up.solid.has(Vector2i(23, y))
+	check(straight, "passage, open top door: a straight bare shaft between two walls, no steps (%s, steps %s)" % [sw, up_open])
 
 func _area() -> void:
 	var world := MDSWorld.new()

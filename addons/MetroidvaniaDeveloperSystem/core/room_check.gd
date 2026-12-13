@@ -64,6 +64,10 @@ var platforms: Array = []
 var standing: Array = []
 ## Springs: [{feet (scene-local), height}], extra jumps from where they stand.
 var launchers: Array = []
+## Straight shafts between two walls climbed with wall jump (scene-local Rect2s, from the room
+## root's [constant MDSRoomPainter.WALL_SHAFTS_META]): the floors at a shaft's foot and at its
+## top count as joined, and a ceiling passage at its top as reached from its foot.
+var wall_shafts: Array = []
 ## Also check the routes through the room ([method run]): from where the player comes in through
 ## each passage, every other passage is reached and gone out through, every standing object is
 ## reached and left again, and no floor the player can get to (falling into a pit) leaves them
@@ -162,6 +166,7 @@ static func rects_from_metsys(room: MDSMapModel.Room, cell_size: Vector2) -> Arr
 ## [param host], which must be in the tree.
 func build_from_scene(root: Node, host: Node) -> void:
 	_begin()
+	wall_shafts = root.get_meta(MDSRoomPainter.WALL_SHAFTS_META, [])
 	_add_node(root, root, false)
 	_collect_standing(root)
 	_finish(host)
@@ -170,6 +175,7 @@ func build_from_scene(root: Node, host: Node) -> void:
 ## shapes, and the rest of its scene.
 func build_from_painter(painter: MDSRoomPainter, host: Node) -> void:
 	_begin()
+	wall_shafts = painter.root.get_meta(MDSRoomPainter.WALL_SHAFTS_META, [])
 	for n in MDSRoomPainter.LAYER_ORDER:
 		_add_tile_layer(painter.layers[n], painter.layers[n].transform)
 	# Free tile pieces collide like their layer's tiles, wherever they were moved or turned.
@@ -669,6 +675,11 @@ func _reachability(prefix: String) -> void:
 			if (_may_reach(s, t, h) and _jump_between(s, t)) or _launch_to(springs, t):
 				t.reachable = true
 				queue.append(t)
+		# Up a straight shaft's walls, from its foot to its top.
+		for t in _shaft_tops(s):
+			if not t.reachable:
+				t.reachable = true
+				queue.append(t)
 	# Exits up out of the room.
 	for p in passages:
 		# A door that needs an ability (wall jump up a bare shaft) isn't climbed to without it.
@@ -676,6 +687,9 @@ func _reachability(prefix: String) -> void:
 			continue
 		var out := false
 		for s in surfaces:
+			if s.reachable and _shaft_exit(s, p):
+				out = true
+				break
 			if s.reachable and ((_may_exit(s, p, h) and _jump_out(s, p)) or _launch_out(_launchers_on(s), p)):
 				out = true
 				break
@@ -686,6 +700,33 @@ func _reachability(prefix: String) -> void:
 					for q in s.points:
 						highest = minf(highest, q.y)
 			_issue("climb", "%sthe exit %s can't be reached by jumping (the highest floor the player reaches is %d px below it; a jump rises %d px)" % [prefix, p.name, int(highest - p.pos.y) if highest != INF else 0, int(h)], p.pos)
+
+## The floors a player on [param s] climbs to up a straight shaft's walls ([member wall_shafts]):
+## [param s] is at a shaft's foot (it runs under the shaft, near its bottom), and they are the
+## floors beside or across the shaft's top.
+func _shaft_tops(s: Dictionary) -> Array:
+	var out: Array = []
+	for r: Rect2 in wall_shafts:
+		if not _at_shaft(s, r, r.end.y):
+			continue
+		for t in surfaces:
+			if t != s and _top(t) < _top(s) and _at_shaft(t, r, r.position.y):
+				out.append(t)
+	return out
+
+## Whether ceiling passage [param p] is at the top of a straight shaft whose foot is [param s].
+func _shaft_exit(s: Dictionary, p: Dictionary) -> bool:
+	for r: Rect2 in wall_shafts:
+		if p.pos.x >= r.position.x - 4.0 and p.pos.x <= r.end.x + 4.0 and p.pos.y <= r.position.y + 48.0 and _at_shaft(s, r, r.end.y):
+			return true
+	return false
+
+## Whether surface [param s] reaches within a few tiles of shaft [param r]'s columns, with its
+## top near height [param y].
+func _at_shaft(s: Dictionary, r: Rect2, y: float) -> bool:
+	var a := _span(s)
+	var near := r.size.x
+	return a.y >= r.position.x - near and a.x <= r.end.x + near and absf(_top(s) - y) <= near
 
 func _span(s: Dictionary) -> Vector2:
 	return Vector2(s.points[0].x, s.points[s.points.size() - 1].x)
@@ -928,6 +969,10 @@ func _edges_of(i: int, h: float) -> Array:
 	for j in _drops_through(s):
 		if j != i and not out.has(j):
 			out.append(j)
+	for t in _shaft_tops(s):
+		var j := surfaces.find(t)
+		if j != i and not out.has(j):
+			out.append(j)
 	_edges[i] = out
 	return out
 
@@ -1045,7 +1090,7 @@ func _exit_from(s: Dictionary, p: Dictionary, h: float) -> bool:
 	var a := _span(s)
 	match str(p.side):
 		"top":
-			return (_may_exit(s, p, h) and _jump_out(s, p)) or _launch_out(_launchers_on(s), p)
+			return _shaft_exit(s, p) or (_may_exit(s, p, h) and _jump_out(s, p)) or _launch_out(_launchers_on(s), p)
 		"left", "right":
 			var out_dir := -1.0 if p.side == "left" else 1.0
 			var gap := maxf(0.0, maxf(pos.x - a.y, a.x - pos.x))

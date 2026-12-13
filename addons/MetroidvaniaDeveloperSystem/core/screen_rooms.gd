@@ -215,6 +215,10 @@ static func passage_wanted(cave: Dictionary) -> bool:
 ## lip of floor each side, and so does a shaft down to a floor door, with a plank across it just
 ## above the doorway.
 ## Any other shaft has planks every [param step] rows on alternate sides, to jump up through.
+## A way up where steps of rock would fit (an open ceiling door, a hole up to the row above) is
+## a straight shaft between two walls instead, like a wall-jump shaft: fallen down, and climbed
+## up its walls with wall jump. Those shafts go in [param walls] ({x, top, bottom}: its columns
+## x-2..x+2, rows top..bottom). Up to a door that needs double jump, steps of rock still.
 ##
 ## A door that needs an ability ([code]requires[/code] in [param gates]) is got to with it. Up
 ## to a ceiling door: wall jump, a bare shaft, climbed up its walls; double jump, planks too far
@@ -224,7 +228,7 @@ static func passage_wanted(cave: Dictionary) -> bool:
 ## ring over it.
 ## [param screens] as [method rock] takes it; [param gates]: [{cell, side, requires}];
 ## [param reach]: rows a jump climbs. Planks go in [param planks].
-static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dictionary, gates: Array, rng: RandomNumberGenerator, tall := 3, reach := 2, step := 3, planks: Dictionary = {}, hooks: Array = [], spikes: Array = []) -> Dictionary:
+static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dictionary, gates: Array, rng: RandomNumberGenerator, tall := 3, reach := 2, step := 3, planks: Dictionary = {}, hooks: Array = [], spikes: Array = [], walls: Array = []) -> Dictionary:
 	var solid: Dictionary = {}
 	for y in range(lo.y, hi.y + 1):
 		for x in range(lo.x, hi.x + 1):
@@ -393,8 +397,10 @@ static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dic
 					if ceil.has(xx):
 						ceil[xx] = f - head
 				reserved.append([x - 6, x + 6])
-		# Any other way up (an open ceiling door, one that needs double jump, a hole up to the
-		# row above): steps of rock up to it, no planks.
+		# Any other way up (an open ceiling door, a hole up to the row above): where steps of
+		# rock up to it would fit, a straight shaft between two walls instead (no slanting
+		# steps); where they wouldn't, planks up the shaft (below). Up to a door that needs
+		# double jump, the steps of rock themselves, too far apart for one jump.
 		for i in shafts.size():
 			var sh: Dictionary = shafts[i]
 			if sh.bare or int(sh.bottom) != f - 1:
@@ -409,14 +415,22 @@ static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dic
 				var made := stair(x, top, f, e, climb, left_end, right_end, reserved)
 				if made.is_empty():
 					continue
-				stairs[i] = true
-				for c: Vector2i in made.cells:
-					bumps[c] = true
-				var lim := lo.y + WALL if r == 0 else floors[r - 1] + 1
-				for cx: int in made.ceil:
-					if ceil.has(cx):
-						ceil[cx] = mini(int(ceil[cx]), maxi(lim, int(made.ceil[cx])))
-				reserved.append(made.span)
+				if int(sh.get("rise", -1)) > 0:
+					stairs[i] = true
+					for c: Vector2i in made.cells:
+						bumps[c] = true
+					var lim := lo.y + WALL if r == 0 else floors[r - 1] + 1
+					for cx: int in made.ceil:
+						if ceil.has(cx):
+							ceil[cx] = mini(int(ceil[cx]), maxi(lim, int(made.ceil[cx])))
+					reserved.append(made.span)
+					break
+				# The walls come down to a jump over the floor, as a wall-jump shaft's.
+				sh["straight"] = true
+				for xx in range(x - 6, x + 7):
+					if ceil.has(xx):
+						ceil[xx] = f - head
+				reserved.append([x - 6, x + 6])
 				break
 		# The rest of the floor: now and then rock hanging from the ceiling, a step to hop or a
 		# block of rock over the floor, so no two rooms come out the same.
@@ -490,6 +504,9 @@ static func passage(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dic
 			while hy > int(sh.top) + 1:
 				hooks.append(Vector2i(x, hy))
 				hy -= 7
+		if sh.get("straight", false):
+			walls.append({"x": x, "top": int(sh.top), "bottom": int(sh.bottom)})
+			continue
 		if not sh.bare and not stepped:
 			# No room for steps: planks across the shaft to jump up through.
 			var gap_rows := int(sh.get("rise", -1))

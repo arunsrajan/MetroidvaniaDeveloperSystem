@@ -122,6 +122,11 @@ const PLANK_META := &"mds_generated_plank"
 ## Root meta: where a generated passage wants grapple rings (scene-local positions, see
 ## [method MDSGeneratedScenes.place_objects]).
 const HOOKS_META := &"mds_grapple_rings"
+## Straight shafts between two walls a passage climbs up instead of steps (see
+## [method MDSScreenRooms.passage]): their rectangles, local to the room's root (Array of Rect2),
+## climbed up their walls with wall jump. [MDSRoomCheck] counts the floors at their two ends as
+## joined.
+const WALL_SHAFTS_META := &"mds_wall_shafts"
 
 const COLOR_SOURCE_NAME := "MDS colors"
 const MAX_UNDO := 60
@@ -2116,6 +2121,10 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	var spike_pits: Array = [] ## spiked cells a passage wants (a pit to dash over)
 	if root.has_meta(HOOKS_META):
 		root.remove_meta(HOOKS_META)
+	if root.has_meta(WALL_SHAFTS_META):
+		root.remove_meta(WALL_SHAFTS_META)
+	var wall_shafts: Array = [] ## straight shafts a passage climbs instead of steps ({x, top, bottom})
+	var shaft_steps: Dictionary = {} ## rock that stands in a straight shaft until the hazards go in
 	_ladder_planks = climb_margin > 0 or not fills.get(HINTS_KEY, {}).get("stuck", []).is_empty()
 	var rock: Dictionary = fills.get("terrain", {})
 	if not has_terrains() and (rock.is_empty() or str(rock.get("type", "")) == "terrain"):
@@ -2240,15 +2249,34 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		if MDSScreenRooms.passage_wanted(cave):
 			# Cut as passages through solid rock; a shaft up to a door that needs wall jump is
 			# climbed up its walls.
-			solid = MDSScreenRooms.passage(inside, lo, hi, grid, gate_cells, rng, int(climb.tall), int(climb.reach), int(climb.step), plank_cells, hooks, spike_pits)
+			solid = MDSScreenRooms.passage(inside, lo, hi, grid, gate_cells, rng, int(climb.tall), int(climb.reach), int(climb.step), plank_cells, hooks, spike_pits, wall_shafts)
 			passage_rock = solid.duplicate()
+			# Until the hazards are in, steps of rock up each straight shaft between two walls, so
+			# the ways checked and carved here take it as climbed (by its walls, with wall jump).
+			for sh: Dictionary in wall_shafts:
+				var on_left := true
+				var y := int(sh.bottom) + 1 - int(climb.reach)
+				while y > int(sh.top) + 1:
+					for xx in (range(int(sh.x) - 2, int(sh.x)) if on_left else range(int(sh.x) + 1, int(sh.x) + 3)):
+						if not solid.has(Vector2i(xx, y)):
+							solid[Vector2i(xx, y)] = true
+							shaft_steps[Vector2i(xx, y)] = true
+					on_left = not on_left
+					y -= int(climb.reach)
 			var rings := PackedVector2Array()
 			for c: Vector2i in hooks:
 				rings.append(cell_rect("Terrain", c).get_center())
 			if not rings.is_empty():
 				root.set_meta(HOOKS_META, rings)
+			var shaft_rects: Array[Rect2] = []
+			for sh: Dictionary in wall_shafts:
+				var x: int = sh.x
+				shaft_rects.append(cell_rect("Terrain", Vector2i(x - 2, int(sh.top))).merge(cell_rect("Terrain", Vector2i(x + 2, int(sh.bottom)))))
+			if not shaft_rects.is_empty():
+				root.set_meta(WALL_SHAFTS_META, shaft_rects)
 			cave = cave.duplicate()
-			cave["wall_climb"] = gate_cells.any(func(g: Dictionary) -> bool: return g.side == "top" and "wall_jump" in g.requires)
+			# Climbed up its walls: a wall-jump door, or a straight shaft between two walls.
+			cave["wall_climb"] = not wall_shafts.is_empty() or gate_cells.any(func(g: Dictionary) -> bool: return g.side == "top" and "wall_jump" in g.requires)
 		else:
 			solid = MDSScreenRooms.rock(inside, lo, hi, grid, gate_cells, rng, int(climb.tall), int(climb.reach), plank_cells)
 	elif MDSCaveShapes.is_open(cave):
@@ -2423,6 +2451,10 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		# Without wall jumps: the player may not have them yet.
 		climb_out(inside, solid, out_ends, out_keep, int(climb.reach), int(climb.step), int(climb.tall), false,
 			hints.get("stuck", []).map(hint_cell), hints.get("good", []).map(hint_cell), plank_cells, plank_cells)
+		# The steps up the straight shafts go before the pinches are opened (a floor under one
+		# would be dug out).
+		for c: Vector2i in shaft_steps:
+			solid.erase(c)
 		open_pinches(inside, solid, out_keep, maxi(2, int(climb.tall) - 1))
 		# Thin floating rock becomes planks, which the player passes up through instead of hitting
 		# their head on; then the planks no one reaches go (platforms that lead nowhere). Not in
@@ -2437,6 +2469,16 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 					solid[c] = true
 				plank_cells = before
 			drop_unreached_planks(inside, solid, out_ends, plank_cells, int(climb.reach), MDSCaveShapes.wall_climb(cave))
+	# A straight shaft between two walls is bare again: no steps, and none of the rock the ladders
+	# and ledges above put in it (its top row's two lips stay).
+	for sh: Dictionary in wall_shafts:
+		for x in range(int(sh.x) - 2, int(sh.x) + 3):
+			for y in range(int(sh.top), int(sh.bottom) + 1):
+				if y == int(sh.top) and absi(x - int(sh.x)) == 2:
+					continue
+				solid.erase(Vector2i(x, y))
+	for c: Vector2i in shaft_steps:
+		solid.erase(c)
 	# Hazards last, where they can't cut the paths just made (see MDSRoomHazards). None on a try
 	# after the route check found the player stuck (see HINTS_KEY): they may be what cut the way.
 	_clear_generated_hazards()
@@ -2457,11 +2499,22 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 			keep[c] = true
 		for c in part_ground:
 			keep[c] = true
+		# Nothing to land on at the foot of a straight shaft between two walls, fallen down.
+		for sh: Dictionary in wall_shafts:
+			for x in range(int(sh.x) - 6, int(sh.x) + 7):
+				for y in range(int(sh.bottom) - 2, int(sh.bottom) + 2):
+					keep[Vector2i(x, y)] = true
 		# Its own numbers, so the rest of the room comes out as it would without hazards.
 		var hazard_rng := RandomNumberGenerator.new()
 		hazard_rng.seed = rng.seed + 7717
 		var placed := MDSRoomHazards.place(solid, inside, rect_room.get("anchors", []), ends, keep, cave, hazard_rng, int(climb.reach), int(climb.tall), rect_room.get("chambers", []).size(), MDSCaveShapes.wall_climb(cave))
 		_spawn_hazards(placed)
+	# Nothing to climb up a straight shaft between two walls, nor up beside it: its walls are
+	# climbed with wall jump.
+	for sh: Dictionary in wall_shafts:
+		for x in range(int(sh.x) - 9, int(sh.x) + 10):
+			for y in range(int(sh.top) - 2, int(sh.bottom) + 1):
+				plank_cells.erase(Vector2i(x, y))
 	_spawn_planks(solid)
 	# The gate nodes go where their doorways now are, their collision across them.
 	fit_gate_nodes(gate_openings)
