@@ -20,9 +20,13 @@ itself off and the game draws as usual.
    (Inspect tab > **Look**), or say `none` for no pipeline there.
 3. **Play** (Play from here, or the game scene). `MDSWorldGame` adds an `MDSPipeline` and swaps
    the Look as the player arrives in each room.
-4. **Make things glow**: select sprites, then Scenes > Rendering > **Selection: glowing**.
-   Light-giving environment effects (light shafts, wisps, fireflies, embers, lava, lightning...)
-   glow on their own. A modulate above 1 (3, 3, 3) makes a glow stronger.
+4. **Make things glow**: select sprites, then Scenes > Rendering > **Selection: glow (per
+   object)**: only their glowing parts bloom (eyes, lanterns, runes), with a soft halo if you want
+   one (see [Per-object glow](#per-object-glow-mdsglow)). The `luminous_grove`,
+   `glowshroom_hollow` and `spirit_forest` Looks make the player, enemies, bosses and pickups glow
+   by themselves. **Selection: glowing** still makes a whole sprite glow. Light-giving
+   environment effects (light shafts, wisps, fireflies, embers, lava, lightning...) glow on their
+   own. A modulate above 1 (3, 3, 3) makes a glow stronger.
 5. **Light shafts**: Scenes > Rendering > **Add god-ray source**, and move it to the sun or a lamp.
 6. **Heat haze, water, shockwaves**: Scenes > Rendering > **Add distortion mask**, set its Mode and
    size. A shockwave plays when you call `pulse()` (a boss slam, an explosion).
@@ -86,6 +90,7 @@ Render thread, every frame:
 | `core/mds_look_override.gd`, `core/mds_look_volume.gd`, `core/mds_look_blend_by_flag.gd` | overrides and what blends them in |
 | `core/mds_light.gd`, `core/mds_light_shape.gd`, `core/mds_light_sensitive.gd`, `core/mds_lights.gd` | 2D lights and light as gameplay |
 | `core/mds_water_surface.gd`, `core/mds_dust_motes.gd`, `core/mds_wind.gd` | water, dust, wind |
+| `core/mds_glow.gd`, `core/mds_glow_profile.gd`, `shaders/glow*.gdshader*` | per-object glow |
 | `core/mds_pipeline_stats.gd` | the stats overlay (F9) |
 | `editor/mds_rendering_tools.gd` | the Rendering menu |
 | `editor/mds_srp_debugger.gd` | the Debugger tab |
@@ -252,6 +257,38 @@ leaves. Up to 8 surfaces on screen. Put the pass after the distortion pass.
 - **`MDSExposurePass`**: eye adaptation. Going from a dark cave into daylight the picture is too
   bright for a moment, then settles (`key`, `compensation`, `min_ev`/`max_ev`, `speed_up`,
   `speed_down`, `center_weight`). `reset_on_room_change` skips the adaptation on a room change.
+
+### Per-object glow (`MDSGlow`)
+
+Glow part by part, on anything: the player's eyes and a halo around them, an enemy's markings, a
+boss's aura, glowing plants and lamps, in the spirit of the glowing forests of painted
+metroidvanias.
+
+- **`MDSGlow`** goes under a `Sprite2D`, an `AnimatedSprite2D` or a `TileMapLayer` (Scenes >
+  Rendering > **Selection: glow (per object)**). It draws a copy of the object, kept in step every
+  frame (animation frame, flip, position, depth, fading), on the emissive layer only: the object
+  stays exactly as painted, and only its glowing parts bloom. The halo is drawn **outside** the
+  outline, so the object is never tinted.
+- **Which parts glow**: a glow mask, a copy of the sprite sheet keeping only the glowing parts and
+  transparent elsewhere, named like the sheet with `_glow` added (`hero.png` and `hero_glow.png`),
+  or set in `mask`. **Selection: make glow masks** writes one to start from (the brightest pixels)
+  for you to paint over. Without a mask, the pixels brighter than `bright_threshold` glow.
+- **`MDSGlowProfile`**: how strongly (`strength`), in its own colour or the profile's
+  (`art_color`), the halo (`aura`, `aura_size`), a slow `pulse`, the light it throws on what is
+  around it (`light_radius`, `light_energy`: this light doesn't count for gameplay light, so a
+  glowing player isn't always "in the light"), and `self_lit` (its glowing parts are not darkened in
+  dark Looks). `MDSGlowProfile.preset()` makes `player`, `enemy`, `boss` (strong but restrained:
+  a big sprite with a big halo floods the screen), `pickup` and `environment`.
+- **A Look's glowing groups**: `MDSPipelineAsset.glow_by_group` gives whole groups a profile
+  (`player`, `enemy`, `boss`, `pickup`...). The pipeline adds a glow to each member's sprite (the
+  member itself, or its first sprite two levels down), changes it with the Look, and takes it
+  away when the Look has none. A sprite with an `MDSGlow` of its own, or a member of the group
+  `mds_no_glow`, is left alone.
+- **Without a pipeline** (the Compatibility renderer, or a world without a Look), a glow is added
+  straight over the picture instead, softer and without bloom (`fallback`, `fallback_strength`), so
+  the game still glows. A Look's glowing groups still glow there.
+- A tile layer's glow has no halo (tiles would show their edges); scene tiles are left out of its
+  copy.
 
 ### Motion effects and wind
 

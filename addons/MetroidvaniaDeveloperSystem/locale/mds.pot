@@ -3599,6 +3599,14 @@ msgid "Add dust motes"
 msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: glow (per object)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: make glow masks"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
 msgid "Names the 2D render layers in Project Settings: 1 World, 2 Emissive, 3 Distortion, 4 Outline, 20 UI"
 msgstr ""
 
@@ -3680,6 +3688,14 @@ msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
 msgid "Adds MDSDustMotes: dust that sparkles only where light falls on it (needs an atmosphere pass)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSGlow under the selected sprites and tile layers: their glowing parts (a glow mask, else the brightest pixels) bloom, and the rest stays as painted. Without a pipeline it still glows, softer"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Writes a glow mask beside the sheets of the selected sprites and tile layers (<sheet>_glow.png, keeping the brightest pixels) for you to paint over. Existing masks are kept"
 msgstr ""
 
 #: ui/analysis_views.gd

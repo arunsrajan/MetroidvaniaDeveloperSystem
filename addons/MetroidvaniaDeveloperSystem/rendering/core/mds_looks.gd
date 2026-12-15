@@ -43,6 +43,17 @@ const LUT_DIR := "res://addons/MetroidvaniaDeveloperSystem/rendering/luts/"
 const PALETTE_DIR := "res://addons/MetroidvaniaDeveloperSystem/rendering/palettes/"
 
 ## The .tres path of Look [param id].
+## Looks whose player, enemies, bosses and pickups glow ([member MDSPipelineAsset.glow_by_group]).
+const GLOWING := ["luminous_grove", "glowshroom_hollow", "spirit_forest"]
+
+## The usual glowing groups: the player, enemies, bosses and pickups, with
+## [method MDSGlowProfile.preset]'s profiles.
+static func glow_groups() -> Dictionary[StringName, MDSGlowProfile]:
+	var out: Dictionary[StringName, MDSGlowProfile] = {}
+	for g: String in ["player", "enemy", "boss", "pickup"]:
+		out[StringName(g)] = MDSGlowProfile.preset(g)
+	return out
+
 static func path_of(id: String) -> String:
 	return DIR + id + ".tres"
 
@@ -64,6 +75,8 @@ static func build(id: String) -> MDSPipelineAsset:
 		passes.append_array(_painted(id, a, grade))
 		passes.append(grade)
 		a.passes = passes
+		if id in GLOWING:
+			a.glow_by_group = glow_groups()
 		return a
 	match id:
 		"crisp_pixels":
@@ -136,6 +149,7 @@ static func build(id: String) -> MDSPipelineAsset:
 			var rays := MDSGodRayPass.new()
 			match id:
 				"spirit_forest":
+					a.glow_by_group = glow_groups()
 					bloom.intensity = 1.6
 					bloom.radius = 2.0
 					bloom.iterations = 3

@@ -211,6 +211,77 @@ func tag_actors() -> int:
 				n += MDSRenderLayers.mark_actor(node)
 	return n
 
+## Gives the members of the running Look's [member MDSPipelineAsset.glow_by_group] their glow
+## (an [MDSGlow] named [constant MDSGlow.AUTO_NAME]) and takes it from those no longer in a glowing
+## group. Returns how many glows were added or removed. Runs twice a second by itself.
+func apply_glows() -> int:
+	if not is_inside_tree():
+		return 0
+	# Without a RenderingDevice (Compatibility) the Look doesn't run, but its glows still do: they
+	# draw straight over the picture.
+	var look := _active if _started else asset
+	var groups: Dictionary = look.glow_by_group if look else {}
+	var n := 0
+	var kept := {}
+	for g: StringName in groups:
+		var prof: MDSGlowProfile = groups[g]
+		if prof == null:
+			continue
+		for node in get_tree().get_nodes_in_group(g):
+			if node.is_in_group(&"mds_no_glow"):
+				continue
+			var art := glow_target(node)
+			if art == null or kept.has(art) or _has_own_glow(art):
+				continue
+			kept[art] = true
+			var glow := art.get_node_or_null(MDSGlow.AUTO_NAME) as MDSGlow
+			if glow and glow.profile != prof:
+				glow.profile = prof
+				glow.refresh()
+			elif glow == null:
+				glow = MDSGlow.new()
+				glow.name = MDSGlow.AUTO_NAME
+				glow.auto = true
+				glow.profile = prof
+				glow.add_to_group(MDSGlow.AUTO_GROUP)
+				art.add_child(glow, false, Node.INTERNAL_MODE_BACK)
+				n += 1
+	for glow: Node in _auto_glows():
+		if not kept.has(glow.get_parent()):
+			glow.queue_free()
+			glow.name = "%s_gone" % MDSGlow.AUTO_NAME
+			n += 1
+	return n
+
+## The CanvasItem of [param node] a glow goes on: the node itself if it is a sprite or a tile
+## layer, else its first visible Sprite2D or AnimatedSprite2D (looking two levels down), or null.
+static func glow_target(node: Node) -> CanvasItem:
+	if node is Sprite2D or node is AnimatedSprite2D or node is TileMapLayer:
+		return node as CanvasItem
+	var level: Array[Node] = [node]
+	for depth in 2:
+		var next: Array[Node] = []
+		for l in level:
+			next.append_array(l.get_children())
+		for c in next:
+			if (c is Sprite2D or c is AnimatedSprite2D) and (c as CanvasItem).visible:
+				return c as CanvasItem
+		level = next
+	return null
+
+static func _has_own_glow(art: Node) -> bool:
+	for c in art.get_children():
+		if c is MDSGlow and not (c as MDSGlow).auto:
+			return true
+	return false
+
+func _auto_glows() -> Array[Node]:
+	var out: Array[Node] = []
+	for glow in get_tree().get_nodes_in_group(MDSGlow.AUTO_GROUP):
+		if (glow as MDSGlow).auto and not glow.is_queued_for_deletion():
+			out.append(glow)
+	return out
+
 # ------------------------------------------------------------------ overrides and volumes
 
 ## Blends [param override] into the running Look under [param id], up to [param weight] (0..1),
@@ -400,6 +471,7 @@ func _switch_to(v: MDSPipelineAsset, fade_time: float) -> void:
 		_output_layer.visible = _active != null and _output_tex.texture_rd_rid.is_valid()
 	if auto_tag and _active:
 		_tag_tree(get_tree().root)
+	apply_glows()
 	asset_changed.emit(v)
 
 ## A Look that shows the picture as the game draws it without a pipeline (a neutral grade), to
@@ -536,6 +608,11 @@ func _process(_delta: float) -> void:
 	var real := clampf((now - _last_ticks) / 1000.0, 0.0, 0.1) if _last_ticks > 0 else 0.0
 	_last_ticks = now
 	var fx := effects.step(real, get_viewport().canvas_transform, Vector2(_screen_size()))
+	if not _started and asset and not Engine.is_editor_hint():
+		_actor_check -= real
+		if _actor_check <= 0.0:
+			_actor_check = 0.5
+			apply_glows()
 	if not _started or not _active:
 		if _wind_sent:
 			_wind_sent = false
@@ -556,6 +633,7 @@ func _process(_delta: float) -> void:
 	if _actor_check <= 0.0:
 		_actor_check = 0.5
 		tag_actors()
+		apply_glows()
 	var root_vp := get_viewport()
 	var sz := _screen_size()
 	if sz.x <= 0 or sz.y <= 0:
@@ -679,6 +757,8 @@ func _publish_wind() -> void:
 			MDSWind.publish_player(p.global_position, v)
 
 func _exit_tree() -> void:
+	for glow in _auto_glows():
+		glow.queue_free()
 	if _wind_sent:
 		_wind_sent = false
 		MDSWind.clear()
