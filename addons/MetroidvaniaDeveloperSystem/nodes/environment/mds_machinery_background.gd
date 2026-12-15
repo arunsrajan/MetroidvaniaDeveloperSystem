@@ -25,7 +25,8 @@ extends MDSEnvironmentEffect
 ## By default it stays fixed in the world: [member scroll_scale] 1, so the camera pans over it as
 ## over the room. Less makes it far away, moving slower than the room (0 stays on the screen),
 ## and [member follow_camera] makes it cover the whole view in the game, wherever the camera
-## goes (in the editor and the Room view it covers its rectangle, and scrolls as you pan).
+## goes (in the editor and the Room view it covers its rectangle and lies on it, so dragging its
+## box moves the whole picture with it).
 ##
 ## It covers its rectangle, in the game as in the editor and the Room view: given to a room (the
 ## "Animated bg" fields of an area, a room, the world or the boss rooms), the whole room. The
@@ -505,6 +506,7 @@ func _tick(_delta: float) -> void:
 		_mat.set_shader_parameter("edge_fade", 0.0 if following else 24.0)
 	if not _laid_out or _laid_for != get_effect_rect():
 		_send_layout()
-	# Fixed in the world (not following, or at scroll_scale 1), this stays zero whatever the
-	# camera does.
-	_mat.set_shader_parameter("offset", camera_offset(view.get_center()) if follow_camera else Vector2.ZERO)
+	# Fixed in the world (not following, in the editor, or at scroll_scale 1), this stays zero
+	# whatever the camera does.
+	# In the editor it lies on its rectangle, so dragging its box takes every machine with it.
+	_mat.set_shader_parameter("offset", camera_offset(view.get_center()) if following else Vector2.ZERO)

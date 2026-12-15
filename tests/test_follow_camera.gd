@@ -30,6 +30,7 @@ func _run() -> void:
 		await _still(kind)
 		await _covers(kind)
 	await _machinery_defaults()
+	_editor_framing()
 	host.queue_free()
 	await get_tree().process_frame
 
@@ -150,3 +151,15 @@ func _machinery_defaults() -> void:
 	check(not moved, "however the camera moves and zooms, it isn't moved")
 	m.queue_free()
 	await get_tree().process_frame
+
+## In the editor (and the Room view) a following background lies on its rectangle, so dragging its
+## box moves the whole picture with it; in the game (here) it follows the camera as before.
+func _editor_framing() -> void:
+	var a := MDSAnimatedBackground.new()
+	var c := MDSCreatures.new()
+	for e: MDSEnvironmentEffect in [a, c]:
+		e.set("follow_camera", true)
+		check(e.call("is_following"), "%s follows the camera in the game" % e.get_effect_id())
+		e.set("follow_camera", false)
+		check(not e.call("is_following"), "%s off: it doesn't" % e.get_effect_id())
+		e.free()
