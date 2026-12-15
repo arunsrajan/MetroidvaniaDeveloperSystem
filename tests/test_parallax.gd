@@ -12,6 +12,7 @@ func _run() -> void:
 	await _layers()
 	await _blend()
 	_scrolling()
+	_moves_with_box()
 	await _follows_camera()
 	_data()
 	_specs()
@@ -113,6 +114,23 @@ func _scrolling() -> void:
 	check(bg.layer_offset(MDSParallaxLayer.make(MDSParallaxLayer.Kind.HILLS, {"scroll_scale": Vector2.ONE}), Vector2(900, 100)) == Vector2.ZERO, "scroll 1 moves with the room")
 	check(bg.layer_offset(far, Vector2(500, 300)) == Vector2.ZERO, "everything lines up with the camera in the middle")
 	check(bg.view_rect() == bg.get_effect_rect(), "out of the tree its view is its rectangle")
+	bg.free()
+
+func _moves_with_box() -> void:
+	# Dragging its box in the Room view moves the whole picture with it, not only the near layers.
+	var bg := MDSParallaxBackground.new()
+	bg.size = Vector2(1000, 600)
+	bg.position = Vector2(100, 50)
+	var far := MDSParallaxLayer.make(MDSParallaxLayer.Kind.MOUNTAINS, {"scroll_scale": Vector2(0.2, 0.1)})
+	var cam := Vector2(800, 400)
+	var before := bg.layer_offset(far, cam - bg.position)
+	var moved := Vector2(220, 130)
+	bg.position += moved
+	bg.drag_offset = moved
+	check(bg.layer_offset(far, cam - bg.position).is_equal_approx(before), "with the view still, a dragged box keeps every layer on it (%s)" % bg.layer_offset(far, cam - bg.position))
+	bg.fit_to(Rect2(-192, -192, 1600, 900))
+	check(bg.position.is_equal_approx(Vector2(-192, -192) + moved) and bg.size == Vector2(1600, 900), "fitted to the room again, it keeps where it was dragged (%s)" % bg.position)
+	check(MDSParallaxBackground.from_data(bg.to_data()).drag_offset == moved, "undo copies keep it")
 	bg.free()
 
 func _follows_camera() -> void:
@@ -319,6 +337,19 @@ func _canvas() -> void:
 	painter.undo()
 	var again := painter.effects()[0] as MDSParallaxBackground if not painter.effects().is_empty() else null
 	check(again != null and again.layers.size() == n, "undo takes the layer out")
+	# Dragging its box in the Room view moves the picture with it.
+	canvas.selected_effect = again
+	var start := again.position
+	canvas._begin_effect_drag(1, Vector2.ZERO, false)
+	var mm := InputEventMouseMotion.new()
+	mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+	mm.position = canvas.local_to_screen(Vector2(160, 90))
+	canvas._effect_motion(mm)
+	var moved := again.position - start
+	check(moved.length() > 50 and again.drag_offset.is_equal_approx(moved), "dragging its box moves the whole picture with it (%s)" % again.drag_offset)
+	painter.undo()
+	again = painter.effects()[0] as MDSParallaxBackground
+	check(again.position.is_equal_approx(start) and again.drag_offset == Vector2.ZERO, "undo puts it back")
 	canvas.tool = MDSRoomCanvas.Tool.TERRAIN
 	canvas._drop_data(Vector2(100, 100), {"type": "files", "files": [PICTURE]})
 	check(traced == [PICTURE] and again.layers.size() == n, "with another tool a dropped picture is traced")

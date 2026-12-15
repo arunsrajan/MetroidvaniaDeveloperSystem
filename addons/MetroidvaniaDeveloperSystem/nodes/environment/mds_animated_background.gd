@@ -14,7 +14,8 @@ extends MDSEnvironmentEffect
 ## over it (-100), so a parallax without a sky layer shows it between its silhouettes.
 ##
 ## In the game it covers the whole view and follows the camera, moving a little with it
-## ([member scroll_scale]). In the editor (and the Room view) it covers its rectangle. Give an
+## ([member scroll_scale]). In the editor (and the Room view) it covers its rectangle and lies on
+## it, so dragging its box moves the whole picture with it. Give an
 ## area, a room, the world or the boss rooms one in the Areas, Inspect and World settings tabs
 ## ("Animated bg" fields): [MDSWorldGame] adds it to the room as it loads (see
 ## [method MDSEnvironment.background_for_room]).
@@ -267,22 +268,27 @@ func view_rect() -> Rect2:
 func drift_for(cam: Vector2, view_height := 648.0) -> Vector2:
 	return (cam - get_effect_rect().get_center()) * scroll_scale / maxf(view_height, 1.0)
 
+## Whether it lies on what the camera sees ([member follow_camera], in the game). In the editor
+## (and the Room view) it lies on its rectangle, so it moves with its box when the box is dragged.
+func is_following() -> bool:
+	return follow_camera and not Engine.is_editor_hint()
+
 ## What it lies on (this node's coordinates): following the camera, what it sees; not following
-## ([member follow_camera] off), its rectangle, fixed in the world.
+## ([member follow_camera] off, or in the editor), its rectangle, fixed in the world.
 func frame_rect() -> Rect2:
-	return view_rect() if follow_camera else get_effect_rect()
+	return view_rect() if is_following() else get_effect_rect()
 
 ## Its unit (px): the height of what it lies on, at most a screen's
 ## ([method MDSEnvironmentEffect.screen_height]) on a rectangle taller than that.
 func frame_unit() -> float:
 	var f := frame_rect()
-	return maxf(f.size.y if follow_camera else minf(f.size.y, screen_height()), 1.0)
+	return maxf(f.size.y if is_following() else minf(f.size.y, screen_height()), 1.0)
 
 func _tick(_delta: float) -> void:
 	if not _quad:
 		return
 	var view := view_rect()
-	var following := follow_camera and not Engine.is_editor_hint()
+	var following := is_following()
 	# In the game it covers the view, wherever the camera goes; in the editor only the rectangle.
 	var cover := view.grow(4.0) if following else get_effect_rect()
 	var poly := PackedVector2Array([cover.position, Vector2(cover.end.x, cover.position.y), cover.end, Vector2(cover.position.x, cover.end.y)])

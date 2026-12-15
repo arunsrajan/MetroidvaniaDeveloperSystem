@@ -240,6 +240,8 @@ var _effect_checkpointed := false ## the press already took an undo step
 var _effect_cycle := false ## a click without dragging picks the next effect under it
 var _effect_handle := -1 ## the handle a resize drags (see [constant HANDLES])
 var _effect_rect0 := Rect2() ## the effect's area when the press started (its own coordinates)
+var _effect_offset0 := Vector2.ZERO ## a parallax background's drag_offset when the press started
+var _effect_terrain0 := {} ## the shapes made from its layers -> where they were then
 var _route_point := -1 ## the point of a moving platform's route (or an elevator's stop) a press drags
 var _route_orig := Vector2.ZERO ## that point when the press started
 ## Last Check room result: {issues, surfaces} (see MDSRoomCheck), drawn over the room until
@@ -2535,6 +2537,11 @@ func _begin_effect_drag(kind: int, p: Vector2, checkpointed: bool) -> void:
 	var sz: Vector2 = selected_effect.size if "size" in selected_effect else Vector2(48, 48)
 	_effect_orig = Rect2(selected_effect.position, sz)
 	_effect_rect0 = MDSRoomPainter.node_effect_rect(selected_effect)
+	_effect_offset0 = (selected_effect as MDSParallaxBackground).drag_offset if selected_effect is MDSParallaxBackground else Vector2.ZERO
+	_effect_terrain0.clear()
+	if selected_effect is MDSParallaxBackground:
+		for f: Node2D in painter.parallax_terrain(selected_effect):
+			_effect_terrain0[f] = f.position
 	_effect_moved = false
 	_effect_checkpointed = checkpointed
 
@@ -2556,6 +2563,17 @@ func resize_effect(e: Node2D, rect: Rect2) -> void:
 		e.size = rect.size.round().max(Vector2(8, 8))
 	painter.dirty = true
 	painted.emit()
+
+## What moves with [param e] when its box is dragged [param moved] px from where the drag started:
+## a parallax background's whole picture ([member MDSParallaxBackground.drag_offset], kept when the
+## room fits it again) and the terrain made from its layers.
+func move_with_effect(e: Node2D, moved: Vector2) -> void:
+	if not e is MDSParallaxBackground:
+		return
+	(e as MDSParallaxBackground).drag_offset = _effect_offset0 + moved
+	for f: Node2D in _effect_terrain0:
+		if is_instance_valid(f):
+			f.position = _effect_terrain0[f] + moved
 
 func _effect_input(mb: InputEventMouseButton) -> void:
 	var p := screen_to_local(mb.position)
@@ -2622,6 +2640,7 @@ func _effect_motion(mm: InputEventMouseMotion) -> void:
 	_effect_moved = true
 	if _effect_drag == 1:
 		selected_effect.position = (_effect_orig.position + d).round()
+		move_with_effect(selected_effect, selected_effect.position - _effect_orig.position)
 	elif _effect_drag == 3:
 		var pts := MDSRoomCanvas.route_of(selected_effect)
 		if _route_point < pts.size():
