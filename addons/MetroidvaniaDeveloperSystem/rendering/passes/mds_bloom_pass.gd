@@ -83,6 +83,11 @@ const DOWN_WEIGHTS := [0.125, 0.03125, 0.03125, 0.03125, 0.03125, 0.0625, 0.0625
 const UP_WEIGHTS := [4.0 / 16.0, 2.0 / 16.0, 2.0 / 16.0, 2.0 / 16.0, 2.0 / 16.0,
 	1.0 / 16.0, 1.0 / 16.0, 1.0 / 16.0, 1.0 / 16.0]
 
+## Wide at Ultra quality: the first step down weighs bright specks less (a Karis average), so
+## a few bright pixels on moving sprites don't make the glow flicker.
+func steady_at(quality: int) -> bool:
+	return quality >= MDSPipelineAsset.Quality.ULTRA
+
 ## Copies in the Wide chain at [param quality].
 func mips_at(quality: int) -> int:
 	return mini(mips, 4) if quality == MDSPipelineAsset.Quality.LOW else mips
@@ -144,10 +149,12 @@ func _wide(ctx: MDSRenderContext) -> RID:
 	if n < 2:
 		return _h1
 	var st := stretch()
+	var steady := steady_at(ctx.quality)
 	for i in range(1, n):
 		var src_sz := _sizes[i - 1]
 		dispatch(ctx, &"down", [u_tex(0, ctx, _down[i - 1]), u_img(1, _down[i])],
-			PackedFloat32Array([_sizes[i].x, _sizes[i].y, 1.0 / src_sz.x, 1.0 / src_sz.y, st.x, st.y]), _sizes[i])
+			PackedFloat32Array([_sizes[i].x, _sizes[i].y, 1.0 / src_sz.x, 1.0 / src_sz.y, st.x, st.y,
+				1.0 if steady and i == 1 else 0.0, 0.0]), _sizes[i])
 	var low: RID = _down[n - 1]
 	for i in range(n - 2, -1, -1):
 		var low_sz := _sizes[i + 1]

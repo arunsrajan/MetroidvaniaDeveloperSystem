@@ -19,6 +19,8 @@ extends Node
 signal asset_changed(asset: MDSPipelineAsset)
 ## Emitted when a crossfade between Looks ends.
 signal transition_finished
+## The Auto quality stepped to [param quality] (an [enum MDSPipelineAsset.Quality]).
+signal quality_changed(quality: int)
 
 const GROUP := &"mds_pipeline"
 
@@ -35,8 +37,12 @@ const GROUP := &"mds_pipeline"
 ## The CanvasLayer the picture is shown on. Keep HUDs on higher layers: CanvasLayers below it
 ## are covered.
 @export var output_canvas_layer: int = 0
-## Overrides the Look's quality (a graphics option): 0 the Look's, 1 low, 2 medium, 3 high.
-@export_enum("Look's", "Low", "Medium", "High") var quality := 0
+## Overrides the Look's quality (a graphics option): 0 the Look's, 1 low, 2 medium, 3 high,
+## 4 ultra, 5 auto (picked from the graphics card by [MDSGpuTier], stepped down while frames
+## run slower than [member auto_target_fps]).
+@export_enum("Look's", "Low", "Medium", "High", "Ultra", "Auto") var quality := 0
+## Frames per second the Auto quality keeps.
+@export_range(20.0, 240.0, 1.0) var auto_target_fps := 60.0
 ## Puts everything drawn on CanvasLayers (HUDs, menus) on the UI layer, and gives the parents of
 ## emissive and distortion items those bits, as nodes enter the tree.
 @export var auto_tag := true
@@ -84,6 +90,8 @@ var _bases: Dictionary = {} ## Look copy -> {key: its own value before overrides
 var _choices: Dictionary = {} ## Look copy -> {key: true} for settings that switch (enums, flags)
 var _blend_sig := ""
 var _actor_check := 0.0
+var _gpu: Dictionary = {}
+var _governor: MDSGpuTier.Governor
 ## The gameplay screen effects drawn over the picture: see [MDSScreenEffects]
 ## ([code]MDSScreenEffects.of(node)[/code] finds them from anywhere).
 var effects := MDSScreenEffects.new()
@@ -137,15 +145,41 @@ func switch_look(look: MDSPipelineAsset, fade_time := -1.0) -> void:
 func is_transitioning() -> bool:
 	return _fade_from != null
 
-## [member quality] for a setting's text ("low", "medium", "high"; anything else: the Look's).
+## The [member quality] value for Auto.
+const QUALITY_AUTO := 5
+
+## [member quality] for a setting's text ("low", "medium", "high", "ultra", "auto"; anything else:
+## the Look's).
 static func quality_index(text: String) -> int:
-	return ["low", "medium", "high"].find(text.strip_edges().to_lower()) + 1
+	return ["low", "medium", "high", "ultra", "auto"].find(text.strip_edges().to_lower()) + 1
 
 ## The quality the passes run at (an [enum MDSPipelineAsset.Quality]).
 func get_quality() -> int:
+	if quality == QUALITY_AUTO:
+		return get_governor().quality
 	if quality > 0:
 		return quality - 1
 	return int(_active.quality) if _active else MDSPipelineAsset.Quality.HIGH
+
+## The graphics card (see [method MDSGpuTier.detect]), read once.
+func get_gpu() -> Dictionary:
+	if _gpu.is_empty():
+		_gpu = MDSGpuTier.detect()
+	return _gpu
+
+## What steps the Auto quality: starts at the card's tier.
+func get_governor() -> MDSGpuTier.Governor:
+	if _governor == null:
+		var tier: int = get_gpu()["tier"]
+		_governor = MDSGpuTier.Governor.new(tier, tier)
+	_governor.target_fps = auto_target_fps
+	return _governor
+
+func _step_auto(delta: float) -> void:
+	if quality != QUALITY_AUTO or fixed_time >= 0.0:
+		return
+	if get_governor().update(delta):
+		quality_changed.emit(_governor.quality)
 
 ## True while it draws the game (a supported renderer and a Look).
 func is_running() -> bool:
@@ -436,6 +470,8 @@ func get_background() -> Texture2D:
 
 func _switch_to(v: MDSPipelineAsset, fade_time: float) -> void:
 	var old := _active
+	if _governor:
+		_governor.hold()
 	var shown := _output_tex != null and _output_tex.texture_rd_rid.is_valid() and _output_layer.visible
 	var fade := fade_time > 0.0 and shown and (old != null or v != null)
 	var to := copy_asset(v) if v else null
@@ -628,6 +664,7 @@ func _process(_delta: float) -> void:
 		else:
 			fade = smoothstep(0.0, 1.0, _fade_left / _fade_time)
 	_apply_blends(real)
+	_step_auto(real)
 	_publish_wind()
 	_actor_check -= real
 	if _actor_check <= 0.0:
@@ -659,7 +696,8 @@ func _process(_delta: float) -> void:
 	globals[MDSScreenPass.FX] = fx
 	globals[&"screen_to_world"] = root_vp.canvas_transform.affine_inverse()
 	globals[&"zoom"] = root_vp.canvas_transform.get_scale().x
-	globals[&"lights"] = MDSLights.collect(get_tree(), root_vp.canvas_transform, Vector2(sz), globals[&"time"])
+	globals[&"lights"] = MDSLights.collect(get_tree(), root_vp.canvas_transform, Vector2(sz), globals[&"time"],
+		MDSLights.cap_at(get_quality()))
 	globals[&"god_rays"] = MDSGodRaySource.collect(get_tree(), root_vp.canvas_transform, Vector2(sz))
 	globals[&"water"] = MDSWaterSurface.collect(get_tree(), root_vp.canvas_transform, Vector2(sz))
 	_look_globals(_active, globals)

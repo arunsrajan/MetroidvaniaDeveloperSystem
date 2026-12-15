@@ -1,7 +1,13 @@
 #[compute]
 #version 450
 // The light buffer: every MDSLight in the list (soft discs, optionally shadowed by the occluder
-// layer) plus the light layer's shapes, at the buffer's size (often half the screen's).
+// layer) plus the light layer's shapes, at the buffer's size (often half the screen's). Each pixel
+// only goes through the lights its tile's list names (light_tiles.glsl). With p.soft > 0 (Ultra)
+// shadows are soft: each step along the ray widens to the light's size near the light.
+
+#define TILE 16
+#define PER_TILE 64
+#define FULL 0xFFFFFFFFu
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(set = 0, binding = 0) uniform sampler2D shapes_tex;   // light layer (premultiplied)
@@ -9,6 +15,7 @@ layout(set = 0, binding = 1) uniform sampler2D occluder_tex; // occluder layer (
 layout(rgba16f, set = 0, binding = 2) uniform restrict writeonly image2D dst_img;
 struct Light { vec4 a; vec4 b; vec4 c; }; // a: pos.xy (screen px), radius, energy; b: rgb, falloff; c: x shadows
 layout(set = 0, binding = 3, std430) restrict readonly buffer Lights { Light lights[]; } list;
+layout(set = 0, binding = 4, std430) restrict readonly buffer Tiles { uint data[]; } tiles;
 layout(push_constant, std430) uniform Params {
 	vec2 size;        // 0-1 the buffer's size
 	vec2 screen;      // 2-3 the screen's size
@@ -16,6 +23,9 @@ layout(push_constant, std430) uniform Params {
 	float has_shapes; // 5
 	float has_occ;    // 6
 	float steps;      // 7 shadow samples (0: no shadows)
+	float soft;       // 8 the lights' size for soft shadows, screen px (0: hard shadows)
+	float tiles_x;    // 9 tiles across (0: no tile lists, every light)
+	vec2 pad;         // 10-11
 } p;
 
 float shadow(vec2 from_px, vec2 light_px) {
@@ -32,6 +42,36 @@ float shadow(vec2 from_px, vec2 light_px) {
 	return lit;
 }
 
+// Soft shadows: three samples across the ray, spread over the part of the light seen from there.
+float soft_shadow(vec2 from_px, vec2 light_px) {
+	vec2 dir = light_px - from_px;
+	float len = length(dir);
+	if (len < 0.001) return 1.0;
+	vec2 side = vec2(-dir.y, dir.x) / len;
+	float lit = 1.0;
+	int n = int(p.steps);
+	for (int i = 1; i < n; i++) {
+		float t = float(i) / float(n);
+		if (t < 0.06) continue;
+		vec2 at = mix(from_px, light_px, t);
+		vec2 w = side * (p.soft * t);
+		float o = textureLod(occluder_tex, at / p.screen, 0.0).a * 0.5
+			+ (textureLod(occluder_tex, (at + w) / p.screen, 0.0).a + textureLod(occluder_tex, (at - w) / p.screen, 0.0).a) * 0.25;
+		lit *= 1.0 - o * 0.85;
+		if (lit < 0.02) break;
+	}
+	return lit;
+}
+
+vec3 light_of(int i, vec2 at) {
+	Light l = list.lights[i];
+	float d = distance(at, l.a.xy);
+	if (d >= l.a.z) return vec3(0.0);
+	float k = pow(1.0 - d / l.a.z, l.b.w) * l.a.w;
+	if (l.c.x > 0.5 && p.has_occ > 0.5 && p.steps > 0.5) k *= p.soft > 0.0 ? soft_shadow(at, l.a.xy) : shadow(at, l.a.xy);
+	return l.b.rgb * k;
+}
+
 void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
 	if (px.x >= int(p.size.x) || px.y >= int(p.size.y)) return;
@@ -39,13 +79,16 @@ void main() {
 	vec2 at = uv * p.screen; // screen pixels
 	vec3 sum = vec3(0.0);
 	int count = int(p.count);
-	for (int i = 0; i < count; i++) {
-		Light l = list.lights[i];
-		float d = distance(at, l.a.xy);
-		if (d >= l.a.z) continue;
-		float k = pow(1.0 - d / l.a.z, l.b.w) * l.a.w;
-		if (l.c.x > 0.5 && p.has_occ > 0.5 && p.steps > 0.5) k *= shadow(at, l.a.xy);
-		sum += l.b.rgb * k;
+	uint n = FULL;
+	uint base = 0u;
+	if (p.tiles_x > 0.5) {
+		base = uint((px.y / TILE) * int(p.tiles_x) + px.x / TILE) * uint(PER_TILE + 1);
+		n = tiles.data[base];
+	}
+	if (n == FULL) {
+		for (int i = 0; i < count; i++) sum += light_of(i, at);
+	} else {
+		for (uint j = 0u; j < n; j++) sum += light_of(int(tiles.data[base + 1u + j]), at);
 	}
 	if (p.has_shapes > 0.5) sum += textureLod(shapes_tex, uv, 0.0).rgb;
 	imageStore(dst_img, px, vec4(sum, 1.0));

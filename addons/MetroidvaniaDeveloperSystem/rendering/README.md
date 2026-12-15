@@ -15,7 +15,8 @@ itself off and the game draws as usual.
    (the **+** menu lists the ready-made ones: `default`, `spirit_forest`, `ember_depths`,
    `moonlit_caves`, `sunken_ruins`, `haunted_crypt`, `crisp_pixels`, the painted ones such as
    `luminous_grove` (see below), then your own Look files
-   under **Your Looks**). Set **Render quality** if you want low-end machines covered.
+   under **Your Looks**). Set **Render quality** if you want low-end machines covered, or **auto**
+   to pick it from the player's graphics card (see [Graphics cards](#graphics-cards-quality-tiers)).
 2. **Give areas their own Look**: Areas tab > select an area > **Look**. A room can override it
    (Inspect tab > **Look**), or say `none` for no pipeline there.
 3. **Play** (Play from here, or the game scene). `MDSWorldGame` adds an `MDSPipeline` and swaps
@@ -79,6 +80,7 @@ Render thread, every frame:
 |---|---|
 | `core/mds_pipeline.gd` | `MDSPipeline`, the node that runs a Look |
 | `core/mds_pipeline_asset.gd`, `core/mds_layer_def.gd` | the Look and its render layers |
+| `core/mds_gpu_tier.gd` | `MDSGpuTier`: the quality for the graphics card, and the Governor that steps Auto down and up |
 | `core/mds_render_context.gd`, `core/mds_render_pass.gd` | what passes share; the pass base class |
 | `core/mds_render_layers.gd` | the layer bits and helpers to put nodes on them |
 | `core/mds_looks.gd` | the ready-made Looks (saved to `presets/` by `tools/srp/make_presets.gd`) |
@@ -212,7 +214,10 @@ first.
 A Look's `ambient_color` x `ambient_level` lights the whole world (1: the art as painted; 0.1 in a
 dark cave). On top, **`MDSLight`** (Add light) is a round light with `radius`, `color`, `energy`,
 `falloff`, `flicker` and `pulse`, and `shadows` (casts shadows from the **Occluder** layer, up to
-`max_shadowed` lights, fewer steps at Low). **`MDSLightShape`** (Add light shape) is any polygon of
+`max_shadowed` lights, fewer steps at Low, soft at Ultra). Up to 256 lights are drawn (64 at Low,
+128 at Medium; the nearest the screen's middle win): the light buffer is cut into 16x16 tiles and
+each tile only goes through the lights that reach it (`tile_culling`; the picture is the same
+without). **`MDSLightShape`** (Add light shape) is any polygon of
 light: a window's glow, a beam. Glowing things on the emissive layer light their surroundings too.
 
 Light can be gameplay: **`MDSLightSensitive`** measures the light at its place (`get_light()`,
@@ -316,13 +321,33 @@ the Look's wind with `follow_look_wind`.
   `mds_srp_assign_bands`, `mds_srp_debug_view`, `mds_srp_stats`; `look_override` on areas and
   rooms; the `render_looks` catalog lists Looks and override keys.
 
+### Graphics cards (quality tiers)
+
+Quality runs from Low to **Ultra**. Ultra is High plus soft shadows (`MDSLightPass.soft_shadow_size`:
+how big lights are, so shadows blur the farther they fall from what casts them, with half again as
+many samples) and steadier wide bloom (the first step down weighs bright specks less, so small
+bright pixels on moving sprites don't flicker).
+
+**Auto** (`MDSPipeline.quality` 5, world setting `render_quality` = `auto`) picks the quality from
+the graphics card (`MDSGpuTier`): a separate NVIDIA, AMD or Intel Arc card gets Ultra, one built
+into the processor Medium, software rendering or a virtual machine Low, and the Mobile renderer
+tops out at High. Godot tells a game the kind of card, its maker and name, but not its speed, so
+the guess is coarse; `MDSGpuTier.Governor` corrects it: two seconds of frames slower than
+`auto_target_fps` (60) step the quality down one level, and after eight seconds on time it tries
+one level back up (never above the card's tier), waiting twice as long after a try that had to be
+undone. `quality_changed` says when it steps. The stats overlay (F9) shows the quality and the
+card. Features of one maker's cards (DLSS, FSR, ray tracing) aren't open to a Godot 2D game, so
+every tier runs the same shaders on any card that has Forward+ or Mobile; the Compatibility
+renderer still draws without the pipeline, with the glow's fallback.
+
 ### What it costs
 
 Each feature runs only while the Look has its pass, and its layers exist only then. Rough order,
 cheapest first: rim light, exposure, water (only where water is on screen), depth composite (blurs
 at half size), atmosphere, light pass (more with shadowed lights), wide bloom, lens flare. Turn
 **profiling** on and read the Debugger tab for numbers on your machine; Low quality lowers sample
-counts and drops shadows, flare and dust.
+counts and drops shadows, flare and dust; Ultra costs the most (soft shadows sample three times per
+step).
 
 ## Your own Looks
 

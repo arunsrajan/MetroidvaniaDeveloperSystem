@@ -167,7 +167,7 @@ static var instance: MDSWorldGame
 ## Swap the pipeline's Look as the player arrives in a room: the room's ([code]rooms[id].look[/code]),
 ## else its area's ([code]areas[name].look[/code]), else the world's ([code]settings.look[/code]);
 ## a ready-made Look id or an MDSPipelineAsset .tres, "none" for no pipeline. The world setting
-## [code]render_quality[/code] (low, medium, high) sets its quality.
+## [code]render_quality[/code] (low, medium, high, ultra, auto) sets its quality.
 @export var room_look := true
 
 @export_group("Persistence")

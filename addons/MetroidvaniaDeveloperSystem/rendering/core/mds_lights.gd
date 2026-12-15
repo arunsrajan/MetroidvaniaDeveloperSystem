@@ -7,8 +7,17 @@ extends RefCounted
 ## Floats per light sent to the GPU: position (screen px), radius (px), energy, color, falloff,
 ## shadows (1/0), 3 unused.
 const STRIDE := 12
-## The most lights sent (those nearest the screen's middle win).
-const MAX := 64
+## The most lights sent (those nearest the screen's middle win); see [method cap_at].
+const MAX := 256
+
+## The most lights sent at [param quality]: 64 at Low, 128 at Medium, 256 at High and Ultra.
+static func cap_at(quality: int) -> int:
+	match quality:
+		MDSPipelineAsset.Quality.LOW:
+			return 64
+		MDSPipelineAsset.Quality.MEDIUM:
+			return 128
+	return MAX
 
 ## The time lights flicker by: the running pipeline's (fixed in tests), else the clock.
 static func time_of(tree: SceneTree) -> float:
@@ -32,9 +41,11 @@ static func light_at(tree: SceneTree, world_point: Vector2, time := -1.0) -> flo
 	return sum
 
 ## The lights for the GPU: [param canvas] is the canvas transform (world -> screen), [param screen]
-## the screen size. Lights off the screen are left out; with more than [constant MAX], the
-## nearest the middle. Returns {"data": PackedFloat32Array, "count": int, "shadowed": int}.
-static func collect(tree: SceneTree, canvas: Transform2D, screen: Vector2, time: float) -> Dictionary:
+## the screen size. Lights off the screen are left out; with more than [param most] (at most
+## [constant MAX]), the nearest the middle. Returns {"data": PackedFloat32Array, "count": int,
+## "shadowed": int}.
+static func collect(tree: SceneTree, canvas: Transform2D, screen: Vector2, time: float, most := MAX) -> Dictionary:
+	most = clampi(most, 0, MAX)
 	var found: Array = []
 	var zoom := canvas.get_scale().x
 	var middle := screen / 2.0
@@ -48,9 +59,9 @@ static func collect(tree: SceneTree, canvas: Transform2D, screen: Vector2, time:
 		if at.x < -r or at.y < -r or at.x > screen.x + r or at.y > screen.y + r:
 			continue
 		found.append([at.distance_squared_to(middle), l, at, r])
-	if found.size() > MAX:
+	if found.size() > most:
 		found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		found.resize(MAX)
+		found.resize(most)
 	var data := PackedFloat32Array()
 	var shadowed := 0
 	for f: Array in found:

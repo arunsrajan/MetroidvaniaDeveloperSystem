@@ -3017,9 +3017,9 @@ func _show_settings() -> void:
 	var look_edit := MDSUi.look_field(grid, "Look", str(world.get_setting("look", "")), "none", func(t: String) -> void:
 		world.set_setting("look", t.strip_edges()))
 	look_edit.tooltip_text = "Render pipeline Look (MDS-SRP: glow, light shafts, heat haze, color grade) of every room whose area and room set none. MDSWorldGame adds an MDSPipeline when a room has a Look. Needs the Forward+ or Mobile renderer"
-	var qualities := PackedStringArray(["", "low", "medium", "high"])
+	var qualities := PackedStringArray(["", "low", "medium", "high", "ultra", "auto"])
 	var quality_pick := MDSUi.field_option(grid, "Render quality", qualities, str(world.get_setting("render_quality", "")), "The Look's")
-	quality_pick.tooltip_text = "MDS-SRP quality in the game. Low: one bloom blur, short light shafts, no distortion; high: everything as each Look sets it"
+	quality_pick.tooltip_text = "MDS-SRP quality in the game. Low: one bloom blur, short light shafts, no distortion; high: everything as each Look sets it; ultra: high plus soft shadows and steadier bloom; auto: picked from the graphics card, stepping down when frames run slow"
 	quality_pick.item_selected.connect(func(i: int) -> void:
 		world.set_setting("render_quality", qualities[i]))
 	var weather_edit := MDSUi.weather_field(grid, "Weather", str(world.get_setting("weather", "")), "none", func(t: String) -> void:
