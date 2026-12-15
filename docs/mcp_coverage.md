@@ -119,7 +119,11 @@ The map file is MetSys', painted in its editor, and no tool writes it. What chan
 | A Look's own values (ambient light, fog color, wind) and its passes' (bloom, atmosphere, water...) | `mds_srp_set_look_param`; a new Look with `mds_resource_copy` from a ready-made one |
 | Lights, Look volumes | `mds_srp_add_volume`; lights (`MDSLight`), light shapes, water surfaces, dust, god-ray sources with `mds_node_add` |
 | Depth bands and actors (the Rendering menu's Selection items) | `mds_srp_assign_bands` |
-| A running game's debug views and pass timings | `mds_srp_debug_view`, `mds_srp_stats` |
+| Per-object glow (Selection: glow), its profile (a preset or a file, tuned on the spot) and mask, glow masks beside the sheets (Selection: make glow masks), normal maps (Selection: normal map) | `mds_srp_object`; profile files with `mds_resource_create` class `MDSGlowProfile` |
+| Groups that glow or get normal maps while a Look runs (`glow_by_group`, `normal_groups`) | `mds_srp_look_groups` |
+| Quality: the world's Render quality, a scene pipeline's quality and Auto target fps | `mds_srp_quality`; a Look's own with `mds_srp_set_look_param` |
+| The graphics card, the quality Auto starts at for each kind of card, the lights each quality draws | `mds_srp_gpu` |
+| A running game's debug views, pass timings, quality in use and graphics card | `mds_srp_debug_view`, `mds_srp_stats`, `mds_srp_gpu` |
 
 ## The server itself
 

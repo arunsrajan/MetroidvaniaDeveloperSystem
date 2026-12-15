@@ -768,7 +768,10 @@ func _on_stats(stats: Dictionary) -> void:
 		if now - _stats_sent_at > 500:
 			_stats_sent_at = now
 			EngineDebugger.send_message("mds_srp:stats", [{"look": _active.resource_name if _active else "",
-				"stats": stats, "debug_view": debug_view, "debug_views": Array(get_debug_views())}])
+				"stats": stats, "debug_view": debug_view, "debug_views": Array(get_debug_views()),
+				"quality": {"in_use": MDSGpuTier.QUALITY_NAMES[clampi(get_quality(), 0, MDSGpuTier.QUALITY_NAMES.size() - 1)],
+					"setting": ["Look's", "Low", "Medium", "High", "Ultra", "Auto"][clampi(quality, 0, 5)], "auto_target_fps": auto_target_fps},
+				"gpu": get_gpu()}])
 
 ## The editor's MCP tools reach the running pipeline through the debugger (MDSSrpDebugger).
 func _link_debugger() -> void:

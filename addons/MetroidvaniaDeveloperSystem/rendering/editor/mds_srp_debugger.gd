@@ -7,7 +7,7 @@ extends EditorDebuggerPlugin
 
 ## The capture prefix of its messages.
 const CAPTURE := "mds_srp"
-## Game -> editor: the pipeline's stats ([method MDSPipeline.get_stats] plus look and views).
+## Game -> editor: the pipeline's stats ([method MDSPipeline.get_stats] plus look, views, the quality in use and the graphics card).
 const STATS := "mds_srp:stats"
 ## Editor -> game: show this debug view ("" the picture).
 const DEBUG_VIEW := "mds_srp:debug_view"
