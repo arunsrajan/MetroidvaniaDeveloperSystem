@@ -34,3 +34,4 @@ resource_name = "handheld_green"
 script = ExtResource("8_maj2t")
 layers = Array[ExtResource("2_aglbu")]([SubResource("Resource_ssqvb")])
 passes = Array[ExtResource("3_stllc")]([SubResource("Resource_anca8"), SubResource("Resource_bh56u"), SubResource("Resource_46nu7")])
+normal_groups = PackedStringArray()

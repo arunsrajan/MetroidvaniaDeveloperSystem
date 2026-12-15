@@ -42,3 +42,4 @@ resource_name = "default"
 script = ExtResource("8_ap7pw")
 layers = Array[ExtResource("2_020c1")]([SubResource("Resource_r3swx"), SubResource("Resource_g4hnc"), SubResource("Resource_k3nse")])
 passes = Array[ExtResource("3_xlbtj")]([SubResource("Resource_3nefx"), SubResource("Resource_6rc8f"), SubResource("Resource_0sq7h"), SubResource("Resource_sfpsq")])
+normal_groups = PackedStringArray()

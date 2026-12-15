@@ -3,7 +3,10 @@
 // The light buffer: every MDSLight in the list (soft discs, optionally shadowed by the occluder
 // layer) plus the light layer's shapes, at the buffer's size (often half the screen's). Each pixel
 // only goes through the lights its tile's list names (light_tiles.glsl). With p.soft > 0 (Ultra)
-// shadows are soft: each step along the ray widens to the light's size near the light.
+// shadows are soft: each step along the ray widens to the light's size near the light. With
+// normals (the Normal layer, MDSNormalMap) each light brightens what faces it and darkens what
+// faces away; flat surfaces get exactly what they got without. Bounce light: the glowing layer,
+// blurred, added as light (no shadows).
 
 #define TILE 16
 #define PER_TILE 64
@@ -16,6 +19,8 @@ layout(rgba16f, set = 0, binding = 2) uniform restrict writeonly image2D dst_img
 struct Light { vec4 a; vec4 b; vec4 c; }; // a: pos.xy (screen px), radius, energy; b: rgb, falloff; c: x shadows
 layout(set = 0, binding = 3, std430) restrict readonly buffer Lights { Light lights[]; } list;
 layout(set = 0, binding = 4, std430) restrict readonly buffer Tiles { uint data[]; } tiles;
+layout(set = 0, binding = 5) uniform sampler2D normal_tex; // normal layer: rgb facing * 0.5 + 0.5
+layout(set = 0, binding = 6) uniform sampler2D bounce_tex; // the emissive layer, small and blurred
 layout(push_constant, std430) uniform Params {
 	vec2 size;        // 0-1 the buffer's size
 	vec2 screen;      // 2-3 the screen's size
@@ -25,8 +30,15 @@ layout(push_constant, std430) uniform Params {
 	float steps;      // 7 shadow samples (0: no shadows)
 	float soft;       // 8 the lights' size for soft shadows, screen px (0: hard shadows)
 	float tiles_x;    // 9 tiles across (0: no tile lists, every light)
-	vec2 pad;         // 10-11
+	float has_normals;     // 10
+	float light_height;    // 11 how high lights are over the picture, screen px
+	float normal_strength; // 12 0: normals ignored, 1: full
+	float bounce;          // 13 bounce light's strength (0: none)
+	vec2 pad;              // 14-15
 } p;
+
+vec3 g_normal = vec3(0.0, 0.0, 1.0);
+float g_normal_a = 0.0;
 
 float shadow(vec2 from_px, vec2 light_px) {
 	float lit = 1.0;
@@ -69,6 +81,11 @@ vec3 light_of(int i, vec2 at) {
 	if (d >= l.a.z) return vec3(0.0);
 	float k = pow(1.0 - d / l.a.z, l.b.w) * l.a.w;
 	if (l.c.x > 0.5 && p.has_occ > 0.5 && p.steps > 0.5) k *= p.soft > 0.0 ? soft_shadow(at, l.a.xy) : shadow(at, l.a.xy);
+	if (g_normal_a > 0.0) {
+		vec3 dir = normalize(vec3(l.a.xy - at, p.light_height));
+		float f = clamp(max(dot(g_normal, dir), 0.0) / max(dir.z, 0.1), 0.0, 2.0);
+		k *= mix(1.0, f, g_normal_a);
+	}
 	return l.b.rgb * k;
 }
 
@@ -78,6 +95,13 @@ void main() {
 	vec2 uv = (vec2(px) + 0.5) / p.size;
 	vec2 at = uv * p.screen; // screen pixels
 	vec3 sum = vec3(0.0);
+	if (p.has_normals > 0.5) {
+		vec4 nt = textureLod(normal_tex, uv, 0.0);
+		if (nt.a > 0.01) {
+			g_normal = normalize(nt.rgb / nt.a * 2.0 - 1.0);
+			g_normal_a = clamp(nt.a, 0.0, 1.0) * clamp(p.normal_strength, 0.0, 1.0);
+		}
+	}
 	int count = int(p.count);
 	uint n = FULL;
 	uint base = 0u;
@@ -91,5 +115,6 @@ void main() {
 		for (uint j = 0u; j < n; j++) sum += light_of(int(tiles.data[base + 1u + j]), at);
 	}
 	if (p.has_shapes > 0.5) sum += textureLod(shapes_tex, uv, 0.0).rgb;
+	if (p.bounce > 0.0) sum += textureLod(bounce_tex, uv, 0.0).rgb * p.bounce;
 	imageStore(dst_img, px, vec4(sum, 1.0));
 }

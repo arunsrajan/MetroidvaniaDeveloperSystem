@@ -103,3 +103,4 @@ glow_by_group = Dictionary[StringName, ExtResource("1_ogll3")]({
 &"pickup": SubResource("Resource_s4q5g"),
 &"player": SubResource("Resource_10ung")
 })
+normal_groups = PackedStringArray()

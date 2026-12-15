@@ -87,5 +87,6 @@ passes = Array[ExtResource("3_7s0xx")]([SubResource("Resource_p8dw5"), SubResour
 fog_color = Color(0.55, 0.3, 0.22, 1)
 ambient_color = Color(1, 0.75, 0.6, 1)
 ambient_level = 0.6
+normal_groups = PackedStringArray()
 wind_direction = Vector2(1, -0.2)
 wind_strength = 0.4

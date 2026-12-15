@@ -77,6 +77,11 @@ static func build(id: String) -> MDSPipelineAsset:
 		a.passes = passes
 		if id in GLOWING:
 			a.glow_by_group = glow_groups()
+			# Lamps shade the player, enemies and bosses by which way they face.
+			for p in a.passes:
+				if p is MDSLightPass:
+					p.normal_mapping = true
+					a.normal_groups = PackedStringArray(["player", "enemy", "boss"])
 		return a
 	match id:
 		"crisp_pixels":
