@@ -27,7 +27,7 @@ static func light_at(tree: SceneTree, world_point: Vector2, time := -1.0) -> flo
 	var sum := 0.0
 	for n in tree.get_nodes_in_group(MDSLight.GROUP):
 		var l := n as MDSLight
-		if l and l.is_visible_in_tree():
+		if l and l.counts_for_gameplay and l.is_visible_in_tree():
 			sum += l.light_at(world_point, time)
 	return sum
 

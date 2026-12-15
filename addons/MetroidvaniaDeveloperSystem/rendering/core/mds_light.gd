@@ -40,6 +40,10 @@ const GROUP := &"mds_light"
 @export_group("Shadows")
 ## Occluders (render layer 8) block it. Costs more: a Look shadows a few lights at most.
 @export var shadows := false
+@export_group("Gameplay")
+## [method MDSLights.light_at] counts it (how lit a point is for gameplay). Off for light that is
+## only for show, like the light around a glowing player, so the player isn't always "in the light".
+@export var counts_for_gameplay := true
 
 func _ready() -> void:
 	add_to_group(GROUP)

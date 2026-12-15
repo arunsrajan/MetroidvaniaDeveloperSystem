@@ -8,9 +8,10 @@ extends RefCounted
 ## Ctrl+Z.
 
 enum Item { SETUP_LAYER_NAMES, MARK_WORLD, MARK_EMISSIVE, MARK_GLOW_ONLY, MARK_DISTORTION, ADD_PIPELINE, ADD_GOD_RAYS, ADD_DISTORTION_MASK, ADD_ZONE, MARK_OUTLINE, ADD_EFFECT_HOOKS,
-	MARK_FAR, MARK_NEAR, MARK_BAND_WORLD, MARK_ACTOR, MARK_SWAY, ADD_LIGHT, ADD_LIGHT_SHAPE, ADD_VOLUME, ADD_WATER, ADD_DUST }
+	MARK_FAR, MARK_NEAR, MARK_BAND_WORLD, MARK_ACTOR, MARK_SWAY, ADD_LIGHT, ADD_LIGHT_SHAPE, ADD_VOLUME, ADD_WATER, ADD_DUST,
+	MARK_GLOW, MAKE_GLOW_MASK }
 ## Items that change the selection, listed together after the first marks.
-const SELECTION_ITEMS := [Item.MARK_FAR, Item.MARK_NEAR, Item.MARK_BAND_WORLD, Item.MARK_ACTOR, Item.MARK_SWAY]
+const SELECTION_ITEMS := [Item.MARK_FAR, Item.MARK_NEAR, Item.MARK_BAND_WORLD, Item.MARK_ACTOR, Item.MARK_SWAY, Item.MARK_GLOW, Item.MAKE_GLOW_MASK]
 
 # l10n: text
 const LABELS := {
@@ -35,6 +36,8 @@ const LABELS := {
 	Item.ADD_VOLUME: "Add Look volume",
 	Item.ADD_WATER: "Add water surface",
 	Item.ADD_DUST: "Add dust motes",
+	Item.MARK_GLOW: "Selection: glow (per object)",
+	Item.MAKE_GLOW_MASK: "Selection: make glow masks",
 }
 # l10n: text
 const TIPS := {
@@ -59,6 +62,8 @@ const TIPS := {
 	Item.ADD_VOLUME: "Adds an MDSLookVolume: blends a Look override in as the camera comes near (a misty marsh, a withered grove)",
 	Item.ADD_WATER: "Adds an MDSWaterSurface: reflection, refraction, ripples and caustics with a Look that has a water pass",
 	Item.ADD_DUST: "Adds MDSDustMotes: dust that sparkles only where light falls on it (needs an atmosphere pass)",
+	Item.MARK_GLOW: "Adds an MDSGlow under the selected sprites and tile layers: their glowing parts (a glow mask, else the brightest pixels) bloom, and the rest stays as painted. Without a pipeline it still glows, softer",
+	Item.MAKE_GLOW_MASK: "Writes a glow mask beside the sheets of the selected sprites and tile layers (<sheet>_glow.png, keeping the brightest pixels) for you to paint over. Existing masks are kept",
 }
 
 ## Set by the plugin.
@@ -134,6 +139,10 @@ static func run(item: int) -> String:
 			said = _change_selection(func(ci: CanvasItem) -> void: MDSRenderLayers.mark_actor(ci), "actors")
 		Item.MARK_SWAY:
 			said = _sway_selection()
+		Item.MARK_GLOW:
+			said = _glow_selection()
+		Item.MAKE_GLOW_MASK:
+			said = _make_masks()
 		Item.ADD_LIGHT:
 			said = _add(MDSLight.new(), "an MDSLight", "Light")
 		Item.ADD_LIGHT_SHAPE:
@@ -243,6 +252,66 @@ static func _sway_selection() -> String:
 	if undo:
 		undo.commit_action()
 	return "%d node(s) sway in the Look's wind (their own material was replaced)." % items.size()
+
+static func _glow_targets() -> Array[CanvasItem]:
+	var items: Array[CanvasItem] = []
+	for n in EditorInterface.get_selection().get_selected_nodes():
+		if n is Sprite2D or n is AnimatedSprite2D or n is TileMapLayer:
+			items.append(n)
+	return items
+
+static func _glow_selection() -> String:
+	var root := EditorInterface.get_edited_scene_root()
+	var items: Array[CanvasItem] = []
+	for ci in _glow_targets():
+		if ci.find_children("*", "MDSGlow", false, false).is_empty():
+			items.append(ci)
+	if items.is_empty() or not root:
+		return "Select sprites or tile layers without a glow first."
+	if undo:
+		undo.create_action("MDS Rendering: glow")
+	for ci in items:
+		var g := MDSGlow.new()
+		g.name = "Glow"
+		g.profile = MDSGlowProfile.preset("environment")
+		if undo:
+			undo.add_do_method(ci, &"add_child", g, true)
+			undo.add_do_method(g, &"set_owner", root)
+			undo.add_do_reference(g)
+			undo.add_undo_method(ci, &"remove_child", g)
+		else:
+			ci.add_child(g, true)
+			g.owner = root
+	if undo:
+		undo.commit_action()
+	return "%d node(s) glow (Glow under each: pick its profile, or paint a glow mask)." % items.size()
+
+static func _make_masks() -> String:
+	var sheets := {}
+	for ci in _glow_targets():
+		var threshold := 0.75
+		for g in ci.find_children("*", "MDSGlow", false, false):
+			threshold = (g as MDSGlow).get_profile().bright_threshold
+		for sheet in MDSGlow.sheets_of(ci):
+			sheets[sheet] = threshold
+	if sheets.is_empty():
+		return "Select sprites or tile layers first."
+	var made: PackedStringArray = []
+	for sheet: Texture2D in sheets:
+		var path := MDSGlow.mask_path(sheet)
+		if path.is_empty() or ResourceLoader.exists(path) or FileAccess.file_exists(path):
+			continue
+		var img := sheet.get_image()
+		if img == null:
+			continue
+		if img.is_compressed():
+			img.decompress()
+		if MDSGlow.mask_image(img, sheets[sheet]).save_png(path) == OK:
+			made.append(path.get_file())
+	if made.is_empty():
+		return "Every selected sheet has a glow mask already."
+	EditorInterface.get_resource_filesystem().scan()
+	return "Wrote %s: paint over them to choose what glows." % ", ".join(made)
 
 ## What [method _mark] sets: CanvasItem -> visibility_layer, for [param items] and the parents
 ## that need the mask bits. Stops at the edited scene's root.

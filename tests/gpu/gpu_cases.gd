@@ -82,6 +82,14 @@ static func cases() -> Array:
 	out.append({"name": "fx_exposure", "look": "default", "setup": _fx.bind("exposure")})
 	out.append({"name": "fx_motion_off", "golden": "look_default", "look": "default", "setup": _fx.bind("motion_off")})
 	out.append({"name": "exposure_bright", "look": _exposure(MDSLooks.build("default"))})
+	# Per-object glow: only the eyes bloom, the halo stays outside the outline, a Look's groups
+	# glow, a painted mask picks the parts, and without a pipeline the glow is drawn over the
+	# picture.
+	out.append({"name": "glow_none", "look": _lit(0.2), "setup": _creatures.bind(false)})
+	out.append({"name": "glow_eyes_and_aura", "look": _lit(0.2), "setup": _creatures.bind(true)})
+	out.append({"name": "glow_by_group", "look": _glow_look(), "setup": _creatures_grouped})
+	out.append({"name": "glow_mask", "look": _lit(0.2), "setup": _creature_masked})
+	out.append({"name": "glow_fallback", "look": "none", "setup": _creatures.bind(true)})
 	# A boss fight in a real window (the boss moves demo's Showman), at two moments. Last: it
 	# loads a whole game. Only with --fixed-fps 60, so the fight takes the same steps on each run.
 	# Its code is loaded only when it runs, so the other cases start exactly as before.
@@ -436,3 +444,63 @@ static func _boss_fight(fixture: Node, pipeline: Object, ticks: int) -> void:
 
 static func _check_boss(fixture: Node, pipeline: Object) -> String:
 	return await load(BOSS_FIGHT).call(&"check", fixture, pipeline)
+
+## A 12 x 16 creature: a dark violet body with two bright eyes.
+static func _creature_texture() -> ImageTexture:
+	var img := Image.create(12, 16, false, Image.FORMAT_RGBA8)
+	for y in range(2, 16):
+		for x in range(1, 11):
+			if y < 4 and (x < 3 or x > 8):
+				continue
+			img.set_pixel(x, y, Color(0.32, 0.28, 0.55))
+	for e in [Vector2i(3, 5), Vector2i(4, 5), Vector2i(7, 5), Vector2i(8, 5)]:
+		img.set_pixel(e.x, e.y, Color(1.0, 0.95, 0.7))
+	return ImageTexture.create_from_image(img)
+
+static func _creature(fixture: Node, at: Vector2, size: float, profile: MDSGlowProfile, group := "") -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = _creature_texture()
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.position = at
+	s.scale = Vector2(size, size)
+	if not group.is_empty():
+		s.add_to_group(group)
+	fixture.add_child(s)
+	if profile:
+		var g := MDSGlow.new()
+		g.profile = profile
+		s.add_child(g)
+	return s
+
+## A small and a big creature in the dark, with or without their glow.
+static func _creatures(fixture: Node, _pipeline: MDSPipeline, glowing: bool) -> void:
+	var small := MDSGlowProfile.preset("player")
+	small.light_radius = 0.0
+	var big := MDSGlowProfile.preset("boss")
+	big.pulse = 0.0
+	big.light_radius = 0.0
+	big.aura = 0.6
+	_creature(fixture, Vector2(60, 125), 2.0, small if glowing else null)
+	_creature(fixture, Vector2(230, 110), 4.0, big if glowing else null)
+
+static func _glow_look() -> MDSPipelineAsset:
+	var a := _lit(0.2)
+	var boss := MDSGlowProfile.preset("boss")
+	boss.pulse = 0.0
+	a.glow_by_group = {&"player": MDSGlowProfile.preset("player"), &"boss": boss}
+	return a
+
+static func _creatures_grouped(fixture: Node, pipeline: MDSPipeline) -> void:
+	_creature(fixture, Vector2(60, 125), 2.0, null, "player")
+	_creature(fixture, Vector2(230, 110), 4.0, null, "boss")
+	pipeline.apply_glows()
+
+## A painted mask: only the right eye glows (and no aura).
+static func _creature_masked(fixture: Node, _pipeline: MDSPipeline) -> void:
+	var img := Image.create(12, 16, false, Image.FORMAT_RGBA8)
+	img.set_pixel(7, 5, Color(0.4, 1.0, 0.6))
+	img.set_pixel(8, 5, Color(0.4, 1.0, 0.6))
+	var p := MDSGlowProfile.preset("environment")
+	p.strength = 4.0
+	var s := _creature(fixture, Vector2(160, 110), 4.0, p)
+	(s.get_child(0) as MDSGlow).mask = ImageTexture.create_from_image(img)

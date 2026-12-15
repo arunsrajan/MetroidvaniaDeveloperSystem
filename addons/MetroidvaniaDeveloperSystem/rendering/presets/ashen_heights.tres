@@ -1,71 +1,72 @@
 [gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
 
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_pjq8f"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_fy5au"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_depth_composite_pass.gd" id="3_6ikqp"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_light_pass.gd" id="4_7s0xx"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="5_u3362"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="6_ppdmg"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_atmosphere_pass.gd" id="7_byv4t"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="8_jb2q5"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="9_4k4bg"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_glow_profile.gd" id="1_fy5au"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="2_6ikqp"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="3_7s0xx"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_depth_composite_pass.gd" id="4_u3362"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_light_pass.gd" id="5_ppdmg"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="6_byv4t"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="7_jb2q5"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_atmosphere_pass.gd" id="8_4k4bg"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="9_2bd8a"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="10_f1wj4"]
 
-[sub_resource type="Resource" id="Resource_2bd8a"]
-script = ExtResource("1_pjq8f")
+[sub_resource type="Resource" id="Resource_qsk0b"]
+script = ExtResource("2_6ikqp")
 
-[sub_resource type="Resource" id="Resource_f1wj4"]
-script = ExtResource("1_pjq8f")
+[sub_resource type="Resource" id="Resource_ht00i"]
+script = ExtResource("2_6ikqp")
 layer_name = &"emissive"
 cull_mask = 2
 transparent = true
 
-[sub_resource type="Resource" id="Resource_qsk0b"]
-script = ExtResource("1_pjq8f")
+[sub_resource type="Resource" id="Resource_b4kye"]
+script = ExtResource("2_6ikqp")
 layer_name = &"distortion"
 cull_mask = 4
 transparent = true
 hdr = false
 
-[sub_resource type="Resource" id="Resource_ht00i"]
-script = ExtResource("3_6ikqp")
+[sub_resource type="Resource" id="Resource_p8dw5"]
+script = ExtResource("4_u3362")
 far_blur = 4.0
 far_fog = 0.25
 
-[sub_resource type="Resource" id="Resource_b4kye"]
-script = ExtResource("4_7s0xx")
+[sub_resource type="Resource" id="Resource_rcq0h"]
+script = ExtResource("5_ppdmg")
 
-[sub_resource type="Resource" id="Resource_p8dw5"]
-script = ExtResource("5_u3362")
+[sub_resource type="Resource" id="Resource_oc3ap"]
+script = ExtResource("6_byv4t")
 strength = 0.03
 aberration = 0.15
 
-[sub_resource type="Gradient" id="Gradient_rcq0h"]
+[sub_resource type="Gradient" id="Gradient_ogmc0"]
 offsets = PackedFloat32Array(0, 1, 0.75)
 colors = PackedColorArray(0, 0, 0, 1, 0.6, 0.55, 0.5, 1, 0, 0, 0, 1)
 
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_oc3ap"]
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_4jeji"]
 noise_type = 2
 seed = 7
 frequency = 0.012
 
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_ogmc0"]
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_xepou"]
 width = 256
 height = 144
-noise = SubResource("FastNoiseLite_oc3ap")
-color_ramp = SubResource("Gradient_rcq0h")
+noise = SubResource("FastNoiseLite_4jeji")
+color_ramp = SubResource("Gradient_ogmc0")
 invert = true
 
-[sub_resource type="Resource" id="Resource_4jeji"]
-script = ExtResource("6_ppdmg")
+[sub_resource type="Resource" id="Resource_6u52q"]
+script = ExtResource("7_jb2q5")
 mode = 1
 clamp_max = 16.0
 intensity = 1.5
 tint = Color(1, 0.7, 0.45, 1)
-lens_dirt = SubResource("NoiseTexture2D_ogmc0")
+lens_dirt = SubResource("NoiseTexture2D_xepou")
 dirt_intensity = 1.5
 
-[sub_resource type="Resource" id="Resource_xepou"]
-script = ExtResource("7_byv4t")
+[sub_resource type="Resource" id="Resource_c0i0x"]
+script = ExtResource("8_4k4bg")
 fog_density = 0.3
 fog_height = 420.0
 fog_falloff = 260.0
@@ -73,16 +74,16 @@ fog_color_low = Color(0.35, 0.2, 0.15, 1)
 fog_color_high = Color(0.55, 0.35, 0.28, 1)
 scatter = 1.5
 
-[sub_resource type="Resource" id="Resource_6u52q"]
-script = ExtResource("8_jb2q5")
+[sub_resource type="Resource" id="Resource_yixg0"]
+script = ExtResource("9_2bd8a")
 contrast = 1.12
 tint = Color(1.08, 0.96, 0.86, 1)
 
 [resource]
 resource_name = "ashen_heights"
-script = ExtResource("9_4k4bg")
-layers = Array[ExtResource("1_pjq8f")]([SubResource("Resource_2bd8a"), SubResource("Resource_f1wj4"), SubResource("Resource_qsk0b")])
-passes = Array[ExtResource("2_fy5au")]([SubResource("Resource_ht00i"), SubResource("Resource_b4kye"), SubResource("Resource_p8dw5"), SubResource("Resource_4jeji"), SubResource("Resource_xepou"), SubResource("Resource_6u52q")])
+script = ExtResource("10_f1wj4")
+layers = Array[ExtResource("2_6ikqp")]([SubResource("Resource_qsk0b"), SubResource("Resource_ht00i"), SubResource("Resource_b4kye")])
+passes = Array[ExtResource("3_7s0xx")]([SubResource("Resource_p8dw5"), SubResource("Resource_rcq0h"), SubResource("Resource_oc3ap"), SubResource("Resource_6u52q"), SubResource("Resource_c0i0x"), SubResource("Resource_yixg0")])
 fog_color = Color(0.55, 0.3, 0.22, 1)
 ambient_color = Color(1, 0.75, 0.6, 1)
 ambient_level = 0.6

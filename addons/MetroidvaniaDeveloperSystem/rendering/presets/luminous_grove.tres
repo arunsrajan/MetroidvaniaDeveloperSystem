@@ -1,64 +1,110 @@
 [gd_resource type="Resource" script_class="MDSPipelineAsset" format=3]
 
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="1_s5hci"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="2_i8by7"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_depth_composite_pass.gd" id="3_h43sc"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_light_pass.gd" id="4_lmp1o"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_rim_light_pass.gd" id="5_laveu"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="6_lwg6t"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="7_5pcu6"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_god_ray_pass.gd" id="8_8vjuk"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_atmosphere_pass.gd" id="9_0x55o"]
-[ext_resource type="Texture2D" path="res://addons/MetroidvaniaDeveloperSystem/rendering/luts/lut_warm_sunset.png" id="10_6fki1"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="11_cfv1v"]
-[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="12_vr5oc"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_glow_profile.gd" id="1_i8by7"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_layer_def.gd" id="2_h43sc"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_render_pass.gd" id="3_lmp1o"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_depth_composite_pass.gd" id="4_laveu"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_light_pass.gd" id="5_lwg6t"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_rim_light_pass.gd" id="6_5pcu6"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_distortion_pass.gd" id="7_8vjuk"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_bloom_pass.gd" id="8_0x55o"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_god_ray_pass.gd" id="9_6fki1"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_atmosphere_pass.gd" id="10_cfv1v"]
+[ext_resource type="Texture2D" path="res://addons/MetroidvaniaDeveloperSystem/rendering/luts/lut_warm_sunset.png" id="11_vr5oc"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/passes/mds_grade_pass.gd" id="12_s8dlr"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/rendering/core/mds_pipeline_asset.gd" id="13_2ce0p"]
 
-[sub_resource type="Resource" id="Resource_s8dlr"]
-script = ExtResource("1_s5hci")
+[sub_resource type="Resource" id="Resource_m3cg5"]
+resource_name = "player"
+script = ExtResource("1_i8by7")
+art_color = 0.5
+bright_threshold = 0.8
+aura = 0.3
+aura_size = 5.0
+light_radius = 140.0
+light_energy = 0.5
 
-[sub_resource type="Resource" id="Resource_2ce0p"]
-script = ExtResource("1_s5hci")
+[sub_resource type="Resource" id="Resource_hiume"]
+resource_name = "enemy"
+script = ExtResource("1_i8by7")
+color = Color(0.55, 1, 0.45, 1)
+strength = 2.2
+aura = 0.06
+aura_size = 4.0
+
+[sub_resource type="Resource" id="Resource_ba1hv"]
+resource_name = "boss"
+script = ExtResource("1_i8by7")
+color = Color(0.85, 0.5, 1, 1)
+strength = 1.4
+art_color = 0.6
+aura = 0.09
+aura_size = 7.0
+pulse = 0.2
+pulse_speed = 0.35
+light_radius = 120.0
+light_energy = 0.35
+
+[sub_resource type="Resource" id="Resource_p3w2l"]
+resource_name = "pickup"
+script = ExtResource("1_i8by7")
+color = Color(1, 0.9, 0.5, 1)
+strength = 1.5
+bright_threshold = 0.0
+aura = 0.4
+aura_size = 4.0
+pulse = 0.35
+pulse_speed = 1.0
+self_lit = true
+light_radius = 64.0
+light_energy = 0.4
+
+[sub_resource type="Resource" id="Resource_jf7cj"]
+script = ExtResource("2_h43sc")
+
+[sub_resource type="Resource" id="Resource_5fsg6"]
+script = ExtResource("2_h43sc")
 layer_name = &"emissive"
 cull_mask = 2
 transparent = true
 
-[sub_resource type="Resource" id="Resource_m3cg5"]
-script = ExtResource("1_s5hci")
+[sub_resource type="Resource" id="Resource_ji55p"]
+script = ExtResource("2_h43sc")
 layer_name = &"distortion"
 cull_mask = 4
 transparent = true
 hdr = false
 
-[sub_resource type="Resource" id="Resource_hiume"]
-script = ExtResource("3_h43sc")
+[sub_resource type="Resource" id="Resource_tcxun"]
+script = ExtResource("4_laveu")
 far_blur = 5.0
 near_blur = 8.0
 near_silhouette = 0.7
 silhouette_color = Color(0.03, 0.05, 0.08, 1)
 
-[sub_resource type="Resource" id="Resource_ba1hv"]
-script = ExtResource("4_lmp1o")
+[sub_resource type="Resource" id="Resource_8p5xn"]
+script = ExtResource("5_lwg6t")
 
-[sub_resource type="Resource" id="Resource_p3w2l"]
-script = ExtResource("5_laveu")
+[sub_resource type="Resource" id="Resource_sfs0k"]
+script = ExtResource("6_5pcu6")
 intensity = 1.0
 
-[sub_resource type="Resource" id="Resource_jf7cj"]
-script = ExtResource("6_lwg6t")
+[sub_resource type="Resource" id="Resource_fs3a5"]
+script = ExtResource("7_8vjuk")
 
-[sub_resource type="Resource" id="Resource_5fsg6"]
-script = ExtResource("7_5pcu6")
+[sub_resource type="Resource" id="Resource_bud70"]
+script = ExtResource("8_0x55o")
 mode = 1
 clamp_max = 16.0
 intensity = 1.4
 tint = Color(0.8, 1, 0.95, 1)
 
-[sub_resource type="Resource" id="Resource_ji55p"]
-script = ExtResource("8_8vjuk")
+[sub_resource type="Resource" id="Resource_ba1og"]
+script = ExtResource("9_6fki1")
 tint = Color(1, 0.92, 0.75, 1)
 
-[sub_resource type="Resource" id="Resource_tcxun"]
-script = ExtResource("9_0x55o")
+[sub_resource type="Resource" id="Resource_67nyo"]
+script = ExtResource("10_cfv1v")
 fog_density = 0.22
 fog_height = 420.0
 fog_falloff = 260.0
@@ -66,18 +112,24 @@ fog_color_low = Color(0.4, 0.62, 0.7, 1)
 fog_color_high = Color(0.62, 0.82, 0.9, 1)
 scatter = 1.0
 
-[sub_resource type="Resource" id="Resource_8p5xn"]
-script = ExtResource("11_cfv1v")
+[sub_resource type="Resource" id="Resource_nqgeg"]
+script = ExtResource("12_s8dlr")
 saturation = 1.15
-lut = ExtResource("10_6fki1")
+lut = ExtResource("11_vr5oc")
 lut_strength = 0.35
 
 [resource]
 resource_name = "luminous_grove"
-script = ExtResource("12_vr5oc")
-layers = Array[ExtResource("1_s5hci")]([SubResource("Resource_s8dlr"), SubResource("Resource_2ce0p"), SubResource("Resource_m3cg5")])
-passes = Array[ExtResource("2_i8by7")]([SubResource("Resource_hiume"), SubResource("Resource_ba1hv"), SubResource("Resource_p3w2l"), SubResource("Resource_jf7cj"), SubResource("Resource_5fsg6"), SubResource("Resource_ji55p"), SubResource("Resource_tcxun"), SubResource("Resource_8p5xn")])
+script = ExtResource("13_2ce0p")
+layers = Array[ExtResource("2_h43sc")]([SubResource("Resource_jf7cj"), SubResource("Resource_5fsg6"), SubResource("Resource_ji55p")])
+passes = Array[ExtResource("3_lmp1o")]([SubResource("Resource_tcxun"), SubResource("Resource_8p5xn"), SubResource("Resource_sfs0k"), SubResource("Resource_fs3a5"), SubResource("Resource_bud70"), SubResource("Resource_ba1og"), SubResource("Resource_67nyo"), SubResource("Resource_nqgeg")])
 fog_color = Color(0.45, 0.7, 0.8, 1)
 ambient_color = Color(0.62, 0.76, 0.92, 1)
 ambient_level = 0.55
+glow_by_group = Dictionary[StringName, ExtResource("1_i8by7")]({
+&"boss": SubResource("Resource_ba1hv"),
+&"enemy": SubResource("Resource_hiume"),
+&"pickup": SubResource("Resource_p3w2l"),
+&"player": SubResource("Resource_m3cg5")
+})
 wind_strength = 0.25

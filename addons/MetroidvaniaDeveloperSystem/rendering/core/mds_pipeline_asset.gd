@@ -32,6 +32,12 @@ enum Quality { LOW, MEDIUM, HIGH }
 @export var ambient_color: Color = Color.WHITE
 ## How strong [member ambient_color] is (0: pitch dark except for lights and glowing things).
 @export_range(0.0, 2.0) var ambient_level: float = 1.0
+@export_group("Glow")
+## Groups whose members glow while this Look runs, and how ([MDSGlow]): "player", "enemy",
+## "boss", "pickup"... The pipeline adds a glow to each member's sprite (the member itself, or its
+## first Sprite2D or AnimatedSprite2D) and takes it away when the Look changes. A member that has
+## an MDSGlow of its own, or is in the group "mds_no_glow", is left alone.
+@export var glow_by_group: Dictionary[StringName, MDSGlowProfile] = {}
 @export_group("Wind")
 ## Which way the wind blows foliage ([MDSWind]: sway shaders, swaying grass, hanging moss).
 @export var wind_direction: Vector2 = Vector2(1, 0)
