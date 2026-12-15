@@ -336,8 +336,12 @@ the Look's wind with `follow_look_wind`.
   buffer or bloom mips, the picture after any pass) and profiling on and off.
   `debug_view` on `MDSPipeline` does the same from a script; F9 shows the stats on screen.
 - **MCP**: `mds_srp_set_look_param`, `mds_srp_add_volume`,
-  `mds_srp_assign_bands`, `mds_srp_debug_view`, `mds_srp_stats`; `look_override` on areas and
-  rooms; the `render_looks` catalog lists Looks and override keys.
+  `mds_srp_assign_bands`, `mds_srp_debug_view`, `mds_srp_stats`; per-object glow (a preset or a
+  profile file, tuned on the spot, its mask written beside the sheet) and normal maps with
+  `mds_srp_object`; a Look's `glow_by_group` and `normal_groups` with `mds_srp_look_groups`;
+  quality on the world or a scene's pipeline (Auto and its frame rate) with `mds_srp_quality`; the
+  graphics card and the quality Auto picks with `mds_srp_gpu`; `look_override` on areas and rooms; the
+  `render_looks` catalog lists Looks and override keys.
 
 ### Graphics cards (quality tiers)
 

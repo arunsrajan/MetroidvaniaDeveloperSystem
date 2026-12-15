@@ -2160,7 +2160,9 @@ volcanic cave, then a flooded ruin, each with its own mood. Needs the Forward+ o
 - **The same menu** is in Project > Tools > MDS Rendering. Its changes undo with Ctrl+Z.
 - **Room view**: the Layers section's render-layer filter shows what glows or bends the picture.
 - **MCP**: `look` on a world (`settings`), an area or a room, `render_quality` on a world, and
-  `mds_catalog` kind `render_looks`.
+  `mds_catalog` kind `render_looks`. Per-object glow and its masks, normal maps, a Look's glow
+  and normal groups, quality and the graphics card have tools of their own (`mds_srp_object`,
+  `mds_srp_look_groups`, `mds_srp_quality`, `mds_srp_gpu`).
 - **Demo**: `examples/srp/srp_demo.tscn` (1-7 switch Looks, Tab turns the pipeline off, Space
   sends a shockwave).
 
@@ -2306,7 +2308,7 @@ Other MCP clients take the same command and arguments in their own config. So fa
 | **Let AI tools connect** on | Hands each request to the editor, which serves it on `127.0.0.1` from port 6590 and edits worlds open in the panel live. A client can also connect straight to the editor over HTTP: **Copy config > Direct to this editor**. That config holds the token, so never commit it |
 | Off (the default) | Reads still work. Writes are refused with `editor_open_mcp_off`, so nothing changes behind the editor's back |
 
-**What agents can do.** All of the plugin, with 95 tools. [docs/mcp_coverage.md](docs/mcp_coverage.md) lists each feature and the tool that does it, and what has no tool because it only changes how the panel looks.
+**What agents can do.** All of the plugin, with 110 tools. [docs/mcp_coverage.md](docs/mcp_coverage.md) lists each feature and the tool that does it, and what has no tool because it only changes how the panel looks.
 
 - **Anything set up by exports:** `mds_class_list` and `mds_class_info` say what there is, `mds_resource_create` and `mds_node_add` make it: items, abilities, shops, dialogue, weather, cameras, moves, your own classes extending these. No server change is needed for a new export.
 - **The map:** worlds, areas, rooms and gates, room notes, links, pins, layers, outlines, map images, and worlds from MetSys maps.

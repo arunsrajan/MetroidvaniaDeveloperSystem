@@ -54,7 +54,8 @@ func _run() -> void:
 	check(again.result.tools.map(func(t: Dictionary) -> String: return t.name) == names, "the order of the tools doesn't change")
 	for t: Dictionary in tools:
 		check(t.inputSchema.type == "object" and t.description.length() < 500, "%s has an object schema and a short description" % t.name)
-		check(t.annotations.has("readOnlyHint") and t.annotations.has("destructiveHint"), "%s has annotations" % t.name)
+		# MCP's defaults: readOnlyHint false, destructiveHint true (read only when readOnlyHint is false).
+		check(t.annotations.get("readOnlyHint", false) or t.annotations.has("destructiveHint"), "%s has annotations" % t.name)
 	# The coverage document and the tools agree.
 	var coverage := FileAccess.get_file_as_string("res://docs/mcp_coverage.md")
 	check(not coverage.is_empty(), "docs/mcp_coverage.md is there")

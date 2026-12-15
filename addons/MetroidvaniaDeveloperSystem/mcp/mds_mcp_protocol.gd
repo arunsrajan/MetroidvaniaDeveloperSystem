@@ -177,17 +177,17 @@ func list_tools() -> Array:
 	var out := []
 	for t in tools:
 		var read_only: bool = t.tier == MDSMcpGuard.Tier.READ
+		# Only the hints that differ from MCP's defaults or mean something for this tool, since
+		# clients pay for the list in every conversation: no idempotentHint (read only on tools that
+		# write, where it would be false, its default), readOnlyHint only when true (false is the
+		# default), destructiveHint only on tools that write (MCP ignores it on read-only ones).
+		var hints := {"readOnlyHint": true} if read_only else {"destructiveHint": t.destructive}
+		hints["openWorldHint"] = false
 		out.append({
 			"name": t.name,
 			"description": t.description,
 			"inputSchema": t.schema,
-			# No idempotentHint: MCP reads it only on tools that write, where it would be false, its
-			# default. The list stays smaller, and clients pay for it in every conversation.
-			"annotations": {
-				"readOnlyHint": read_only,
-				"destructiveHint": t.destructive,
-				"openWorldHint": false,
-			},
+			"annotations": hints,
 		})
 	return out
 
