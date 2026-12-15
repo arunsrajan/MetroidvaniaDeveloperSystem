@@ -11,6 +11,10 @@ extends MDSRenderPass
 ##
 ## Goes after an [MDSDepthCompositePass] (if any), before the HDR effects. Publishes the light
 ## buffer ("light_buffer") for rim light and lit fog.
+##
+## Up to 256 lights (64 at Low quality, 128 at Medium): the buffer is cut into 16x16 tiles and each
+## pixel only goes through the lights that reach its tile. At Ultra quality shadows are soft
+## ([member soft_shadow_size]) and take half again as many samples.
 
 ## How strongly lights light the world.
 @export_range(0.0, 8.0, 0.01) var strength := 1.0
@@ -28,9 +32,22 @@ extends MDSRenderPass
 @export_range(4, 64) var shadow_steps := 24
 ## Lights that cast shadows, at most (the nearest the screen's middle).
 @export_range(0, 16) var max_shadowed := 8
+## At Ultra quality: how big lights are for soft shadows, in screen pixels (their shadows blur
+## more the farther they fall from what casts them). 0: hard shadows at Ultra too.
+@export_range(0.0, 64.0, 0.5) var soft_shadow_size := 10.0
+## Each tile of the buffer goes only through the lights that reach it. Off: every pixel goes
+## through every light (slower, the same picture).
+@export var tile_culling := true
+
+## Light buffer pixels per side of a tile.
+const TILE := 16
+## Lights a tile lists, at most (more: the tile goes through every light).
+const PER_TILE := 64
 
 var _buf: RID
 var _lights: RID
+var _tiles: RID
+var _tile_grid := Vector2i.ONE
 var _size := Vector2i.ONE
 
 func stage() -> MDSRenderPass.Stage:
@@ -52,7 +69,7 @@ func required_layers() -> Array[MDSLayerDef]:
 
 func _get_kernels() -> Dictionary:
 	var dir := "res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/"
-	return {&"accum": dir + "light_accum.glsl", &"apply": dir + "light_apply.glsl"}
+	return {&"accum": dir + "light_accum.glsl", &"apply": dir + "light_apply.glsl", &"tiles": dir + "light_tiles.glsl"}
 
 func setup(ctx: MDSRenderContext) -> void:
 	super.setup(ctx)
@@ -60,8 +77,39 @@ func setup(ctx: MDSRenderContext) -> void:
 
 func on_resize(ctx: MDSRenderContext) -> void:
 	ctx.trash(_buf)
+	ctx.trash(_tiles)
 	_size = ctx.scaled_size(resolution_scale)
 	_buf = ctx.make_texture(_size)
+	_tile_grid = tile_grid(_size)
+	_tiles = ctx.make_buffer(_tile_grid.x * _tile_grid.y * (PER_TILE + 1) * 4)
+
+## Tiles across and down a light buffer of [param size].
+static func tile_grid(size: Vector2i) -> Vector2i:
+	return Vector2i(ceili(size.x / float(TILE)), ceili(size.y / float(TILE)))
+
+## The lights (indices into [param data], in order) that reach tile [param tile] of a light buffer
+## of [param size] on a [param screen]-sized screen: what the GPU's tile step lists (an empty
+## list with [code]full[/code] true: more than [constant PER_TILE], so every light).
+static func tile_lights(data: PackedFloat32Array, count: int, tile: Vector2i, size: Vector2i, screen: Vector2) -> Dictionary:
+	var scale := screen / Vector2(size)
+	var first := Vector2(tile * TILE)
+	var last := Vector2(mini(tile.x * TILE + TILE, size.x), mini(tile.y * TILE + TILE, size.y)) - Vector2.ONE
+	var lo := (first + Vector2(0.5, 0.5)) * scale
+	var hi := (last + Vector2(0.5, 0.5)) * scale
+	var out := PackedInt32Array()
+	for i in count:
+		var b := i * MDSLights.STRIDE
+		var at := Vector2(data[b], data[b + 1])
+		if at.clamp(lo, hi).distance_to(at) >= data[b + 2] + 0.5:
+			continue
+		if out.size() == PER_TILE:
+			return {"lights": PackedInt32Array(), "full": true}
+		out.append(i)
+	return {"lights": out, "full": false}
+
+## Soft shadow size at [param quality] (0: hard).
+func soft_shadow_at(quality: int) -> float:
+	return soft_shadow_size if quality >= MDSPipelineAsset.Quality.ULTRA else 0.0
 
 ## Shadow samples at [param quality].
 func shadow_steps_at(quality: int) -> int:
@@ -70,6 +118,8 @@ func shadow_steps_at(quality: int) -> int:
 			return 0
 		MDSPipelineAsset.Quality.MEDIUM:
 			return maxi(shadow_steps * 2 / 3, 4)
+		MDSPipelineAsset.Quality.ULTRA:
+			return mini(shadow_steps * 3 / 2, 96)
 	return shadow_steps
 
 ## The lights' data with no more than [member max_shadowed] of them casting shadows, their colors
@@ -102,10 +152,15 @@ func execute(ctx: MDSRenderContext) -> void:
 		ctx.update_buffer(_lights, prepare_lights(lights["data"], count, ctx.linear))
 	var shapes: RID = ctx.layers.get(light_layer, RID()) if light_layer != &"" else RID()
 	var occ: RID = ctx.layers.get(occluder_layer, RID()) if occluder_layer != &"" else RID()
+	var tiled := tile_culling and count > 0 and _tiles.is_valid()
+	if tiled:
+		dispatch(ctx, &"tiles", [u_buf(0, _lights), u_buf(1, _tiles)],
+			PackedFloat32Array([_tile_grid.x, _tile_grid.y, _size.x, _size.y, ctx.size.x, ctx.size.y, count, 0.0]), _tile_grid)
 	dispatch(ctx, &"accum", [u_tex(0, ctx, shapes if shapes.is_valid() else ctx.src), u_tex(1, ctx, occ if occ.is_valid() else ctx.src),
-		u_img(2, _buf), u_buf(3, _lights)],
+		u_img(2, _buf), u_buf(3, _lights), u_buf(4, _tiles)],
 		PackedFloat32Array([_size.x, _size.y, ctx.size.x, ctx.size.y, count, 1.0 if shapes.is_valid() else 0.0,
-			1.0 if occ.is_valid() else 0.0, shadow_steps_at(ctx.quality)]), _size)
+			1.0 if occ.is_valid() else 0.0, shadow_steps_at(ctx.quality), soft_shadow_at(ctx.quality),
+			_tile_grid.x if tiled else 0.0, 0.0, 0.0]), _size)
 	ctx.shared[&"light_buffer"] = _buf
 	var world: RID = ctx.layers.get(&"world", RID())
 	var near: RID = ctx.shared.get(&"band_near", RID())
@@ -133,6 +188,8 @@ func params(ctx: MDSRenderContext, has_bands: bool, has_near: bool, has_emissive
 func cleanup(ctx: MDSRenderContext) -> void:
 	ctx.trash(_buf)
 	ctx.trash(_lights)
+	ctx.trash(_tiles)
 	_buf = RID()
 	_lights = RID()
+	_tiles = RID()
 	super.cleanup(ctx)

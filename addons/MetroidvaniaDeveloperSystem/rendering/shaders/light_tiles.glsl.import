@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b1udjffl8fa2"
+path="res://.godot/imported/light_tiles.glsl-516b59b977d507bbac925d0b9e15a3b8.res"
+
+[deps]
+
+source_file="res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/light_tiles.glsl"
+dest_files=["res://.godot/imported/light_tiles.glsl-516b59b977d507bbac925d0b9e15a3b8.res"]
+
+[params]
+

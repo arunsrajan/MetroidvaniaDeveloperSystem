@@ -34,8 +34,9 @@ static func text_of(p: MDSPipeline) -> String:
 	if p == null or not p.is_running():
 		return "MDS-SRP: off"
 	var look := p.get_active_asset()
-	var lines := PackedStringArray(["MDS-SRP  %s  quality %s" % [look.resource_name if look.resource_name else "Look",
-		["Low", "Medium", "High"][p.get_quality()]]])
+	var q: String = MDSGpuTier.QUALITY_NAMES[clampi(p.get_quality(), 0, MDSGpuTier.QUALITY_NAMES.size() - 1)]
+	var lines := PackedStringArray(["MDS-SRP  %s  quality %s%s" % [look.resource_name if look.resource_name else "Look",
+		q, " (auto)" if p.quality == MDSPipeline.QUALITY_AUTO else ""], MDSGpuTier.describe(p.get_gpu())])
 	var stats := p.get_stats()
 	if stats.is_empty():
 		lines.append("(measuring...)" if p.profiling else "(profiling off)")

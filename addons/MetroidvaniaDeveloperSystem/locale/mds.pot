@@ -8958,7 +8958,7 @@ msgid "The Look's"
 msgstr ""
 
 #: world_panel.gd
-msgid "MDS-SRP quality in the game. Low: one bloom blur, short light shafts, no distortion; high: everything as each Look sets it"
+msgid "MDS-SRP quality in the game. Low: one bloom blur, short light shafts, no distortion; high: everything as each Look sets it; ultra: high plus soft shadows and steadier bloom; auto: picked from the graphics card, stepping down when frames run slow"
 msgstr ""
 
 #: world_panel.gd

@@ -90,6 +90,14 @@ static func cases() -> Array:
 	out.append({"name": "glow_by_group", "look": _glow_look(), "setup": _creatures_grouped})
 	out.append({"name": "glow_mask", "look": _lit(0.2), "setup": _creature_masked})
 	out.append({"name": "glow_fallback", "look": "none", "setup": _creatures.bind(true)})
+	# Graphics card tiers: 200 lights cut into tiles (the same picture as without tiles), a crowd
+	# of big lights that overflows the tiles' lists, soft shadows and steadier bloom at Ultra.
+	out.append({"name": "lights_many", "look": _lit(0.15), "setup": _many_lights})
+	out.append({"name": "lights_many_untiled", "golden": "lights_many", "look": _untiled(_lit(0.15)), "setup": _many_lights})
+	out.append({"name": "lights_crowded", "look": _lit(0.15), "setup": _crowded_lights})
+	out.append({"name": "lights_crowded_untiled", "golden": "lights_crowded", "look": _untiled(_lit(0.15)), "setup": _crowded_lights})
+	out.append({"name": "light_soft_shadows", "look": _ultra(_lit(0.15, true)), "setup": _shadowed})
+	out.append({"name": "bloom_wide_ultra", "look": _bloom(MDSBloomPass.Mode.WIDE, 0.7, 0.0, MDSPipelineAsset.Quality.ULTRA)})
 	# A boss fight in a real window (the boss moves demo's Showman), at two moments. Last: it
 	# loads a whole game. Only with --fixed-fps 60, so the fight takes the same steps on each run.
 	# Its code is loaded only when it runs, so the other cases start exactly as before.
@@ -340,6 +348,28 @@ static func _lamps(fixture: Node, _pipeline: MDSPipeline) -> void:
 	f.flicker = 0.6
 	f.seed = 3
 	_light(fixture, Vector2(-500, 0), 50.0, Color.RED) # off the screen: left out
+
+## 200 small lights of many colors in rows across the screen.
+static func _many_lights(fixture: Node, _pipeline: MDSPipeline) -> void:
+	for i in 200:
+		var at := Vector2(8 + (i % 20) * 16, 10 + (i / 20) * 17)
+		_light(fixture, at, 14.0 + (i % 7) * 3.0, Color.from_hsv(fmod(i * 0.137, 1.0), 0.7, 1.0), 0.5)
+
+## 90 big lights over each other: every tile has more than its list holds.
+static func _crowded_lights(fixture: Node, _pipeline: MDSPipeline) -> void:
+	for i in 90:
+		var at := Vector2(40 + (i % 10) * 26, 30 + (i / 10) * 14)
+		_light(fixture, at, 200.0, Color.from_hsv(fmod(i * 0.071, 1.0), 0.5, 1.0), 0.04)
+
+static func _untiled(look: MDSPipelineAsset) -> MDSPipelineAsset:
+	for p in look.passes:
+		if p is MDSLightPass:
+			p.tile_culling = false
+	return look
+
+static func _ultra(look: MDSPipelineAsset) -> MDSPipelineAsset:
+	look.quality = MDSPipelineAsset.Quality.ULTRA
+	return look
 
 static func _lamps_near(fixture: Node, pipeline: MDSPipeline) -> void:
 	fixture.add_near()

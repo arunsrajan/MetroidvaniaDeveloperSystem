@@ -9,7 +9,7 @@ extends Resource
 ## Recommended pass order: Distortion, Bloom, God rays, Grade, then the display-space passes
 ## (Outline, Pixelate, Posterize, CRT) on the graded picture.
 
-enum Quality { LOW, MEDIUM, HIGH }
+enum Quality { LOW, MEDIUM, HIGH, ULTRA }
 
 ## The layers drawn each frame. One must be named "world".
 @export var layers: Array[MDSLayerDef] = []
@@ -19,7 +19,8 @@ enum Quality { LOW, MEDIUM, HIGH }
 ## in here, or the world is drawn twice.
 @export_flags_2d_render var ui_cull_mask: int = MDSRenderLayers.UI
 ## Low: bloom blurs once, god rays take 16 samples, distortion is off. Medium: 32 samples and the
-## passes' own settings. High: everything as set, 48 samples.
+## passes' own settings. High: everything as set, 48 samples. Ultra (for strong graphics cards):
+## High plus soft shadows and steadier bloom.
 @export var quality: Quality = Quality.HIGH
 @export_group("Depth fog")
 ## The haze far layers fade into ([MDSDepthLayer] reads it from the running pipeline).
