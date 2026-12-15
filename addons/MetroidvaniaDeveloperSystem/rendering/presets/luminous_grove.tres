@@ -84,6 +84,7 @@ silhouette_color = Color(0.03, 0.05, 0.08, 1)
 
 [sub_resource type="Resource" id="Resource_8p5xn"]
 script = ExtResource("5_lwg6t")
+normal_mapping = true
 
 [sub_resource type="Resource" id="Resource_sfs0k"]
 script = ExtResource("6_5pcu6")
@@ -132,4 +133,5 @@ glow_by_group = Dictionary[StringName, ExtResource("1_i8by7")]({
 &"pickup": SubResource("Resource_p3w2l"),
 &"player": SubResource("Resource_m3cg5")
 })
+normal_groups = PackedStringArray("player", "enemy", "boss")
 wind_strength = 0.25

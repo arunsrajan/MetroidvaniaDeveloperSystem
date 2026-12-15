@@ -98,6 +98,14 @@ static func cases() -> Array:
 	out.append({"name": "lights_crowded_untiled", "golden": "lights_crowded", "look": _untiled(_lit(0.15)), "setup": _crowded_lights})
 	out.append({"name": "light_soft_shadows", "look": _ultra(_lit(0.15, true)), "setup": _shadowed})
 	out.append({"name": "bloom_wide_ultra", "look": _bloom(MDSBloomPass.Mode.WIDE, 0.7, 0.0, MDSPipelineAsset.Quality.ULTRA)})
+	# Normal mapping and bounce light: lamps on either side shade the creatures by which way they
+	# face (made from their art, or a painted map), full size at Ultra; at Ultra glowing things
+	# light what is around them.
+	out.append({"name": "normals_off", "look": _lit(0.15), "setup": _shaded_creatures})
+	out.append({"name": "normals_generated", "look": _normals(_lit(0.15)), "setup": _shaded_creatures})
+	out.append({"name": "normals_ultra", "look": _ultra(_normals(_lit(0.15))), "setup": _shaded_creatures})
+	out.append({"name": "normals_painted", "look": _normals(_lit(0.15)), "setup": _painted_normal_ball})
+	out.append({"name": "bounce_ultra", "look": _ultra(_lit(0.2)), "setup": _creatures.bind(true)})
 	# A boss fight in a real window (the boss moves demo's Showman), at two moments. Last: it
 	# loads a whole game. Only with --fixed-fps 60, so the fight takes the same steps on each run.
 	# Its code is loaded only when it runs, so the other cases start exactly as before.
@@ -360,6 +368,44 @@ static func _crowded_lights(fixture: Node, _pipeline: MDSPipeline) -> void:
 	for i in 90:
 		var at := Vector2(40 + (i % 10) * 26, 30 + (i / 10) * 14)
 		_light(fixture, at, 200.0, Color.from_hsv(fmod(i * 0.071, 1.0), 0.5, 1.0), 0.04)
+
+static func _normals(look: MDSPipelineAsset) -> MDSPipelineAsset:
+	for p in look.passes:
+		if p is MDSLightPass:
+			p.normal_mapping = true
+	look.normal_groups = PackedStringArray(["player", "boss"])
+	return look
+
+## The two creatures (groups player and boss) between a warm lamp on the left and a cold one on
+## the right.
+static func _shaded_creatures(fixture: Node, _pipeline: MDSPipeline) -> void:
+	_creature(fixture, Vector2(70, 125), 3.0, null, "player")
+	_creature(fixture, Vector2(230, 110), 5.0, null, "boss")
+	_light(fixture, Vector2(20, 110), 130.0, Color(1.0, 0.7, 0.4), 1.6)
+	_light(fixture, Vector2(300, 90), 150.0, Color(0.45, 0.7, 1.0), 1.6)
+
+## A grey disc with a painted normal map of a ball, lit from the upper left.
+static func _painted_normal_ball(fixture: Node, _pipeline: MDSPipeline) -> void:
+	var n := 32
+	var art := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var map := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var v := (Vector2(x, y) + Vector2(0.5, 0.5)) / (n / 2.0) - Vector2.ONE
+			if v.length() > 1.0:
+				continue
+			var z := sqrt(maxf(1.0 - v.length_squared(), 0.0))
+			art.set_pixel(x, y, Color(0.6, 0.6, 0.65))
+			map.set_pixel(x, y, Color(v.x * 0.5 + 0.5, -v.y * 0.5 + 0.5, z * 0.5 + 0.5)) # OpenGL style: green up
+	var s := Sprite2D.new()
+	s.texture = ImageTexture.create_from_image(art)
+	s.position = Vector2(160, 100)
+	s.scale = Vector2(3, 3)
+	fixture.add_child(s)
+	var nm := MDSNormalMap.new()
+	nm.normal_texture = ImageTexture.create_from_image(map)
+	s.add_child(nm)
+	_light(fixture, Vector2(90, 40), 180.0, Color(1.0, 0.95, 0.85), 2.0)
 
 static func _untiled(look: MDSPipelineAsset) -> MDSPipelineAsset:
 	for p in look.passes:

@@ -9,9 +9,9 @@ extends RefCounted
 
 enum Item { SETUP_LAYER_NAMES, MARK_WORLD, MARK_EMISSIVE, MARK_GLOW_ONLY, MARK_DISTORTION, ADD_PIPELINE, ADD_GOD_RAYS, ADD_DISTORTION_MASK, ADD_ZONE, MARK_OUTLINE, ADD_EFFECT_HOOKS,
 	MARK_FAR, MARK_NEAR, MARK_BAND_WORLD, MARK_ACTOR, MARK_SWAY, ADD_LIGHT, ADD_LIGHT_SHAPE, ADD_VOLUME, ADD_WATER, ADD_DUST,
-	MARK_GLOW, MAKE_GLOW_MASK }
+	MARK_GLOW, MAKE_GLOW_MASK, MARK_NORMAL }
 ## Items that change the selection, listed together after the first marks.
-const SELECTION_ITEMS := [Item.MARK_FAR, Item.MARK_NEAR, Item.MARK_BAND_WORLD, Item.MARK_ACTOR, Item.MARK_SWAY, Item.MARK_GLOW, Item.MAKE_GLOW_MASK]
+const SELECTION_ITEMS := [Item.MARK_FAR, Item.MARK_NEAR, Item.MARK_BAND_WORLD, Item.MARK_ACTOR, Item.MARK_SWAY, Item.MARK_GLOW, Item.MAKE_GLOW_MASK, Item.MARK_NORMAL]
 
 # l10n: text
 const LABELS := {
@@ -38,6 +38,7 @@ const LABELS := {
 	Item.ADD_DUST: "Add dust motes",
 	Item.MARK_GLOW: "Selection: glow (per object)",
 	Item.MAKE_GLOW_MASK: "Selection: make glow masks",
+	Item.MARK_NORMAL: "Selection: normal map (per object)",
 }
 # l10n: text
 const TIPS := {
@@ -64,6 +65,7 @@ const TIPS := {
 	Item.ADD_DUST: "Adds MDSDustMotes: dust that sparkles only where light falls on it (needs an atmosphere pass)",
 	Item.MARK_GLOW: "Adds an MDSGlow under the selected sprites and tile layers: their glowing parts (a glow mask, else the brightest pixels) bloom, and the rest stays as painted. Without a pipeline it still glows, softer",
 	Item.MAKE_GLOW_MASK: "Writes a glow mask beside the sheets of the selected sprites and tile layers (<sheet>_glow.png, keeping the brightest pixels) for you to paint over. Existing masks are kept",
+	Item.MARK_NORMAL: "Adds an MDSNormalMap under the selected sprites and tile layers: lamps light the side facing them (a light pass with normal mapping). Uses <sheet>_n.png if there is one, else a sprite's shape is made from its art",
 }
 
 ## Set by the plugin.
@@ -143,6 +145,8 @@ static func run(item: int) -> String:
 			said = _glow_selection()
 		Item.MAKE_GLOW_MASK:
 			said = _make_masks()
+		Item.MARK_NORMAL:
+			said = _normal_selection()
 		Item.ADD_LIGHT:
 			said = _add(MDSLight.new(), "an MDSLight", "Light")
 		Item.ADD_LIGHT_SHAPE:
@@ -285,6 +289,31 @@ static func _glow_selection() -> String:
 	if undo:
 		undo.commit_action()
 	return "%d node(s) glow (Glow under each: pick its profile, or paint a glow mask)." % items.size()
+
+static func _normal_selection() -> String:
+	var root := EditorInterface.get_edited_scene_root()
+	var items: Array[CanvasItem] = []
+	for ci in _glow_targets():
+		if ci.find_children("*", "MDSNormalMap", false, false).is_empty():
+			items.append(ci)
+	if items.is_empty() or not root:
+		return "Select sprites or tile layers without a normal map first."
+	if undo:
+		undo.create_action("MDS Rendering: normal map")
+	for ci in items:
+		var nm := MDSNormalMap.new()
+		nm.name = "NormalMap"
+		if undo:
+			undo.add_do_method(ci, &"add_child", nm, true)
+			undo.add_do_method(nm, &"set_owner", root)
+			undo.add_do_reference(nm)
+			undo.add_undo_method(ci, &"remove_child", nm)
+		else:
+			ci.add_child(nm, true)
+			nm.owner = root
+	if undo:
+		undo.commit_action()
+	return "%d node(s) are shaded by lights (turn on normal mapping in the Look's light pass)." % items.size()
 
 static func _make_masks() -> String:
 	var sheets := {}

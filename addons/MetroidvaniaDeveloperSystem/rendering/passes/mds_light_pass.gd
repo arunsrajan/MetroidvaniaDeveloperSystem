@@ -14,7 +14,12 @@ extends MDSRenderPass
 ##
 ## Up to 256 lights (64 at Low quality, 128 at Medium): the buffer is cut into 16x16 tiles and each
 ## pixel only goes through the lights that reach its tile. At Ultra quality shadows are soft
-## ([member soft_shadow_size]) and take half again as many samples.
+## ([member soft_shadow_size]) and take half again as many samples, and glowing things light what
+## is around them ([member bounce_light]).
+##
+## [b]Normal mapping[/b] ([member normal_mapping]): sprites with an [MDSNormalMap] (or in the
+## Look's [member MDSPipelineAsset.normal_groups]) are lit on the side facing each light and darker
+## on the far side. At Ultra the light buffer is then full size, for crisp shading.
 
 ## How strongly lights light the world.
 @export_range(0.0, 8.0, 0.01) var strength := 1.0
@@ -35,6 +40,21 @@ extends MDSRenderPass
 ## At Ultra quality: how big lights are for soft shadows, in screen pixels (their shadows blur
 ## more the farther they fall from what casts them). 0: hard shadows at Ultra too.
 @export_range(0.0, 64.0, 0.5) var soft_shadow_size := 10.0
+## Normal mapping: lights shade sprites by which way their surface faces (the Normal render
+## layer, drawn by [MDSNormalMap]s). Off at Low quality.
+@export var normal_mapping := false
+## The layer the facing is read from.
+@export var normal_layer: StringName = &"normal"
+## How high lights hang over the picture, in screen pixels: low lights rake across surfaces
+## (strong shading), high ones light them more evenly.
+@export_range(4.0, 400.0, 1.0) var light_height := 48.0
+## How much the facing counts (0: not at all, 1: fully).
+@export_range(0.0, 1.0, 0.01) var normal_strength := 1.0
+## At Ultra quality: how strongly glowing things (the emissive layer, blurred wide) light what is
+## around them, like light bouncing off them. Not stopped by occluders. 0: off.
+@export_range(0.0, 4.0, 0.01) var bounce_light := 1.5
+## How far bounce light spreads (blur steps, in bounce texels of an eighth of the screen).
+@export_range(0.5, 6.0, 0.1) var bounce_spread := 2.0
 ## Each tile of the buffer goes only through the lights that reach it. Off: every pixel goes
 ## through every light (slower, the same picture).
 @export var tile_culling := true
@@ -49,6 +69,10 @@ var _lights: RID
 var _tiles: RID
 var _tile_grid := Vector2i.ONE
 var _size := Vector2i.ONE
+var _scale_used := 0.0
+var _bounce_size := Vector2i.ONE
+var _bounce_a: RID
+var _bounce_b: RID
 
 func stage() -> MDSRenderPass.Stage:
 	return Stage.COMPOSITE
@@ -65,20 +89,32 @@ func required_layers() -> Array[MDSLayerDef]:
 		out.append(MDSLayerDef.make(light_layer, MDSRenderLayers.LIGHT, true, true))
 	if occluder_layer != &"":
 		out.append(MDSLayerDef.make(occluder_layer, MDSRenderLayers.OCCLUDER, true, false))
+	if normal_mapping and normal_layer != &"":
+		out.append(MDSLayerDef.make(normal_layer, MDSRenderLayers.NORMAL, true, false))
 	return out
 
 func _get_kernels() -> Dictionary:
 	var dir := "res://addons/MetroidvaniaDeveloperSystem/rendering/shaders/"
-	return {&"accum": dir + "light_accum.glsl", &"apply": dir + "light_apply.glsl", &"tiles": dir + "light_tiles.glsl"}
+	return {&"accum": dir + "light_accum.glsl", &"apply": dir + "light_apply.glsl", &"tiles": dir + "light_tiles.glsl",
+		&"blur": dir + "blur_rgba.glsl"}
 
 func setup(ctx: MDSRenderContext) -> void:
 	super.setup(ctx)
 	_lights = ctx.make_buffer(MDSLights.MAX * MDSLights.STRIDE * 4)
 
 func on_resize(ctx: MDSRenderContext) -> void:
+	_make_buffers(ctx, scale_at(ctx.quality))
+
+func _make_buffers(ctx: MDSRenderContext, scale: float) -> void:
 	ctx.trash(_buf)
 	ctx.trash(_tiles)
-	_size = ctx.scaled_size(resolution_scale)
+	ctx.trash(_bounce_a)
+	ctx.trash(_bounce_b)
+	_scale_used = scale
+	_size = ctx.scaled_size(scale)
+	_bounce_size = Vector2i(maxi(_size.x / 4, 1), maxi(_size.y / 4, 1))
+	_bounce_a = ctx.make_texture(_bounce_size)
+	_bounce_b = ctx.make_texture(_bounce_size)
 	_buf = ctx.make_texture(_size)
 	_tile_grid = tile_grid(_size)
 	_tiles = ctx.make_buffer(_tile_grid.x * _tile_grid.y * (PER_TILE + 1) * 4)
@@ -106,6 +142,19 @@ static func tile_lights(data: PackedFloat32Array, count: int, tile: Vector2i, si
 			return {"lights": PackedInt32Array(), "full": true}
 		out.append(i)
 	return {"lights": out, "full": false}
+
+## The light buffer's size (a share of the screen's) at [param quality]: full size at Ultra with
+## normal mapping, else [member resolution_scale].
+func scale_at(quality: int) -> float:
+	return 1.0 if normal_mapping and quality >= MDSPipelineAsset.Quality.ULTRA else resolution_scale
+
+## Whether normals shade the light at [param quality].
+func normals_at(quality: int) -> bool:
+	return normal_mapping and quality > MDSPipelineAsset.Quality.LOW
+
+## Bounce light's strength at [param quality] (Ultra only).
+func bounce_at(quality: int) -> float:
+	return bounce_light if quality >= MDSPipelineAsset.Quality.ULTRA else 0.0
 
 ## Soft shadow size at [param quality] (0: hard).
 func soft_shadow_at(quality: int) -> float:
@@ -143,6 +192,8 @@ func prepare_lights(data: PackedFloat32Array, count: int, linear: bool) -> Packe
 	return out
 
 func execute(ctx: MDSRenderContext) -> void:
+	if _buf.is_valid() and scale_at(ctx.quality) != _scale_used:
+		_make_buffers(ctx, scale_at(ctx.quality)) # the quality changed (Auto)
 	if not _buf.is_valid():
 		ctx.copy(ctx.src, ctx.dst)
 		return
@@ -152,15 +203,26 @@ func execute(ctx: MDSRenderContext) -> void:
 		ctx.update_buffer(_lights, prepare_lights(lights["data"], count, ctx.linear))
 	var shapes: RID = ctx.layers.get(light_layer, RID()) if light_layer != &"" else RID()
 	var occ: RID = ctx.layers.get(occluder_layer, RID()) if occluder_layer != &"" else RID()
+	var normals: RID = ctx.layers.get(normal_layer, RID()) if normals_at(ctx.quality) and normal_layer != &"" else RID()
+	var emissive_in: RID = ctx.layers.get(&"emissive", RID())
+	var bounce := bounce_at(ctx.quality) if emissive_in.is_valid() else 0.0
+	if bounce > 0.0:
+		var r := bounce_spread
+		dispatch(ctx, &"blur", [u_tex(0, ctx, emissive_in), u_img(1, _bounce_a)], PackedFloat32Array([_bounce_size.x, _bounce_size.y, r, 0.0]), _bounce_size)
+		dispatch(ctx, &"blur", [u_tex(0, ctx, _bounce_a), u_img(1, _bounce_b)], PackedFloat32Array([_bounce_size.x, _bounce_size.y, 0.0, r]), _bounce_size)
+		dispatch(ctx, &"blur", [u_tex(0, ctx, _bounce_b), u_img(1, _bounce_a)], PackedFloat32Array([_bounce_size.x, _bounce_size.y, r * 2.0, 0.0]), _bounce_size)
+		dispatch(ctx, &"blur", [u_tex(0, ctx, _bounce_a), u_img(1, _bounce_b)], PackedFloat32Array([_bounce_size.x, _bounce_size.y, 0.0, r * 2.0]), _bounce_size)
 	var tiled := tile_culling and count > 0 and _tiles.is_valid()
 	if tiled:
 		dispatch(ctx, &"tiles", [u_buf(0, _lights), u_buf(1, _tiles)],
 			PackedFloat32Array([_tile_grid.x, _tile_grid.y, _size.x, _size.y, ctx.size.x, ctx.size.y, count, 0.0]), _tile_grid)
 	dispatch(ctx, &"accum", [u_tex(0, ctx, shapes if shapes.is_valid() else ctx.src), u_tex(1, ctx, occ if occ.is_valid() else ctx.src),
-		u_img(2, _buf), u_buf(3, _lights), u_buf(4, _tiles)],
+		u_img(2, _buf), u_buf(3, _lights), u_buf(4, _tiles), u_tex(5, ctx, normals if normals.is_valid() else ctx.src),
+		u_tex(6, ctx, _bounce_b)],
 		PackedFloat32Array([_size.x, _size.y, ctx.size.x, ctx.size.y, count, 1.0 if shapes.is_valid() else 0.0,
 			1.0 if occ.is_valid() else 0.0, shadow_steps_at(ctx.quality), soft_shadow_at(ctx.quality),
-			_tile_grid.x if tiled else 0.0, 0.0, 0.0]), _size)
+			_tile_grid.x if tiled else 0.0, 1.0 if normals.is_valid() else 0.0, light_height, normal_strength, bounce,
+			0.0, 0.0]), _size)
 	ctx.shared[&"light_buffer"] = _buf
 	var world: RID = ctx.layers.get(&"world", RID())
 	var near: RID = ctx.shared.get(&"band_near", RID())
@@ -189,7 +251,11 @@ func cleanup(ctx: MDSRenderContext) -> void:
 	ctx.trash(_buf)
 	ctx.trash(_lights)
 	ctx.trash(_tiles)
+	ctx.trash(_bounce_a)
+	ctx.trash(_bounce_b)
 	_buf = RID()
 	_lights = RID()
 	_tiles = RID()
+	_bounce_a = RID()
+	_bounce_b = RID()
 	super.cleanup(ctx)

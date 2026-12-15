@@ -285,7 +285,44 @@ func apply_glows() -> int:
 			glow.queue_free()
 			glow.name = "%s_gone" % MDSGlow.AUTO_NAME
 			n += 1
+	return n + apply_normals()
+
+## Adds an [MDSNormalMap] to the sprites of the running Look's
+## [member MDSPipelineAsset.normal_groups] and removes the ones it added that no longer belong.
+## Only while the pipeline runs (without it they draw nothing). Returns how many changed.
+func apply_normals() -> int:
+	if not is_inside_tree():
+		return 0
+	var groups: PackedStringArray = _active.normal_groups if _started and _active else PackedStringArray()
+	var n := 0
+	var kept := {}
+	for g in groups:
+		for node in get_tree().get_nodes_in_group(StringName(g)):
+			if node.is_in_group(&"mds_no_normal"):
+				continue
+			var art := glow_target(node)
+			if art == null or kept.has(art) or _has_own_normal(art):
+				continue
+			kept[art] = true
+			if art.get_node_or_null(MDSNormalMap.AUTO_NAME) == null:
+				var nm := MDSNormalMap.new()
+				nm.name = MDSNormalMap.AUTO_NAME
+				nm.auto = true
+				nm.add_to_group(MDSNormalMap.AUTO_GROUP)
+				art.add_child(nm, false, Node.INTERNAL_MODE_BACK)
+				n += 1
+	for nm in get_tree().get_nodes_in_group(MDSNormalMap.AUTO_GROUP):
+		if (nm as MDSNormalMap).auto and not nm.is_queued_for_deletion() and not kept.has(nm.get_parent()):
+			nm.queue_free()
+			nm.name = "%s_gone" % MDSNormalMap.AUTO_NAME
+			n += 1
 	return n
+
+static func _has_own_normal(art: Node) -> bool:
+	for c in art.get_children():
+		if c is MDSNormalMap and not (c as MDSNormalMap).auto:
+			return true
+	return false
 
 ## The CanvasItem of [param node] a glow goes on: the node itself if it is a sprite or a tile
 ## layer, else its first visible Sprite2D or AnimatedSprite2D (looking two levels down), or null.
@@ -797,6 +834,9 @@ func _publish_wind() -> void:
 func _exit_tree() -> void:
 	for glow in _auto_glows():
 		glow.queue_free()
+	for nm in get_tree().get_nodes_in_group(MDSNormalMap.AUTO_GROUP):
+		if (nm as MDSNormalMap).auto:
+			nm.queue_free()
 	if _wind_sent:
 		_wind_sent = false
 		MDSWind.clear()

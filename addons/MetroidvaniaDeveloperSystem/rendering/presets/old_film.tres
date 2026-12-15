@@ -37,3 +37,4 @@ layers = Array[ExtResource("2_onyll")]([SubResource("Resource_00hl8"), SubResour
 passes = Array[ExtResource("3_oeweq")]([SubResource("Resource_lb54r"), SubResource("Resource_r0xxi")])
 fog_color = Color(0.55, 0.45, 0.35, 1)
 fog_desaturate = 0.8
+normal_groups = PackedStringArray()

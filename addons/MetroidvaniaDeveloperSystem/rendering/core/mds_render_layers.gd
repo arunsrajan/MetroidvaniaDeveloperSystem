@@ -17,7 +17,9 @@ extends RefCounted
 ## [b]Light[/b] (bit 7) is light, not picture: shapes an [MDSLightPass] adds to the light falling
 ## on the world. [b]Occluder[/b] (bit 8) casts shadows from lights. [b]Actor[/b] (bit 9) marks the
 ## player, enemies and NPCs for rim light ([MDSRimLightPass]). [b]Dust[/b] (bit 10) is motes in
-## the air an [MDSAtmospherePass] shows only where light falls (shafts, lamps). [b]UI[/b]
+## the air an [MDSAtmospherePass] shows only where light falls (shafts, lamps). [b]Normal[/b]
+## (bit 11) holds which way surfaces face, drawn by [MDSNormalMap]s, for an [MDSLightPass] with
+## normal mapping; never seen itself. [b]UI[/b]
 ## (bit 20) is what the screen still draws over the pipeline's picture: [MDSPipeline] puts every
 ## CanvasItem inside a [CanvasLayer] on it for you.
 ##
@@ -36,15 +38,16 @@ const LIGHT := 1 << 6
 const OCCLUDER := 1 << 7
 const ACTOR := 1 << 8
 const DUST := 1 << 9
+const NORMAL := 1 << 10
 const UI := 1 << 19
 ## The depth bands: each replaces the World bit of what is in it.
 const BANDS := FAR | NEAR
 ## The bits that travel up to a node's parents.
-const MASKS := EMISSIVE | DISTORTION | OUTLINE | FAR | NEAR | LIGHT | OCCLUDER | ACTOR | DUST
+const MASKS := EMISSIVE | DISTORTION | OUTLINE | FAR | NEAR | LIGHT | OCCLUDER | ACTOR | DUST | NORMAL
 
 ## Project Settings > Layer Names > 2D Render: index (1-based) -> name.
 const NAMES := {1: "World", 2: "Emissive", 3: "Distortion", 4: "Outline", 5: "Far", 6: "Near", 7: "Light",
-	8: "Occluder", 9: "Actor", 10: "Dust", 20: "UI"}
+	8: "Occluder", 9: "Actor", 10: "Dust", 11: "Normal", 20: "UI"}
 
 ## Writes [constant NAMES] into the project's 2D render layer names (empty ones only, unless
 ## [param overwrite]). Returns how many were written.

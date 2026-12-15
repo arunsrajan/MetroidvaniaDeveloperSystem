@@ -21,3 +21,4 @@ resource_name = "crisp_pixels"
 script = ExtResource("5_r0j5h")
 layers = Array[ExtResource("2_sxk65")]([SubResource("Resource_vlibd")])
 passes = Array[ExtResource("3_ks3e4")]([SubResource("Resource_2r7ct")])
+normal_groups = PackedStringArray()

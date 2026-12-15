@@ -38,3 +38,4 @@ resource_name = "retro_crt"
 script = ExtResource("8_phabf")
 layers = Array[ExtResource("2_ddopj")]([SubResource("Resource_p8bib"), SubResource("Resource_nykek")])
 passes = Array[ExtResource("3_ofmu0")]([SubResource("Resource_q8dr5"), SubResource("Resource_mg5tq"), SubResource("Resource_6fdf0"), SubResource("Resource_3w5lp")])
+normal_groups = PackedStringArray()

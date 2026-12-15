@@ -3607,6 +3607,10 @@ msgid "Selection: make glow masks"
 msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
+msgid "Selection: normal map (per object)"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
 msgid "Names the 2D render layers in Project Settings: 1 World, 2 Emissive, 3 Distortion, 4 Outline, 20 UI"
 msgstr ""
 
@@ -3696,6 +3700,10 @@ msgstr ""
 
 #: rendering/editor/mds_rendering_tools.gd
 msgid "Writes a glow mask beside the sheets of the selected sprites and tile layers (<sheet>_glow.png, keeping the brightest pixels) for you to paint over. Existing masks are kept"
+msgstr ""
+
+#: rendering/editor/mds_rendering_tools.gd
+msgid "Adds an MDSNormalMap under the selected sprites and tile layers: lamps light the side facing them (a light pass with normal mapping). Uses <sheet>_n.png if there is one, else a sprite's shape is made from its art"
 msgstr ""
 
 #: ui/analysis_views.gd

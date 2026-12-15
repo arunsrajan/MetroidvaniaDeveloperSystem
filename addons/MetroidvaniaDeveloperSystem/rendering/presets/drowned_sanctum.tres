@@ -67,4 +67,5 @@ script = ExtResource("11_54yji")
 layers = Array[ExtResource("2_6ul5b")]([SubResource("Resource_ln5c3"), SubResource("Resource_pe2g6"), SubResource("Resource_jine3")])
 passes = Array[ExtResource("3_wd2kc")]([SubResource("Resource_ic5vr"), SubResource("Resource_ulklr"), SubResource("Resource_badis"), SubResource("Resource_pdkec"), SubResource("Resource_q8vcx"), SubResource("Resource_b0mhl")])
 fog_color = Color(0.15, 0.4, 0.45, 1)
+normal_groups = PackedStringArray()
 wind_strength = 0.1

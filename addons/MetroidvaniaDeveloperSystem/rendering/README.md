@@ -81,6 +81,7 @@ Render thread, every frame:
 | `core/mds_pipeline.gd` | `MDSPipeline`, the node that runs a Look |
 | `core/mds_pipeline_asset.gd`, `core/mds_layer_def.gd` | the Look and its render layers |
 | `core/mds_gpu_tier.gd` | `MDSGpuTier`: the quality for the graphics card, and the Governor that steps Auto down and up |
+| `core/mds_normal_map.gd` | `MDSNormalMap`: which way an object's surface faces, for the light pass's normal mapping |
 | `core/mds_render_context.gd`, `core/mds_render_pass.gd` | what passes share; the pass base class |
 | `core/mds_render_layers.gd` | the layer bits and helpers to put nodes on them |
 | `core/mds_looks.gd` | the ready-made Looks (saved to `presets/` by `tools/srp/make_presets.gd`) |
@@ -171,6 +172,7 @@ bridge that only exists in light, and a pool.
 | 8 | Occluder | what casts shadows | light pass |
 | 9 | Actor | the player, enemies, NPCs | rim light |
 | 10 | Dust | floating dust (`MDSDustMotes`) | atmosphere |
+| 11 | Normal | which way surfaces face (`MDSNormalMap`) | light pass (normal mapping) |
 | 20 | UI | CanvasLayers | the screen |
 
 A layer's SubViewport exists only while the running Look has a pass that needs it, so a Look
@@ -224,6 +226,22 @@ Light can be gameplay: **`MDSLightSensitive`** measures the light at its place (
 `is_lit()`, `lit`/`unlit` signals) and can show or hide its `target`, or make it solid only when
 lit (a bridge made of light). Put it **under** the node it controls: with no target it controls its
 parent. `MDSLights.light_at(tree, point)` gives the light anywhere, on the CPU.
+
+**Normal mapping** (`normal_mapping`, on in the Luminous Grove and Glowshroom Hollow Looks): a lamp
+lights the side of an object that faces it and leaves the far side darker, so sprites look round
+instead of flat. What faces where comes from an **`MDSNormalMap`** under the sprite or tile layer
+(Scenes > Rendering > Selection: normal map), or from the Look's `normal_groups` (`player`,
+`enemy`, `boss`), which the pipeline gives one each like the glowing groups (`mds_no_normal`
+leaves one out). It uses a normal map painted like the sheet (OpenGL style, green up), named like
+it with `_n` or `_normal` (`hero.png`, `hero_n.png`), or set in `normal_texture`; without one a
+sprite's shape is made from its art: the outline rounded off over `bevel` pixels (`strength`), the
+brightness as small bumps (`detail`). Tile layers need a painted map. `light_height` is how far
+lamps sit in front of the picture (lower: the shading is stronger), `normal_strength` how much it
+shows. Low skips it; at Ultra the light buffer is drawn at full size so the shading stays sharp.
+
+**Bounce light** (`bounce_light`, Ultra only): glowing things (the emissive layer, so glows too)
+spill their colour softly onto the walls and floor around them, `bounce_spread` wide. It is a blur
+of the glow, so it goes through walls; keep it low where that shows.
 
 ### Rim and back light (`MDSRimLightPass`)
 
@@ -325,7 +343,7 @@ the Look's wind with `follow_look_wind`.
 
 Quality runs from Low to **Ultra**. Ultra is High plus soft shadows (`MDSLightPass.soft_shadow_size`:
 how big lights are, so shadows blur the farther they fall from what casts them, with half again as
-many samples) and steadier wide bloom (the first step down weighs bright specks less, so small
+many samples), normal mapping drawn at full size, bounce light, and steadier wide bloom (the first step down weighs bright specks less, so small
 bright pixels on moving sprites don't flicker).
 
 **Auto** (`MDSPipeline.quality` 5, world setting `render_quality` = `auto`) picks the quality from

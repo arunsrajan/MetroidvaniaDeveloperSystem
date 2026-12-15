@@ -39,6 +39,11 @@ enum Quality { LOW, MEDIUM, HIGH, ULTRA }
 ## first Sprite2D or AnimatedSprite2D) and takes it away when the Look changes. A member that has
 ## an MDSGlow of its own, or is in the group "mds_no_glow", is left alone.
 @export var glow_by_group: Dictionary[StringName, MDSGlowProfile] = {}
+## Groups whose members get a shape for the lights while this Look runs ([MDSNormalMap], for an
+## [MDSLightPass] with normal mapping): "player", "enemy", "boss"... Added to each member's sprite
+## like the glow; a member with an MDSNormalMap of its own, or in the group "mds_no_normal", is
+## left alone.
+@export var normal_groups: PackedStringArray = []
 @export_group("Wind")
 ## Which way the wind blows foliage ([MDSWind]: sway shaders, swaying grass, hanging moss).
 @export var wind_direction: Vector2 = Vector2(1, 0)
