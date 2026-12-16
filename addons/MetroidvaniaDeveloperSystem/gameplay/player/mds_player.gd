@@ -7,7 +7,7 @@ extends CharacterBody2D
 ## [codeblock]
 ## Player (MDSPlayer)
 ##   CollisionShape2D, Visual, StateMachine (Idle, Run, Jump, Fall, Crouch, WallSlide, WallJump,
-##   Dash, AirDash, Slide, LedgeGrab, LedgeClimb, Climb, Swim, Glide, Grapple, GroundPound,
+##   WallCling, Dash, AirDash, Slide, LedgeGrab, LedgeClimb, Climb, Swim, Glide, Grapple, GroundPound,
 ##   Attack, Hurt, Dead, Rest, Locked), Health, Hurtbox, Knockback, Attacks, InputBuffer,
 ##   WallCheckL, WallCheckR, LedgeCheck, CeilingCheck, InteractArea
 ## [/codeblock]
@@ -36,7 +36,7 @@ signal state_changed(from: StringName, to: StringName)
 const SCENE := "res://addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player.tscn"
 const STATE_DIR := "res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/"
 ## The states the ready-made player has, in order.
-const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch", "WallSlide", "WallJump", "Dash", "AirDash", "Slide", "LedgeGrab", "LedgeClimb", "Climb", "Swim", "Glide", "Grapple", "GroundPound", "Attack", "Hurt", "Dead", "Rest", "Locked"]
+const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch", "WallSlide", "WallJump", "WallCling", "Dash", "AirDash", "Slide", "LedgeGrab", "LedgeClimb", "Climb", "Swim", "Glide", "Grapple", "GroundPound", "Attack", "Hurt", "Dead", "Rest", "Locked"]
 
 ## How the player moves. Empty: the defaults.
 @export var movement: MDSMovementConfig

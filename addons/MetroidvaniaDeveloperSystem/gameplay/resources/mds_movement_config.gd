@@ -39,6 +39,12 @@ extends Resource
 @export var wall_jump_velocity := Vector2(300, -500)
 ## Seconds after a wall jump before steering works again.
 @export var wall_jump_lock := 0.15
+## Up and down a wall gripped with cling_grip, px/s.
+@export var wall_climb_speed := 140.0
+## Seconds a cling grip holds before it tires and slides down (0: it never tires).
+@export var cling_time := 0.0
+## Kicking off a wall gripped with cling_grip and no wall_jump: away from the wall (x) and up (y).
+@export var cling_jump_velocity := Vector2(240, -460)
 @export_group("Dash and slide")
 @export var dash_speed := 600.0
 @export var dash_time := 0.16
