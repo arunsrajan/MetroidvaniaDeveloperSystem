@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_crouch_state.gd" id="8_2soxo"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_wall_slide_state.gd" id="9_epkyk"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_wall_jump_state.gd" id="10_qtpai"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_wall_cling_state.gd" id="10_wcl1g"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_dash_state.gd" id="11_f8nxy"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_air_dash_state.gd" id="12_bvvmg"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_slide_state.gd" id="13_n1ahe"]
@@ -82,6 +83,12 @@ priority = 30
 [node name="WallJump" type="Node" parent="StateMachine" unique_id=1767613429]
 script = ExtResource("10_qtpai")
 required_ability = "wall_jump"
+
+[node name="WallCling" type="Node" parent="StateMachine" unique_id=1767613430]
+script = ExtResource("10_wcl1g")
+required_ability = "cling_grip"
+trigger = 2
+priority = 32
 
 [node name="Dash" type="Node" parent="StateMachine" unique_id=1430733393]
 script = ExtResource("11_f8nxy")

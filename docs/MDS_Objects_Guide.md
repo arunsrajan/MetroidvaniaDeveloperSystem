@@ -437,6 +437,9 @@ How the player moves (`MDSPlayer`): one feel profile, in px and seconds. MDS roo
 | `wall_slide_speed` | float | `100.0` | Slide speed down a wall (wall_jump). |
 | `wall_jump_velocity` |  | `Vector2(300, -500)` | Away from the wall (x) and up (y). |
 | `wall_jump_lock` | float | `0.15` | Seconds after a wall jump before steering works again. |
+| `wall_climb_speed` | float | `140.0` | Up and down a wall gripped with cling_grip, px/s. |
+| `cling_time` | float | `0.0` | Seconds a cling grip holds before it tires and slides down (0: it never tires). |
+| `cling_jump_velocity` |  | `Vector2(240, -460)` | Kicking off a wall gripped with cling_grip and no wall_jump: away from the wall (x) and up (y). |
 | **Dash and slide** | | | |
 | `dash_speed` | float | `600.0` | Dash speed (dash, air_dash). |
 | `dash_time` | float | `0.16` | How long a dash lasts (s): dash_speed x dash_time is its distance. |
@@ -4073,6 +4076,7 @@ Children of the player's `StateMachine`. Core states always work; ability states
 | `MDSPlayerLockedState` | always | While `MDSWorldGame` changes rooms: no input, no gravity, the velocity left as it is (the game gives it back on arrival). It ends with the room change. |
 | `MDSPlayerWallSlideState` | `wall_jump` | With `wall_jump`: falling against a wall while pressing toward it slides down it slowly (`MDSMovementConfig.wall_slide_speed`); jump kicks off it (WallJump). |
 | `MDSPlayerWallJumpState` | always | Kicked off a wall: up and away from it (`MDSMovementConfig.wall_jump_velocity`), steering locked for `MDSMovementConfig.wall_jump_lock` seconds. |
+| `MDSPlayerWallClingState` | `cling_grip` | With `cling_grip`: in the air against a wall, pressing toward it, the player grips the wall and holds still. Up and down climb it (`MDSMovementConfig.wall_climb_speed`); climbing past its top hops up onto it. Jump kicks off (a wall jump with `wall_jump`, else `MDSMovementConfig.cling_jump_velocity`); pressing away lets go. With `MDSMovementConfig.cling_time` above 0 the grip tires and slides down. It comes before WallSlide, and gives back air dashes and air jumps. |
 | `MDSPlayerDashState` | `dash` | With `dash`: a burst along the ground (`MDSMovementConfig.dash_speed` for `MDSMovementConfig.dash_time` s), then `MDSMovementConfig.dash_cooldown` s before the next. |
 | `MDSPlayerAirDashState` | `air_dash` | With `air_dash`: a dash in the air, straight across (gravity waits), up to `MDSMovementConfig.air_dashes` times before landing. |
 | `MDSPlayerSlideState` | `slide` | With `slide`: down + dash on the ground slides along it, the body half as tall, under low gaps (`MDSMovementConfig.slide_speed` for `MDSMovementConfig.slide_time` s). Under a low ceiling it ends crouching, until there is room to stand. |

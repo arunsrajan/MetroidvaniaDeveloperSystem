@@ -39,7 +39,7 @@ func _draw() -> void:
 		stretch = 1.35
 	var bw := w * stretch
 	var lean := 0.0
-	if _state == &"WallSlide":
+	if _state in [&"WallSlide", &"WallCling"]:
 		lean = -4.0 * _facing
 	var top := feet - h
 	# Cloak.

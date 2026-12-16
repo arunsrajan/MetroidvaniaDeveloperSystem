@@ -65,7 +65,7 @@ func params(abilities: Array) -> Dictionary:
 	return {
 		"jump_h": maxi(1, int(floor(h / tile))),
 		"jump_w": maxi(1, int(floor(w / tile))),
-		"wall_climb": "wall_jump" in abilities,
+		"wall_climb": "wall_jump" in abilities or "cling_grip" in abilities,
 	}
 
 ## The standing cells reachable from [param from] in [param open] (tile cells, cell -> true)
