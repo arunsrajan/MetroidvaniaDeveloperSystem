@@ -64,13 +64,66 @@ func generate(world: MDSWorld, area := "", at := Vector2i.ZERO) -> Dictionary:
 func make_plan(area: String) -> MDSProgressionGraph:
 	var planner := MDSProgressionGenerator.new()
 	planner.profile = profile
-	planner.abilities = abilities
+	# A Hybrid area's shafts are bare, climbed with cling grip: when the player hasn't it yet, the
+	# area's first room hands it out, and the rest of its abilities are shared out as usual.
+	var climb := MDSHybridRooms.profile_wanted(profile) and not MDSHybridRooms.CLIMB_ABILITY in held
+	var others := PackedStringArray()
+	for a in abilities:
+		if not (climb and a == MDSHybridRooms.CLIMB_ABILITY):
+			others.append(a)
+	planner.abilities = others
 	planner.held = held
 	planner.give_all = give_all
 	planner.seed_value = seed_value
 	planner.room_count = room_count
 	planner.prefix = key_prefix(area)
-	return planner.generate()
+	var plan := planner.generate()
+	if profile.one_row:
+		_in_a_row(plan)
+	if climb and plan.nodes.has(plan.start):
+		var grants: Array = plan.nodes[plan.start].grants
+		grants.push_front(MDSHybridRooms.CLIMB_ABILITY)
+	# An area with no locks to hand abilities out at (a world's starter area, which hands out
+	# cling grip): an ability it must hand out goes in the room farthest from its start that
+	# can be reached with what the player has.
+	if give_all and plan.nodes.has(plan.start):
+		var have := {}
+		for h in held:
+			have[h] = true
+		var open := plan.reachable(have)
+		var dist := plan.distances([plan.start])
+		var far := plan.start
+		for id in plan.get_node_ids():
+			if open.has(id) and dist.has(id) and int(dist[id]) > int(dist[far]):
+				far = id
+		for a in others:
+			if not a in held and plan.sources_of(a).is_empty():
+				(plan.nodes[far].grants as Array).append(a)
+	return plan
+
+## Strings [param plan]'s rooms one after another from its start (depth first, so each branch
+## is walked before the next), for an area laid out in one row ([member MDSStyleProfile.one_row]).
+## Only for a plan without locks: the edges' requirements are dropped.
+static func _in_a_row(plan: MDSProgressionGraph) -> void:
+	if not plan.nodes.has(plan.start):
+		return
+	var order: Array[String] = []
+	var seen := {plan.start: true}
+	var todo: Array[String] = [plan.start]
+	while not todo.is_empty():
+		var id: String = todo.pop_back()
+		order.append(id)
+		var next: Array[String] = []
+		for n: Dictionary in plan.neighbors(id):
+			if not seen.has(n.to):
+				seen[n.to] = true
+				next.append(n.to)
+		next.reverse()
+		todo.append_array(next)
+	for e: Dictionary in plan.edges.duplicate():
+		plan.remove_edge(e)
+	for i in range(1, order.size()):
+		plan.add_edge(order[i - 1], order[i])
 
 ## What [method generate] would lay out, without writing anything: {} when no layout fits;
 ## else {rooms (cell sets, in paint cells of [param world]), assign (plan node -> index in
@@ -153,6 +206,23 @@ func _try(world: MDSWorld, plan: MDSProgressionGraph, at: Vector2i, attempt: int
 	var cells_wanted := plan.nodes.size() * avg * slack
 	var w := maxi(hi.x * 2, int(ceil(sqrt(cells_wanted * 1.6))))
 	var h := maxi(hi.y * 2, int(ceil(cells_wanted / float(w))))
+	if profile.one_row:
+		# One room tall: every room spans the band, side by side. Rooms are cut on the world's
+		# screen grid, so the band starts on a screen's top row (or it would be cut in two). Beside
+		# an earlier area, each attempt tries another row of screens its rooms reach.
+		var per := screen_cells(world)
+		var rows: Array[int] = []
+		for c: Vector2i in entrance_near:
+			var row := floori(float(c.y) / per.y)
+			if not row in rows:
+				rows.append(row)
+		rows.sort()
+		if rows.is_empty():
+			at.y = floori(float(at.y) / per.y) * per.y
+		else:
+			at.y = rows[attempt % rows.size()] * per.y
+		h = hi.y
+		w = maxi(hi.x * 2, int(ceil(cells_wanted / float(h))))
 	var size := Vector2i(w, h)
 	var poly := gen.outline(size)
 	var local_cover := MDSAreaGenerator.coverage(poly, Rect2i(Vector2i.ZERO, size))

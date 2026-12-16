@@ -104,7 +104,7 @@ func _init() -> void:
 	abilities.add_child(MDSUi.label(""))
 	abilities.add_child(MDSUi.label("Handed out"))
 	abilities.add_child(MDSUi.label("Already has"))
-	for a: String in MDSTraversal.ABILITIES:
+	for a: String in MDSTraversal.GENERATOR_ABILITIES:
 		abilities.add_child(MDSUi.label(a.capitalize()))
 		var found := CheckBox.new()
 		found.tooltip_text = "Found somewhere in the world"
@@ -294,7 +294,7 @@ func set_area_name(index: int, text: String) -> void:
 	if index < _names.size():
 		_names[index].text = text
 
-## Ticks the abilities handed out (in [constant MDSTraversal.ABILITIES] order) and those already had.
+## Ticks the abilities handed out (in [constant MDSTraversal.GENERATOR_ABILITIES] order) and those already had.
 func set_abilities(found: Array, held: Array = []) -> void:
 	_syncing = true
 	for a: String in _found:
@@ -327,7 +327,7 @@ func make_generator() -> MDSWorldGenerator:
 	gen.area_count = get_area_count()
 	var found := PackedStringArray()
 	var held := PackedStringArray()
-	for a: String in MDSTraversal.ABILITIES:
+	for a: String in MDSTraversal.GENERATOR_ABILITIES:
 		if _found[a].button_pressed:
 			found.append(a)
 		elif _held[a].button_pressed:
@@ -442,10 +442,13 @@ func _refresh() -> void:
 	if not world:
 		return
 	var lines: PackedStringArray = []
-	for e: Dictionary in make_generator().make_plan():
+	var plan := make_generator().make_plan()
+	for place in plan.size():
+		var e: Dictionary = plan[place]
 		var what := ", ".join(Array(e.found).map(func(a: String) -> String: return a.capitalize())) if not e.found.is_empty() else "keys and levers only"
-		var line := "%d. %s, hands out %s" % [e.index + 1, str(e.style).capitalize(), what]
-		if e.index > 0:
+		var kind := "Starter area (%s)" % str(e.style).capitalize() if e.get("starter", false) else str(e.style).capitalize()
+		var line := "%d. %s, hands out %s" % [place + 1, kind, what]
+		if place > 0:
 			line += "; opens off area %d" % (e.parent + 1)
 			if not e.requires.is_empty():
 				line += " behind a door that needs %s" % str(e.requires[0]).capitalize()

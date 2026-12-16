@@ -146,7 +146,7 @@ func _init() -> void:
 	abilities.add_child(MDSUi.label(""))
 	abilities.add_child(MDSUi.label("Found here"))
 	abilities.add_child(MDSUi.label("Already has"))
-	for a: String in MDSTraversal.ABILITIES:
+	for a: String in MDSTraversal.GENERATOR_ABILITIES:
 		abilities.add_child(MDSUi.label(a.capitalize()))
 		var found := CheckBox.new()
 		found.tooltip_text = "Found in this area, behind or before a lock"
@@ -263,7 +263,7 @@ func set_area_name(text: String) -> void:
 func get_area_name() -> String:
 	return _name.text.strip_edges()
 
-## Ticks the abilities found here (in [constant MDSTraversal.ABILITIES] order) and those already had.
+## Ticks the abilities found here (in [constant MDSTraversal.GENERATOR_ABILITIES] order) and those already had.
 func set_abilities(found: Array, held: Array = []) -> void:
 	_syncing = true
 	for a: String in _found:
@@ -313,7 +313,7 @@ func make_generator() -> MDSDungeonGenerator:
 	gen.profile = MDSStyleProfile.preset(get_style())
 	var found := PackedStringArray()
 	var held := PackedStringArray()
-	for a: String in MDSTraversal.ABILITIES:
+	for a: String in MDSTraversal.GENERATOR_ABILITIES:
 		if _found[a].button_pressed:
 			found.append(a)
 		elif _held[a].button_pressed:

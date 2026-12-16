@@ -37,6 +37,13 @@ extends Resource
 ## room of the area, its boss arena too, is drawn in [member passage_back] and
 ## [member passage_rock].
 @export var passages := false
+## With a "hybrid" interior: its rooms are climbed on a few wooden planks instead of with cling
+## grip, one screen tall with their blocks hanging from the ceiling, so few are needed (the
+## starter area that hands out cling grip before a Hybrid area, see [method hybrid_starter]).
+@export var climb_planks := false
+## Lay the area's rooms out in one row, side by side, so its doors are in their walls at floor
+## height (the starter area, whose rooms are climbed on few wooden planks).
+@export var one_row := false
 ## A passage's color behind it, and of its rock deep in.
 @export var passage_back := MDSScreenRooms.BACK_COLOR
 @export var passage_rock := MDSScreenRooms.ROCK_COLOR
@@ -208,6 +215,32 @@ static func hybrid() -> MDSStyleProfile:
 	p.interior_boss = "arena"
 	return p
 
+## The starter area before a Hybrid area ([MDSWorldGenerator]): a few Hybrid rooms one screen
+## tall, climbed on two or three wooden planks each, which hand out cling grip
+## ([member climb_planks]); no boss.
+static func hybrid_starter() -> MDSStyleProfile:
+	var p := hybrid()
+	p.style_name = "starter"
+	p.climb_planks = true
+	p.one_row = true
+	p.area_shape = MDSAreaGenerator.Shape.RECTANGLE
+	p.rooms_min = 4
+	p.rooms_max = 6
+	p.room_min_screens = Vector2(1, 1)
+	p.room_max_screens = Vector2(2, 1)
+	p.shafts = 0.0
+	# One room after another in a row: no loops or side branches.
+	p.loops_min = 0
+	p.loops_max = 0
+	p.dead_end_share = 0.0
+	p.optional_share = 0.0
+	p.shortcuts_min = 0
+	p.shortcuts_max = 0
+	p.locks = 0
+	p.boss = false
+	p.interior_boss = "hybrid"
+	return p
+
 ## Old name of [method flowing], kept so existing scripts still work.
 ## @deprecated: Use [method flowing].
 static func ori() -> MDSStyleProfile:
@@ -230,6 +263,8 @@ static func preset(preset_name: String) -> MDSStyleProfile:
 			return screens()
 		"hybrid":
 			return hybrid()
+		"starter":
+			return hybrid_starter()
 	return MDSStyleProfile.new()
 
 ## True for the flowing preset (and profiles saved under its old name): the entrance is
@@ -268,6 +303,8 @@ func cave_fills(kind: String) -> Dictionary:
 			cave["passages"] = true
 		cave["back_color"] = passage_back.to_html(false)
 		cave["rock_color"] = passage_rock.to_html(false)
+	if style == "hybrid" and climb_planks:
+		cave["starter"] = true
 	if style == "outdoor" or style == "linear":
 		cave["shape"] = "skeleton"
 	return {"cave": cave}

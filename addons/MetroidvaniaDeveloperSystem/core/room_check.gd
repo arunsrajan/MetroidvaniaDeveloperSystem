@@ -646,6 +646,14 @@ func _arrival(p: Dictionary) -> Dictionary:
 	if side == "bot":
 		start = p.pos + Vector2(0, -player_size.y * 2.0)
 	var hit := ray(start, start + Vector2(0, room_bounds().size.y + 200.0))
+	if hit.is_empty() and side == "bot":
+		# Up a floor doorway that is a straight shaft (climbed up its walls): onto the floor at
+		# its top.
+		for r: Rect2 in wall_shafts:
+			if p.pos.x >= r.position.x - 4.0 and p.pos.x <= r.end.x + 4.0 and p.pos.y >= r.end.y - 48.0:
+				for t in surfaces:
+					if _at_shaft(t, r, r.position.y):
+						return t
 	return _surface_near(hit.position) if not hit.is_empty() else {}
 
 func _reachability(prefix: String) -> void:
@@ -1111,9 +1119,16 @@ func _exit_from(s: Dictionary, p: Dictionary, h: float) -> bool:
 			var gap := maxf(0.0, maxf(pos.x - a.y, a.x - pos.x))
 			if gap > run_speed * (2.0 * jump_velocity / gravity) + player_size.x * 2.0 or _top(s) > pos.y + 8.0:
 				return false
-			var r := simulate_jump(_point_toward(s, pos.x), pos.x, -INF, 0.01)
+			var from := _point_toward(s, pos.x)
+			var r := simulate_jump(from, pos.x, -INF, 0.01)
 			if not r.landed and r.pos.y > pos.y:
 				return true
+			# Walked off the floor's edge beside a wide opening, the body may still catch the edge
+			# in the first steps: again from half a body further over it.
+			if r.landed and absf(r.pos.y - from.y) < 4.0 and absf(pos.x - from.x) > player_size.x * 0.5:
+				r = simulate_jump(from + Vector2(signf(pos.x - from.x) * player_size.x * 0.5, 0.0), pos.x, -INF, 0.01)
+				if not r.landed and r.pos.y > pos.y:
+					return true
 			# Down through a one-way floor over the opening (down and jump).
 			var q := _point_toward(s, pos.x)
 			if absf(q.x - pos.x) > maxf(player_size.x, 32.0) or not solid_at(q + Vector2(0, 3), PLATFORM) or solid_at(q + Vector2(0, 3), GROUND):

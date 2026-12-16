@@ -118,6 +118,11 @@ var plank_cells: Dictionary = {}
 ## (a zigzag): on a try after the route check found the player stuck (see [constant HINTS_KEY])
 ## or with a climbing margin (see [constant MARGIN_KEY]).
 var _ladder_planks := false
+## A hybrid room has no wooden planks, low jump or not (see [MDSHybridRooms]).
+var _rock_ledges := false
+## A starter area's hybrid room ([method MDSHybridRooms.starter]) is climbed on wooden planks,
+## not rock ledges, low jump or not.
+var _starter_planks := false
 const PLANK_META := &"mds_generated_plank"
 ## Root meta: where a generated passage wants grapple rings (scene-local positions, see
 ## [method MDSGeneratedScenes.place_objects]).
@@ -2134,6 +2139,7 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	var wall_shafts: Array = [] ## straight shafts a passage climbs instead of steps ({x, top, bottom})
 	var shaft_steps: Dictionary = {} ## rock that stands in a straight shaft until the hazards go in
 	var hybrid_blocks: Array = [] ## a hybrid room's blocks (cells each), for its looks' accent
+	var climb_walls := false ## a hybrid room climbed up its shafts' walls: no ledges or planks up them
 	_ladder_planks = climb_margin > 0 or not fills.get(HINTS_KEY, {}).get("stuck", []).is_empty()
 	var rock: Dictionary = fills.get("terrain", {})
 	if not has_terrains() and (rock.is_empty() or str(rock.get("type", "")) == "terrain"):
@@ -2242,6 +2248,8 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 					part_ends.append({"cell": e, "side": "part", "mouth": dc})
 	var solid: Dictionary = {}
 	var cave: Dictionary = fills.get("cave", {})
+	_starter_planks = MDSHybridRooms.starter(cave)
+	_rock_ledges = MDSHybridRooms.wanted(cave) and not _starter_planks
 	var outdoor := str(cave.get("style", "")) == "outdoor"
 	# A rooms-style room's layout: its chambers are kept joined when hazards go in.
 	var rect_room: Dictionary = {}
@@ -2292,9 +2300,22 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		# A room of halls and bands of blocks and shafts, walled all round and filled edge to edge
 		# (see MDSHybridRooms), on the world's screen grid.
 		var climb := climb_params(world)
-		var built := MDSHybridRooms.build(inside, lo, hi, screen_grid(world, id, lo, hi), gate_cells, rng, int(climb.tall), int(climb.reach))
+		var built := MDSHybridRooms.build(inside, lo, hi, screen_grid(world, id, lo, hi), gate_cells, rng, int(climb.tall), int(climb.reach), _starter_planks)
 		solid = built.solid
 		hybrid_blocks = built.blocks
+		# The shafts are bare, climbed up their walls with cling grip (see
+		# MDSHybridRooms.CLIMB_ABILITY): no ledges or wooden planks are put up them, and the route
+		# check counts climbing them (WALL_SHAFTS_META). A starter area's room, before the player
+		# has it, is climbed on a few wooden planks instead.
+		if not _starter_planks:
+			climb_walls = true
+			cave = cave.duplicate()
+			cave["wall_climb"] = true
+			var shaft_rects: Array[Rect2] = []
+			for r: Rect2i in built.shafts:
+				shaft_rects.append(cell_rect("Terrain", r.position).merge(cell_rect("Terrain", r.end - Vector2i.ONE)))
+			if not shaft_rects.is_empty():
+				root.set_meta(WALL_SHAFTS_META, shaft_rects)
 	elif MDSCaveShapes.is_open(cave):
 		# Not a cave: an open world's surface, or an arena (see MDSOpenLayouts).
 		var climb := climb_params(world)
@@ -2412,7 +2433,8 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	# Doors in the floor or the ceiling: a ladder of ledges up the doorway (see [method door_ledges]).
 	# An arena in passage colors: a ladder up to a ceiling door only, the one way out there.
 	var flat_arena := passage_rock.is_empty() and cave.has("rock_color")
-	var ladder := door_ledges(world, id, inside, "top" if flat_arena else "") if passage_rock.is_empty() else ([] as Array[Vector2i])
+	# (Not in a hybrid room: a door in its floor or ceiling opens on a bare shaft, climbed up its walls.)
+	var ladder := door_ledges(world, id, inside, "top" if flat_arena else "") if passage_rock.is_empty() and not climb_walls else ([] as Array[Vector2i])
 	if flat_arena:
 		# One plank across a floor doorway, a step under the floor, to land on coming up and to
 		# drop onto; no ladder up into the room.
@@ -2430,7 +2452,9 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		# A room too narrow on the map for its paths (a neck two tiles wide to climb): again, its
 		# shape widened into its rectangles.
 		# A passage's door that needs an ability is got to with it: no way carved to it.
-		var joined := connect_gates(world, id, inside, solid, open, part_ends, MDSCaveShapes.wall_climb(cave), not passage_rock.is_empty())
+		# (A hybrid room's halls and bare shafts already join its doors, climbed with cling grip: no
+		# ways carved, with their ledges.)
+		var joined := true if climb_walls else connect_gates(world, id, inside, solid, open, part_ends, MDSCaveShapes.wall_climb(cave), not passage_rock.is_empty())
 		for g in world.get_gates(id):
 			joined = joined and not gate_end(world, id, g, inside).is_empty()
 		if not joined and widen < 4 and inside.size() < box.size():
@@ -2464,9 +2488,11 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 				solid.erase(c)
 		var hints: Dictionary = fills.get(HINTS_KEY, {})
 		var hint_cell := func(p: Variant) -> Vector2i: return cell_at("Terrain", Vector2(p) - Vector2(0, ts.y * 0.5))
-		# Without wall jumps: the player may not have them yet.
-		climb_out(inside, solid, out_ends, out_keep, int(climb.reach), int(climb.step), int(climb.tall), false,
-			hints.get("stuck", []).map(hint_cell), hints.get("good", []).map(hint_cell), plank_cells, plank_cells)
+		# Without wall jumps: the player may not have them yet. (Not in a hybrid room: its bare
+		# shafts are climbed with cling grip, with no ledges or wooden planks.)
+		if not climb_walls:
+			climb_out(inside, solid, out_ends, out_keep, int(climb.reach), int(climb.step), int(climb.tall), false,
+				hints.get("stuck", []).map(hint_cell), hints.get("good", []).map(hint_cell), plank_cells, plank_cells)
 		# The steps up the straight shafts go before the pinches are opened (a floor under one
 		# would be dug out).
 		for c: Vector2i in shaft_steps:
@@ -2531,6 +2557,15 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		for x in range(int(sh.x) - 9, int(sh.x) + 10):
 			for y in range(int(sh.top) - 2, int(sh.bottom) + 1):
 				plank_cells.erase(Vector2i(x, y))
+	if climb_walls:
+		# A hybrid room: no wooden planks; and its floor doorways are bare shafts too, climbed up
+		# through the floor's rock with cling grip (see hybrid_floor_doorways).
+		plank_cells.clear()
+		var rects: Array = root.get_meta(WALL_SHAFTS_META, [])
+		for r: Rect2i in hybrid_floor_doorways(world, id, inside, solid):
+			rects.append(cell_rect("Terrain", r.position).merge(cell_rect("Terrain", r.end - Vector2i.ONE)))
+		if not rects.is_empty():
+			root.set_meta(WALL_SHAFTS_META, rects)
 	_spawn_planks(solid)
 	# The gate nodes go where their doorways now are, their collision across them.
 	fit_gate_nodes(gate_openings)
@@ -2915,6 +2950,34 @@ func climb_params(world: MDSWorld) -> Dictionary:
 	var reach := clampi(floori(jump_px * 0.8 / ts.y) - climb_margin, 2, 10)
 	return {"tall": clampi(ceili(float(player.size[1]) / ts.y) + 1 + climb_margin, 3, 8 + climb_margin), "reach": reach, "step": clampi(floori(jump_px * 0.55 / ts.y), 2, mini(reach + climb_margin, 5))}
 
+## The doorways of room [param id]'s floor gates as shafts (Rect2i, tiles): the open columns
+## under each, from the room's bottom up as far as rock stands either side. A hybrid room's are
+## climbed up their walls with cling grip, as its other shafts are.
+func hybrid_floor_doorways(world: MDSWorld, id: String, inside: Dictionary, solid: Dictionary) -> Array:
+	var out: Array = []
+	var bottom := -(1 << 30)
+	for c: Vector2i in inside:
+		bottom = maxi(bottom, c.y)
+	var open := func(c: Vector2i) -> bool: return inside.has(c) and not solid.has(c)
+	for g in world.get_gates(id):
+		if world.get_gate_side(id, g) != "bot":
+			continue
+		var gx := cell_at("Terrain", world.get_gate_local_pos(id, g)).x
+		var at := Vector2i(gx, bottom)
+		if not open.call(at):
+			continue
+		var x0 := gx
+		var x1 := gx
+		while open.call(Vector2i(x0 - 1, bottom)):
+			x0 -= 1
+		while open.call(Vector2i(x1 + 1, bottom)):
+			x1 += 1
+		var top := bottom
+		while top > bottom - 12 and solid.has(Vector2i(x0 - 1, top - 1)) and solid.has(Vector2i(x1 + 1, top - 1)):
+			top -= 1
+		out.append(Rect2i(x0, top, x1 - x0 + 1, bottom - top + 1))
+	return out
+
 ## The ledges up the doorways of room [param id]'s top and bottom gates (cells of
 ## [param inside]): half the doorway wide, on alternate sides, every [code]step[/code] rows
 ## (see [method climb_params]). Their rows and sides are fixed on the world's grid, not the
@@ -2926,7 +2989,7 @@ func door_ledges(world: MDSWorld, id: String, inside: Dictionary, only := "") ->
 	var ts := tile_size()
 	var climb := climb_params(world)
 	var step: int = climb.step
-	var planks := step < int(climb.tall)
+	var planks := (step < int(climb.tall) or _starter_planks) and not _rock_ledges
 	var off := Vector2i((world.get_origin(id) / ts).round())
 	# Not where the player arrives through any gate.
 	var spots: Dictionary = {}
@@ -3554,8 +3617,9 @@ func _carve_leg(p: Vector2i, q: Vector2i, inside: Dictionary, solid: Dictionary,
 		fill.call(Vector2i(x0 + dx, bottom + 1))
 	# A low jump (see [member plank_cells]): planks half the shaft wide every step rows, on
 	# alternate sides, a staircase of platforms jumped up through and across, not a ladder; the
-	# whole width on a try after the player got stuck (see [member _ladder_planks]).
-	if step < tall:
+	# whole width on a try after the player got stuck (see [member _ladder_planks]). Not in a
+	# hybrid room, whose ledges are rock ([member _rock_ledges]).
+	if (step < tall or _starter_planks) and not _rock_ledges:
 		var py := bottom + 1 - step
 		var on_left := true
 		while py > top + 1:

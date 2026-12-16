@@ -233,8 +233,12 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 	var added: Array[Node] = []
 	var taken: Array[Vector2] = []
 	var no_room: Array = []
+	var hybrid := MDSHybridRooms.wanted(room_fills(world, id, {}).get("cave", {}))
 	for want: Dictionary in objects_for(world, id):
-		var at := _pick(spots, taken, check)
+		# Cling grip in a Hybrid room: by where the player comes in, on that floor, as its shafts
+		# are only climbed with it (see MDSHybridRooms.CLIMB_ABILITY).
+		var climb := hybrid and str(want.kind) == "ability" and str(want.value) == MDSHybridRooms.CLIMB_ABILITY
+		var at := _entry_spot(spots, taken, _entry_point(world, id, placed)) if climb else _pick(spots, taken, check)
 		if is_nan(at.x):
 			no_room.append(want.kind)
 			continue
@@ -352,6 +356,41 @@ static func _spots(check: MDSRoomCheck, passages: Array) -> Array[Vector2]:
 		if not out.is_empty():
 			break
 	return out
+
+## Where the player comes into room [param id] (scene-local): through its door from another area;
+## in the game's start room, at its bench among [param placed] (where the game starts them), else
+## the room's label; else its first door.
+static func _entry_point(world: MDSWorld, id: String, placed: Array) -> Vector2:
+	var area := world.get_room_area(id)
+	var gates := world.get_gates(id)
+	for g: String in gates:
+		var to := str(gates[g].get("to", ""))
+		if not to.is_empty() and world.has_room(to) and world.get_room_area(to) != area:
+			return world.get_gate_local_pos(id, g)
+	if world.get_start_room() == id:
+		for p: Dictionary in placed:
+			if str(p.kind) == "bench":
+				return p.pos
+		return world.get_room_label_pos(id) - world.get_origin(id)
+	for g: String in gates:
+		return world.get_gate_local_pos(id, g)
+	return Vector2(NAN, NAN)
+
+## The spot nearest [param entry] on its floor (within three tiles up or down), else nearest it,
+## not one taken.
+static func _entry_spot(spots: Array[Vector2], taken: Array[Vector2], entry: Vector2) -> Vector2:
+	if is_nan(entry.x):
+		return _pick(spots, taken, null)
+	var best := Vector2(NAN, NAN)
+	var best_d := INF
+	for q in spots:
+		if q in taken:
+			continue
+		var d := absf(q.x - entry.x) + maxf(0.0, absf(q.y - entry.y) - 96.0) * 8.0
+		if d < best_d:
+			best_d = d
+			best = q
+	return best
 
 ## The spot farthest from those taken (the first, widest floor's middle when none is).
 static func _pick(spots: Array[Vector2], taken: Array[Vector2], _check: MDSRoomCheck) -> Vector2:

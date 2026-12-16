@@ -33,6 +33,11 @@ const SHAFT := [3, 3, 4, 5]
 const BLOCK_MIN := 4
 const BLOCK_MAX := 14
 const BLOCK_WIDE := [16, 18, 20]
+## The ability a hybrid room's shafts are climbed with: they are bare (no ledges, no planks). A
+## world whose player hasn't it yet gets a starter area before its Hybrid area that hands it out
+## ([MDSWorldGenerator]); an area generated on its own hands it out in its first room
+## ([MDSDungeonGenerator]).
+const CLIMB_ABILITY := "cling_grip"
 ## Share of blocks with a step cut out of a top corner, and of halls (between two bands, with no
 ## door) crossed by one tall block.
 const STEP_SHARE := 0.15
@@ -41,9 +46,24 @@ const JOIN_SHARE := 0.35
 static func wanted(cave: Dictionary) -> bool:
 	return str(cave.get("style", "")) == "hybrid"
 
+## Whether [param cave] is a starter area's hybrid room ([member MDSStyleProfile.climb_planks]):
+## one band of blocks hanging from the ceiling over each hall, climbed on a few wooden planks
+## instead of with cling grip.
+static func starter(cave: Dictionary) -> bool:
+	return wanted(cave) and bool(cave.get("starter", false))
+
+## Whether [param profile] makes Hybrid rooms climbed with cling grip (its path, hub or boss
+## interior; not a starter area's).
+static func profile_wanted(profile: MDSStyleProfile) -> bool:
+	for kind in ["", "hub", "boss"]:
+		var cave: Dictionary = profile.cave_fills(kind).get("cave", {})
+		if wanted(cave) and not starter(cave):
+			return true
+	return false
+
 ## The rock of a room ([method build]'s solid cells).
-static func rock(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dictionary, gates: Array, rng: RandomNumberGenerator, tall := 3, reach := 2) -> Dictionary:
-	return build(inside, lo, hi, screens, gates, rng, tall, reach).solid
+static func rock(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dictionary, gates: Array, rng: RandomNumberGenerator, tall := 3, reach := 2, one_band := false) -> Dictionary:
+	return build(inside, lo, hi, screens, gates, rng, tall, reach, one_band).solid
 
 ## A room whose cells are [param inside], in its box [param lo] to [param hi] (tiles), built from
 ## halls and bands of blocks. [param screens]: {rows: [[top, bottom, floor]], cols: [[left,
@@ -51,11 +71,14 @@ static func rock(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dictio
 ## Generate cave finds them. [param tall]: the player's height in tiles (a hall is a tile or two
 ## taller), [param reach]: rows a jump climbs (how far a block's top may sit under a hall's floor).
 ## Returns {solid (cells -> true), blocks (Array of Array[Vector2i]: each block's cells),
-## halls ([[top, bottom]] rows)}.
-static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dictionary, gates: Array, rng: RandomNumberGenerator, tall := 3, reach := 2) -> Dictionary:
+## halls ([[top, bottom]] rows), shafts (Array of Rect2i, tiles: each shaft between blocks, from
+## its band's top down to the floor of the hall under it)}. With [param one_band], one band over
+## each hall, with no hall between two bands (a starter room: nothing stands to climb onto).
+static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dictionary, gates: Array, rng: RandomNumberGenerator, tall := 3, reach := 2, one_band := false) -> Dictionary:
 	var solid: Dictionary = {}
 	var blocks: Array = []
 	var halls: Array = []
+	var shafts: Array = []
 	for y in range(lo.y, hi.y + 1):
 		for x in range(lo.x, hi.x + 1):
 			var c := Vector2i(x, y)
@@ -70,7 +93,7 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 			rows.append(row.duplicate())
 	var cols: Array = screens.get("cols", [])
 	if rows.is_empty() or cols.is_empty():
-		return {"solid": solid, "blocks": blocks, "halls": halls}
+		return {"solid": solid, "blocks": blocks, "halls": halls, "shafts": shafts}
 	var left := lo.x + WALL
 	var right := hi.x - WALL
 	var base: int = int(rows[rows.size() - 1][2])
@@ -103,7 +126,7 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 		var height := region_bottom - top + 1
 		if height >= 2:
 			var pieces: Array = [] ## [kind, top, bottom]
-			if height >= BAND[0] * 2 + hall_min + 2:
+			if height >= BAND[0] * 2 + hall_min + 2 and not one_band:
 				var mid_h: int = hall_min + rng.randi_range(0, 1)
 				var first := rng.randi_range(BAND[0], height - mid_h - BAND[0])
 				pieces.append(["band", top, top + first - 1])
@@ -112,7 +135,8 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 			else:
 				pieces.append(["band", top, region_bottom])
 			var band_blocks: Array = [] ## per band piece: its blocks [rect, cells]
-			for p: Array in pieces:
+			for pi in pieces.size():
+				var p: Array = pieces[pi]
 				if p[0] == "hall":
 					halls.append([p[1], p[2]])
 					band_blocks.append([])
@@ -126,6 +150,9 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 					blocks.append(b[1])
 					for c: Vector2i in b[1]:
 						solid[c] = true
+				# The shafts between its blocks, down to the floor below: the hall under the band.
+				var floor_row: int = int(pieces[pi + 1][2]) if pi + 1 < pieces.size() else f - 1
+				shafts.append_array(_shafts(made, left, right, int(p[1]), floor_row))
 			# A tall block through the hall between two bands, joining a block above to one below.
 			if pieces.size() == 3 and rng.randf() < JOIN_SHARE:
 				var above: Array = band_blocks[0]
@@ -152,7 +179,23 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 							solid[Vector2i(x, y)] = true
 					blocks.append(cells)
 		top = f
-	return {"solid": solid, "blocks": blocks, "halls": halls}
+	return {"solid": solid, "blocks": blocks, "halls": halls, "shafts": shafts}
+
+## The shafts of a band whose blocks are [param made] ([method _band]), columns [param x0] to
+## [param x1]: the runs of columns no block stands in, rows [param y0] to [param y1].
+static func _shafts(made: Array, x0: int, x1: int, y0: int, y1: int) -> Array:
+	var kinds: Array = []
+	kinds.resize(x1 - x0 + 1)
+	kinds.fill(true)
+	for b: Array in made:
+		var r: Rect2i = b[0]
+		for x in range(r.position.x, r.end.x):
+			if x >= x0 and x <= x1:
+				kinds[x - x0] = false
+	var out: Array = []
+	for run: Array in _runs(kinds, true):
+		out.append(Rect2i(x0 + int(run[0]), y0, int(run[1]) - int(run[0]) + 1, y1 - y0 + 1))
+	return out
 
 ## One band of blocks, rows [param y0] to [param y1], columns [param x0] to [param x1]: cut across
 ## into blocks and shafts, at least [param shafts] of them, with the columns of [param forced]

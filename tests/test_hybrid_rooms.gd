@@ -21,6 +21,7 @@ func _run() -> void:
 	_looks_picked()
 	_profile_round_trip()
 	_area()
+	_starter_area()
 	await _dialogs()
 
 ## The rock of a room two screens wide and two tall, a door on each side and one in the ceiling.
@@ -162,6 +163,11 @@ func _area() -> void:
 	var ids: Array[String] = []
 	ids.assign(report.rooms)
 	check(report.ok and ids.size() >= 10, "a Hybrid area (%d rooms)" % ids.size())
+	# Generated on its own, with no cling grip to start with: its first room hands it out.
+	var start := world.get_start_room()
+	check(MDSHybridRooms.CLIMB_ABILITY in world.get_room_value(start, "grants", []), "an area on its own hands out cling grip in its first room (%s)" % [world.get_room_value(start, "grants", [])])
+	var given := ids.filter(func(i: String) -> bool: return MDSHybridRooms.CLIMB_ABILITY in world.get_room_value(i, "grants", []))
+	check(given.size() == 1, "and only there (%s)" % [given])
 	# A few rooms of each size, with two doors or more.
 	var some: Array[String] = []
 	var sizes: Dictionary = {}
@@ -170,6 +176,13 @@ func _area() -> void:
 		if world.get_gates(id).size() >= 2 and some.size() < 5 and not sizes.has(key):
 			sizes[key] = true
 			some.append(id)
+	# A room with a door in its floor, for the climb up through it.
+	for id in ids:
+		if some.size() < 6 and not id in some and world.get_gates(id).keys().any(func(g: String) -> bool: return world.get_gate_side(id, g) == "bot"):
+			some.append(id)
+			break
+	if not start in some:
+		some.append(start)
 	var path_for := func(id: String) -> String: return DIR + "/" + id.to_snake_case() + ".tscn"
 	var built := MDSGeneratedScenes.build(world, some, path_for, {"paths": true}, null, 5, self)
 	check(built.failed.is_empty() and built.generated.size() == some.size(), "the rooms are painted (%s)" % [built.failed])
@@ -208,6 +221,13 @@ func _area() -> void:
 		for n in painter.root.get_children():
 			if n.has_meta(MDSRoomPainter.PLANK_META):
 				planks.append([n.position.x, n.position.y, n.size.x])
+		check(planks.is_empty(), "%s has no wooden planks (%d)" % [id, planks.size()])
+		check(not (painter.root.get_meta(MDSRoomPainter.WALL_SHAFTS_META, []) as Array).is_empty(), "%s's shafts are climbed up their walls" % id)
+		if id == start:
+			var pickup: Node = null
+			for n in painter.root.find_children("*", "MDSAbilityPickup", true, false):
+				pickup = n
+			check(pickup != null, "%s has the cling grip pickup" % id)
 		dump[id] = {"cells": cells, "look": profile.looks[look].name, "planks": planks, "tile": painter.tile_size().x}
 		painter.free_instance()
 	check(accented == some.size(), "every room has accent blocks (%d of %d)" % [accented, some.size()])
@@ -215,6 +235,76 @@ func _area() -> void:
 	var out := FileAccess.open(DIR + "/rooms.json", FileAccess.WRITE)
 	if out:
 		out.store_string(JSON.stringify(dump))
+
+## A world whose player hasn't cling grip: a starter area before each Hybrid area hands it out,
+## and the door into the Hybrid area needs it; none when the player already has it.
+func _starter_area() -> void:
+	var gen := MDSWorldGenerator.new()
+	gen.area_count = 2
+	gen.styles = ["flowing", "hybrid"]
+	gen.abilities = PackedStringArray(["dash", "double_jump"])
+	gen.seed_value = 4
+	var plan := gen.make_plan()
+	check(plan.size() == 3 and plan[1].starter and Array(plan[1].found) == [MDSHybridRooms.CLIMB_ABILITY], "a starter area goes before the Hybrid area and hands out cling grip (%s)" % [plan.map(func(e: Dictionary) -> String: return "%s %s" % [e.style, e.found])])
+	check(plan.size() == 3 and plan[2].parent == 1 and Array(plan[2].requires) == [MDSHybridRooms.CLIMB_ABILITY] and MDSHybridRooms.CLIMB_ABILITY in plan[2].held, "the Hybrid area opens off it, behind a door that needs cling grip")
+	var first := MDSWorldGenerator.new()
+	first.area_count = 1
+	first.styles = ["hybrid"]
+	var fp := first.make_plan()
+	check(fp.size() == 2 and fp[0].starter and fp[0].parent == -1 and fp[1].parent == 0, "a world that starts in a Hybrid area starts in its starter area")
+	var has := MDSWorldGenerator.new()
+	has.area_count = 2
+	has.styles = ["flowing", "hybrid"]
+	has.held = PackedStringArray([MDSHybridRooms.CLIMB_ABILITY])
+	check(has.make_plan().size() == 2, "no starter area when the player already has cling grip")
+	var has_moss := ResourceLoader.exists(MOSSGROVE)
+	if has_moss:
+		var moss := {"room_tileset": MOSSGROVE, "looks": [{"set": 2, "terrain": 0, "weight": 3, "name": "Deep rock"}], "accent": {"set": 1, "terrain": 0, "name": "Pale shell"}, "frame": {"set": 0, "terrain": 0, "name": "Mossy stone"}}
+		gen.tiles = [moss, moss]
+	var world := MDSWorld.new()
+	var report := gen.generate(world)
+	check(report.ok and report.areas.size() == 3, "the world with its starter area is laid out and can be finished (%s)" % [report.issues])
+	if report.ok and report.areas.size() == 3:
+		var starter: Dictionary = report.areas[1]
+		var hybrid: Dictionary = report.areas[2]
+		check(starter.rooms.any(func(i: String) -> bool: return MDSHybridRooms.CLIMB_ABILITY in world.get_room_value(i, "grants", [])), "a room of the starter area hands out cling grip")
+		check(not hybrid.rooms.any(func(i: String) -> bool: return MDSHybridRooms.CLIMB_ABILITY in world.get_room_value(i, "grants", [])), "the Hybrid area hands none out")
+		check(hybrid.parent == starter.name and Array(hybrid.entry.requires) == [MDSHybridRooms.CLIMB_ABILITY], "the door into the Hybrid area needs cling grip")
+		# Its rooms are climbed on a few wooden planks, the player having no cling grip yet.
+		var ids: Array[String] = []
+		ids.assign(starter.rooms)
+		var path_for := func(id: String) -> String: return DIR + "/" + id.to_snake_case() + ".tscn"
+		var built := MDSGeneratedScenes.build(world, ids, path_for, {"paths": true}, null, 5, self)
+		check(built.failed.is_empty() and built.generated.size() == ids.size(), "the starter rooms are painted (%s)" % [built.failed])
+		var blocking: Array = []
+		for id in built.issues:
+			for i: Dictionary in built.issues[id]:
+				if str(i.kind) in MDSGeneratedScenes.BLOCKING:
+					blocking.append("%s: %s" % [id, i.message])
+		check(blocking.is_empty(), "each starter room can be crossed between its doors (%s)" % [blocking])
+		var dump: Dictionary = {}
+		for id in ids:
+			var painter := MDSRoomPainter.open(world.get_scene_path(id))
+			var planks: Array = []
+			for n in painter.root.get_children():
+				if n.has_meta(MDSRoomPainter.PLANK_META):
+					planks.append([n.position.x, n.position.y, n.size.x])
+			check(planks.size() <= 3, "%s has three wooden planks or fewer (%d)" % [id, planks.size()])
+			var cells: Array = []
+			for c: Vector2i in painter.layers.Terrain.get_used_cells():
+				var td: TileData = painter.layers.Terrain.get_cell_tile_data(c)
+				var ac: Vector2i = painter.layers.Terrain.get_cell_atlas_coords(c)
+				cells.append([c.x, c.y, td.terrain_set if td else -1, painter.layers.Terrain.get_cell_source_id(c), ac.x, ac.y])
+			var gates: Array = []
+			for g: String in world.get_gates(id):
+				var gd := world.get_gate(id, g)
+				gates.append([world.get_gate_side(id, g), str(gd)])
+			dump[id] = {"cells": cells, "look": "starter", "planks": planks, "tile": painter.tile_size().x, "gates": gates}
+			painter.free_instance()
+		if has_moss:
+			var out := FileAccess.open(DIR + "/starter_rooms.json", FileAccess.WRITE)
+			if out:
+				out.store_string(JSON.stringify(dump))
 
 ## The Tiles window lists a tileset's terrains and hands back what's ticked; the World dialog keeps
 ## Tiles for each area and the Dungeon dialog for its area, and both give them to the generator.

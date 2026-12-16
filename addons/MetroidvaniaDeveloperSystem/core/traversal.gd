@@ -22,6 +22,9 @@ extends RefCounted
 
 ## The abilities a signature tries, alone and in pairs.
 const ABILITIES: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple", "glide"]
+## The abilities the generators' dialogs list to hand out or start with: those above and cling
+## grip (climbing walls, as a wall jump does here, see [method capabilities]).
+const GENERATOR_ABILITIES: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple", "glide", "cling_grip"]
 
 var tile := 32.0
 var jump_px := 90.0
