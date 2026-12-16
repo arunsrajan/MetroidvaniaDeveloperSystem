@@ -111,6 +111,10 @@ extends Resource
 ## A terrain ({set, terrain, name}) for the back wall behind each room's rock and in its shafts,
 ## kept darker than the rock. Empty: the tileset's foliage, as before.
 @export var back: Dictionary = {}
+## On: the tiles of the looks, the accent and the frame are solid. Any of them
+## [member room_tileset] gives no collision shape gets a full-tile one when room scenes are made
+## (see [method MDSRoomLooks.make_solid]). Off: they collide as the tileset says.
+@export var solid_tiles := true
 
 ## Flowing: a few big rooms in one long route for fast movement, gated by abilities, with
 ## a save before each hard run and an escape run after the boss.

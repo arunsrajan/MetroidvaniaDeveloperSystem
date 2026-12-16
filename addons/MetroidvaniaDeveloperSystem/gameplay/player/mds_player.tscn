@@ -19,6 +19,7 @@
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_climb_state.gd" id="16_jlgaa"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_swim_state.gd" id="17_a3nqr"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_glide_state.gd" id="18_mdv0i"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_fly_state.gd" id="18_fly01"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_grapple_state.gd" id="19_cfakg"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_ground_pound_state.gd" id="20_207m0"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_attack_state.gd" id="21_qp7cc"]
@@ -136,6 +137,12 @@ required_ability = "glide"
 trigger = 2
 priority = 20
 
+[node name="Fly" type="Node" parent="StateMachine" unique_id=1767613431]
+script = ExtResource("18_fly01")
+required_ability = "fly"
+trigger = 3
+priority = 66
+
 [node name="Grapple" type="Node" parent="StateMachine" unique_id=807381691]
 script = ExtResource("19_cfakg")
 required_ability = "grapple"
@@ -168,7 +175,7 @@ script = ExtResource("26_04cy1")
 
 [node name="InputBuffer" type="Node" parent="." unique_id=103653020]
 script = ExtResource("27_nuvob")
-actions = PackedStringArray("jump", "dash", "attack", "special", "grapple")
+actions = PackedStringArray("jump", "dash", "attack", "special", "grapple", "fly")
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=887490188]
 script = ExtResource("28_t4lp5")

@@ -7,7 +7,7 @@ extends Node
 ## [method consume].
 
 ## The actions it remembers.
-@export var actions: PackedStringArray = ["jump", "dash", "attack", "special", "grapple"]
+@export var actions: PackedStringArray = ["jump", "dash", "attack", "special", "grapple", "fly"]
 ## How long (s) a press is remembered when the asker gives no time of its own.
 @export var default_window := 0.12
 

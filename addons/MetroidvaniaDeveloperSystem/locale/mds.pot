@@ -3909,6 +3909,19 @@ msgid "The terrain of every room's walls, ceiling and floor, so the rooms of the
 msgstr ""
 
 #: ui/area_tiles_dialog.gd
+#: ui/room_view.gd
+msgid "Collision"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "Solid"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "On: the tiles of the looks, the accent and the frame are solid. Any of them the tileset gives no collision shape gets a full-tile one when room scenes are made (the tileset is saved). Off: the tiles collide as the tileset says"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
 msgid "World's"
 msgstr ""
 
@@ -6466,10 +6479,6 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "The room's stamps take their sprite again from their set: after the set's sheet was redrawn or its regions or anchors changed. Position, size and angle stay"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Collision"
 msgstr ""
 
 #: ui/room_view.gd

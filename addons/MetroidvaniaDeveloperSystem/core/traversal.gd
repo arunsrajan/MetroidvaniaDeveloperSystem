@@ -22,9 +22,10 @@ extends RefCounted
 
 ## The abilities a signature tries, alone and in pairs.
 const ABILITIES: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple", "glide"]
-## The abilities the generators' dialogs list to hand out or start with: those above and cling
-## grip (climbing walls, as a wall jump does here, see [method capabilities]).
-const GENERATOR_ABILITIES: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple", "glide", "cling_grip"]
+## The abilities the generators' dialogs list to hand out or start with: those above, cling grip
+## (climbing walls, as a wall jump does here) and fly (up and across as far as a flight goes,
+## see [method params]).
+const GENERATOR_ABILITIES: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple", "glide", "cling_grip", "fly"]
 
 var tile := 32.0
 var jump_px := 90.0
@@ -33,6 +34,8 @@ var dash_px := 96.0
 var air_jump_px := 90.0
 var grapple_px := 260.0
 var glide_factor := 2.0
+## How far one flight goes (fly ability): fly_speed × fly_time, px.
+var fly_px := 720.0
 
 ## The movement of [param config] (an [MDSMovementConfig]) on tiles of [param tile_size] px.
 static func from_config(config: Resource, tile_size := 32.0) -> MDSTraversal:
@@ -49,6 +52,10 @@ static func from_config(config: Resource, tile_size := 32.0) -> MDSTraversal:
 	t.dash_px = (float(config.get("dash_speed")) * float(config.get("dash_time"))) if config else 96.0
 	t.air_jump_px = t.jump_px
 	t.grapple_px = float(config.get("grapple_range")) if config else 260.0
+	if config and config.get("fly_speed") != null:
+		var ft := float(config.get("fly_time"))
+		# No time limit: as far as anything in a room is.
+		t.fly_px = float(config.get("fly_speed")) * (ft if ft > 0.0 else 100.0)
 	return t
 
 ## How far a player gets with [param abilities], in tiles: {jump_h, jump_w, wall_climb}.
@@ -65,10 +72,13 @@ func params(abilities: Array) -> Dictionary:
 		w += dash_px
 	if "glide" in abilities:
 		w *= glide_factor
+	if "fly" in abilities:
+		h = maxf(h, fly_px * 0.5)
+		w = maxf(w, fly_px * 0.5)
 	return {
 		"jump_h": maxi(1, int(floor(h / tile))),
 		"jump_w": maxi(1, int(floor(w / tile))),
-		"wall_climb": "wall_jump" in abilities or "cling_grip" in abilities,
+		"wall_climb": "wall_jump" in abilities or "cling_grip" in abilities or "fly" in abilities,
 	}
 
 ## The standing cells reachable from [param from] in [param open] (tile cells, cell -> true)

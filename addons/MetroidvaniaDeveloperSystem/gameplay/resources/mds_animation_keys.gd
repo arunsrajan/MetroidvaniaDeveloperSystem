@@ -16,7 +16,7 @@ const ONE_SHOTS: Array[StringName] = [&"jump", &"wall_jump", &"air_dash", &"dash
 const NEXT := {
 	&"run": &"walk", &"walk": &"run", &"jump": &"fall", &"fall": &"jump", &"wall_jump": &"jump",
 	&"air_dash": &"dash", &"dash": &"run", &"slide": &"crouch", &"wall_slide": &"fall",
-	&"ledge_grab": &"wall_slide", &"wall_cling": &"wall_slide", &"ledge_climb": &"climb", &"climb": &"wall_slide",
+	&"ledge_grab": &"wall_slide", &"wall_cling": &"wall_slide", &"wall_climb": &"wall_cling", &"wall_cling_slide": &"wall_cling", &"fly_end": &"fly", &"ledge_climb": &"climb", &"climb": &"wall_slide",
 	&"swim": &"fall", &"glide": &"fall", &"grapple": &"jump", &"ground_pound": &"fall",
 	&"parry": &"attack", &"rest": &"crouch", &"dead": &"hurt", &"stunned": &"hurt",
 	&"phase_change": &"stagger", &"stagger": &"hurt",

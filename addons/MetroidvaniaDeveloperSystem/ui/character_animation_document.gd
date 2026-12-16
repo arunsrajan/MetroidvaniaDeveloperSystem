@@ -117,6 +117,13 @@ func _state_keys() -> Array[StringName]:
 			for s in machine.get_children():
 				var own: Variant = s.get(&"animation")
 				out.append(StringName(str(own)) if own and not str(own).is_empty() else MDSAnimationKeys.of_state(s.name))
+				# The others a state plays partway (climb_animation, ending_animation...).
+				for p in s.get_property_list():
+					var pname := str(p.name)
+					if pname.ends_with("_animation") and p.type == TYPE_STRING_NAME:
+						var k := StringName(str(s.get(pname)))
+						if k != &"" and not k in out:
+							out.append(k)
 		out.erase(&"attack")
 		return out
 	out.append(&"idle")
