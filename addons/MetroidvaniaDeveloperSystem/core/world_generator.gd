@@ -16,6 +16,11 @@ extends RefCounted
 ## held against the rooms' traverse signatures ([method MDSTraversal.check_world]) where rooms have
 ## them. An attempt that fails is taken back and the next one tried. All the areas are one undo step.
 ##
+## A Hybrid area's shafts are bare, climbed with cling grip ([constant MDSHybridRooms.CLIMB_ABILITY]):
+## when the player hasn't it on arriving there, a small starter area ([constant STARTER_STYLE],
+## [constant STARTER_ROOMS] rooms, in the Hybrid area's Tiles) goes before it and hands it out,
+## and the door into the Hybrid area needs it.
+##
 ## Plain data, no editor needed.
 ## [codeblock]
 ## var gen := MDSWorldGenerator.new()
@@ -31,6 +36,9 @@ const NEIGHBOURS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP,
 ## How far a new area's box reaches back over the area it opens off, in paint cells, so its rooms
 ## wrap around that area's edge and touch it (the area's outline doesn't fill its whole box).
 const OVERLAPS: Array[int] = [8, 14]
+## The style and size of the starter area that hands out cling grip before a Hybrid area.
+const STARTER_STYLE := "starter"
+const STARTER_ROOMS := 5
 
 ## How many areas (2 or more makes it a world; 1 is a single dungeon).
 var area_count := 3
@@ -51,6 +59,9 @@ var colors: Array = []
 ## a missing or transparent one keeps the style's own.
 var rock_colors: Array = []
 var back_colors: Array = []
+## The Tiles of each area ({room_tileset, looks, accent, accent_share, frame}, see
+## [member MDSStyleProfile.looks] and [MDSRoomLooks]); a missing or empty one keeps the style's.
+var tiles: Array = []
 var seed_value := 0
 ## Rooms in each area (0: each style's own range).
 var room_count := 0
@@ -63,27 +74,45 @@ var set_start := true
 var _rng := RandomNumberGenerator.new()
 
 ## The world plan, without laying anything out: one entry per area, in order:
-## {index, name (as given; may be empty), style (preset name or "custom"), found (abilities it
-## hands out), held (abilities the player has on arriving), parent (the index of the area it opens
-## off; -1 for the first), requires (what the door into it needs; empty when nothing)}.
+## {index (the area's place in [member styles], [member names]...: a starter area has the index of
+## the Hybrid area it goes before), name (as given; may be empty), style (preset name or
+## "custom"), found (abilities it hands out), held (abilities the player has on arriving), parent
+## (the place in the plan of the area it opens off; -1 for the first), requires (what the door
+## into it needs; empty when nothing), starter (true for a starter area, see [constant STARTER_STYLE])}.
 func make_plan(attempt := 0) -> Array:
 	_rng.seed = hash("mds_world:%d:%d:%d" % [VERSION, seed_value, attempt])
 	var count := maxi(1, area_count)
 	var plan: Array = []
+	var place_of: Dictionary = {} ## area index -> its place in the plan
 	var start := 0
 	var have := PackedStringArray(held)
 	var last_found := ""
+	var climb := MDSHybridRooms.CLIMB_ABILITY
 	for i in count:
 		var share := abilities.size() / count + (1 if i < abilities.size() % count else 0)
-		var found := abilities.slice(start, start + share)
+		var share_of := abilities.slice(start, start + share)
 		start += share
-		var entry := {"index": i, "name": names[i] if i < names.size() else "", "style": _style_name(i),
-			"found": found, "held": PackedStringArray(have), "parent": -1, "requires": PackedStringArray()}
+		var parent := -1
+		var requires := PackedStringArray()
 		if i > 0:
-			entry.parent = _rng.randi_range(0, i - 1) if i > 1 else 0
+			parent = place_of[_rng.randi_range(0, i - 1) if i > 1 else 0]
 			if not last_found.is_empty():
-				entry.requires = PackedStringArray([last_found])
-		plan.append(entry)
+				requires = PackedStringArray([last_found])
+		# A Hybrid area's bare shafts are climbed with cling grip: a starter area before it hands
+		# it out when the player hasn't it yet, and the door on into the Hybrid area needs it.
+		if MDSHybridRooms.profile_wanted(profile_for(i)) and not climb in have:
+			plan.append({"index": i, "name": "", "style": STARTER_STYLE, "found": PackedStringArray([climb]),
+				"held": PackedStringArray(have), "parent": parent, "requires": requires, "starter": true})
+			have.append(climb)
+			parent = plan.size() - 1
+			requires = PackedStringArray([climb])
+		var found := PackedStringArray()
+		for a in share_of:
+			if not a in have:
+				found.append(a)
+		place_of[i] = plan.size()
+		plan.append({"index": i, "name": names[i] if i < names.size() else "", "style": _style_name(i),
+			"found": found, "held": PackedStringArray(have), "parent": parent, "requires": requires, "starter": false})
 		have.append_array(found)
 		if not found.is_empty():
 			last_found = found[found.size() - 1]
@@ -99,9 +128,10 @@ func profile_for(index: int) -> MDSStyleProfile:
 	return MDSStyleProfile.flowing() if index % 2 == 0 else MDSStyleProfile.interlocked()
 
 ## Area [param index]'s profile with its rock and open-space colors ([member rock_colors],
-## [member back_colors]).
-func _colored_profile(index: int) -> MDSStyleProfile:
-	var profile := profile_for(index)
+## [member back_colors]) and its Tiles ([member tiles]); with [param starter], the starter area's
+## before it ([constant STARTER_STYLE]), in the same Tiles.
+func _colored_profile(index: int, starter := false) -> MDSStyleProfile:
+	var profile := MDSStyleProfile.preset(STARTER_STYLE) if starter else profile_for(index)
 	var rock := _color_at(rock_colors, index)
 	var back := _color_at(back_colors, index)
 	if rock.a > 0.0 or back.a > 0.0:
@@ -110,6 +140,10 @@ func _colored_profile(index: int) -> MDSStyleProfile:
 			profile.passage_rock = rock
 		if back.a > 0.0:
 			profile.passage_back = back
+	var own: Dictionary = tiles[index] if index < tiles.size() and tiles[index] is Dictionary else {}
+	if not own.is_empty():
+		profile = profile.duplicate()
+		MDSRoomLooks.apply(profile, own)
 	return profile
 
 static func _color_at(list: Array, index: int) -> Color:
@@ -226,19 +260,21 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 	var plan := make_plan(attempt)
 	var laid: Array = [] ## per area: {name, rooms}
 	var had_start := not world.get_start_room().is_empty()
-	for entry: Dictionary in plan:
+	for place in plan.size():
+		var entry: Dictionary = plan[place]
 		var i: int = entry.index
+		var starter: bool = entry.get("starter", false)
 		var gen := MDSDungeonGenerator.new()
-		gen.profile = _colored_profile(i)
+		gen.profile = _colored_profile(i, starter)
 		var color := _color_at(colors, i)
-		if color.a > 0.0:
+		if color.a > 0.0 and not starter:
 			gen.area_color = color
 		gen.abilities = entry.found
 		gen.held = entry.held
 		# The next area's door asks for what this one hands out, so hand all of it out.
 		gen.give_all = true
-		gen.seed_value = int(hash("mds_world_area:%d:%d:%d" % [seed_value, attempt, i]) & 0x7fffffff)
-		gen.room_count = room_count
+		gen.seed_value = int(hash(("mds_world_starter:%d:%d:%d" if starter else "mds_world_area:%d:%d:%d") % [seed_value, attempt, i]) & 0x7fffffff)
+		gen.room_count = STARTER_ROOMS if starter else room_count
 		gen.layer = layer
 		gen.set_start = false
 		gen.own_undo_step = false
@@ -248,7 +284,7 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 			namer.seed_value = gen.seed_value
 			name = namer.random_name(world)
 		var info := {"name": name, "style": entry.style, "rooms": [], "found": entry.found, "held": entry.held, "parent": "", "entry": {}}
-		if i == 0:
+		if place == 0:
 			var r := gen.generate(world, name, at)
 			if not r.ok:
 				report.issues.append("%s: %s" % [name, " ".join(r.issues)])
@@ -258,7 +294,10 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 		else:
 			var parent: Dictionary = laid[entry.parent]
 			info.parent = parent.name
-			var joined := _add_joined(world, gen, name, parent.rooms, entry.requires)
+			# A starter area's door to the area before it or after it is in its room's wall at
+			# floor height where it can be, so no ladder of planks leads up to it.
+			var low := 2 if entry.get("starter", false) else (1 if (plan[entry.parent] as Dictionary).get("starter", false) else 0)
+			var joined := _add_joined(world, gen, name, parent.rooms, entry.requires, low)
 			if joined.is_empty():
 				report.issues.append("%s could not be laid out beside %s with a door between them." % [name, parent.name])
 				return report
@@ -291,7 +330,9 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 ## side in turn, and joins it to them with a door needing [param requires]. The area is taken
 ## away again when no room of it touches the parent where it may. {} when no side works; else
 ## {rooms, entry: {from, to, requires}}.
-func _add_joined(world: MDSWorld, gen: MDSDungeonGenerator, name: String, parent_rooms: Array, requires: PackedStringArray) -> Dictionary:
+## [param low]: 1 when the door should be at the floor of the earlier area's room, 2 at the new
+## area's (see [method _floor_join]).
+func _add_joined(world: MDSWorld, gen: MDSDungeonGenerator, name: String, parent_rooms: Array, requires: PackedStringArray, low := 0) -> Dictionary:
 	var box := _cell_box(world, parent_rooms)
 	var near: Dictionary = {}
 	for p: String in parent_rooms:
@@ -308,9 +349,11 @@ func _add_joined(world: MDSWorld, gen: MDSDungeonGenerator, name: String, parent
 		var r := gen.generate(world, name, at)
 		if not r.ok:
 			continue
-		var pair := _pick_join(world, parent_rooms, r)
+		var pair := _floor_join(world, parent_rooms, r, low == 2) if low > 0 else []
+		if pair.is_empty():
+			pair = _pick_join(world, parent_rooms, r)
 		if not pair.is_empty():
-			var doors := MDSAreaTools.add_door(world, pair[0], pair[1])
+			var doors := MDSAreaTools.add_door(world, pair[0], pair[1], false, pair[2] if pair.size() > 2 else {}, pair[3] if pair.size() > 2 else {})
 			if not doors.is_empty():
 				if not requires.is_empty():
 					world.set_gate_value(pair[0], doors[0], "requires", Array(requires))
@@ -357,6 +400,48 @@ func _pick_join(world: MDSWorld, parent_rooms: Array, laid: Dictionary) -> Array
 			if score > best_score:
 				best_score = score
 				best = [p, to]
+	return best
+
+## A door in a wall between an earlier area's room and a new area's entry room (see
+## [method _pick_join]), at the bottom row of the room on the low side ([param new_low]: the new
+## area's; else the earlier one's), so it opens at that room's floor: [from, to, from cells, to
+## cells (the cells either side of the door may go between)], or [] when no such wall is shared.
+func _floor_join(world: MDSWorld, parent_rooms: Array, laid: Dictionary, new_low: bool) -> Array:
+	var plan := MDSProgressionGraph.from_dict(laid.plan)
+	var entry_rooms: Array[String] = []
+	for node_id: String in laid.room_of:
+		var node := plan.get_node(node_id)
+		if int(node.segment) == 0 and not "escape" in node.tags:
+			entry_rooms.append(laid.room_of[node_id])
+	var start_room: String = laid.room_of.get(plan.start, "")
+	var best: Array = []
+	var best_score := -1
+	for p: String in parent_rooms:
+		if not _can_open_from(world, p):
+			continue
+		var pa := world.get_room_cells(p)
+		for to: String in entry_rooms:
+			var pb := world.get_room_cells(to)
+			var low_cells := pb if new_low else pa
+			var other := pa if new_low else pb
+			var bottom := -(1 << 30)
+			for c: Vector2i in low_cells:
+				bottom = maxi(bottom, c.y)
+			var fa: Dictionary = {}
+			var fb: Dictionary = {}
+			for c: Vector2i in low_cells:
+				if c.y != bottom:
+					continue
+				for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
+					if other.has(c + d):
+						(fb if new_low else fa)[c] = true
+						(fa if new_low else fb)[c + d] = true
+			if fa.is_empty():
+				continue
+			var score := (100 if to == start_room else 0) + int((world.get_room_value(p, "gen", {}) as Dictionary).get("segment", 0))
+			if score > best_score:
+				best_score = score
+				best = [p, to, fa, fb]
 	return best
 
 ## The paint-cell box around [param rooms].

@@ -22,6 +22,9 @@ extends RefCounted
 
 ## The abilities a signature tries, alone and in pairs.
 const ABILITIES: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple", "glide"]
+## The abilities the generators' dialogs list to hand out or start with: those above and cling
+## grip (climbing walls, as a wall jump does here, see [method capabilities]).
+const GENERATOR_ABILITIES: PackedStringArray = ["dash", "wall_jump", "double_jump", "grapple", "glide", "cling_grip"]
 
 var tile := 32.0
 var jump_px := 90.0
@@ -65,7 +68,7 @@ func params(abilities: Array) -> Dictionary:
 	return {
 		"jump_h": maxi(1, int(floor(h / tile))),
 		"jump_w": maxi(1, int(floor(w / tile))),
-		"wall_climb": "wall_jump" in abilities,
+		"wall_climb": "wall_jump" in abilities or "cling_grip" in abilities,
 	}
 
 ## The standing cells reachable from [param from] in [param open] (tile cells, cell -> true)

@@ -8,7 +8,12 @@ extends Resource
 ## and parallel routes, keys and levers as well as abilities, shortcuts back to benches,
 ## more dead ends and optional rooms) and [method screens] (rooms of whole screens, as hand-made
 ## platformer rooms: one screen, a row of them or a column, walled all round and filled edge to
-## edge, their openings lined up with the screen grid). [MDSProgressionGenerator] and [MDSDungeonGenerator] read it.
+## edge, their openings lined up with the screen grid) and [method hybrid] (rooms of whole screens
+## built from blocks and shafts, after Dead Cells' hybrid approach, see [MDSHybridRooms]).
+## [MDSProgressionGenerator] and [MDSDungeonGenerator] read it.
+##
+## Its Tiles ([member room_tileset], [member looks], [member accent], [member frame]) say which
+## tiles the area's rooms are painted with, a look picked for each room (see [MDSRoomLooks]).
 ##
 ## Room sizes are in screens (the world's default room size); the generators turn them into
 ## paint cells.
@@ -32,6 +37,14 @@ extends Resource
 ## room of the area, its boss arena too, is drawn in [member passage_back] and
 ## [member passage_rock].
 @export var passages := false
+## With a "hybrid" interior: its rooms are crossed without cling grip, one screen tall with their
+## blocks hanging from the ceiling, walked and jumped through from door to door (the starter area
+## that hands out cling grip before a Hybrid area, see [method hybrid_starter]). A plank goes in
+## only where a room can't be crossed without one.
+@export var climb_planks := false
+## Lay the area's rooms out in one row, side by side, so its doors are in their walls at floor
+## height (the starter area, whose rooms are walked through with no climbing).
+@export var one_row := false
 ## A passage's color behind it, and of its rock deep in.
 @export var passage_back := MDSScreenRooms.BACK_COLOR
 @export var passage_rock := MDSScreenRooms.ROCK_COLOR
@@ -80,6 +93,24 @@ extends Resource
 @export var interior_boss := "arena"
 ## A run of open ground at least this many screens long (0: no check), for flowing movement.
 @export var flow_screens := 0.0
+@export_group("Tiles")
+## The tileset the area's new room scenes paint with (empty: the world's Room tileset).
+@export var room_tileset := ""
+## The looks the area's rooms are painted in, one picked for each room (rooms joined by a door get
+## different ones where there are enough): [{set, terrain, weight, name}] (a terrain of
+## [member room_tileset]; weight: how often it is picked, 1 to 5). Empty: the terrain Generate is
+## given. See [MDSRoomLooks].
+@export var looks: Array = []
+## A terrain ({set, terrain, name}) painted on a share ([member accent_share]) of each room's
+## blocks, so the rock isn't all one look. Empty: none.
+@export var accent: Dictionary = {}
+@export_range(0.0, 1.0) var accent_share := 0.25
+## A terrain ({set, terrain, name}) for each room's walls, ceiling and floor, the same in every room
+## of the area. Empty: the room's own look.
+@export var frame: Dictionary = {}
+## A terrain ({set, terrain, name}) for the back wall behind each room's rock and in its shafts,
+## kept darker than the rock. Empty: the tileset's foliage, as before.
+@export var back: Dictionary = {}
 
 ## Flowing: a few big rooms in one long route for fast movement, gated by abilities, with
 ## a save before each hard run and an escape run after the boss.
@@ -174,6 +205,64 @@ static func screens() -> MDSStyleProfile:
 	p.interior_boss = "arena"
 	return p
 
+## Hybrid: rooms of whole screens, as Screens, built from hand-made pieces after Dead Cells'
+## hybrid approach (cave style "hybrid", see [MDSHybridRooms]): halls along each screen row's
+## floor and bands of solid blocks between them, cut into blocks and shafts of random number,
+## width and place, walled all round and filled edge to edge, in the area's tiles (no passage
+## colors). Loops, keys and levers as well as abilities, as Screens.
+static func hybrid() -> MDSStyleProfile:
+	var p := screens()
+	p.style_name = "hybrid"
+	p.passages = false
+	p.interior_path = "hybrid"
+	p.interior_hub = "hybrid"
+	p.interior_boss = "arena"
+	_sunken_gardens(p)
+	return p
+
+## The Sunken Gardens pack's TileSet, the Hybrid style's tiles when the pack is in the project.
+const SUNKEN_GARDENS := "res://asset_packs/sunken_gardens/sunken_gardens_tileset.tres"
+
+## Gives [param p] the Sunken Gardens tiles when the pack is there: rooms in Garden limestone or
+## Garden ruin (rooms joined by a door get different ones), a share of the blocks in Garden ruin,
+## walls, ceiling and floor in Deep ground, and the dark Garden wall behind the rock. Without the pack, the world's tiles as before.
+static func _sunken_gardens(p: MDSStyleProfile) -> void:
+	if not ResourceLoader.exists(SUNKEN_GARDENS):
+		return
+	p.room_tileset = SUNKEN_GARDENS
+	p.looks = [{"set": 0, "terrain": 0, "weight": 3, "name": "Garden limestone"},
+		{"set": 1, "terrain": 0, "weight": 2, "name": "Garden ruin"}]
+	p.accent = {"set": 1, "terrain": 0, "name": "Garden ruin"}
+	p.accent_share = 0.3
+	p.frame = {"set": 2, "terrain": 0, "name": "Deep ground"}
+	p.back = {"set": 3, "terrain": 0, "name": "Garden wall"}
+
+## The starter area before a Hybrid area ([MDSWorldGenerator]): a few Hybrid rooms one screen
+## tall in one row, walked and jumped through, which hand out cling grip ([member climb_planks]);
+## no boss. Its rooms take the Hybrid area's tiles (Sunken Gardens by default).
+static func hybrid_starter() -> MDSStyleProfile:
+	var p := hybrid()
+	p.style_name = "starter"
+	p.climb_planks = true
+	p.one_row = true
+	p.area_shape = MDSAreaGenerator.Shape.RECTANGLE
+	p.rooms_min = 4
+	p.rooms_max = 6
+	p.room_min_screens = Vector2(1, 1)
+	p.room_max_screens = Vector2(2, 1)
+	p.shafts = 0.0
+	# One room after another in a row: no loops or side branches.
+	p.loops_min = 0
+	p.loops_max = 0
+	p.dead_end_share = 0.0
+	p.optional_share = 0.0
+	p.shortcuts_min = 0
+	p.shortcuts_max = 0
+	p.locks = 0
+	p.boss = false
+	p.interior_boss = "hybrid"
+	return p
+
 ## Old name of [method flowing], kept so existing scripts still work.
 ## @deprecated: Use [method flowing].
 static func ori() -> MDSStyleProfile:
@@ -184,7 +273,7 @@ static func ori() -> MDSStyleProfile:
 static func silksong() -> MDSStyleProfile:
 	return interlocked()
 
-## A preset by name ("flowing", "interlocked", "screens"; the old names "ori" and "silksong"
+## A preset by name ("flowing", "interlocked", "screens", "hybrid"; the old names "ori" and "silksong"
 ## still work); a copy of the custom defaults otherwise.
 static func preset(preset_name: String) -> MDSStyleProfile:
 	match preset_name.to_lower():
@@ -194,6 +283,10 @@ static func preset(preset_name: String) -> MDSStyleProfile:
 			return interlocked()
 		"screens":
 			return screens()
+		"hybrid":
+			return hybrid()
+		"starter":
+			return hybrid_starter()
 	return MDSStyleProfile.new()
 
 ## True for the flowing preset (and profiles saved under its old name): the entrance is
@@ -232,6 +325,8 @@ func cave_fills(kind: String) -> Dictionary:
 			cave["passages"] = true
 		cave["back_color"] = passage_back.to_html(false)
 		cave["rock_color"] = passage_rock.to_html(false)
+	if style == "hybrid" and climb_planks:
+		cave["starter"] = true
 	if style == "outdoor" or style == "linear":
 		cave["shape"] = "skeleton"
 	return {"cave": cave}
@@ -245,6 +340,8 @@ func to_dict() -> Dictionary:
 				out[p.name] = [v.x, v.y]
 			elif v is Color:
 				out[p.name] = (v as Color).to_html()
+			elif v is Array or v is Dictionary:
+				out[p.name] = v.duplicate(true)
 			else:
 				out[p.name] = v
 	return out
@@ -266,5 +363,9 @@ static func from_dict(d: Dictionary) -> MDSStyleProfile:
 			v = float(v)
 		elif cur is Color and v is String:
 			v = Color.from_string(v, cur)
+		elif (cur is Array and not v is Array) or (cur is Dictionary and not v is Dictionary):
+			continue
+		elif cur is Array or cur is Dictionary:
+			v = v.duplicate(true)
 		p.set(k, v)
 	return p

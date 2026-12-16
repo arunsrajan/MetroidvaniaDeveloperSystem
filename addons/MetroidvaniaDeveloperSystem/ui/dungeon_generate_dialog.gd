@@ -13,7 +13,7 @@ extends ConfirmationDialog
 signal generated(report: Dictionary)
 
 ## The styles offered, in the order of the Style list: [preset name, label].
-const STYLES := [["flowing", "Flowing: few large rooms, one route, an escape run"], ["interlocked", "Interlocked: many small rooms, loops, keys and levers"], ["screens", "Screens: rooms of whole screens, walled and filled"]]
+const STYLES := [["flowing", "Flowing: few large rooms, one route, an escape run"], ["interlocked", "Interlocked: many small rooms, loops, keys and levers"], ["screens", "Screens: rooms of whole screens, walled and filled"], ["hybrid", "Hybrid: whole screens of blocks and shafts, in the area's tiles"]]
 ## Preview colors by plan node kind (room fills); see [MDSPlanViews].
 const KIND_COLORS := MDSPlanViews.KIND_COLORS
 ## Preview colors of doors: open, locked, one way.
@@ -35,6 +35,9 @@ var _color: ColorPickerButton
 var _passage_label: Label
 var _passage_row: HBoxContainer
 var _rock: ColorPickerButton ## the rock's color (passages: the Screens style)
+var _tiles: Dictionary = {} ## the area's Tiles (see MDSRoomLooks)
+var _tiles_button: Button
+var _tiles_dialog: MDSAreaTilesDialog
 var _back: ColorPickerButton ## the open space's color (passages)
 var _found: Dictionary = {} ## ability -> CheckBox "found here"
 var _held: Dictionary = {} ## ability -> CheckBox "already has"
@@ -76,7 +79,7 @@ func _init() -> void:
 	_style = OptionButton.new()
 	for i in STYLES.size():
 		_style.add_item(STYLES[i][1], i)
-	_style.tooltip_text = "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms. Screens: 12 to 20 rooms, each a rectangle of 1 to 3 screens across and 1 to 3 down, walled all round and filled edge to edge, its openings lined up with the screen grid"
+	_style.tooltip_text = "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms. Screens: 12 to 20 rooms, each a rectangle of 1 to 3 screens across and 1 to 3 down, walled all round and filled edge to edge, its openings lined up with the screen grid. Hybrid: as Screens, each room built from halls and bands of blocks and shafts of random number, width and place (Dead Cells' hybrid approach), painted in the area's tiles"
 	_style.item_selected.connect(func(_i: int) -> void: _changed())
 	grid.add_child(_style)
 	grid.add_child(MDSUi.label("Name"))
@@ -115,6 +118,13 @@ func _init() -> void:
 		b.custom_minimum_size = Vector2(60, 24) * MDSUi.editor_scale()
 		_passage_row.add_child(b)
 	grid.add_child(_passage_row)
+	grid.add_child(MDSUi.label("Tiles"))
+	_tiles_button = MDSUi.button("World's tiles", "The tileset and the looks the area's rooms are painted in, one picked for each room, an accent and a frame")
+	_tiles_button.pressed.connect(edit_tiles)
+	grid.add_child(_tiles_button)
+	_tiles_dialog = MDSAreaTilesDialog.new()
+	_tiles_dialog.tiles_chosen.connect(set_tiles)
+	add_child(_tiles_dialog)
 	grid.add_child(MDSUi.label("Rooms"))
 	_rooms = _spin(0, 60)
 	_rooms.tooltip_text = "How many rooms. 0: the style's own range"
@@ -136,7 +146,7 @@ func _init() -> void:
 	abilities.add_child(MDSUi.label(""))
 	abilities.add_child(MDSUi.label("Found here"))
 	abilities.add_child(MDSUi.label("Already has"))
-	for a: String in MDSTraversal.ABILITIES:
+	for a: String in MDSTraversal.GENERATOR_ABILITIES:
 		abilities.add_child(MDSUi.label(a.capitalize()))
 		var found := CheckBox.new()
 		found.tooltip_text = "Found in this area, behind or before a lock"
@@ -253,7 +263,7 @@ func set_area_name(text: String) -> void:
 func get_area_name() -> String:
 	return _name.text.strip_edges()
 
-## Ticks the abilities found here (in [constant MDSTraversal.ABILITIES] order) and those already had.
+## Ticks the abilities found here (in [constant MDSTraversal.GENERATOR_ABILITIES] order) and those already had.
 func set_abilities(found: Array, held: Array = []) -> void:
 	_syncing = true
 	for a: String in _found:
@@ -303,7 +313,7 @@ func make_generator() -> MDSDungeonGenerator:
 	gen.profile = MDSStyleProfile.preset(get_style())
 	var found := PackedStringArray()
 	var held := PackedStringArray()
-	for a: String in MDSTraversal.ABILITIES:
+	for a: String in MDSTraversal.GENERATOR_ABILITIES:
 		if _found[a].button_pressed:
 			found.append(a)
 		elif _held[a].button_pressed:
@@ -317,7 +327,29 @@ func make_generator() -> MDSDungeonGenerator:
 	gen.area_color = _color.color
 	gen.profile.passage_rock = _rock.color
 	gen.profile.passage_back = _back.color
+	if not _tiles.is_empty():
+		MDSRoomLooks.apply(gen.profile, _tiles)
 	return gen
+
+## The area's Tiles: {room_tileset, looks, accent, accent_share, frame} (see [MDSRoomLooks]); an
+## empty looks list paints with the world's tiles.
+func set_tiles(tiles: Dictionary) -> void:
+	_tiles = tiles.duplicate(true)
+	_tiles_button.text = MDSRoomLooks.summary(_tiles)
+	_changed()
+
+func get_tiles() -> Dictionary:
+	return _tiles.duplicate(true)
+
+## Opens the area's Tiles (also for tests: the dialog is [method get_tiles_dialog]).
+func edit_tiles() -> void:
+	if is_inside_tree():
+		_tiles_dialog.edit(world, _tiles)
+	else:
+		_tiles_dialog.setup(world, _tiles)
+
+func get_tiles_dialog() -> MDSAreaTilesDialog:
+	return _tiles_dialog
 
 ## The colors of a Screens area's rock and open space.
 func set_passage_colors(rock: Color, back: Color) -> void:

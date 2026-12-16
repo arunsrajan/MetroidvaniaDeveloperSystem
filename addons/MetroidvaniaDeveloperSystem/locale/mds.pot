@@ -49,6 +49,10 @@ msgid "Screens (walled, filled edge to edge)"
 msgstr ""
 
 #: core/cave_shapes.gd
+msgid "Hybrid (blocks and shafts, filled edge to edge)"
+msgstr ""
+
+#: core/cave_shapes.gd
 msgid "Natural (from the room's outline)"
 msgstr ""
 
@@ -3856,6 +3860,74 @@ msgstr ""
 msgid "The box is full of rooms already: drag it over free space."
 msgstr ""
 
+#: ui/area_tiles_dialog.gd
+msgid "Area tiles"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "Use these tiles"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "The tiles this area's rooms are painted with. Each room gets one of the looks ticked, picked by how often each comes up; rooms joined by a door get different looks. The accent goes on some of each room's blocks, the frame on its walls, ceiling and floor, the same in every room."
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "Tileset"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "The world's Room tileset"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "Tilesets in the project"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "Room looks"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "Accent"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "A terrain painted on some of each room's blocks, so the rock isn't all one look. Not used in a room whose look is the same terrain"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "The share of each room's blocks the accent goes on"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "Frame"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "The terrain of every room's walls, ceiling and floor, so the rooms of the area belong together"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "World's"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "No tileset at that path."
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "This tileset has no terrains to paint rooms with."
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "Rooms of the area can be painted in this terrain"
+msgstr ""
+
+#: ui/area_tiles_dialog.gd
+msgid "How often this look is picked, against the others"
+msgstr ""
+
 #: ui/character_animation_dialog.gd
 msgid "Character animations"
 msgstr ""
@@ -4500,7 +4572,7 @@ msgid "Style"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms. Screens: 12 to 20 rooms, each a rectangle of 1 to 3 screens across and 1 to 3 down, walled all round and filled edge to edge, its openings lined up with the screen grid"
+msgid "Flowing: 8 to 12 rooms of 2 to 3 screens, one main route for fast movement, a lock per segment, a boss and a one-way escape run. Interlocked: 20 to 40 rooms of 1 to 2 screens, three routes, 4 to 8 loops, shortcuts, keys and levers as well as abilities, saves every few rooms. Screens: 12 to 20 rooms, each a rectangle of 1 to 3 screens across and 1 to 3 down, walled all round and filled edge to edge, its openings lined up with the screen grid. Hybrid: as Screens, each room built from halls and bands of blocks and shafts of random number, width and place (Dead Cells' hybrid approach), painted in the area's tiles"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
@@ -4522,6 +4594,19 @@ msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
 msgid "The color of the area's open space: behind the passages the player moves through"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+#: ui/world_generate_dialog.gd
+msgid "Tiles"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "The tileset and the looks the area's rooms are painted in, one picked for each room, an accent and a frame"
+msgstr ""
+
+#: ui/dungeon_generate_dialog.gd
+msgid "World's tiles"
 msgstr ""
 
 #. The rooms of the game's world map (a cave, a hall); a list or a tab. Not hotel rooms.
@@ -7965,7 +8050,7 @@ msgid "Another world"
 msgstr ""
 
 #: ui/world_generate_dialog.gd
-msgid "Each area's style, color on the map and name. An empty name gets a random one. A Screens area also takes the colors of its rock and of its open space."
+msgid "Each area's style, its tiles, color on the map and name. An empty name gets a random one. A Screens area also takes the colors of its rock and of its open space. Tiles: the tileset and the looks the area's rooms are painted in, one picked for each room."
 msgstr ""
 
 #: ui/world_generate_dialog.gd
@@ -8017,7 +8102,11 @@ msgid "Green start, blue save, red boss, yellow ability, key or lever, teal hub;
 msgstr ""
 
 #: ui/world_generate_dialog.gd
-msgid "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers. Screens: rooms of whole screens, walled and filled edge to edge"
+msgid "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers. Screens: rooms of whole screens, walled and filled edge to edge. Hybrid: whole screens of blocks and shafts, painted in the area's tiles"
+msgstr ""
+
+#: ui/world_generate_dialog.gd
+msgid "This area's tiles: the world's. Click to pick the tileset, the looks its rooms are painted in, an accent and a frame"
 msgstr ""
 
 #: ui/world_generate_dialog.gd

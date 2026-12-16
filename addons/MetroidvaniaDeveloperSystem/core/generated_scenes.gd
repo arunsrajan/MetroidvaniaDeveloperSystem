@@ -76,6 +76,13 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 		var one: Array[String] = [id]
 		var room := room_fills(world, id, fills)
 		room["player"] = player
+		# A new scene of a room whose area has its own tileset paints with it.
+		var room_tiles := tiles
+		var tiles_path := str(room.get(MDSRoomLooks.TILESET_KEY, ""))
+		if not tiles_path.is_empty() and ResourceLoader.exists(tiles_path):
+			var own := load(tiles_path) as TileSet
+			if own:
+				room_tiles = own
 		# Tries: the cave as it comes, then with ledges put up where the check found the player
 		# stuck (twice), then with more room, and ledges again.
 		var tries := [[0, false], [0, true], [0, true], [1, false], [1, true], [MAX_MARGIN, false], [MAX_MARGIN, true]]
@@ -92,7 +99,7 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 				continue
 			room[MDSRoomPainter.MARGIN_KEY] = margin
 			room[MDSRoomPainter.HINTS_KEY] = hints if tries[t][1] else {}
-			var r := MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, tiles, false, seed_value)
+			var r := MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, room_tiles, false, seed_value)
 			if not made_counted:
 				report.made.append_array(r.made)
 				made_counted = true
@@ -100,7 +107,7 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 				report.failed.merge(r.failed)
 				last = {}
 				break
-			last = place_objects(world, id, tiles, host)
+			last = place_objects(world, id, room_tiles, host)
 			tried = t
 			if last.has("error"):
 				break
@@ -129,8 +136,8 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 		# The best try wasn't the last: painted again as it was.
 		if best_try >= 0 and best_try != tried:
 			room = best_room
-			MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, tiles, false, seed_value)
-			last = place_objects(world, id, tiles, host)
+			MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, room_tiles, false, seed_value)
+			last = place_objects(world, id, room_tiles, host)
 		report.margins[id] = int(tries[maxi(0, best_try)][0])
 		report.placed[id] = last.placed
 		if not last.issues.is_empty():
@@ -141,7 +148,9 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 
 ## The cave fills for room [param id]: [param fills] with the cave style its area's
 ## [MDSStyleProfile] gives its place in the plan ([method MDSStyleProfile.cave_fills]: the path,
-## hub or boss interior). A room the dungeon generator didn't make gets [param fills] as they are.
+## hub or boss interior), and the look its area's Tiles pick for it ([method MDSRoomLooks.fills_for]:
+## its terrain, accent and frame, and the area's tileset). A room the dungeon generator didn't make
+## gets [param fills] as they are.
 static func room_fills(world: MDSWorld, id: String, fills: Dictionary = {}) -> Dictionary:
 	var out := fills.duplicate(true)
 	var gen: Dictionary = world.get_room_value(id, "gen", {})
@@ -153,6 +162,8 @@ static func room_fills(world: MDSWorld, id: String, fills: Dictionary = {}) -> D
 	var cave: Dictionary = (out.get("cave", {}) as Dictionary).duplicate()
 	cave.merge(profile.cave_fills(str(gen.get("kind", ""))).cave, true)
 	out["cave"] = cave
+	# The room's look of its area's Tiles (see MDSRoomLooks), over the terrain it was given.
+	out.merge(MDSRoomLooks.fills_for(world, id, profile), true)
 	return out
 
 ## What a room's place in the plan calls for: [{kind, value}], kind "boss", "bench", "ability"
@@ -222,8 +233,12 @@ static func place_objects(world: MDSWorld, id: String, tiles: TileSet = null, ho
 	var added: Array[Node] = []
 	var taken: Array[Vector2] = []
 	var no_room: Array = []
+	var hybrid := MDSHybridRooms.wanted(room_fills(world, id, {}).get("cave", {}))
 	for want: Dictionary in objects_for(world, id):
-		var at := _pick(spots, taken, check)
+		# Cling grip in a Hybrid room: by where the player comes in, on that floor, as its shafts
+		# are only climbed with it (see MDSHybridRooms.CLIMB_ABILITY).
+		var climb := hybrid and str(want.kind) == "ability" and str(want.value) == MDSHybridRooms.CLIMB_ABILITY
+		var at := _entry_spot(spots, taken, _entry_point(world, id, placed)) if climb else _pick(spots, taken, check)
 		if is_nan(at.x):
 			no_room.append(want.kind)
 			continue
@@ -341,6 +356,41 @@ static func _spots(check: MDSRoomCheck, passages: Array) -> Array[Vector2]:
 		if not out.is_empty():
 			break
 	return out
+
+## Where the player comes into room [param id] (scene-local): through its door from another area;
+## in the game's start room, at its bench among [param placed] (where the game starts them), else
+## the room's label; else its first door.
+static func _entry_point(world: MDSWorld, id: String, placed: Array) -> Vector2:
+	var area := world.get_room_area(id)
+	var gates := world.get_gates(id)
+	for g: String in gates:
+		var to := str(gates[g].get("to", ""))
+		if not to.is_empty() and world.has_room(to) and world.get_room_area(to) != area:
+			return world.get_gate_local_pos(id, g)
+	if world.get_start_room() == id:
+		for p: Dictionary in placed:
+			if str(p.kind) == "bench":
+				return p.pos
+		return world.get_room_label_pos(id) - world.get_origin(id)
+	for g: String in gates:
+		return world.get_gate_local_pos(id, g)
+	return Vector2(NAN, NAN)
+
+## The spot nearest [param entry] on its floor (within three tiles up or down), else nearest it,
+## not one taken.
+static func _entry_spot(spots: Array[Vector2], taken: Array[Vector2], entry: Vector2) -> Vector2:
+	if is_nan(entry.x):
+		return _pick(spots, taken, null)
+	var best := Vector2(NAN, NAN)
+	var best_d := INF
+	for q in spots:
+		if q in taken:
+			continue
+		var d := absf(q.x - entry.x) + maxf(0.0, absf(q.y - entry.y) - 96.0) * 8.0
+		if d < best_d:
+			best_d = d
+			best = q
+	return best
 
 ## The spot farthest from those taken (the first, widest floor's middle when none is).
 static func _pick(spots: Array[Vector2], taken: Array[Vector2], _check: MDSRoomCheck) -> Vector2:
