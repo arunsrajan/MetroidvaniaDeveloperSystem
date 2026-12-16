@@ -4659,7 +4659,7 @@ msgid "The player has it on arriving. When the game starts in this area, the gam
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
-msgid "Start the game here if the world has no start room"
+msgid "Start the game here"
 msgstr ""
 
 #: ui/dungeon_generate_dialog.gd
@@ -8079,7 +8079,7 @@ msgid "The player has it from the start, in the game too"
 msgstr ""
 
 #: ui/world_generate_dialog.gd
-msgid "Start the game in the first area if the world has no start room"
+msgid "Start the game in the first area"
 msgstr ""
 
 #: ui/world_generate_dialog.gd

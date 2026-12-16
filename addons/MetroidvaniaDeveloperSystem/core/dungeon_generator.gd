@@ -39,6 +39,9 @@ var layer := 0
 var attempts := 12
 ## Make the area's start room the world's start when the world has none.
 var set_start := true
+## Make the area's start room the world's start even when the world starts elsewhere, so the
+## game starts here with [member held] (Already has).
+var move_start := false
 ## The new area's color; TRANSPARENT picks a free one (a hue far from the world's other areas).
 var area_color := Color.TRANSPARENT
 ## Write the area as its own undo step. [MDSWorldGenerator] turns it off to make several areas
@@ -621,7 +624,7 @@ func _write(world: MDSWorld, plan: MDSProgressionGraph, area: String, laid: Dict
 			world.set_gate_value(b, pair[1], "requires", e.requires.duplicate())
 		if e.one_way:
 			world.set_gate_value(a, pair[0], "one_way", true)
-	if set_start and world.get_start_room().is_empty():
+	if (set_start and world.get_start_room().is_empty()) or move_start:
 		world.set_start_room(room_of[plan.start])
 	# The game starts in this area: what the player has on arriving is what the game starts with.
 	if world.get_start_room() in ids:

@@ -165,8 +165,9 @@ func _init() -> void:
 		_found[a] = found
 		_held[a] = held
 	_start = CheckBox.new()
-	_start.text = "Start the game here if the world has no start room"
+	_start.text = "Start the game here"
 	_start.button_pressed = true
+	_start.toggled.connect(func(_on: bool) -> void: _changed())
 	content.add_child(_start)
 	_scenes = CheckBox.new()
 	_scenes.text = "Create room scenes: a cave in each room, with its bench, pickups, levers, boss arena and door barriers"
@@ -236,6 +237,7 @@ func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 			_found[a].button_pressed = a in DEFAULT_FOUND and not a in start
 			_held[a].button_pressed = a in start
 		_seed.value = randi() % 1000000
+		show_start(_start, world, "Start the game here")
 	if first or _name.text.strip_edges().is_empty() or world.has_area(_name.text.strip_edges()):
 		var names := MDSAreaGenerator.new()
 		names.seed_value = int(_seed.value)
@@ -324,6 +326,7 @@ func make_generator() -> MDSDungeonGenerator:
 	gen.room_count = int(_rooms.value)
 	gen.layer = layer
 	gen.set_start = _start.button_pressed
+	gen.move_start = _start.button_pressed
 	gen.area_color = _color.color
 	gen.profile.passage_rock = _rock.color
 	gen.profile.passage_back = _back.color
@@ -419,6 +422,29 @@ func _preview_done(job: int, result: Dictionary) -> void:
 func is_preview_pending() -> bool:
 	return not _preview_tasks.is_empty() or not _preview_timer.is_stopped()
 
+## Sets the start check box [param box] for [param p_world]: ticked when the world has no start
+## room yet; when it starts in a room already, the box says it moves the start from there, and
+## is left unticked ([param text] is its words for a world with no start).
+static func show_start(box: CheckBox, p_world: MDSWorld, text: String) -> void:
+	var start := p_world.get_start_room()
+	if start.is_empty() or not p_world.has_room(start):
+		box.text = text
+		box.button_pressed = true
+	else:
+		box.text = "%s (the game starts in %s now)" % [text, start]
+		box.button_pressed = false
+
+## A line for the dialog when Already has can't reach the game: [param held] is ticked, but the
+## world starts elsewhere and [param start_here] is off, so the game wouldn't start the player
+## with them. Empty when there is nothing to say. [param where] names the place ("area").
+static func start_note(p_world: MDSWorld, held: PackedStringArray, start_here: bool, where: String) -> String:
+	if held.is_empty() or start_here:
+		return ""
+	var start := p_world.get_start_room()
+	if start.is_empty() or not p_world.has_room(start):
+		return "Already has (%s) is given only where the game starts: tick the start box so the game starts in the %s." % [", ".join(Array(held).map(func(a: String) -> String: return a.capitalize())), where]
+	return "Already has (%s) is given only where the game starts, and the game starts in %s: tick the start box to start the game in the %s." % [", ".join(Array(held).map(func(a: String) -> String: return a.capitalize())), start, where]
+
 func _refresh() -> void:
 	var gen := make_generator()
 	var planner := MDSProgressionGenerator.new()
@@ -444,6 +470,9 @@ func _refresh() -> void:
 		", ".join(names) if not names.is_empty() else "none",
 		plan.loop_count(), saves, ", a boss" if gen.profile.boss else "",
 		"It can be finished." if report.ok else "It can't be finished: try another seed or more abilities."]
+	var note := start_note(world, gen.held, _start.button_pressed, "area")
+	if not note.is_empty():
+		_plan_text += " " + note
 	_info.text = _plan_text
 	_plan_ok = report.ok
 	get_ok_button().disabled = not report.ok

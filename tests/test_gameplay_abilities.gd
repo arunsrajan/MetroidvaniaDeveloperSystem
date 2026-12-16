@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 ## MDSWorldGame.grant_ability() and can after (double jump, wall jump, cling grip, dash, air dash,
 ## slide, ledge grab, climb, swim, glide, fly, grapple, ground pound), and works: the dash goes at
 ## dash_speed, the wall jump pushes away from the wall, the cling grip sticks to a wall, slides
-## down it, climbs it toward the wall with jump held and hops over its top, fly takes off, flies
+## down it, jumps up it with a jump press toward the wall and hops over its top, fly takes off, flies
 ## and runs out, the glide falls slowly, the grapple pulls toward its point;
 ## super_attack makes attacks break reinforced walls; the ability popup shows the ability gained.
 
@@ -148,17 +148,39 @@ func _cling_grip() -> void:
 		var slid := player.global_position.y - y
 		check(player.machine.is_in(&"WallCling") and slid > 1.0 and slid < player.config.cling_slide_speed * 0.4, "not climbing, it slides down the wall slowly (%.1f px)" % slid)
 		check(cling.doing == &"slide", "and plays the slide animation (%s)" % cling.doing)
-		# Toward the wall with jump held: climbing up.
+		# Toward the wall, a jump press: a jump up the wall, then gripping again where it tops out.
+		var y0 := player.global_position.y
+		player.buffer.press("jump")
+		await physics_frames(3)
+		check(player.machine.is_in(&"WallCling") and player.velocity.y < 0.0 and cling.doing == &"climb", "left (toward the wall) and jump jumps up the wall, still on it, with the climb animation (%s, %s)" % [player.velocity, cling.doing])
+		var top := player.global_position.y
+		for i in 60:
+			await physics_frames(1)
+			top = minf(top, player.global_position.y)
+			if cling.doing != &"climb":
+				break
+		var rise := y0 - top
+		var want := pow(player.config.cling_hop_velocity, 2.0) / (2.0 * player.config.gravity)
+		check(player.machine.is_in(&"WallCling") and rise > want * 0.7 and rise < want * 1.3, "the jump rises about speed² / 2g (%.0f px of %.0f)" % [rise, want])
+		check(cling.doing != &"climb", "and at its top it grips the wall again (%s)" % cling.doing)
+		# Holding jump doesn't keep it going: each jump needs a press.
 		Input.action_press(&"jump")
+		await physics_frames(45)
 		y = player.global_position.y
-		await physics_frames(15)
-		check(player.machine.is_in(&"WallCling") and player.global_position.y < y - 20.0, "left (toward the wall) with jump held climbs it (%.0f px)" % (y - player.global_position.y))
-		check(cling.doing == &"climb", "and plays the climb animation (%s)" % cling.doing)
-		# Stopping (jump let go): sliding down again.
+		await physics_frames(20)
+		check(player.machine.is_in(&"WallCling") and player.global_position.y >= y, "jump held doesn't jump again (%.0f px)" % (player.global_position.y - y))
 		Input.action_release(&"jump")
+		# Two presses: two jumps, higher each time.
+		y = player.global_position.y
+		for n in 2:
+			player.buffer.press("jump")
+			await physics_frames(30)
+		check(player.machine.is_in(&"WallCling") and player.global_position.y < y - want * 1.2, "a jump after a jump climbs further (%.0f px)" % (y - player.global_position.y))
+		# Stopping: sliding down again.
+		await physics_frames(10)
 		y = player.global_position.y
 		await physics_frames(10)
-		check(player.machine.is_in(&"WallCling") and player.global_position.y > y, "letting go of jump, it slides down again")
+		check(player.machine.is_in(&"WallCling") and player.global_position.y > y, "stopping, it slides down again")
 		# Down: sliding down fast.
 		Input.action_press(&"move_down")
 		y = player.global_position.y
@@ -200,17 +222,19 @@ func _cling_grip() -> void:
 		cling.regrip_at = 0
 		await _put(Vector2(700 - player.body_size.x * 0.5 - 2, 470))
 		Input.action_press(&"move_right")
-		Input.action_press(&"jump")
 		var gripped := false
-		for i in 90:
+		for i in 120:
 			await physics_frames(1)
-			gripped = gripped or player.machine.is_in(&"WallCling")
+			if player.machine.is_in(&"WallCling") and not gripped:
+				gripped = true
+			if gripped and player.machine.is_in(&"WallCling") and i % 20 == 0:
+				player.buffer.press("jump")
 			if gripped and not player.machine.is_in(&"WallCling"):
 				break
 		_release_all()
 		await physics_frames(40)
 		var at := player.global_position - room.global_position
-		check(player.is_on_floor() and at.y < 400.0 and at.x > 700.0 and at.x < 800.0, "climbing past the top of a wall hops up onto it (%s)" % at)
+		check(player.is_on_floor() and at.y < 400.0 and at.x > 700.0 and at.x < 800.0, "jumping past the top of a wall hops up onto it (%s)" % at)
 		game.grant_ability("wall_jump")
 		await _put(Vector2(wall_x, 300))
 		Input.action_press(&"move_left")

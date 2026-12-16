@@ -70,6 +70,9 @@ var layer := 0
 var attempts := 6
 ## Make the first area's start room the world's start when the world has none.
 var set_start := true
+## Make the first area's start room the world's start even when the world starts elsewhere, so
+## the game starts here with [member held] (Already has).
+var move_start := false
 
 var _rng := RandomNumberGenerator.new()
 
@@ -306,7 +309,7 @@ func _try(world: MDSWorld, at: Vector2i, attempt: int) -> Dictionary:
 		laid.append(info)
 		report.areas.append(info)
 		report.rooms.append_array(info.rooms)
-	if set_start and not had_start:
+	if (set_start and not had_start) or move_start:
 		world.set_start_room(report.start)
 	# The game starts in the first area: what the player has there is what the game starts with.
 	if world.get_start_room() == report.start:
