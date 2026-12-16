@@ -76,6 +76,13 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 		var one: Array[String] = [id]
 		var room := room_fills(world, id, fills)
 		room["player"] = player
+		# A new scene of a room whose area has its own tileset paints with it.
+		var room_tiles := tiles
+		var tiles_path := str(room.get(MDSRoomLooks.TILESET_KEY, ""))
+		if not tiles_path.is_empty() and ResourceLoader.exists(tiles_path):
+			var own := load(tiles_path) as TileSet
+			if own:
+				room_tiles = own
 		# Tries: the cave as it comes, then with ledges put up where the check found the player
 		# stuck (twice), then with more room, and ledges again.
 		var tries := [[0, false], [0, true], [0, true], [1, false], [1, true], [MAX_MARGIN, false], [MAX_MARGIN, true]]
@@ -92,7 +99,7 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 				continue
 			room[MDSRoomPainter.MARGIN_KEY] = margin
 			room[MDSRoomPainter.HINTS_KEY] = hints if tries[t][1] else {}
-			var r := MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, tiles, false, seed_value)
+			var r := MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, room_tiles, false, seed_value)
 			if not made_counted:
 				report.made.append_array(r.made)
 				made_counted = true
@@ -100,7 +107,7 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 				report.failed.merge(r.failed)
 				last = {}
 				break
-			last = place_objects(world, id, tiles, host)
+			last = place_objects(world, id, room_tiles, host)
 			tried = t
 			if last.has("error"):
 				break
@@ -129,8 +136,8 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 		# The best try wasn't the last: painted again as it was.
 		if best_try >= 0 and best_try != tried:
 			room = best_room
-			MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, tiles, false, seed_value)
-			last = place_objects(world, id, tiles, host)
+			MDSWorldSceneTools.generate_area_caves(world, one, path_for, room, room_tiles, false, seed_value)
+			last = place_objects(world, id, room_tiles, host)
 		report.margins[id] = int(tries[maxi(0, best_try)][0])
 		report.placed[id] = last.placed
 		if not last.issues.is_empty():
@@ -141,7 +148,9 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 
 ## The cave fills for room [param id]: [param fills] with the cave style its area's
 ## [MDSStyleProfile] gives its place in the plan ([method MDSStyleProfile.cave_fills]: the path,
-## hub or boss interior). A room the dungeon generator didn't make gets [param fills] as they are.
+## hub or boss interior), and the look its area's Tiles pick for it ([method MDSRoomLooks.fills_for]:
+## its terrain, accent and frame, and the area's tileset). A room the dungeon generator didn't make
+## gets [param fills] as they are.
 static func room_fills(world: MDSWorld, id: String, fills: Dictionary = {}) -> Dictionary:
 	var out := fills.duplicate(true)
 	var gen: Dictionary = world.get_room_value(id, "gen", {})
@@ -153,6 +162,8 @@ static func room_fills(world: MDSWorld, id: String, fills: Dictionary = {}) -> D
 	var cave: Dictionary = (out.get("cave", {}) as Dictionary).duplicate()
 	cave.merge(profile.cave_fills(str(gen.get("kind", ""))).cave, true)
 	out["cave"] = cave
+	# The room's look of its area's Tiles (see MDSRoomLooks), over the terrain it was given.
+	out.merge(MDSRoomLooks.fills_for(world, id, profile), true)
 	return out
 
 ## What a room's place in the plan calls for: [{kind, value}], kind "boss", "bench", "ability"

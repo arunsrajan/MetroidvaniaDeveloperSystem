@@ -1868,6 +1868,10 @@ func get_atlas_sources() -> Array:
 func has_terrains() -> bool:
 	return not get_terrains().is_empty()
 
+## Whether the tileset has terrain [param terrain] of terrain set [param terrain_set].
+func has_terrain(terrain_set: int, terrain: int) -> bool:
+	return terrain_set >= 0 and terrain >= 0 and terrain_set < tile_set.get_terrain_sets_count() and terrain < tile_set.get_terrains_count(terrain_set)
+
 ## [[terrain_set, terrain, name], ...] available in the tileset.
 func get_terrains() -> Array:
 	var out: Array = []
@@ -2110,6 +2114,10 @@ func clear_layer(layer_name: String) -> void:
 ## - "parts" (default true): a merged room (see [method MDSWorld.merge_rooms]) keeps walls where
 ##   its old rooms met, with openings where their doors were, each old room reached through
 ##   them, instead of one big open cave.
+## - "room_looks" ([constant MDSRoomLooks.KEY]): {accent: {set, terrain}, share, frame: {set,
+##   terrain}}: with a terrain fill, a share of the room's blocks (a hybrid room's, or the rock
+##   standing free of the walls) painted with the accent terrain, and its walls, ceiling and floor
+##   with the frame terrain (see [MDSRoomLooks]).
 func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 0, terrain := 0, background: Dictionary = {}, fills: Dictionary = {}) -> void:
 	paths_joined = true
 	player_settings = fills.get("player", {})
@@ -2125,6 +2133,7 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		root.remove_meta(WALL_SHAFTS_META)
 	var wall_shafts: Array = [] ## straight shafts a passage climbs instead of steps ({x, top, bottom})
 	var shaft_steps: Dictionary = {} ## rock that stands in a straight shaft until the hazards go in
+	var hybrid_blocks: Array = [] ## a hybrid room's blocks (cells each), for its looks' accent
 	_ladder_planks = climb_margin > 0 or not fills.get(HINTS_KEY, {}).get("stuck", []).is_empty()
 	var rock: Dictionary = fills.get("terrain", {})
 	if not has_terrains() and (rock.is_empty() or str(rock.get("type", "")) == "terrain"):
@@ -2279,6 +2288,13 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 			cave["wall_climb"] = not wall_shafts.is_empty() or gate_cells.any(func(g: Dictionary) -> bool: return g.side == "top" and "wall_jump" in g.requires)
 		else:
 			solid = MDSScreenRooms.rock(inside, lo, hi, grid, gate_cells, rng, int(climb.tall), int(climb.reach), plank_cells)
+	elif MDSHybridRooms.wanted(cave):
+		# A room of halls and bands of blocks and shafts, walled all round and filled edge to edge
+		# (see MDSHybridRooms), on the world's screen grid.
+		var climb := climb_params(world)
+		var built := MDSHybridRooms.build(inside, lo, hi, screen_grid(world, id, lo, hi), gate_cells, rng, int(climb.tall), int(climb.reach))
+		solid = built.solid
+		hybrid_blocks = built.blocks
 	elif MDSCaveShapes.is_open(cave):
 		# Not a cave: an open world's surface, or an arena (see MDSOpenLayouts).
 		var climb := climb_params(world)
@@ -2461,8 +2477,8 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 		# straight-walled rooms, outdoors, arenas or passages, whose ledges are laid out on purpose.
 		if rect_room.is_empty() and not MDSCaveShapes.is_open(cave) and passage_rock.is_empty():
 			var before := plank_cells.duplicate()
-			# A screens room's floating blocks stand well above the ground: they stay rock.
-			var thick := 0 if MDSScreenRooms.wanted(cave) else 2
+			# A screens or hybrid room's blocks are laid out on purpose: they stay rock.
+			var thick := 0 if MDSScreenRooms.wanted(cave) or MDSHybridRooms.wanted(cave) else 2
 			var taken := thin_rock_to_planks(inside, solid, out_keep, plank_cells, int(climb.tall), thick, out_ends, int(climb.reach)) if thick > 0 else ([] as Array[Vector2i])
 			if not taken.is_empty() and joined_before and not gates_joined(inside, solid, out_ends, int(climb.reach), MDSCaveShapes.wall_climb(cave)):
 				for c in taken:
@@ -2521,7 +2537,26 @@ func generate_cave(world: MDSWorld, id: String, seed_value := 0, terrain_set := 
 	var terrain_fill: Dictionary = fills.get("terrain", {})
 	clear_layer("Terrain")
 	if terrain_fill.is_empty() or str(terrain_fill.get("type", "")) == "terrain":
-		paint_terrain("Terrain", solid.keys(), int(terrain_fill.get("set", terrain_set)), int(terrain_fill.get("terrain", terrain)))
+		var base := Vector2i(int(terrain_fill.get("set", terrain_set)), int(terrain_fill.get("terrain", terrain)))
+		if not has_terrain(base.x, base.y) and has_terrains():
+			# A look of another tileset than the room's: its first terrain.
+			var first: Array = get_terrains()[0]
+			base = Vector2i(int(first[0]), int(first[1]))
+		paint_terrain("Terrain", solid.keys(), base.x, base.y)
+		# The room's looks (see MDSRoomLooks): an accent on a share of its blocks, a frame on its
+		# walls, ceiling and floor. Their own numbers, so the rock comes out as it would without.
+		var looks: Dictionary = fills.get(MDSRoomLooks.KEY, {})
+		if not looks.is_empty():
+			var look_rng := RandomNumberGenerator.new()
+			look_rng.seed = rng.seed + 9941
+			var accent: Dictionary = looks.get("accent", {})
+			var frame: Dictionary = looks.get("frame", {})
+			var accent_ok := not accent.is_empty() and has_terrain(int(accent.get("set", 0)), int(accent.get("terrain", 0)))
+			var parts := MDSRoomLooks.cells(solid, inside, lo, hi, hybrid_blocks, float(looks.get("share", 0.25)) if accent_ok else 0.0, look_rng, MDSHybridRooms.WALL)
+			if not frame.is_empty() and has_terrain(int(frame.get("set", 0)), int(frame.get("terrain", 0))) and Vector2i(int(frame.set), int(frame.terrain)) != base:
+				paint_terrain("Terrain", parts.frame, int(frame.set), int(frame.terrain))
+			if accent_ok and not parts.accent.is_empty():
+				paint_terrain("Terrain", parts.accent, int(accent.set), int(accent.terrain))
 	else:
 		paint_fill("Terrain", solid.keys(), terrain_fill, rng)
 	clear_layer("Background")

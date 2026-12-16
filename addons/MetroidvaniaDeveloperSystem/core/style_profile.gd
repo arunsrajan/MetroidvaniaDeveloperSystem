@@ -8,7 +8,12 @@ extends Resource
 ## and parallel routes, keys and levers as well as abilities, shortcuts back to benches,
 ## more dead ends and optional rooms) and [method screens] (rooms of whole screens, as hand-made
 ## platformer rooms: one screen, a row of them or a column, walled all round and filled edge to
-## edge, their openings lined up with the screen grid). [MDSProgressionGenerator] and [MDSDungeonGenerator] read it.
+## edge, their openings lined up with the screen grid) and [method hybrid] (rooms of whole screens
+## built from blocks and shafts, after Dead Cells' hybrid approach, see [MDSHybridRooms]).
+## [MDSProgressionGenerator] and [MDSDungeonGenerator] read it.
+##
+## Its Tiles ([member room_tileset], [member looks], [member accent], [member frame]) say which
+## tiles the area's rooms are painted with, a look picked for each room (see [MDSRoomLooks]).
 ##
 ## Room sizes are in screens (the world's default room size); the generators turn them into
 ## paint cells.
@@ -80,6 +85,21 @@ extends Resource
 @export var interior_boss := "arena"
 ## A run of open ground at least this many screens long (0: no check), for flowing movement.
 @export var flow_screens := 0.0
+@export_group("Tiles")
+## The tileset the area's new room scenes paint with (empty: the world's Room tileset).
+@export var room_tileset := ""
+## The looks the area's rooms are painted in, one picked for each room (rooms joined by a door get
+## different ones where there are enough): [{set, terrain, weight, name}] (a terrain of
+## [member room_tileset]; weight: how often it is picked, 1 to 5). Empty: the terrain Generate is
+## given. See [MDSRoomLooks].
+@export var looks: Array = []
+## A terrain ({set, terrain, name}) painted on a share ([member accent_share]) of each room's
+## blocks, so the rock isn't all one look. Empty: none.
+@export var accent: Dictionary = {}
+@export_range(0.0, 1.0) var accent_share := 0.25
+## A terrain ({set, terrain, name}) for each room's walls, ceiling and floor, the same in every room
+## of the area. Empty: the room's own look.
+@export var frame: Dictionary = {}
 
 ## Flowing: a few big rooms in one long route for fast movement, gated by abilities, with
 ## a save before each hard run and an escape run after the boss.
@@ -174,6 +194,20 @@ static func screens() -> MDSStyleProfile:
 	p.interior_boss = "arena"
 	return p
 
+## Hybrid: rooms of whole screens, as Screens, built from hand-made pieces after Dead Cells'
+## hybrid approach (cave style "hybrid", see [MDSHybridRooms]): halls along each screen row's
+## floor and bands of solid blocks between them, cut into blocks and shafts of random number,
+## width and place, walled all round and filled edge to edge, in the area's tiles (no passage
+## colors). Loops, keys and levers as well as abilities, as Screens.
+static func hybrid() -> MDSStyleProfile:
+	var p := screens()
+	p.style_name = "hybrid"
+	p.passages = false
+	p.interior_path = "hybrid"
+	p.interior_hub = "hybrid"
+	p.interior_boss = "arena"
+	return p
+
 ## Old name of [method flowing], kept so existing scripts still work.
 ## @deprecated: Use [method flowing].
 static func ori() -> MDSStyleProfile:
@@ -184,7 +218,7 @@ static func ori() -> MDSStyleProfile:
 static func silksong() -> MDSStyleProfile:
 	return interlocked()
 
-## A preset by name ("flowing", "interlocked", "screens"; the old names "ori" and "silksong"
+## A preset by name ("flowing", "interlocked", "screens", "hybrid"; the old names "ori" and "silksong"
 ## still work); a copy of the custom defaults otherwise.
 static func preset(preset_name: String) -> MDSStyleProfile:
 	match preset_name.to_lower():
@@ -194,6 +228,8 @@ static func preset(preset_name: String) -> MDSStyleProfile:
 			return interlocked()
 		"screens":
 			return screens()
+		"hybrid":
+			return hybrid()
 	return MDSStyleProfile.new()
 
 ## True for the flowing preset (and profiles saved under its old name): the entrance is
@@ -245,6 +281,8 @@ func to_dict() -> Dictionary:
 				out[p.name] = [v.x, v.y]
 			elif v is Color:
 				out[p.name] = (v as Color).to_html()
+			elif v is Array or v is Dictionary:
+				out[p.name] = v.duplicate(true)
 			else:
 				out[p.name] = v
 	return out
@@ -266,5 +304,9 @@ static func from_dict(d: Dictionary) -> MDSStyleProfile:
 			v = float(v)
 		elif cur is Color and v is String:
 			v = Color.from_string(v, cur)
+		elif (cur is Array and not v is Array) or (cur is Dictionary and not v is Dictionary):
+			continue
+		elif cur is Array or cur is Dictionary:
+			v = v.duplicate(true)
 		p.set(k, v)
 	return p

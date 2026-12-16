@@ -51,6 +51,9 @@ var colors: Array = []
 ## a missing or transparent one keeps the style's own.
 var rock_colors: Array = []
 var back_colors: Array = []
+## The Tiles of each area ({room_tileset, looks, accent, accent_share, frame}, see
+## [member MDSStyleProfile.looks] and [MDSRoomLooks]); a missing or empty one keeps the style's.
+var tiles: Array = []
 var seed_value := 0
 ## Rooms in each area (0: each style's own range).
 var room_count := 0
@@ -99,7 +102,7 @@ func profile_for(index: int) -> MDSStyleProfile:
 	return MDSStyleProfile.flowing() if index % 2 == 0 else MDSStyleProfile.interlocked()
 
 ## Area [param index]'s profile with its rock and open-space colors ([member rock_colors],
-## [member back_colors]).
+## [member back_colors]) and its Tiles ([member tiles]).
 func _colored_profile(index: int) -> MDSStyleProfile:
 	var profile := profile_for(index)
 	var rock := _color_at(rock_colors, index)
@@ -110,6 +113,10 @@ func _colored_profile(index: int) -> MDSStyleProfile:
 			profile.passage_rock = rock
 		if back.a > 0.0:
 			profile.passage_back = back
+	var own: Dictionary = tiles[index] if index < tiles.size() and tiles[index] is Dictionary else {}
+	if not own.is_empty():
+		profile = profile.duplicate()
+		MDSRoomLooks.apply(profile, own)
 	return profile
 
 static func _color_at(list: Array, index: int) -> Color:

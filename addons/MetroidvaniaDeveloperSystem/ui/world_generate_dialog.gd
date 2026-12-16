@@ -34,6 +34,10 @@ var _styles: Array[OptionButton] = []
 var _colors: Array[ColorPickerButton] = [] ## each area's color on the map
 var _rocks: Array[ColorPickerButton] = [] ## each area's rock (passages: the Screens style)
 var _backs: Array[ColorPickerButton] = [] ## each area's open space (passages)
+var _tiles: Array[Dictionary] = [] ## each area's Tiles (see MDSRoomLooks)
+var _tile_buttons: Array[Button] = []
+var _tiles_dialog: MDSAreaTilesDialog
+var _tiles_index := -1 ## the area whose Tiles the tiles dialog edits
 var _start: CheckBox
 var _scenes: CheckBox
 var _info: Label
@@ -90,7 +94,7 @@ func _init() -> void:
 	reroll.pressed.connect(func() -> void: _seed.value = randi() % 1000000)
 	seed_row.add_child(reroll)
 	grid.add_child(seed_row)
-	content.add_child(MDSUi.hint("Each area's style, color on the map and name. An empty name gets a random one. A Screens area also takes the colors of its rock and of its open space."))
+	content.add_child(MDSUi.hint("Each area's style, its tiles, color on the map and name. An empty name gets a random one. A Screens area also takes the colors of its rock and of its open space. Tiles: the tileset and the looks the area's rooms are painted in, one picked for each room."))
 	_area_rows = VBoxContainer.new()
 	content.add_child(_area_rows)
 	content.add_child(MDSUi.hint("Abilities: those handed out are shared out between the areas in this order. Those the player already has open nothing."))
@@ -136,6 +140,11 @@ func _init() -> void:
 	_preview_timer.wait_time = 0.35
 	_preview_timer.timeout.connect(_start_preview_task)
 	add_child(_preview_timer)
+	_tiles_dialog = MDSAreaTilesDialog.new()
+	_tiles_dialog.tiles_chosen.connect(func(t: Dictionary) -> void:
+		if _tiles_index >= 0:
+			set_area_tiles(_tiles_index, t))
+	add_child(_tiles_dialog)
 	_rebuild_rows()
 	MDSUi.scroll_content(self, columns)
 	confirmed.connect(_on_generate_pressed)
@@ -255,6 +264,29 @@ func get_area_passage_colors(index: int) -> Dictionary:
 func is_area_passage_colors_shown(index: int) -> bool:
 	return _rocks[index].visible
 
+## Area [param index]'s Tiles: {room_tileset, looks, accent, accent_share, frame} (see
+## [MDSRoomLooks]); an empty looks list paints with the world's tiles.
+func set_area_tiles(index: int, tiles: Dictionary) -> void:
+	if index < _tiles.size():
+		_tiles[index] = tiles.duplicate(true)
+		_tile_buttons[index].tooltip_text = "This area's tiles: %s. Click to pick the tileset, the looks its rooms are painted in, an accent and a frame" % MDSRoomLooks.summary(_tiles[index])
+		_tile_buttons[index].text = "Tiles" if (tiles.get("looks", []) as Array).is_empty() else "Tiles (%d)" % (tiles.looks as Array).size()
+		_changed()
+
+func get_area_tiles(index: int) -> Dictionary:
+	return _tiles[index].duplicate(true) if index < _tiles.size() else {}
+
+## Opens the Tiles of area [param index] (also for tests: the dialog is [method get_tiles_dialog]).
+func edit_area_tiles(index: int) -> void:
+	_tiles_index = index
+	if is_inside_tree():
+		_tiles_dialog.edit(world, _tiles[index])
+	else:
+		_tiles_dialog.setup(world, _tiles[index])
+
+func get_tiles_dialog() -> MDSAreaTilesDialog:
+	return _tiles_dialog
+
 func get_area_style(index: int) -> String:
 	return MDSDungeonGenerateDialog.STYLES[maxi(0, _styles[index].selected)][0]
 
@@ -318,6 +350,10 @@ func make_generator() -> MDSWorldGenerator:
 	gen.colors = colors
 	gen.rock_colors = rocks
 	gen.back_colors = backs
+	var tiles: Array = []
+	for i in gen.area_count:
+		tiles.append(_tiles[i].duplicate(true))
+	gen.tiles = tiles
 	gen.seed_value = int(_seed.value)
 	gen.room_count = int(_rooms.value)
 	gen.layer = layer
@@ -346,9 +382,12 @@ func _rebuild_rows() -> void:
 		for k in MDSDungeonGenerateDialog.STYLES.size():
 			style.add_item(MDSDungeonGenerateDialog.STYLES[k][1], k)
 		style.select(i % 2)
-		style.tooltip_text = "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers. Screens: rooms of whole screens, walled and filled edge to edge"
+		style.tooltip_text = "Flowing: a few large rooms and one route. Interlocked: many small rooms, loops, keys and levers. Screens: rooms of whole screens, walled and filled edge to edge. Hybrid: whole screens of blocks and shafts, painted in the area's tiles"
 		style.item_selected.connect(func(_k: int) -> void: _changed())
 		row.add_child(style)
+		var tiles_button := MDSUi.button("Tiles", "This area's tiles: the world's. Click to pick the tileset, the looks its rooms are painted in, an accent and a frame")
+		tiles_button.pressed.connect(func() -> void: edit_area_tiles(i))
+		row.add_child(tiles_button)
 		var color := _picker("The area's color on the map. It starts on a color far from your other areas")
 		color.color = _free_color(i)
 		row.add_child(color)
@@ -370,6 +409,8 @@ func _rebuild_rows() -> void:
 		_colors.append(color)
 		_rocks.append(rock)
 		_backs.append(back)
+		_tiles.append({})
+		_tile_buttons.append(tiles_button)
 	while _styles.size() > count:
 		_area_rows.get_child(_area_rows.get_child_count() - 1).free()
 		_styles.pop_back()
@@ -377,6 +418,8 @@ func _rebuild_rows() -> void:
 		_colors.pop_back()
 		_rocks.pop_back()
 		_backs.pop_back()
+		_tiles.pop_back()
+		_tile_buttons.pop_back()
 
 func _picker(tip: String) -> ColorPickerButton:
 	var b := ColorPickerButton.new()
