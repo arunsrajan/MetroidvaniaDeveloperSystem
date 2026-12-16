@@ -467,6 +467,19 @@ func _view_and_collision() -> void:
 	check(terrain.size() == 1 and (terrain[0] as MDSFreeform).is_platform() and (terrain[0] as MDSFreeform).is_one_way() and not placed.layers_solid, "placed in a room, the collision is its terrain")
 	var want := MDSGeometry.transformed(placed.transform, placed.collision_shapes()[0])
 	check((terrain[0] as MDSFreeform).points == want and MDSFreeform.draws_nothing((terrain[0] as MDSFreeform).style), "on the layer's picture, drawing nothing")
+	# Dragging the background's box takes its terrain along.
+	canvas.tool = MDSRoomCanvas.Tool.EFFECT
+	canvas.selected_effect = placed
+	var terrain_at := (terrain[0] as Node2D).position
+	canvas._begin_effect_drag(1, Vector2.ZERO, false)
+	var mm := InputEventMouseMotion.new()
+	mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+	mm.position = canvas.local_to_screen(Vector2(120, 40))
+	canvas._effect_motion(mm)
+	check(((terrain[0] as Node2D).position - terrain_at).is_equal_approx(placed.drag_offset) and placed.drag_offset.length() > 50, "dragging the background moves its terrain with it (%s)" % placed.drag_offset)
+	painter.undo()
+	placed = painter.effects()[0] as MDSParallaxBackground
+	terrain = painter.parallax_terrain(placed)
 	painter.remove_item(placed)
 	check(painter.items("Freeform").size() == before, "removing the background removes it")
 	painter.undo()

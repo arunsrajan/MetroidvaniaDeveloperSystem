@@ -657,9 +657,17 @@ func _build_inspector_tab() -> void:
 	inspector_scroll.add_child(inspector)
 
 func _build_areas_tab() -> void:
+	# It scrolls: a long area editor (colors, parallax, backgrounds, music...) runs past the panel's
+	# bottom on a short screen.
+	var scroll := ScrollContainer.new()
+	scroll.name = "Areas"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	sidebar.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.name = "Areas"
-	sidebar.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
 	box.add_child(MDSUi.hint("Areas are map zones (Hollow Knight: Crossroads, Greenpath...). Rooms take their color; new rooms drawn with the Room tool join the area marked \"new rooms\"."))
 	var row := HBoxContainer.new()
 	box.add_child(row)

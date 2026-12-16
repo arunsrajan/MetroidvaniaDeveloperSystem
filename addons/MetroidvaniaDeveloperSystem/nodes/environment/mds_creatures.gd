@@ -345,17 +345,23 @@ func view_rect() -> Rect2:
 	var b := inv * seen.end
 	return Rect2(a, b - a).abs()
 
+## Whether they live on what the camera sees ([member follow_camera], in the game). In the editor
+## (and the Room view) they live in the effect's rectangle, so they move with its box when the
+## box is dragged.
+func is_following() -> bool:
+	return follow_camera and not Engine.is_editor_hint()
+
 ## Where the creatures live (this node's coordinates): following the camera, what it sees, so
-## they stay on the screen; not following ([member follow_camera] off), the effect's rectangle,
-## fixed in the world.
+## they stay on the screen; not following ([member follow_camera] off, or in the editor), the
+## effect's rectangle, fixed in the world.
 func frame_rect() -> Rect2:
-	return view_rect() if follow_camera else get_effect_rect()
+	return view_rect() if is_following() else get_effect_rect()
 
 ## Their unit (px): the height of what they live in, at most a screen's
 ## ([method MDSEnvironmentEffect.screen_height]) in a rectangle taller than that.
 func frame_unit() -> float:
 	var f := frame_rect()
-	return maxf(f.size.y if follow_camera else minf(f.size.y, screen_height()), 1.0)
+	return maxf(f.size.y if is_following() else minf(f.size.y, screen_height()), 1.0)
 
 ## Where the global point [param at] is among the creatures, in their units.
 func to_view(at: Vector2) -> Vector2:
@@ -368,7 +374,7 @@ func _tick(delta: float) -> void:
 	if not _mat or not _quad:
 		return
 	var view := view_rect()
-	var following := follow_camera and not Engine.is_editor_hint()
+	var following := is_following()
 	var cover := view.grow(4.0) if following else get_effect_rect()
 	var poly := PackedVector2Array([cover.position, Vector2(cover.end.x, cover.position.y), cover.end, Vector2(cover.position.x, cover.end.y)])
 	if _quad.polygon != poly:

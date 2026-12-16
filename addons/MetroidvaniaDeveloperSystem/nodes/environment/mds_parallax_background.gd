@@ -9,7 +9,8 @@ extends MDSEnvironmentEffect
 ## repeated sideways. Pick a [member preset] to start from, then change its layers.
 ##
 ## In the game it covers the whole view and follows the camera. In the editor (and the Room
-## view) it covers its rectangle, and scrolls as you pan the view. Give an area (or a room, or
+## view) it covers its rectangle, and scrolls as you pan the view; dragging its box in the Room
+## view moves the whole background with it ([member drag_offset]). Give an area (or a room, or
 ## the world) one in the Areas tab's Parallax field: [MDSWorldGame] adds it to every room of the
 ## area as the room loads.
 ##
@@ -95,6 +96,16 @@ const EDITOR_FOREGROUND_ALPHA := 0.4
 		horizon_from_view = v
 		_changed()
 
+## How far its box was dragged in the Room view from where it was placed (or fitted to its room):
+## its layers, its sky and its collision moved with it, the same for any camera, in the editor as
+## in the game. The camera sees the layers as drawn from where the box was before it was dragged,
+## and a background fitted to its room ([member MDSEnvironmentEffect.fit_room]) keeps this much
+## past the room when the room fits it again (see [method fit_to]).
+@export var drag_offset := Vector2.ZERO:
+	set(v):
+		drag_offset = v
+		_changed()
+
 ## In the game, the [member MDSParallaxLayer.collision] drawn on its layers is solid. Off in a room
 ## whose terrain was made from it (see [method MDSRoomPainter.make_parallax_terrain]).
 @export var layers_solid := true:
@@ -121,6 +132,12 @@ func _init() -> void:
 
 func get_effect_id() -> String:
 	return "parallax"
+
+## Covers [param rect] (in its parent's coordinates), then moved by [member drag_offset]: a
+## background dragged in the Room view stays where it was dragged to when its room fits it again.
+func fit_to(rect: Rect2) -> void:
+	super.fit_to(rect)
+	position += drag_offset
 
 ## Shows or hides the background's layers ([param back]) and its foreground's ([param front])
 ## apart: the Room view's Parallax background and Parallax foreground layers. Not saved.
@@ -364,9 +381,10 @@ func view_rect() -> Rect2:
 	return Rect2(a, b - a).abs()
 
 ## Each layer's offset for the camera at [param cam] (local): it moves by its share of the
-## camera's movement from the background's middle.
+## camera's movement from the background's middle, as it was before the box was dragged
+## ([member drag_offset]), so the whole background moves with its box.
 func layer_offset(layer: MDSParallaxLayer, cam: Vector2) -> Vector2:
-	return (cam - get_effect_rect().get_center()) * (Vector2.ONE - layer.scroll_scale)
+	return (cam + drag_offset - get_effect_rect().get_center()) * (Vector2.ONE - layer.scroll_scale)
 
 func _tick(_delta: float) -> void:
 	if _layer_quads.is_empty():
@@ -376,7 +394,12 @@ func _tick(_delta: float) -> void:
 	var frame := view if follow_camera else get_effect_rect()
 	if follow_camera and camera_override.is_finite():
 		frame = Rect2(camera_override - frame.size * 0.5, frame.size)
-	var cam := frame.get_center()
+	# Not following, nothing moves them on their rectangle: the camera as if in its middle (before
+	# the box was dragged, see layer_offset).
+	var cam := frame.get_center() if follow_camera else frame.get_center() - drag_offset
+	# The sky's gradient spans the view as it was before the box was dragged, so it moves with
+	# the box too.
+	var sky := Rect2(frame.position + drag_offset, frame.size) if follow_camera else frame
 	# In the game the layers cover the view, wherever the camera goes; in the editor only the
 	# rectangle (they would cover the whole 2D view otherwise).
 	var cover := view.grow(4.0) if follow_camera and (cover_view or not Engine.is_editor_hint()) else get_effect_rect()
@@ -389,7 +412,7 @@ func _tick(_delta: float) -> void:
 		var m := _layer_mats[i]
 		m.set_shader_parameter("rect_origin", cover.position)
 		m.set_shader_parameter("rect_size", cover.size)
-		m.set_shader_parameter("view_rect", Vector4(frame.position.x, frame.position.y, frame.size.x, frame.size.y))
+		m.set_shader_parameter("view_rect", Vector4(sky.position.x, sky.position.y, sky.size.x, sky.size.y))
 		if all[i]:
 			m.set_shader_parameter("offset", layer_offset(all[i], cam))
 
