@@ -437,7 +437,10 @@ How the player moves (`MDSPlayer`): one feel profile, in px and seconds. MDS roo
 | `wall_slide_speed` | float | `100.0` | Slide speed down a wall (wall_jump). |
 | `wall_jump_velocity` |  | `Vector2(300, -500)` | Away from the wall (x) and up (y). |
 | `wall_jump_lock` | float | `0.15` | Seconds after a wall jump before steering works again. |
-| `wall_climb_speed` | float | `140.0` | Up and down a wall gripped with cling_grip, px/s. |
+| `wall_climb_speed` | float | `140.0` | Up a wall gripped with cling_grip (pressing toward it with jump held), px/s. |
+| `cling_on_touch` | bool | `true` | With cling_grip: touching a wall in the air grips it, without pressing toward it. Off: the grip needs pressing toward the wall. |
+| `cling_slide_speed` | float | `60.0` | How fast a cling grip slides down while nothing is pressed, px/s (0: it holds still). |
+| `cling_fast_slide_speed` | float | `280.0` | How fast a cling grip slides down with down held, px/s. |
 | `cling_time` | float | `0.0` | Seconds a cling grip holds before it tires and slides down (0: it never tires). |
 | `cling_jump_velocity` |  | `Vector2(240, -460)` | Kicking off a wall gripped with cling_grip and no wall_jump: away from the wall (x) and up (y). |
 | **Dash and slide** | | | |
@@ -452,6 +455,10 @@ How the player moves (`MDSPlayer`): one feel profile, in px and seconds. MDS roo
 | `swim_speed` | float | `180.0` | Swimming speed. |
 | `swim_gravity` | float | `300.0` | Gravity in water: sinking without the swim ability, drifting with it. |
 | `glide_fall_speed` | float | `80.0` | Falling speed while gliding. |
+| **Fly** | | | |
+| `fly_time` | float | `3.0` | Seconds of flight (fly) before the player falls (0: no limit). What is left carries over to the next flight; landing fills it again. |
+| `fly_speed` | float | `240.0` | Flying speed in any direction, px/s. |
+| `fly_accel` | float | `1400.0` | How fast the flying speed changes, px/s². |
 | **Grapple and pound** | | | |
 | `grapple_range` | float | `260.0` | How far the grapple reaches a grapple point. |
 | `grapple_pull_speed` | float | `700.0` | How fast the grapple pulls. |
@@ -4026,7 +4033,7 @@ Remembers presses for a moment, so a jump pressed just before landing still jump
 
 | Property | Type | Default | What it does |
 |---|---|---|---|
-| `actions` | PackedStringArray | `["jump", "dash", "attack", "special", "grapple"]` | The actions it remembers. |
+| `actions` | PackedStringArray | `["jump", "dash", "attack", "special", "grapple", "fly"]` | The actions it remembers. |
 | `default_window` | float | `0.12` | How long (s) a press is remembered when the asker gives no time of its own. |
 
 ### 158. `MDSPlayerVisual`
@@ -4076,7 +4083,7 @@ Children of the player's `StateMachine`. Core states always work; ability states
 | `MDSPlayerLockedState` | always | While `MDSWorldGame` changes rooms: no input, no gravity, the velocity left as it is (the game gives it back on arrival). It ends with the room change. |
 | `MDSPlayerWallSlideState` | `wall_jump` | With `wall_jump`: falling against a wall while pressing toward it slides down it slowly (`MDSMovementConfig.wall_slide_speed`); jump kicks off it (WallJump). |
 | `MDSPlayerWallJumpState` | always | Kicked off a wall: up and away from it (`MDSMovementConfig.wall_jump_velocity`), steering locked for `MDSMovementConfig.wall_jump_lock` seconds. |
-| `MDSPlayerWallClingState` | `cling_grip` | With `cling_grip`: in the air against a wall, pressing toward it, the player grips the wall and holds still. Up and down climb it (`MDSMovementConfig.wall_climb_speed`); climbing past its top hops up onto it. Jump kicks off (a wall jump with `wall_jump`, else `MDSMovementConfig.cling_jump_velocity`); pressing away lets go. With `MDSMovementConfig.cling_time` above 0 the grip tires and slides down. It comes before WallSlide, and gives back air dashes and air jumps. |
+| `MDSPlayerWallClingState` | `cling_grip` | With `cling_grip`: jumping into a wall grips it (`MDSMovementConfig.cling_on_touch`; off, it needs pressing toward the wall). Pressing toward the wall with jump held climbs up (`MDSMovementConfig.wall_climb_speed`); climbing past its top hops up onto it. With nothing pressed it slides down slowly (`MDSMovementConfig.cling_slide_speed`), and down slides fast (`MDSMovementConfig.cling_fast_slide_speed`). A jump press without pressing toward the wall kicks off (a wall jump with `wall_jump`, else `MDSMovementConfig.cling_jump_velocity`); pressing away lets go. With `MDSMovementConfig.cling_time` above 0 the grip tires and slides down. Animations: `animation` (gripping), `climb_animation` (`wall_climb`) and `slide_animation` (`wall_cling_slide`), each falling back to `wall_cling`. It comes before WallSlide, and gives back air dashes and air jumps. |
 | `MDSPlayerDashState` | `dash` | With `dash`: a burst along the ground (`MDSMovementConfig.dash_speed` for `MDSMovementConfig.dash_time` s), then `MDSMovementConfig.dash_cooldown` s before the next. |
 | `MDSPlayerAirDashState` | `air_dash` | With `air_dash`: a dash in the air, straight across (gravity waits), up to `MDSMovementConfig.air_dashes` times before landing. |
 | `MDSPlayerSlideState` | `slide` | With `slide`: down + dash on the ground slides along it, the body half as tall, under low gaps (`MDSMovementConfig.slide_speed` for `MDSMovementConfig.slide_time` s). Under a low ceiling it ends crouching, until there is room to stand. |
@@ -4085,6 +4092,7 @@ Children of the player's `StateMachine`. Core states always work; ability states
 | `MDSPlayerClimbState` | `climb` | With `climb`: on a ladder or vine (`MDSClimbable`), up or down climbs it, free of gravity (`MDSMovementConfig.climb_speed`); jump leaps off it. |
 | `MDSPlayerSwimState` | `swim` | With `swim`: in water (`MDSSwimZone`) the player swims freely (`MDSMovementConfig.swim_speed`) instead of sinking; jump at the surface leaps out. |
 | `MDSPlayerGlideState` | `glide` | With `glide`: falling with jump held, the player glides down slowly (`MDSMovementConfig.glide_fall_speed`) and steers; letting go of jump ends it. With `toggled` (the options' "Glide: press to toggle") a jump press while falling starts it and the next one ends it, so jump needn't be held. |
+| `MDSPlayerFlyState` | `fly` | With `fly`: pressing fly (G, gamepad B) takes off, on the ground or in the air, and the player flies in any direction with no gravity (`MDSMovementConfig.fly_speed`, `MDSMovementConfig.fly_accel`). It lasts `MDSMovementConfig.fly_time` seconds; pressing fly again ends it early and keeps what is left, and landing fills it again. Animations: `animation` (`fly`) and `ending_animation` (`fly_end`, falling back to `fly`) for the last `ending_time` seconds. |
 | `MDSPlayerGrappleState` | `grapple` | With `grapple`: pressing grapple hooks the nearest `MDSGrapplePoint` in reach (`MDSMovementConfig.grapple_range`) and in sight, and pulls the player to it (`MDSMovementConfig.grapple_pull_speed`); the speed carries on after. |
 | `MDSPlayerGroundPoundState` | `ground_pound` | With `ground_pound`: down + dash in the air slams straight down (`MDSMovementConfig.ground_pound_speed`); it breaks `cracked_floor` breakables (`MDSBreakable`) it lands on and hits what is under it. |
 

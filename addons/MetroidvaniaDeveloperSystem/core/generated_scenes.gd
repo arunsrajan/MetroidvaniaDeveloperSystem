@@ -83,6 +83,10 @@ static func build(world: MDSWorld, ids: Array[String], path_for: Callable, fills
 			var own := load(tiles_path) as TileSet
 			if own:
 				room_tiles = own
+		# Solid on: the tiles of the room's looks, accent and frame collide.
+		if room.get(MDSRoomLooks.SOLID_KEY, false) and room_tiles:
+			if MDSRoomLooks.make_solid(room_tiles, MDSRoomLooks.rock_terrains(room)) > 0 and not room_tiles.resource_path.is_empty() and not room_tiles.resource_path.contains("::"):
+				ResourceSaver.save(room_tiles, room_tiles.resource_path)
 		# Tries: the cave as it comes, then with ledges put up where the check found the player
 		# stuck (twice), then with more room, and ledges again.
 		var tries := [[0, false], [0, true], [0, true], [1, false], [1, true], [MAX_MARGIN, false], [MAX_MARGIN, true]]

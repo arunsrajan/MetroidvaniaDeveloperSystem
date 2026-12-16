@@ -1,9 +1,10 @@
 extends "res://tests/test_case.gd"
 ## Gameplay Kit, phase 3: every movement ability is a state the player can't enter before
 ## MDSWorldGame.grant_ability() and can after (double jump, wall jump, cling grip, dash, air dash,
-## slide, ledge grab, climb, swim, glide, grapple, ground pound), and works: the dash goes at
-## dash_speed, the wall jump pushes away from the wall, the cling grip holds on a wall, climbs it
-## and hops over its top, the glide falls slowly, the grapple pulls toward its point;
+## slide, ledge grab, climb, swim, glide, fly, grapple, ground pound), and works: the dash goes at
+## dash_speed, the wall jump pushes away from the wall, the cling grip sticks to a wall, slides
+## down it, climbs it toward the wall with jump held and hops over its top, fly takes off, flies
+## and runs out, the glide falls slowly, the grapple pulls toward its point;
 ## super_attack makes attacks break reinforced walls; the ability popup shows the ability gained.
 
 const Fixture := preload("res://tests/game_fixture.gd")
@@ -42,6 +43,7 @@ func _run() -> void:
 	await _climb()
 	await _swim()
 	await _glide()
+	await _fly()
 	await _grapple()
 	await _ground_pound()
 	await _super_attack()
@@ -133,56 +135,139 @@ func _wall_jump() -> void:
 	_forget("wall_jump")
 
 func _cling_grip() -> void:
+	var wall_x := 340 + player.body_size.x * 0.5 + 2
 	var setup := func() -> void:
-		await _put(Vector2(340 + player.body_size.x * 0.5 + 2, 300))
+		await _put(Vector2(wall_x, 300))
 		Input.action_press(&"move_left")
 	if await _gate("cling_grip", &"WallCling", setup):
+		var cling := player.machine.get_node(^"WallCling") as MDSPlayerWallClingState
+		# Toward the wall, jump not held: sliding down slowly.
 		await physics_frames(10)
 		var y := player.global_position.y
 		await physics_frames(10)
-		check(player.machine.is_in(&"WallCling") and absf(player.global_position.y - y) < 1.0, "gripping the wall, holding still on it (moved %.1f)" % (player.global_position.y - y))
-		Input.action_press(&"move_up")
+		var slid := player.global_position.y - y
+		check(player.machine.is_in(&"WallCling") and slid > 1.0 and slid < player.config.cling_slide_speed * 0.4, "not climbing, it slides down the wall slowly (%.1f px)" % slid)
+		check(cling.doing == &"slide", "and plays the slide animation (%s)" % cling.doing)
+		# Toward the wall with jump held: climbing up.
+		Input.action_press(&"jump")
+		y = player.global_position.y
 		await physics_frames(15)
-		check(player.machine.is_in(&"WallCling") and player.global_position.y < y - 20.0, "up climbs the wall (%.0f px)" % (y - player.global_position.y))
-		Input.action_release(&"move_up")
+		check(player.machine.is_in(&"WallCling") and player.global_position.y < y - 20.0, "left (toward the wall) with jump held climbs it (%.0f px)" % (y - player.global_position.y))
+		check(cling.doing == &"climb", "and plays the climb animation (%s)" % cling.doing)
+		# Stopping (jump let go): sliding down again.
+		Input.action_release(&"jump")
+		y = player.global_position.y
+		await physics_frames(10)
+		check(player.machine.is_in(&"WallCling") and player.global_position.y > y, "letting go of jump, it slides down again")
+		# Down: sliding down fast.
 		Input.action_press(&"move_down")
 		y = player.global_position.y
 		await physics_frames(10)
-		check(player.machine.is_in(&"WallCling") and player.global_position.y > y + 10.0, "down climbs down it")
+		check(player.machine.is_in(&"WallCling") and player.global_position.y > y + 20.0, "down slides down fast (%.0f px)" % (player.global_position.y - y))
 		Input.action_release(&"move_down")
+		# Up alone doesn't climb any more.
+		Input.action_press(&"move_up")
+		y = player.global_position.y
+		await physics_frames(10)
+		check(player.global_position.y >= y, "up alone doesn't climb")
+		Input.action_release(&"move_up")
+		# A jump press not toward the wall kicks off.
+		Input.action_release(&"move_left")
 		player.buffer.press("jump")
 		await physics_frames(2)
-		check(not player.machine.is_in(&"WallCling") and player.velocity.x > 0.0 and player.velocity.y < 0.0, "jump kicks up and away from the wall without wall jump (%s)" % player.velocity)
-		await _put(Vector2(340 + player.body_size.x * 0.5 + 2, 300))
+		check(not player.machine.is_in(&"WallCling") and player.velocity.x > 0.0 and player.velocity.y < 0.0, "jump without pressing toward the wall kicks up and away from it without wall jump (%s)" % player.velocity)
+		# Jumping onto the wall sticks, pressing nothing.
+		_release_all()
+		cling.regrip_at = 0
+		await _put(Vector2(wall_x + 4, 300))
+		player.velocity = Vector2(-200, -80)
+		await physics_frames(6)
+		check(player.machine.is_in(&"WallCling"), "flying into the wall in the air grips it, pressing nothing (%s)" % player.machine.get_state())
+		# With cling_on_touch off, only pressing toward it grips.
+		player.config.cling_on_touch = false
+		await _put(Vector2(wall_x, 300))
+		await physics_frames(3)
+		check(not player.machine.is_in(&"WallCling"), "with cling_on_touch off, touching isn't enough")
+		player.config.cling_on_touch = true
+		await _put(Vector2(wall_x, 300))
 		Input.action_press(&"move_left")
 		await physics_frames(5)
 		Input.action_release(&"move_left")
 		Input.action_press(&"move_right")
 		await physics_frames(3)
 		check(not player.machine.is_in(&"WallCling"), "pressing away lets go")
+		_release_all()
+		cling.regrip_at = 0
 		await _put(Vector2(700 - player.body_size.x * 0.5 - 2, 470))
 		Input.action_press(&"move_right")
-		await physics_frames(3)
-		Input.action_press(&"move_up")
+		Input.action_press(&"jump")
+		var gripped := false
 		for i in 90:
 			await physics_frames(1)
-			if not player.machine.is_in(&"WallCling"):
+			gripped = gripped or player.machine.is_in(&"WallCling")
+			if gripped and not player.machine.is_in(&"WallCling"):
 				break
 		_release_all()
 		await physics_frames(40)
 		var at := player.global_position - room.global_position
 		check(player.is_on_floor() and at.y < 400.0 and at.x > 700.0 and at.x < 800.0, "climbing past the top of a wall hops up onto it (%s)" % at)
 		game.grant_ability("wall_jump")
-		await _put(Vector2(340 + player.body_size.x * 0.5 + 2, 300))
+		await _put(Vector2(wall_x, 300))
 		Input.action_press(&"move_left")
 		await physics_frames(5)
 		check(player.machine.is_in(&"WallCling"), "with wall jump too, the grip comes before the slide")
+		Input.action_release(&"move_left")
 		player.buffer.press("jump")
 		await physics_frames(1)
 		check(player.machine.is_in(&"WallJump"), "and jump off it is a wall jump")
 		game.abilities.erase("wall_jump")
 	_forget("cling_grip")
 	await physics_frames(20)
+
+func _fly() -> void:
+	var setup := func() -> void:
+		await _put(Vector2(500, 540), true)
+		player.on_landed()
+		player.buffer.press("fly")
+	if await _gate("fly", &"Fly", setup):
+		var fly := player.machine.get_node(^"Fly") as MDSPlayerFlyState
+		check_near(player.fly_left, player.config.fly_time, 0.05, "a flight starts with fly_time (%.2f s)" % player.fly_left)
+		Input.action_press(&"move_up")
+		var y := player.global_position.y
+		await physics_frames(30)
+		check(player.machine.is_in(&"Fly") and player.global_position.y < y - 60.0, "it takes off from the ground and flies up (%.0f px)" % (y - player.global_position.y))
+		Input.action_release(&"move_up")
+		Input.action_press(&"move_right")
+		var x := player.global_position.x
+		await physics_frames(20)
+		check(player.global_position.x > x + 40.0 and absf(player.velocity.y) < 5.0, "and across, with no gravity (%s)" % player.velocity)
+		Input.action_release(&"move_right")
+		var left := player.fly_left
+		check(left < player.config.fly_time - 0.5, "flying uses up the flight (%.2f s left)" % left)
+		player.buffer.press("fly")
+		await physics_frames(2)
+		check(player.machine.is_in(&"Fall") and is_equal_approx(player.fly_left, left), "the fly button again ends it, keeping what is left (%.2f s)" % player.fly_left)
+		# Running out, high up: falls, with the ending animation first.
+		await _put(Vector2(500, 60), false, 0.0)
+		player.fly_left = fly.ending_time + 0.1
+		player.buffer.press("fly")
+		await physics_frames(2)
+		check(player.machine.is_in(&"Fly"), "a flight goes on with what is left")
+		await physics_frames(10)
+		check(fly.is_ending(), "the end of the flight plays the ending animation")
+		await physics_frames(45)
+		check(not player.machine.is_in(&"Fly") and player.fly_left <= 0.0, "it runs out after fly_time and the player falls (%s)" % player.machine.get_state())
+		player.buffer.press("fly")
+		await physics_frames(2)
+		check(not player.machine.is_in(&"Fly"), "no flying again before landing")
+		for i in 120:
+			await physics_frames(1)
+			if player.is_on_floor():
+				break
+		await physics_frames(2)
+		check_near(player.fly_left, player.config.fly_time, 0.05, "landing fills the flight again")
+	_forget("fly")
+	await physics_frames(10)
 
 func _dash() -> void:
 	var setup := func() -> void:

@@ -39,8 +39,15 @@ extends Resource
 @export var wall_jump_velocity := Vector2(300, -500)
 ## Seconds after a wall jump before steering works again.
 @export var wall_jump_lock := 0.15
-## Up and down a wall gripped with cling_grip, px/s.
+## Up a wall gripped with cling_grip (pressing toward it with jump held), px/s.
 @export var wall_climb_speed := 140.0
+## On: a wall touched in the air is gripped at once (jump onto it and stick). Off: only while
+## pressing toward it.
+@export var cling_on_touch := true
+## Down a wall gripped with cling_grip when not climbing, px/s (0: it holds still).
+@export var cling_slide_speed := 60.0
+## Down a wall gripped with cling_grip with down held, px/s.
+@export var cling_fast_slide_speed := 280.0
 ## Seconds a cling grip holds before it tires and slides down (0: it never tires).
 @export var cling_time := 0.0
 ## Kicking off a wall gripped with cling_grip and no wall_jump: away from the wall (x) and up (y).
@@ -59,6 +66,14 @@ extends Resource
 ## Gravity in water: sinking without the swim ability, drifting with it.
 @export var swim_gravity := 300.0
 @export var glide_fall_speed := 80.0
+@export_group("Fly")
+## Seconds of flight before it runs out and the player falls (0: no limit). What is left of it
+## carries over to the next flight; landing fills it again.
+@export var fly_time := 3.0
+## Flying speed, px/s, in any direction.
+@export var fly_speed := 240.0
+## px/s² while flying, speeding up and slowing down.
+@export var fly_accel := 1400.0
 @export_group("Grapple and pound")
 @export var grapple_range := 260.0
 @export var grapple_pull_speed := 700.0

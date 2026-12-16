@@ -35,6 +35,10 @@ func can_enter() -> bool:
 func get_animation() -> StringName:
 	return animation if animation != &"" else StringName(String(name).to_snake_case())
 
+## Every animation the state plays (a state that changes animation partway adds its others).
+func animation_keys() -> Array[StringName]:
+	return [get_animation()]
+
 ## Run and steer: on the ground or in the air.
 func run(delta: float) -> void:
 	player.steer(delta)

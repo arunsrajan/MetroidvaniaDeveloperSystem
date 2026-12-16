@@ -5,7 +5,8 @@ extends ConfirmationDialog
 ## paint with, the looks a room is picked from (terrains of that tileset, each with how often it is
 ## picked), the accent painted on a share of each room's blocks and the frame of its walls,
 ## ceiling and floor (see [MDSRoomLooks], [member MDSStyleProfile.looks]). OK hands them back by
-## [signal tiles_chosen] as {room_tileset, looks, accent, accent_share, frame}.
+## [signal tiles_chosen] as {room_tileset, looks, accent, accent_share, frame, solid}. Solid on
+## gives the tiles painted for the rock a full collision shape where the tileset gives them none.
 
 signal tiles_chosen(tiles: Dictionary)
 
@@ -24,6 +25,7 @@ var _terrains: Array = [] ## [[set, terrain, name]] of the tileset shown
 var _accent: OptionButton
 var _share: SpinBox
 var _frame: OptionButton
+var _solid: CheckBox
 var _note: Label
 var _start: Dictionary = {}
 
@@ -81,6 +83,12 @@ func _init() -> void:
 	_frame = OptionButton.new()
 	_frame.tooltip_text = "The terrain of every room's walls, ceiling and floor, so the rooms of the area belong together"
 	extra.add_child(_frame)
+	extra.add_child(MDSUi.label("Collision"))
+	_solid = CheckBox.new()
+	_solid.text = "Solid"
+	_solid.button_pressed = true
+	_solid.tooltip_text = "On: the tiles of the looks, the accent and the frame are solid. Any of them the tileset gives no collision shape gets a full-tile one when room scenes are made (the tileset is saved). Off: the tiles collide as the tileset says"
+	extra.add_child(_solid)
 	_note = MDSUi.hint("")
 	box.add_child(_note)
 	add_child(box)
@@ -105,15 +113,20 @@ func setup(p_world: MDSWorld, tiles: Dictionary) -> void:
 	var at := _found_paths.find(_path.text)
 	_found.select(at + 1 if at >= 0 or _path.text.is_empty() else 0)
 	_share.value = roundf(float(tiles.get("accent_share", 0.25)) * 100.0)
+	_solid.button_pressed = bool(tiles.get("solid", true))
 	_load_terrains()
 
-## The tiles as picked: {room_tileset, looks, accent, accent_share, frame}.
+## The tiles as picked: {room_tileset, looks, accent, accent_share, frame, solid}.
 func get_tiles() -> Dictionary:
 	var looks: Array = []
 	for i in _terrains.size():
 		if _uses[i].button_pressed:
 			looks.append({"set": _terrains[i][0], "terrain": _terrains[i][1], "weight": int(_weights[i].value), "name": _terrains[i][2]})
-	return {"room_tileset": _path.text.strip_edges(), "looks": looks, "accent": _entry(_accent), "accent_share": _share.value / 100.0, "frame": _entry(_frame)}
+	return {"room_tileset": _path.text.strip_edges(), "looks": looks, "accent": _entry(_accent), "accent_share": _share.value / 100.0, "frame": _entry(_frame), "solid": _solid.button_pressed}
+
+## Turns Solid on or off (for tests).
+func set_solid(on: bool) -> void:
+	_solid.button_pressed = on
 
 ## Ticks the look of terrain [param terrain] of set [param terrain_set] (for tests).
 func set_look(terrain_set: int, terrain: int, on: bool, weight := 1) -> void:

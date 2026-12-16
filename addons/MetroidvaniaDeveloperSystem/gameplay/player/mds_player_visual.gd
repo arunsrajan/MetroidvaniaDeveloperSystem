@@ -63,3 +63,9 @@ func _draw() -> void:
 		draw_arc(Vector2(0, (top + feet) * 0.5), w * 0.9, 0, TAU, 20, Color(1, 0.4, 0.3, 0.6), 2.0)
 	elif _state == &"Glide":
 		draw_line(Vector2(-w * 1.1, top + h * 0.35), Vector2(w * 1.1, top + h * 0.35), cloak_color.lightened(0.3), 4.0)
+	elif _state == &"Fly":
+		# Two wings out from the shoulders.
+		var shoulder := top + h * 0.4
+		var wing := cloak_color.lightened(0.35)
+		for dir: float in [-1.0, 1.0]:
+			draw_colored_polygon(PackedVector2Array([Vector2(dir * w * 0.3, shoulder), Vector2(dir * w * 1.3, shoulder - h * 0.3), Vector2(dir * w * 1.1, shoulder + h * 0.1)]), wing)

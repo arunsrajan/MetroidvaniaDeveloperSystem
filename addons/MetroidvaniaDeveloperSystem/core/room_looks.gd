@@ -23,6 +23,8 @@ extends RefCounted
 const KEY := "room_looks"
 ## The fills key of the tileset path new room scenes of the area paint with.
 const TILESET_KEY := "room_tileset"
+## The fills key that says the room's tiles are made solid ([method make_solid]).
+const SOLID_KEY := "solid_tiles"
 ## The room value that picks a room's look by hand: an index into its area's looks.
 const ROOM_VALUE := "look"
 
@@ -94,7 +96,50 @@ static func fills_for(world: MDSWorld, id: String, profile: MDSStyleProfile) -> 
 		out[KEY] = extra
 	if not profile.back.is_empty():
 		out["background"] = {"type": "terrain", "set": int(profile.back.get("set", 0)), "terrain": int(profile.back.get("terrain", 0))}
+	if profile.solid_tiles and (out.has("terrain") or out.has(KEY)):
+		out[SOLID_KEY] = true
 	return out
+
+## The terrains ({set, terrain}) the fills [param fills] ([method fills_for]) paint the rock with:
+## the look, the accent and the frame.
+static func rock_terrains(fills: Dictionary) -> Array:
+	var out: Array = []
+	if fills.get("terrain") is Dictionary:
+		out.append(terrain_of(fills.terrain))
+	var extra: Dictionary = fills.get(KEY, {}) if fills.get(KEY) is Dictionary else {}
+	for k in ["accent", "frame"]:
+		if extra.get(k) is Dictionary and not (extra[k] as Dictionary).is_empty():
+			var t := terrain_of(extra[k])
+			if not t in out:
+				out.append(t)
+	return out
+
+## Gives every tile of [param tile_set] whose terrain is one of [param terrains] ({set, terrain})
+## a full-tile collision shape when it has none, on the tileset's first physics layer (made when
+## there is none). Tiles with a shape of their own keep it. Returns how many tiles got one.
+static func make_solid(tile_set: TileSet, terrains: Array) -> int:
+	if not tile_set or terrains.is_empty():
+		return 0
+	var changed := 0
+	for i in tile_set.get_source_count():
+		var src := tile_set.get_source(tile_set.get_source_id(i)) as TileSetAtlasSource
+		if not src:
+			continue
+		for t in src.get_tiles_count():
+			var c := src.get_tile_id(t)
+			for ai in src.get_alternative_tiles_count(c):
+				var td := src.get_tile_data(c, src.get_alternative_tile_id(c, ai))
+				if td.terrain_set < 0 or td.terrain < 0 or not {"set": td.terrain_set, "terrain": td.terrain} in terrains:
+					continue
+				if tile_set.get_physics_layers_count() == 0:
+					tile_set.add_physics_layer()
+				if td.get_collision_polygons_count(0) > 0:
+					continue
+				var half := Vector2(src.texture_region_size * src.get_tile_size_in_atlas(c)) / 2.0
+				td.add_collision_polygon(0)
+				td.set_collision_polygon_points(0, 0, PackedVector2Array([Vector2(-half.x, -half.y), Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]))
+				changed += 1
+	return changed
 
 ## Sets [param profile]'s Tiles from [param tiles] ({room_tileset, looks, accent, accent_share,
 ## frame}; the keys it has).
@@ -111,11 +156,13 @@ static func apply(profile: MDSStyleProfile, tiles: Dictionary) -> void:
 		profile.frame = (tiles.frame as Dictionary).duplicate(true)
 	if tiles.get("back") is Dictionary:
 		profile.back = (tiles.back as Dictionary).duplicate(true)
+	if tiles.has("solid"):
+		profile.solid_tiles = bool(tiles.solid)
 
 ## [param profile]'s Tiles as [method apply] takes them.
 static func tiles_of(profile: MDSStyleProfile) -> Dictionary:
 	return {"room_tileset": profile.room_tileset, "looks": profile.looks.duplicate(true), "accent": profile.accent.duplicate(true),
-		"accent_share": profile.accent_share, "frame": profile.frame.duplicate(true), "back": profile.back.duplicate(true)}
+		"accent_share": profile.accent_share, "frame": profile.frame.duplicate(true), "back": profile.back.duplicate(true), "solid": profile.solid_tiles}
 
 ## {set, terrain} of a look or terrain entry, as ints.
 static func terrain_of(entry: Dictionary) -> Dictionary:
@@ -140,6 +187,8 @@ static func summary(tiles: Dictionary) -> String:
 		parts.append("accent %s" % str(accent.get("name", "")))
 	if not frame.is_empty():
 		parts.append("frame %s" % str(frame.get("name", "")))
+	if not bool(tiles.get("solid", true)):
+		parts.append("collision as the tileset says")
 	return ", ".join(parts)
 
 ## The cells Generate cave paints with the accent and the frame, of a room's rock [param solid]

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MDSAbilityData" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_ability_data.gd" id="1_fly01"]
+
+[resource]
+script = ExtResource("1_fly01")
+id = "fly"
+display_name = "Fly"
+description = "Press the fly button to fly in any direction for a few seconds; landing fills it again."
+requires = PackedStringArray()
+input_action = &"fly"

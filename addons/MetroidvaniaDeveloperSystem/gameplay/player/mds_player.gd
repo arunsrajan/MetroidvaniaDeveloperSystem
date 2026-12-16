@@ -7,8 +7,8 @@ extends CharacterBody2D
 ## [codeblock]
 ## Player (MDSPlayer)
 ##   CollisionShape2D, Visual, StateMachine (Idle, Run, Jump, Fall, Crouch, WallSlide, WallJump,
-##   WallCling, Dash, AirDash, Slide, LedgeGrab, LedgeClimb, Climb, Swim, Glide, Grapple, GroundPound,
-##   Attack, Hurt, Dead, Rest, Locked), Health, Hurtbox, Knockback, Attacks, InputBuffer,
+##   WallCling, Dash, AirDash, Slide, LedgeGrab, LedgeClimb, Climb, Swim, Glide, Fly, Grapple,
+##   GroundPound, Attack, Hurt, Dead, Rest, Locked), Health, Hurtbox, Knockback, Attacks, InputBuffer,
 ##   WallCheckL, WallCheckR, LedgeCheck, CeilingCheck, InteractArea
 ## [/codeblock]
 ## Missing parts are made when it starts, so a bare MDSPlayer works too.
@@ -36,7 +36,7 @@ signal state_changed(from: StringName, to: StringName)
 const SCENE := "res://addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player.tscn"
 const STATE_DIR := "res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/"
 ## The states the ready-made player has, in order.
-const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch", "WallSlide", "WallJump", "WallCling", "Dash", "AirDash", "Slide", "LedgeGrab", "LedgeClimb", "Climb", "Swim", "Glide", "Grapple", "GroundPound", "Attack", "Hurt", "Dead", "Rest", "Locked"]
+const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch", "WallSlide", "WallJump", "WallCling", "Dash", "AirDash", "Slide", "LedgeGrab", "LedgeClimb", "Climb", "Swim", "Glide", "Fly", "Grapple", "GroundPound", "Attack", "Hurt", "Dead", "Rest", "Locked"]
 
 ## How the player moves. Empty: the defaults.
 @export var movement: MDSMovementConfig
@@ -80,6 +80,8 @@ var ceiling_check: RayCast2D
 var facing := 1
 var air_jumps_left := 0
 var air_dashes_left := 0
+## Seconds of flight left before landing again (fly ability, [member MDSMovementConfig.fly_time]).
+var fly_left := 0.0
 var dash_cooldown_left := 0.0
 ## Time left to jump after walking off a ledge.
 var coyote_left := 0.0
@@ -124,6 +126,7 @@ func _ready() -> void:
 	health.statuses_changed.connect(_on_statuses_changed)
 	_apply_animations()
 	_refresh_config()
+	fly_left = config.fly_time
 	_bind_game()
 
 ## The ready-made player ([constant SCENE]), or one built in code when the scene isn't there.
@@ -442,6 +445,7 @@ func can_ground_jump() -> bool:
 func on_landed() -> void:
 	air_jumps_left = config.max_air_jumps if has_ability("double_jump") else 0
 	air_dashes_left = config.air_dashes
+	fly_left = config.fly_time
 	landed.emit()
 
 ## States of the machine whose trigger includes [param where], highest priority first.
@@ -773,6 +777,28 @@ func _show_state(to: StringName) -> void:
 	if c and c.blocked_states.has(String(to)):
 		sprite.clear_actions()
 	sprite.set_base(s.get_animation(), 0.0, true)
+
+## Plays animation [param key] for the state now, as a state does partway through (climbing or
+## sliding on a wall, a flight running out). A visual that lacks it plays [param fallback] (empty:
+## the state's own animation); [MDSCharacterAnimations] plays the nearest it has.
+func show_animation(key: StringName, fallback: StringName = &"") -> void:
+	var s := machine.current as MDSPlayerState if machine else null
+	if fallback == &"" and s:
+		fallback = s.get_animation()
+	if key == &"":
+		key = fallback
+	if visual is MDSCharacterSprite:
+		var sprite := visual as MDSCharacterSprite
+		var a := sprite.animations
+		sprite.set_base(key if not a or a.has_key(key) or not a.has_key(fallback) else fallback)
+	elif visual is AnimatedSprite2D:
+		var frames := (visual as AnimatedSprite2D).sprite_frames
+		if frames and frames.has_animation(key):
+			(visual as AnimatedSprite2D).play(key)
+		elif frames and frames.has_animation(fallback):
+			(visual as AnimatedSprite2D).play(fallback)
+	elif visual and visual.has_method(&"play"):
+		visual.call(&"play", key)
 
 func _show_attack(a: MDSAttackData) -> void:
 	if visual is MDSCharacterSprite:

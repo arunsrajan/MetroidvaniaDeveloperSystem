@@ -36,6 +36,7 @@ const ACTIONS := {
 	"special": [[KEY_V], [JOY_BUTTON_Y], []],
 	"interact": [[KEY_UP, KEY_W], [JOY_BUTTON_DPAD_UP], []],
 	"grapple": [[KEY_F], [JOY_BUTTON_LEFT_SHOULDER], []],
+	"fly": [[KEY_G], [JOY_BUTTON_B], []],
 	"map": [[KEY_TAB], [JOY_BUTTON_BACK], []],
 	"pause": [[KEY_ESCAPE], [JOY_BUTTON_START], []],
 	"menu_prev": [[KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], []],
