@@ -22,13 +22,15 @@ extends RefCounted
 ## [/codeblock]
 
 ## The algorithm's version: bump it when a change would alter the room a seed gives.
-const VERSION := 1
+const VERSION := 2
 ## Wall and ceiling thickness, tiles.
 const WALL := 2
 ## Block band heights (tiles), the hand-made pieces bands are cut from.
 const BAND := [4, 5, 5, 6, 7, 8]
 ## Shaft widths, tiles.
 const SHAFT := [3, 3, 4, 5]
+## Shaft widths in filled rooms (halls between bands): narrow, mostly rock.
+const SHAFT_FILLED := [3, 3, 3, 4]
 ## Block widths, tiles (wider ones too in rooms more than a screen across).
 const BLOCK_MIN := 4
 const BLOCK_MAX := 14
@@ -41,7 +43,7 @@ const CLIMB_ABILITY := "cling_grip"
 ## Share of blocks with a step cut out of a top corner, and of halls (between two bands, with no
 ## door) crossed by one tall block.
 const STEP_SHARE := 0.15
-const JOIN_SHARE := 0.35
+const JOIN_SHARE := 0.5
 
 static func wanted(cave: Dictionary) -> bool:
 	return str(cave.get("style", "")) == "hybrid"
@@ -126,14 +128,10 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 		var height := region_bottom - top + 1
 		if height >= 2:
 			var pieces: Array = [] ## [kind, top, bottom]
-			if height >= BAND[0] * 2 + hall_min + 2 and not one_band:
-				var mid_h: int = hall_min + rng.randi_range(0, 1)
-				var first := rng.randi_range(BAND[0], height - mid_h - BAND[0])
-				pieces.append(["band", top, top + first - 1])
-				pieces.append(["hall", top + first, top + first + mid_h - 1])
-				pieces.append(["band", top + first + mid_h, region_bottom])
-			else:
+			if one_band:
 				pieces.append(["band", top, region_bottom])
+			else:
+				pieces = _pieces(top, region_bottom, r == 0, hall_min, rng)
 			var band_blocks: Array = [] ## per band piece: its blocks [rect, cells]
 			for pi in pieces.size():
 				var p: Array = pieces[pi]
@@ -141,10 +139,24 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 					halls.append([p[1], p[2]])
 					band_blocks.append([])
 					continue
-				var forced: Array = top_shafts if r == 0 and int(p[1]) == lo.y + WALL else []
+				# The first band of the top screens keeps a shaft open under each ceiling door.
+				var forced: Array = top_shafts if r == 0 and pieces.slice(0, pi).all(func(q: Array) -> bool: return q[0] == "hall") else []
 				# Hanging from the ceiling, a block's top isn't set in (no pocket under the rock).
 				var under_ceiling: bool = int(p[1]) == lo.y + WALL
-				var made := _band(left, right, int(p[1]), int(p[2]), cols.size(), forced, under_ceiling, dip, rng)
+				var made := _band(left, right, int(p[1]), int(p[2]), cols.size(), forced, under_ceiling, dip, rng, not one_band)
+				if not forced.is_empty() and not under_ceiling:
+					# Under a ceiling door, across the hall along the ceiling: the blocks either
+					# side of its shaft reach up to the ceiling, the shaft's walls to climb.
+					for b: Array in made:
+						var rb: Rect2i = b[0]
+						for span: Array in forced:
+							if rb.end.x == int(span[0]) or rb.position.x == int(span[1]) + 1 or (rb.end.x > int(span[0]) - 1 and rb.position.x < int(span[1]) + 2):
+								var cells: Array = b[1]
+								for y in range(lo.y + WALL, rb.position.y):
+									for x in range(rb.position.x, rb.end.x):
+										cells.append(Vector2i(x, y))
+								b[0] = Rect2i(rb.position.x, lo.y + WALL, rb.size.x, rb.end.y - lo.y - WALL)
+								break
 				band_blocks.append(made)
 				for b: Array in made:
 					blocks.append(b[1])
@@ -153,10 +165,12 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 				# The shafts between its blocks, down to the floor below: the hall under the band.
 				var floor_row: int = int(pieces[pi + 1][2]) if pi + 1 < pieces.size() else f - 1
 				shafts.append_array(_shafts(made, left, right, int(p[1]), floor_row))
-			# A tall block through the hall between two bands, joining a block above to one below.
-			if pieces.size() == 3 and rng.randf() < JOIN_SHARE:
-				var above: Array = band_blocks[0]
-				var below: Array = band_blocks[2]
+			# A tall block through a hall between two bands, joining a block above to one below.
+			for hi_ in range(1, pieces.size() - 1):
+				if pieces[hi_][0] != "hall" or pieces[hi_ - 1][0] != "band" or pieces[hi_ + 1][0] != "band" or rng.randf() >= JOIN_SHARE:
+					continue
+				var above: Array = band_blocks[hi_ - 1]
+				var below: Array = band_blocks[hi_ + 1]
 				var pairs: Array = []
 				for a: Array in above:
 					for b: Array in below:
@@ -171,7 +185,14 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 					var x0 := maxi(ra.position.x, rb.position.x)
 					var x1 := mini(ra.end.x, rb.end.x)
 					var w := rng.randi_range(BLOCK_MIN, x1 - x0)
-					x0 = rng.randi_range(x0, x1 - w)
+					var at := rng.randi_range(x0, x1 - w)
+					# No sliver beside it narrower than a shaft: flush with the blocks' sides instead.
+					if at - x0 < int(SHAFT.min()):
+						w += at - x0
+						at = x0
+					if x1 - (at + w) < int(SHAFT.min()):
+						w = x1 - at
+					x0 = at
 					var cells: Array[Vector2i] = []
 					for y in range(ra.end.y, rb.position.y):
 						for x in range(x0, x0 + w):
@@ -180,6 +201,32 @@ static func build(inside: Dictionary, lo: Vector2i, hi: Vector2i, screens: Dicti
 					blocks.append(cells)
 		top = f
 	return {"solid": solid, "blocks": blocks, "halls": halls, "shafts": shafts}
+
+## Rows [param top] to [param bottom] cut into bands of blocks and halls between them, ending on
+## a band, as the reference rooms are: blocks you walk above and below, never hanging from the
+## ceiling where there's room for a hall along it ([param ceiling_hall], the top screens).
+## [[kind, top, bottom]].
+static func _pieces(top: int, bottom: int, ceiling_hall: bool, hall_min: int, rng: RandomNumberGenerator) -> Array:
+	var pieces: Array = []
+	var y := top
+	if ceiling_hall and bottom - top + 1 >= hall_min + BAND[0]:
+		pieces.append(["hall", y, y + hall_min - 1])
+		y += hall_min
+	while true:
+		var rest := bottom - y + 1
+		if rest >= BAND[0] * 2 + hall_min:
+			var fits: Array = BAND.filter(func(b: int) -> bool: return b <= rest - hall_min - BAND[0])
+			var b: int = fits[rng.randi_range(0, fits.size() - 1)]
+			pieces.append(["band", y, y + b - 1])
+			y += b
+			var h := hall_min + (1 if rest - b - hall_min - 1 >= BAND[0] and rng.randf() < 0.25 else 0)
+			pieces.append(["hall", y, y + h - 1])
+			y += h
+		else:
+			if rest > 0:
+				pieces.append(["band", y, bottom])
+			break
+	return pieces
 
 ## The shafts of a band whose blocks are [param made] ([method _band]), columns [param x0] to
 ## [param x1]: the runs of columns no block stands in, rows [param y0] to [param y1].
@@ -200,22 +247,24 @@ static func _shafts(made: Array, x0: int, x1: int, y0: int, y1: int) -> Array:
 ## One band of blocks, rows [param y0] to [param y1], columns [param x0] to [param x1]: cut across
 ## into blocks and shafts, at least [param shafts] of them, with the columns of [param forced]
 ## ([[left, right]]) a shaft. Returns [[Rect2i, Array[Vector2i]]] (each block's box and cells).
-static func _band(x0: int, x1: int, y0: int, y1: int, shafts: int, forced: Array, under_ceiling: bool, dip: int, rng: RandomNumberGenerator) -> Array:
+## With [param filled] (rooms with halls between bands, as the reference rooms), the band is
+## mostly rock: wider blocks, the end ones against the walls, narrow shafts, plain rectangles.
+static func _band(x0: int, x1: int, y0: int, y1: int, shafts: int, forced: Array, under_ceiling: bool, dip: int, rng: RandomNumberGenerator, filled := false) -> Array:
 	var width := x1 - x0 + 1
 	var kinds: Array = []
 	for attempt in 30:
 		kinds.clear()
 		kinds.resize(width)
 		var x := 0
-		var next_gap := rng.randf() < 0.35
+		var next_gap := rng.randf() < (0.0 if filled else 0.35)
 		while x < width:
 			var w: int
 			if next_gap:
-				w = SHAFT[rng.randi_range(0, SHAFT.size() - 1)]
-			elif shafts > 1 and rng.randf() < 0.25:
+				w = SHAFT_FILLED[rng.randi_range(0, SHAFT_FILLED.size() - 1)] if filled else SHAFT[rng.randi_range(0, SHAFT.size() - 1)]
+			elif (shafts > 1 or filled) and rng.randf() < (0.4 if filled else 0.25):
 				w = BLOCK_WIDE[rng.randi_range(0, BLOCK_WIDE.size() - 1)]
 			else:
-				w = rng.randi_range(BLOCK_MIN, BLOCK_MAX)
+				w = rng.randi_range(BLOCK_MIN + 3 if filled else BLOCK_MIN, BLOCK_MAX)
 			for i in range(x, mini(x + w, width)):
 				kinds[i] = next_gap
 			x += w
@@ -224,7 +273,7 @@ static func _band(x0: int, x1: int, y0: int, y1: int, shafts: int, forced: Array
 			for i in range(int(span[0]) - x0, int(span[1]) - x0 + 1):
 				if i >= 0 and i < width:
 					kinds[i] = true
-		_tidy(kinds, forced, x0)
+		_tidy(kinds, forced, x0, filled)
 		if _runs(kinds, true).size() >= shafts:
 			break
 	if _runs(kinds, true).size() < shafts:
@@ -234,7 +283,7 @@ static func _band(x0: int, x1: int, y0: int, y1: int, shafts: int, forced: Array
 			for i in range(mid - 1, mid + 2):
 				if i >= 0 and i < width:
 					kinds[i] = true
-		_tidy(kinds, forced, x0)
+		_tidy(kinds, forced, x0, filled)
 	var out: Array = []
 	var height := y1 - y0 + 1
 	for run: Array in _runs(kinds, false):
@@ -242,11 +291,16 @@ static func _band(x0: int, x1: int, y0: int, y1: int, shafts: int, forced: Array
 		var w := int(run[1]) - int(run[0]) + 1
 		# Mostly plain rectangles, the top or bottom set in a little so heights vary.
 		var t := 0
-		if not under_ceiling and height >= 4 and dip > 0:
-			t = [0, 0, mini(1, dip), dip][rng.randi_range(0, 3)] if height >= 6 else [0, 0, mini(1, dip)][rng.randi_range(0, 2)]
 		var b := 0
-		if height - t >= 4:
-			b = [0, 0, 1, 2][rng.randi_range(0, 3)] if height - t >= 6 else [0, 0, 1][rng.randi_range(0, 2)]
+		if filled:
+			# Plain rectangles: now and then a top set in a row, so not every ledge is level.
+			if not under_ceiling and height >= 5 and dip > 0 and rng.randf() < 0.2:
+				t = 1
+		else:
+			if not under_ceiling and height >= 4 and dip > 0:
+				t = [0, 0, mini(1, dip), dip][rng.randi_range(0, 3)] if height >= 6 else [0, 0, mini(1, dip)][rng.randi_range(0, 2)]
+			if height - t >= 4:
+				b = [0, 0, 1, 2][rng.randi_range(0, 3)] if height - t >= 6 else [0, 0, 1][rng.randi_range(0, 2)]
 		var rect := Rect2i(bx, y0 + t, w, height - t - b)
 		var cells: Array[Vector2i] = []
 		var cut_from := -1
@@ -270,7 +324,9 @@ static func _band(x0: int, x1: int, y0: int, y1: int, shafts: int, forced: Array
 
 ## Blocks narrower than [constant BLOCK_MIN] become shaft; a shaft narrower than the narrowest
 ## shaft is widened into the block beside it, or joins it when it isn't forced.
-static func _tidy(kinds: Array, forced: Array, x0: int) -> void:
+## With [param filled], a shaft against a wall that isn't forced becomes rock: the blocks reach
+## the walls.
+static func _tidy(kinds: Array, forced: Array, x0: int, filled := false) -> void:
 	for run: Array in _runs(kinds, false):
 		if int(run[1]) - int(run[0]) + 1 < BLOCK_MIN:
 			for i in range(int(run[0]), int(run[1]) + 1):
@@ -279,13 +335,16 @@ static func _tidy(kinds: Array, forced: Array, x0: int) -> void:
 	for run: Array in _runs(kinds, true):
 		var a := int(run[0])
 		var b := int(run[1])
-		if b - a + 1 >= narrow:
+		if b - a + 1 >= narrow and not (filled and (a == 0 or b == kinds.size() - 1)):
 			continue
 		var is_forced := false
 		for span: Array in forced:
 			if a + x0 <= int(span[1]) and b + x0 >= int(span[0]):
 				is_forced = true
-		if is_forced or a == 0 or b == kinds.size() - 1:
+		if filled and not is_forced and (a == 0 or b == kinds.size() - 1):
+			for i in range(a, b + 1):
+				kinds[i] = false
+		elif is_forced or a == 0 or b == kinds.size() - 1:
 			# Widened into the block beside it (by the wall, a shaft stays: the wall is its side).
 			var need := narrow - (b - a + 1)
 			for i in need:

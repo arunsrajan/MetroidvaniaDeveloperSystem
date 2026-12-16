@@ -107,6 +107,9 @@ extends Resource
 ## A terrain ({set, terrain, name}) for each room's walls, ceiling and floor, the same in every room
 ## of the area. Empty: the room's own look.
 @export var frame: Dictionary = {}
+## A terrain ({set, terrain, name}) for the back wall behind each room's rock and in its shafts,
+## kept darker than the rock. Empty: the tileset's foliage, as before.
+@export var back: Dictionary = {}
 
 ## Flowing: a few big rooms in one long route for fast movement, gated by abilities, with
 ## a save before each hard run and an escape run after the boss.
@@ -213,7 +216,25 @@ static func hybrid() -> MDSStyleProfile:
 	p.interior_path = "hybrid"
 	p.interior_hub = "hybrid"
 	p.interior_boss = "arena"
+	_sunken_gardens(p)
 	return p
+
+## The Sunken Gardens pack's TileSet, the Hybrid style's tiles when the pack is in the project.
+const SUNKEN_GARDENS := "res://asset_packs/sunken_gardens/sunken_gardens_tileset.tres"
+
+## Gives [param p] the Sunken Gardens tiles when the pack is there: rooms in Garden limestone or
+## Garden ruin (rooms joined by a door get different ones), a share of the blocks in Garden ruin,
+## walls, ceiling and floor in Deep ground, and the dark Garden wall behind the rock. Without the pack, the world's tiles as before.
+static func _sunken_gardens(p: MDSStyleProfile) -> void:
+	if not ResourceLoader.exists(SUNKEN_GARDENS):
+		return
+	p.room_tileset = SUNKEN_GARDENS
+	p.looks = [{"set": 0, "terrain": 0, "weight": 3, "name": "Garden limestone"},
+		{"set": 1, "terrain": 0, "weight": 2, "name": "Garden ruin"}]
+	p.accent = {"set": 1, "terrain": 0, "name": "Garden ruin"}
+	p.accent_share = 0.3
+	p.frame = {"set": 2, "terrain": 0, "name": "Deep ground"}
+	p.back = {"set": 3, "terrain": 0, "name": "Garden wall"}
 
 ## The starter area before a Hybrid area ([MDSWorldGenerator]): a few Hybrid rooms one screen
 ## tall, climbed on two or three wooden planks each, which hand out cling grip

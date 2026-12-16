@@ -132,7 +132,16 @@ func _looks_picked() -> void:
 	check(fills_a.terrain.terrain == 0 and fills_a.room_looks.accent.terrain == 1 and fills_a.room_looks.frame.terrain == 2, "a room's fills: its look's terrain, the accent and the frame")
 	var fills_b := MDSRoomLooks.fills_for(world, names[0], profile)
 	check(not fills_b.room_looks.has("accent"), "no accent in a room whose look is the accent's terrain")
-	check(MDSRoomLooks.fills_for(world, names[0], MDSStyleProfile.hybrid()).is_empty(), "no Tiles, no look fills")
+	check(MDSRoomLooks.fills_for(world, names[0], MDSStyleProfile.screens()).is_empty(), "no Tiles, no look fills")
+	# Hybrid's own Tiles: the Sunken Gardens pack's, when it is in the project.
+	var garden := MDSRoomLooks.fills_for(world, names[0], MDSStyleProfile.hybrid())
+	if ResourceLoader.exists(MDSStyleProfile.SUNKEN_GARDENS):
+		var ts: TileSet = load(MDSStyleProfile.SUNKEN_GARDENS)
+		check(garden.room_tileset == MDSStyleProfile.SUNKEN_GARDENS and ts.get_terrain_name(0, 0) == "Garden limestone" and ts.get_terrain_name(3, 0) == "Garden wall",
+			"Hybrid paints with the Sunken Gardens tiles by default")
+		check(garden.background.set == 3 and garden.room_looks.frame.set == 2, "its back wall is the Garden wall, its frame Deep ground")
+	else:
+		check(garden.is_empty(), "without the Sunken Gardens pack, Hybrid keeps the world's tiles")
 
 func _profile_round_trip() -> void:
 	var p := MDSStyleProfile.hybrid()
@@ -149,9 +158,10 @@ func _profile_round_trip() -> void:
 func _area() -> void:
 	var world := MDSWorld.new()
 	var gen := MDSDungeonGenerator.new()
+	# Hybrid's own tiles (Sunken Gardens), or Mossgrove's when that pack isn't there.
 	var profile := MDSStyleProfile.hybrid()
-	var has_moss := ResourceLoader.exists(MOSSGROVE)
-	if has_moss:
+	var has_moss := not profile.room_tileset.is_empty() or ResourceLoader.exists(MOSSGROVE)
+	if profile.room_tileset.is_empty() and has_moss:
 		profile.room_tileset = MOSSGROVE
 		# Mossgrove's terrains are each a terrain set of their own (Cave wall, set 3, is a background).
 		profile.looks = [{"set": 2, "terrain": 0, "weight": 3, "name": "Deep rock"}, {"set": 0, "terrain": 0, "weight": 2, "name": "Mossy stone"}]
@@ -200,7 +210,7 @@ func _area() -> void:
 	var framed := 0
 	for id in some:
 		var painter := MDSRoomPainter.open(world.get_scene_path(id))
-		check(painter.tile_set.resource_path == MOSSGROVE, "%s paints with its area's tileset" % id)
+		check(painter.tile_set.resource_path == profile.room_tileset, "%s paints with its area's tileset" % id)
 		var terrains: Dictionary = {}
 		var cells: Array = []
 		for c: Vector2i in painter.layers.Terrain.get_used_cells():
@@ -212,9 +222,9 @@ func _area() -> void:
 		var look: int = int(MDSRoomLooks.pick(world, "Mossy Halls", profile)[id])
 		var look_terrain := int(profile.looks[look].set)
 		looks_seen[look_terrain] = true
-		if terrains.has(1):
+		if terrains.has(int(profile.accent.set)):
 			accented += 1
-		if terrains.has(0):
+		if terrains.has(int(profile.frame.set)):
 			framed += 1
 		check(terrains.has(look_terrain), "%s is painted in its look, %s (%s)" % [id, profile.looks[look].name, terrains])
 		var planks: Array = []
@@ -228,7 +238,14 @@ func _area() -> void:
 			for n in painter.root.find_children("*", "MDSAbilityPickup", true, false):
 				pickup = n
 			check(pickup != null, "%s has the cling grip pickup" % id)
-		dump[id] = {"cells": cells, "look": profile.looks[look].name, "planks": planks, "tile": painter.tile_size().x}
+		var back: Array = []
+		for layer_name in ["Background", "Decor"]:
+			var layer: TileMapLayer = painter.layers[layer_name]
+			for c: Vector2i in layer.get_used_cells():
+				var ac: Vector2i = layer.get_cell_atlas_coords(c)
+				back.append([c.x, c.y, layer_name, layer.get_cell_source_id(c), ac.x, ac.y])
+		dump[id] = {"cells": cells, "back": back, "look": profile.looks[look].name, "planks": planks, "tile": painter.tile_size().x,
+			"tileset": profile.room_tileset}
 		painter.free_instance()
 	check(accented == some.size(), "every room has accent blocks (%d of %d)" % [accented, some.size()])
 	check(framed == some.size(), "every room has its frame (%d of %d)" % [framed, some.size()])

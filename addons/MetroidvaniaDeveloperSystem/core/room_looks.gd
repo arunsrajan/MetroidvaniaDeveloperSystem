@@ -72,7 +72,7 @@ static func neighbours(world: MDSWorld, id: String) -> PackedStringArray:
 
 ## The fills for room [param id] that paint it in its look ([param profile] its area's): {terrain:
 ## {type "terrain", set, terrain}, [constant KEY]: {accent, share, frame}, [constant TILESET_KEY]:
-## path}, the parts the profile has. Empty when the profile has no Tiles.
+## path, background: the back wall's terrain}, the parts the profile has. Empty when the profile has no Tiles.
 static func fills_for(world: MDSWorld, id: String, profile: MDSStyleProfile) -> Dictionary:
 	var out: Dictionary = {}
 	if not profile:
@@ -92,6 +92,8 @@ static func fills_for(world: MDSWorld, id: String, profile: MDSStyleProfile) -> 
 		extra["frame"] = terrain_of(profile.frame)
 	if not extra.is_empty():
 		out[KEY] = extra
+	if not profile.back.is_empty():
+		out["background"] = {"type": "terrain", "set": int(profile.back.get("set", 0)), "terrain": int(profile.back.get("terrain", 0))}
 	return out
 
 ## Sets [param profile]'s Tiles from [param tiles] ({room_tileset, looks, accent, accent_share,
@@ -107,11 +109,13 @@ static func apply(profile: MDSStyleProfile, tiles: Dictionary) -> void:
 		profile.accent_share = clampf(float(tiles.accent_share), 0.0, 1.0)
 	if tiles.get("frame") is Dictionary:
 		profile.frame = (tiles.frame as Dictionary).duplicate(true)
+	if tiles.get("back") is Dictionary:
+		profile.back = (tiles.back as Dictionary).duplicate(true)
 
 ## [param profile]'s Tiles as [method apply] takes them.
 static func tiles_of(profile: MDSStyleProfile) -> Dictionary:
 	return {"room_tileset": profile.room_tileset, "looks": profile.looks.duplicate(true), "accent": profile.accent.duplicate(true),
-		"accent_share": profile.accent_share, "frame": profile.frame.duplicate(true)}
+		"accent_share": profile.accent_share, "frame": profile.frame.duplicate(true), "back": profile.back.duplicate(true)}
 
 ## {set, terrain} of a look or terrain entry, as ints.
 static func terrain_of(entry: Dictionary) -> Dictionary:
