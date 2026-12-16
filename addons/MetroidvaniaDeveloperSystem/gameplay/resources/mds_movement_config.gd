@@ -39,12 +39,14 @@ extends Resource
 @export var wall_jump_velocity := Vector2(300, -500)
 ## Seconds after a wall jump before steering works again.
 @export var wall_jump_lock := 0.15
-## Up a wall gripped with cling_grip (pressing toward it with jump held), px/s.
-@export var wall_climb_speed := 140.0
+## The jump up a wall gripped with cling_grip (pressing toward it and jump), px/s upward: each
+## press jumps the player up the wall, and it grips again where the jump tops out. Under
+## [member gravity] it rises about speed² / (2 × gravity) px (480: about 77 px).
+@export var cling_hop_velocity := 480.0
 ## On: a wall touched in the air is gripped at once (jump onto it and stick). Off: only while
 ## pressing toward it.
 @export var cling_on_touch := true
-## Down a wall gripped with cling_grip when not climbing, px/s (0: it holds still).
+## Down a wall gripped with cling_grip when nothing is pressed, px/s (0: it holds still).
 @export var cling_slide_speed := 60.0
 ## Down a wall gripped with cling_grip with down held, px/s.
 @export var cling_fast_slide_speed := 280.0

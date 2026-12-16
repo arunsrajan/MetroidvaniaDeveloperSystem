@@ -123,9 +123,12 @@ func _init() -> void:
 		_found[a] = found
 		_held[a] = held
 	_start = CheckBox.new()
-	_start.text = "Start the game in the first area if the world has no start room"
+	_start.text = "Start the game in the first area"
 	_start.button_pressed = true
-	_start.toggled.connect(func(_on: bool) -> void: _queue_preview())
+	_start.toggled.connect(func(_on: bool) -> void:
+		if not _syncing:
+			_refresh()
+			_queue_preview())
 	content.add_child(_start)
 	_scenes = CheckBox.new()
 	_scenes.text = "Create room scenes: a cave in each room, with its bench, pickups, levers, boss arena and door barriers"
@@ -218,6 +221,7 @@ func setup(p_world: MDSWorld, p_at: Vector2i, p_layer: int) -> void:
 			_found[a].button_pressed = a in MDSDungeonGenerateDialog.DEFAULT_FOUND and not a in start
 			_held[a].button_pressed = a in start
 		_seed.value = randi() % 1000000
+		MDSDungeonGenerateDialog.show_start(_start, world, "Start the game in the first area")
 		for i in _colors.size():
 			_colors[i].color = _free_color(i)
 	_syncing = false
@@ -358,6 +362,7 @@ func make_generator() -> MDSWorldGenerator:
 	gen.room_count = int(_rooms.value)
 	gen.layer = layer
 	gen.set_start = _start.button_pressed
+	gen.move_start = _start.button_pressed
 	return gen
 
 func _changed() -> void:
@@ -453,6 +458,9 @@ func _refresh() -> void:
 			if not e.requires.is_empty():
 				line += " behind a door that needs %s" % str(e.requires[0]).capitalize()
 		lines.append(line + ".")
+	var note := MDSDungeonGenerateDialog.start_note(world, plan[0].held if not plan.is_empty() else PackedStringArray(), _start.button_pressed, "first area")
+	if not note.is_empty():
+		lines.append(note)
 	_plan_text = "\n".join(lines)
 	_info.text = _plan_text
 

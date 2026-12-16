@@ -2,19 +2,20 @@
 class_name MDSPlayerWallClingState
 extends MDSPlayerState
 ## With [code]cling_grip[/code]: a wall touched in the air is gripped (jump onto it and stick; with
-## [member MDSMovementConfig.cling_on_touch] off, only while pressing toward it). Pressing toward
-## the wall with jump held climbs it ([member MDSMovementConfig.wall_climb_speed]); climbing past
-## its top hops up onto it. Otherwise the player slides down
+## [member MDSMovementConfig.cling_on_touch] off, only while pressing toward it). A jump press
+## while pressing toward the wall jumps the player up it
+## ([member MDSMovementConfig.cling_hop_velocity]), and it grips again where the jump tops out;
+## jumping past the wall's top hops up onto it. Otherwise the player slides down
 ## ([member MDSMovementConfig.cling_slide_speed]), faster with down held
 ## ([member MDSMovementConfig.cling_fast_slide_speed]). A jump press while not pressing toward
 ## the wall kicks off (a wall jump with [code]wall_jump[/code], else
 ## [member MDSMovementConfig.cling_jump_velocity]); pressing away lets go. With
 ## [member MDSMovementConfig.cling_time] above 0 the grip tires after that many seconds and the
-## player slides down instead of climbing up, until it lands or lets go.
+## player slides down instead of jumping up, until it lands or lets go.
 ## Gripping gives back the air dashes and air jumps, as a ledge does.
 ##
 ## Its animations: [member MDSPlayerState.animation] while gripping (empty: [code]wall_cling[/code]),
-## [member climb_animation] while climbing and [member slide_animation] while sliding; one a
+## [member climb_animation] while jumping up and [member slide_animation] while sliding; one a
 ## character lacks plays the grip's.
 
 func _init() -> void:
@@ -22,7 +23,7 @@ func _init() -> void:
 	trigger = Trigger.AIR
 	priority = 32
 
-## Played while climbing up (empty: the grip's animation).
+## Played while jumping up the wall (empty: the grip's animation).
 @export var climb_animation: StringName = &"wall_climb"
 ## Played while sliding down (empty: the grip's animation).
 @export var slide_animation: StringName = &"wall_cling_slide"
@@ -34,8 +35,8 @@ var side := 0
 var regrip_at := 0
 ## Seconds held on the wall since the player last stood or gripped afresh.
 var held := 0.0
-## What the player does on the wall: [code]&"grip"[/code], [code]&"climb"[/code] or
-## [code]&"slide"[/code].
+## What the player does on the wall: [code]&"grip"[/code], [code]&"climb"[/code] (jumping up it)
+## or [code]&"slide"[/code].
 var doing: StringName = &"grip"
 
 ## Seconds after letting go before gripping again, so a kick off or a drop isn't caught at once.
@@ -72,26 +73,33 @@ func enter(_previous: StringName, _data: Dictionary) -> void:
 func is_tired() -> bool:
 	return player.config.cling_time > 0.0 and held >= player.config.cling_time
 
-## Whether the player climbs now: pressing toward the wall with jump held, the grip not tired.
+## Whether the player is jumping up the wall now (still rising from a jump press toward it).
 func is_climbing() -> bool:
-	return not is_tired() and signf(player.input_x()) == side and player.held(&"jump")
+	return doing == &"climb"
+
+## Whether a jump press toward the wall jumps up it now: the grip not tired.
+func can_hop() -> bool:
+	return not is_tired()
 
 func physics_update(delta: float) -> void:
 	held += delta
 	var toward := signf(player.input_x()) == side
+	var rising := doing == &"climb" and player.velocity.y < 0.0
 	if player.pressed("jump"):
-		if toward:
-			# Toward the wall a jump press climbs (jump held), it doesn't kick off.
-			player.buffer.consume("jump")
-		else:
+		player.buffer.consume("jump")
+		if not toward:
 			_kick_off()
 			return
-	var climbing := is_climbing()
+		if can_hop():
+			# Toward the wall a jump press jumps up it.
+			player.velocity.y = -player.config.cling_hop_velocity
+			rising = true
+			player.jumped.emit()
 	var vy := 0.0
 	var now := &"grip"
-	if climbing:
-		vy = -player.config.wall_climb_speed
-		now = &"climb"
+	if rising:
+		vy = player.velocity.y + player.config.gravity * delta
+		now = &"climb" if vy < 0.0 else &"grip"
 	elif is_tired():
 		vy = player.config.wall_slide_speed
 		now = &"slide"
@@ -101,6 +109,8 @@ func physics_update(delta: float) -> void:
 	else:
 		vy = player.config.cling_slide_speed
 		now = &"slide" if vy > 0.0 else &"grip"
+	if now == &"climb" and is_tired():
+		now = &"slide"
 	_show(now)
 	player.velocity = Vector2(side * 60.0, vy)
 	player.move()
@@ -110,9 +120,9 @@ func physics_update(delta: float) -> void:
 		_let_go()
 		return
 	if not player.touching_wall(side):
-		if climbing:
-			# Climbed past the top: up and over onto it.
-			player.velocity = Vector2(side * player.config.max_run_speed * 0.6, -player.config.wall_climb_speed * 2.0)
+		if now == &"climb":
+			# Jumped past the top: up and over onto it.
+			player.velocity = Vector2(side * player.config.max_run_speed * 0.6, minf(vy, -player.config.cling_hop_velocity * 0.5))
 			player.steer_lock_left = HOP_TIME
 		_let_go()
 
