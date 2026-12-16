@@ -306,7 +306,7 @@ func _starter_area() -> void:
 			for n in painter.root.get_children():
 				if n.has_meta(MDSRoomPainter.PLANK_META):
 					planks.append([n.position.x, n.position.y, n.size.x])
-			check(planks.size() <= 3, "%s has three wooden planks or fewer (%d)" % [id, planks.size()])
+			check(planks.is_empty(), "%s has no wooden planks (%d)" % [id, planks.size()])
 			var cells: Array = []
 			for c: Vector2i in painter.layers.Terrain.get_used_cells():
 				var td: TileData = painter.layers.Terrain.get_cell_tile_data(c)

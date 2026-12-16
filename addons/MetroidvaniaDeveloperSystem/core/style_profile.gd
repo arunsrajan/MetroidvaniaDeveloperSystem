@@ -37,12 +37,13 @@ extends Resource
 ## room of the area, its boss arena too, is drawn in [member passage_back] and
 ## [member passage_rock].
 @export var passages := false
-## With a "hybrid" interior: its rooms are climbed on a few wooden planks instead of with cling
-## grip, one screen tall with their blocks hanging from the ceiling, so few are needed (the
-## starter area that hands out cling grip before a Hybrid area, see [method hybrid_starter]).
+## With a "hybrid" interior: its rooms are crossed without cling grip, one screen tall with their
+## blocks hanging from the ceiling, walked and jumped through from door to door (the starter area
+## that hands out cling grip before a Hybrid area, see [method hybrid_starter]). A plank goes in
+## only where a room can't be crossed without one.
 @export var climb_planks := false
 ## Lay the area's rooms out in one row, side by side, so its doors are in their walls at floor
-## height (the starter area, whose rooms are climbed on few wooden planks).
+## height (the starter area, whose rooms are walked through with no climbing).
 @export var one_row := false
 ## A passage's color behind it, and of its rock deep in.
 @export var passage_back := MDSScreenRooms.BACK_COLOR
@@ -237,8 +238,8 @@ static func _sunken_gardens(p: MDSStyleProfile) -> void:
 	p.back = {"set": 3, "terrain": 0, "name": "Garden wall"}
 
 ## The starter area before a Hybrid area ([MDSWorldGenerator]): a few Hybrid rooms one screen
-## tall, climbed on two or three wooden planks each, which hand out cling grip
-## ([member climb_planks]); no boss.
+## tall in one row, walked and jumped through, which hand out cling grip ([member climb_planks]);
+## no boss. Its rooms take the Hybrid area's tiles (Sunken Gardens by default).
 static func hybrid_starter() -> MDSStyleProfile:
 	var p := hybrid()
 	p.style_name = "starter"

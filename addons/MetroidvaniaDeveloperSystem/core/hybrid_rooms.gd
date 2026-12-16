@@ -11,8 +11,9 @@ extends RefCounted
 ## width and place, so no two rooms or seeds line up the same; the blocks are mostly plain
 ## rectangles, set in a little at the top or bottom so heights vary, a few with a step cut out
 ## of a corner, and now and then one tall block joins the blocks above and below a hall. A shaft
-## is kept under each ceiling door. Generate cave then opens the gates, joins them with ledges and
-## planks, and checks the room as for any other (see [method MDSRoomPainter.generate_cave]), so
+## is kept under each ceiling door. In rooms with halls between bands the bands are mostly rock:
+## the end blocks reach the walls and the shafts are narrow, as in the reference rooms. Generate
+## cave then opens the gates, leaves the shafts bare to climb with cling grip, and checks the room as for any other (see [method MDSRoomPainter.generate_cave]), so
 ## every door and floor can be reached and left.
 ##
 ## [method build] also hands back each block's cells, which the room's looks paint with their own
@@ -49,8 +50,7 @@ static func wanted(cave: Dictionary) -> bool:
 	return str(cave.get("style", "")) == "hybrid"
 
 ## Whether [param cave] is a starter area's hybrid room ([member MDSStyleProfile.climb_planks]):
-## one band of blocks hanging from the ceiling over each hall, climbed on a few wooden planks
-## instead of with cling grip.
+## one band of blocks hanging from the ceiling over each hall, crossed without cling grip.
 static func starter(cave: Dictionary) -> bool:
 	return wanted(cave) and bool(cave.get("starter", false))
 
