@@ -150,19 +150,24 @@ func _cling_grip() -> void:
 		check(cling.doing == &"slide", "and plays the slide animation (%s)" % cling.doing)
 		# Toward the wall, a jump press: a jump up the wall, then gripping again where it tops out.
 		var y0 := player.global_position.y
+		var x0 := player.global_position.x
 		player.buffer.press("jump")
 		await physics_frames(3)
 		check(player.machine.is_in(&"WallCling") and player.velocity.y < 0.0 and cling.doing == &"climb", "left (toward the wall) and jump jumps up the wall, still on it, with the climb animation (%s, %s)" % [player.velocity, cling.doing])
 		var top := player.global_position.y
+		var out := 0.0
 		for i in 60:
 			await physics_frames(1)
 			top = minf(top, player.global_position.y)
+			out = maxf(out, player.global_position.x - x0)
 			if cling.doing != &"climb":
 				break
 		var rise := y0 - top
 		var want := pow(player.config.cling_hop_velocity, 2.0) / (2.0 * player.config.gravity)
 		check(player.machine.is_in(&"WallCling") and rise > want * 0.7 and rise < want * 1.3, "the jump rises about speed² / 2g (%.0f px of %.0f)" % [rise, want])
-		check(cling.doing != &"climb", "and at its top it grips the wall again (%s)" % cling.doing)
+		var arc := player.config.cling_hop_arc
+		check(out > arc * 0.7 and out < arc * 1.3, "it arcs out from the wall on the way up (%.1f px of %.0f)" % [out, arc])
+		check(cling.doing != &"climb" and absf(player.global_position.x - x0) < 2.0 and player.touching_wall(-1), "and at its top it is back against the wall, gripping it (%s, %.1f px out)" % [cling.doing, player.global_position.x - x0])
 		# Holding jump doesn't keep it going: each jump needs a press.
 		Input.action_press(&"jump")
 		await physics_frames(45)
