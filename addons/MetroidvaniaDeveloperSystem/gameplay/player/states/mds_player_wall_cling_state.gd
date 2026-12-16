@@ -2,9 +2,9 @@
 class_name MDSPlayerWallClingState
 extends MDSPlayerState
 ## With [code]cling_grip[/code]: a wall touched in the air is gripped (jump onto it and stick; with
-## [member MDSMovementConfig.cling_on_touch] off, only while pressing toward it). A jump press
-## while pressing toward the wall jumps the player up it
-## ([member MDSMovementConfig.cling_hop_velocity]), and it grips again where the jump tops out;
+## [member MDSMovementConfig.cling_on_touch] off, only while pressing toward it). A jump press while pressing toward the wall jumps the player up it
+## ([member MDSMovementConfig.cling_hop_velocity]) in an arc out from the wall and back
+## ([member MDSMovementConfig.cling_hop_arc] px out), and it grips again where the jump tops out;
 ## jumping past the wall's top hops up onto it. Otherwise the player slides down
 ## ([member MDSMovementConfig.cling_slide_speed]), faster with down held
 ## ([member MDSMovementConfig.cling_fast_slide_speed]). A jump press while not pressing toward
@@ -73,6 +73,11 @@ func enter(_previous: StringName, _data: Dictionary) -> void:
 func is_tired() -> bool:
 	return player.config.cling_time > 0.0 and held >= player.config.cling_time
 
+## Seconds since the jump up the wall began, and its speed out from the wall at the start (px/s):
+## it slows to 0 halfway up and comes back by the top.
+var _hop_time := 0.0
+var _hop_out := 0.0
+
 ## Whether the player is jumping up the wall now (still rising from a jump press toward it).
 func is_climbing() -> bool:
 	return doing == &"climb"
@@ -91,16 +96,19 @@ func physics_update(delta: float) -> void:
 			_kick_off()
 			return
 		if can_hop():
-			# Toward the wall a jump press jumps up it.
+			# Toward the wall a jump press jumps up it, in an arc out and back.
 			player.velocity.y = -player.config.cling_hop_velocity
+			_hop_time = 0.0
+			var rise_time := player.config.cling_hop_velocity / maxf(player.config.gravity, 1.0)
+			_hop_out = 4.0 * maxf(player.config.cling_hop_arc, 0.0) / maxf(rise_time, 0.01)
 			rising = true
 			player.jumped.emit()
+	if rising:
+		_hop(delta)
+		return
 	var vy := 0.0
 	var now := &"grip"
-	if rising:
-		vy = player.velocity.y + player.config.gravity * delta
-		now = &"climb" if vy < 0.0 else &"grip"
-	elif is_tired():
+	if is_tired():
 		vy = player.config.wall_slide_speed
 		now = &"slide"
 	elif player.input_y() > 0.3:
@@ -109,8 +117,6 @@ func physics_update(delta: float) -> void:
 	else:
 		vy = player.config.cling_slide_speed
 		now = &"slide" if vy > 0.0 else &"grip"
-	if now == &"climb" and is_tired():
-		now = &"slide"
 	_show(now)
 	player.velocity = Vector2(side * 60.0, vy)
 	player.move()
@@ -120,11 +126,37 @@ func physics_update(delta: float) -> void:
 		_let_go()
 		return
 	if not player.touching_wall(side):
-		if now == &"climb":
-			# Jumped past the top: up and over onto it.
-			player.velocity = Vector2(side * player.config.max_run_speed * 0.6, minf(vy, -player.config.cling_hop_velocity * 0.5))
-			player.steer_lock_left = HOP_TIME
 		_let_go()
+
+## One step of the jump up the wall: out from it and back in an arc, under gravity. At its top
+## the player is back against the wall and grips; past the wall's top it hops up onto it.
+func _hop(delta: float) -> void:
+	var rise_time := player.config.cling_hop_velocity / maxf(player.config.gravity, 1.0)
+	_hop_time += delta
+	var vy := player.velocity.y + player.config.gravity * delta
+	# Away from the wall at first, slowing, then back: out and in again by the top.
+	var vx := -side * _hop_out * (1.0 - 2.0 * minf(_hop_time / maxf(rise_time, 0.01), 1.0))
+	var now := &"slide" if is_tired() else &"climb"
+	_show(now)
+	player.velocity = Vector2(vx, vy)
+	player.move()
+	if land_or_fall():
+		return
+	if signf(player.input_x()) == -side:
+		_let_go()
+		return
+	var reach := maxf(player.config.cling_hop_arc, 0.0) + 8.0
+	if not player.test_move(player.global_transform, Vector2(side * reach, 0.0)):
+		# Jumped past the top: up and over onto it.
+		player.velocity = Vector2(side * player.config.max_run_speed * 0.6, minf(vy, -player.config.cling_hop_velocity * 0.5))
+		player.steer_lock_left = HOP_TIME
+		_let_go()
+		return
+	if vy >= 0.0:
+		# The top of the jump: back against the wall, gripping it.
+		player.move_and_collide(Vector2(side * reach, 0.0))
+		player.velocity = Vector2.ZERO
+		_show(&"grip")
 
 ## Every animation it plays.
 func animation_keys() -> Array[StringName]:

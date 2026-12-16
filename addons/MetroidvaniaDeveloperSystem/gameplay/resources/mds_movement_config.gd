@@ -43,6 +43,9 @@ extends Resource
 ## press jumps the player up the wall, and it grips again where the jump tops out. Under
 ## [member gravity] it rises about speed² / (2 × gravity) px (480: about 77 px).
 @export var cling_hop_velocity := 480.0
+## How far out from the wall the jump up a gripped wall arcs, px (0: straight up): out from the
+## wall at first, the farthest halfway up, and back against it at the top, where the grip takes hold.
+@export var cling_hop_arc := 24.0
 ## On: a wall touched in the air is gripped at once (jump onto it and stick). Off: only while
 ## pressing toward it.
 @export var cling_on_touch := true
