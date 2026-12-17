@@ -57,6 +57,20 @@ extends Resource
 @export var cling_time := 0.0
 ## Kicking off a wall gripped with cling_grip and no wall_jump: away from the wall (x) and up (y).
 @export var cling_jump_velocity := Vector2(240, -460)
+@export_group("Wall run")
+## With wall_run: up a wall at this speed, px/s, pressing toward it in a jump. It slows to nothing
+## over [member wall_run_time] (480 and 0.45 s: about 110 px up).
+@export var wall_run_speed := 480.0
+## Seconds a wall run lasts, slowing all the way. One run up a wall, and one along a
+## [MDSRunWall], each time the player lands or grips.
+@export var wall_run_time := 0.45
+## Along a [MDSRunWall] (the back wall over a pit), px/s.
+@export var wall_run_side_speed := 330.0
+## The run along a [MDSRunWall]: how long it holds up before the player drops off, in seconds.
+@export var wall_run_side_time := 1.1
+## Kicking off a wall run with jump and no wall_jump: away from the wall (x) and up (y). Off a
+## [MDSRunWall] the x goes on in the way the run went.
+@export var wall_run_kick := Vector2(300, -460)
 @export_group("Dash and slide")
 @export var dash_speed := 600.0
 @export var dash_time := 0.16
@@ -83,6 +97,21 @@ extends Resource
 @export var grapple_range := 260.0
 @export var grapple_pull_speed := 700.0
 @export var ground_pound_speed := 900.0
+@export_group("Swing")
+## How near a [MDSSwingPoint] the hands must come for the player to catch it, px.
+@export var swing_catch := 28.0
+## Push on a swing from left and right held, rad/s².
+@export var swing_pump := 5.0
+## Loss of a swing's speed each second (0: none).
+@export_range(0.0, 1.0) var swing_damping := 0.15
+## Furthest a swing goes from straight down, degrees.
+@export_range(10.0, 175.0) var swing_max_angle := 120.0
+## Furthest a rope goes from straight down, degrees (past level a rope would go slack).
+@export_range(10.0, 175.0) var swing_rope_max_angle := 80.0
+## Upward push on letting go of a swing with jump, px/s, added to the swing's own speed.
+@export var swing_jump_boost := 320.0
+## Seconds after letting go before a swing catches the player again.
+@export var swing_regrab_time := 0.3
 @export_group("Floors")
 ## Steepest floor walked on (degrees).
 @export_range(0.0, 89.0) var max_floor_angle := 45.0

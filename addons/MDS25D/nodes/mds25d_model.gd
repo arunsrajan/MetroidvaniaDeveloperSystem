@@ -346,6 +346,18 @@ func sync(delta := -1.0) -> void:
 	var where := view.to_world(at, depth) if view else MDS25DSpace.to_3d(at, ppm, depth)
 	var b := view.basis_at(at.x) if view else Basis.IDENTITY
 	instance.transform = Transform3D(b * Basis(Vector3.UP, _yaw), where)
+	# A player on a swing hangs from the hands, tilted with the swing.
+	var swing := (_body as MDSPlayer).machine.current as MDSPlayerSwingState if _body is MDSPlayer and (_body as MDSPlayer).machine else null
+	if swing:
+		var hold := swing.hold_point()
+		var pivot := view.to_world(hold, depth) if view else MDS25DSpace.to_3d(hold, ppm, depth)
+		# The feet straight below the hands (the body hangs as far below them as it does now),
+		# then turned with the swing: the 2D position is already round the arc, so it isn't used as is.
+		var body := _body as Node2D
+		var hang := hold + Vector2(0.0, hold.distance_to(body.global_position)) + (feet() - body.global_position) + Vector2(offset.x * _facing(), offset.y)
+		var straight := view.to_world(hang, depth) if view else MDS25DSpace.to_3d(hang, ppm, depth)
+		var tilt := b * Basis(Vector3.BACK, swing.angle)
+		instance.transform = Transform3D(tilt * Basis(Vector3.UP, _yaw), pivot + tilt * (b.inverse() * (straight - pivot)))
 	instance.visible = _body.is_visible_in_tree()
 	# A body flickering while invulnerable (modulate) flickers in 3D too.
 	if _body.modulate.a < 0.5:

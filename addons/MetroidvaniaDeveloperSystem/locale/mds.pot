@@ -6857,12 +6857,12 @@ msgid "Edit in 2D"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Show the tile palette (spritesheets)"
+#: ui/tile_palette.gd
+msgid "Tile palette"
 msgstr ""
 
 #: ui/room_view.gd
-#: ui/tile_palette.gd
-msgid "Tile palette"
+msgid "Show the tile palette (spritesheets)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6918,11 +6918,11 @@ msgid "Each outline drawn becomes rooms on the map right away (off: draw them al
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate map"
+msgid "Make rooms on the map of the outlines selected, or of every outline drawn: their paint cells (those no room has yet), their curves as the rooms' outlines, doors between them and to the rooms they touch, in the areas picked. One Ctrl+Z takes it back"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Make rooms on the map of the outlines selected, or of every outline drawn: their paint cells (those no room has yet), their curves as the rooms' outlines, doors between them and to the rooms they touch, in the areas picked. One Ctrl+Z takes it back"
+msgid "Generate map"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6942,11 +6942,11 @@ msgid "Generate map also makes a scene for each new room and a cave in it, joine
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit the rooms selected (Rooms tool) in the Room view"
+msgid "Edit selected"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Edit selected"
+msgid "Edit the rooms selected (Rooms tool) in the Room view"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7034,11 +7034,11 @@ msgid "MDSAbilityPickup: grants an ability on touch and persists"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Item pickup"
+msgid "MDSPickup: item or collectible"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSPickup: item or collectible"
+msgid "Item pickup"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7050,11 +7050,11 @@ msgid "MDSPickup: health fragment"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBreakable: wall that breaks on attack"
+msgid "Breakable wall"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Breakable wall"
+msgid "MDSBreakable: wall that breaks on attack"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7082,11 +7082,11 @@ msgid "MDSHazard: spikes/thorns that hurt and respawn"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSCheckpoint: respawn point in hazard rooms"
+msgid "Checkpoint"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Checkpoint"
+msgid "MDSCheckpoint: respawn point in hazard rooms"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7114,6 +7114,30 @@ msgid "MDSGrapplePoint: anchor for the grapple hook"
 msgstr ""
 
 #: ui/room_view.gd
+msgid "Swing bar"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSSwingPoint: a bar to catch and swing from (swing ability)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Swing rope"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSSwingPoint: a hanging rope to catch and swing on (swing ability)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Run wall"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSRunWall: a back wall to run along (wall_run ability)"
+msgstr ""
+
+#: ui/room_view.gd
 msgid "Map pickup"
 msgstr ""
 
@@ -7122,19 +7146,19 @@ msgid "MDSMapPickup: reveals an area's map when picked up"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSMapStation: a map board that reveals an area's map on interact"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Map station"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Walker)"
+msgid "MDSMapStation: a map board that reveals an area's map on interact"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Walker template enemy"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Enemy (Walker)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7186,15 +7210,11 @@ msgid "MDSNPC: dialogue and interaction"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Dialogue trigger"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSCutsceneTrigger: plays a cutscene once when the player walks in or presses interact"
+msgid "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statue), on interact or on touch"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7202,7 +7222,7 @@ msgid "Cutscene trigger"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSMovingPlatform: rides along a route of points, back and forth or round; drag its points"
+msgid "MDSCutsceneTrigger: plays a cutscene once when the player walks in or presses interact"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7210,7 +7230,7 @@ msgid "Moving platform"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSCrumblingPlatform: shakes when stood on, breaks, comes back"
+msgid "MDSMovingPlatform: rides along a route of points, back and forth or round; drag its points"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7218,11 +7238,15 @@ msgid "Crumbling platform"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSTimedPlatform: appears and vanishes on a cycle, or follows a flag"
+msgid "MDSCrumblingPlatform: shakes when stood on, breaks, comes back"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Timed platform"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSTimedPlatform: appears and vanishes on a cycle, or follows a flag"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7234,19 +7258,19 @@ msgid "MDSFallingPlatform: drops a moment after the player lands on it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Elevator"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "MDSElevator: rides between stops in the room, with a call switch at each"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Spring"
+msgid "Elevator"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "MDSSpring: launches the player to a set height"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Spring"
 msgstr ""
 
 #: ui/room_view.gd

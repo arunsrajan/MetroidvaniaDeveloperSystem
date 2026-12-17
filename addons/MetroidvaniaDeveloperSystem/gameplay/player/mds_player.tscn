@@ -32,6 +32,9 @@
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_hurtbox.gd" id="28_t4lp5"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_knockback.gd" id="29_bbw5c"]
 [ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_attack_controller.gd" id="30_3g0yc"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_wall_run_state.gd" id="31_wrun1"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/mds_player_swing_state.gd" id="32_swng1"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player_powers.gd" id="33_powr1"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1qrpi"]
 size = Vector2(28, 60)
@@ -91,6 +94,12 @@ required_ability = "cling_grip"
 trigger = 2
 priority = 32
 
+[node name="WallRun" type="Node" parent="StateMachine" unique_id=1767613432]
+script = ExtResource("31_wrun1")
+required_ability = "wall_run"
+trigger = 2
+priority = 34
+
 [node name="Dash" type="Node" parent="StateMachine" unique_id=1430733393]
 script = ExtResource("11_f8nxy")
 required_ability = "dash"
@@ -149,6 +158,12 @@ required_ability = "grapple"
 trigger = 3
 priority = 65
 
+[node name="Swing" type="Node" parent="StateMachine" unique_id=1767613433]
+script = ExtResource("32_swng1")
+required_ability = "swing"
+trigger = 2
+priority = 64
+
 [node name="GroundPound" type="Node" parent="StateMachine" unique_id=530526395]
 script = ExtResource("20_207m0")
 required_ability = "ground_pound"
@@ -175,7 +190,7 @@ script = ExtResource("26_04cy1")
 
 [node name="InputBuffer" type="Node" parent="." unique_id=103653020]
 script = ExtResource("27_nuvob")
-actions = PackedStringArray("jump", "dash", "attack", "special", "grapple", "fly")
+actions = PackedStringArray("jump", "dash", "attack", "special", "grapple", "fly", "shadow", "time", "throw")
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=887490188]
 script = ExtResource("28_t4lp5")
@@ -189,7 +204,10 @@ script = ExtResource("29_bbw5c")
 
 [node name="Attacks" type="Node2D" parent="." unique_id=1966820858]
 script = ExtResource("30_3g0yc")
-blocked_states = PackedStringArray("Locked", "Rest", "Dead", "Hurt", "LedgeGrab", "LedgeClimb", "Climb", "Grapple", "Slide", "Dash", "AirDash", "GroundPound", "Swim")
+blocked_states = PackedStringArray("Locked", "Rest", "Dead", "Hurt", "LedgeGrab", "LedgeClimb", "Climb", "Grapple", "Swing", "WallRun", "Slide", "Dash", "AirDash", "GroundPound", "Swim")
+
+[node name="Powers" type="Node2D" parent="." unique_id=1767613434]
+script = ExtResource("33_powr1")
 
 [node name="WallCheckL" type="RayCast2D" parent="." unique_id=886291723]
 position = Vector2(0, 4)

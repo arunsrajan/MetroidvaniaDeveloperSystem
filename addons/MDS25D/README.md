@@ -52,6 +52,11 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   breakable walls, NPCs and lore tablets get a 3D look (`MDS25DObject`, `auto_objects`) that
   follows the 2D object and shows its state: a door slides open, a switch is thrown, a checkpoint
   lights up. `object_models` (kind -> scene) or an `MDS25DObject` you add yourself sets your own.
+- **Acrobatics:** swing bars and ropes (`MDSSwingPoint`) are 3D poles and ropes, and a held rope
+  sways with the player, who tilts with the swing around their hands. Run walls (`MDSRunWall`) are
+  worn stone panels on the back wall. The returning blade (`MDSReturningWeapon`) is a spinning
+  three-bladed disc, and the time shadow (`MDSPlayerShadow`) a see-through figure in the pose the
+  player had. The built-in figure has poses for wall running and swinging.
 - **Props:** an `MDS25DProp` in a room puts 3D scenery in front of or behind the play plane: a
   built-in kind (tree, pine, bush, rock, pillar, crystal, mushroom, crate, grass, lantern,
   stalagmite, arch) or your scene, one or scattered along a stretch. Props never collide.

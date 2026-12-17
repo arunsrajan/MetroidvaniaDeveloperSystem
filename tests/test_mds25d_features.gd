@@ -18,6 +18,8 @@ func _run() -> void:
 	_builder_mapping_and_chunks()
 	_props()
 	_objects()
+	_acrobatics()
+	await _swing_hang()
 	_creatures()
 	_attack_timing()
 	_attachments()
@@ -234,6 +236,77 @@ func _objects() -> void:
 	door.free()
 	for n in [cp, wall, gate, coin]:
 		n.free()
+
+func _acrobatics() -> void:
+	# Swing points, run walls, thrown blades and the shadow get 3D shapes too.
+	var bar := MDSSwingPoint.new()
+	var rope := MDSSwingPoint.new()
+	rope.kind = MDSSwingPoint.Kind.ROPE
+	var run := MDSRunWall.new()
+	var blade := MDSReturningWeapon.new()
+	var shade := MDSPlayerShadow.new()
+	check(MDS25DObject.kind_of(bar) == "swing" and MDS25DObject.kind_of(run) == "run_wall"
+		and MDS25DObject.kind_of(blade) == "blade" and MDS25DObject.kind_of(shade) == "shadow", "the acrobat's things are known by their class")
+	var b3 := MDS25DObject.make_shape("swing", bar, 64.0)
+	var r3 := MDS25DObject.make_shape("swing", rope, 64.0)
+	check(b3.get_node_or_null(^"Moving") == null and r3.get_node_or_null(^"Moving/Rope") != null, "a bar stays put, a rope hangs and can sway")
+	var rope_mesh := r3.get_node(^"Moving/Rope") as Node3D
+	check_near(rope_mesh.position.y, -rope.length / 64.0 * 0.5, 0.001, "the rope hangs its whole length")
+	var w3 := MDS25DObject.make_shape("run_wall", run, 64.0)
+	check(MDS25DShapes.meshes_of(w3).all(func(m: MeshInstance3D) -> bool: return m.position.z < -0.5), "a run wall is a panel on the back wall, behind the player")
+	var s3 := MDS25DObject.make_shape("shadow", shade, 64.0)
+	var fig := s3.get_node(^"Moving") as MDS25DFigure
+	check(fig != null and (fig.meshes()[0].material_override as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "the shadow is a see-through figure")
+	check(MDS25DObject.anchor_of("shadow", shade, 64.0).y > shade.global_position.y, "the shadow stands on its feet")
+	for n in [b3, r3, w3, s3]:
+		n.free()
+	for n in [bar, rope, run, blade, shade]:
+		n.free()
+	# The figure has poses for the new moves.
+	var f := MDS25DFigure.new()
+	f._build()
+	f.pose(&"Idle", Vector2.ZERO, 0.0)
+	var idle_arms := _arm_angle(f)
+	f.pose(&"Swing", Vector2(200, 0), 0.016)
+	var swing_arms := _arm_angle(f)
+	check(swing_arms < idle_arms - 2.0, "swinging, the arms reach up (%.2f -> %.2f)" % [idle_arms, swing_arms])
+	f.pose(&"WallRun", Vector2(0, -400), 0.1)
+	check(_arm_angle(f) != swing_arms, "wall running has its own pose")
+	f.free()
+
+## A player's model on a rope hangs from the hands, turned with the swing, not twice round it.
+func _swing_hang() -> void:
+	var rope := MDSSwingPoint.new()
+	rope.kind = MDSSwingPoint.Kind.ROPE
+	rope.length = 100.0
+	rope.position = Vector2(400, 100)
+	add_child(rope)
+	var p := MDSPlayer.instantiate_default()
+	add_child(p)
+	p.abilities_without_game = PackedStringArray(["swing"])
+	var m := MDS25DModel.new()
+	p.add_child(m)
+	await get_tree().process_frame
+	var swing := p.machine.get_node(^"Swing") as MDSPlayerSwingState
+	p.global_position = Vector2(400, 100 + 60 + p.body_size.y * 0.5 + 2.0)
+	var ok := p.machine.transition_to(&"Swing")
+	if not ok:
+		check(false, "the player catches the rope to test the hang")
+	else:
+		var ppm := MDS25DSpace.DEFAULT_PPM
+		for a in [0.0, 0.7, -0.5]:
+			swing.angle = a
+			m.sync(0.0)
+			var hold := MDS25DSpace.to_3d(swing.hold_point(), ppm, m.depth)
+			var rel := m.instance.transform.origin - hold
+			var dir := Vector3(sin(a), -cos(a), 0.0)
+			check(rel.normalized().distance_to(dir) < 0.02, "on a rope at %.1f rad, the model hangs straight out from the hands (%s)" % [a, rel.normalized()])
+	p.queue_free()
+	rope.queue_free()
+	await get_tree().process_frame
+
+func _arm_angle(f: MDS25DFigure) -> float:
+	return f.arm_l.rotation.x
 
 func _creatures() -> void:
 	var looks := {}

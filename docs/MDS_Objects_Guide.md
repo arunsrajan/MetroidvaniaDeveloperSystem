@@ -48,6 +48,8 @@ Every MDS object you use to make a game, from the ones every game needs to the o
 | 26 | `MDSClimbable` | Progression | A ladder or vines: with the `climb` ability, up or down while in it climbs |
 | 27 | `MDSSwimZone` | Progression | Water the player is in: with the `swim` ability it swims freely, without it it sinks slowly and moves slower |
 | 28 | `MDSGrapplePoint` | Progression | A ring the player's grapple hooks (`grapple` ability): the nearest one in reach and in sight when grapple is pressed pulls the player to it |
+| 28b | `MDSSwingPoint` | Progression | A bar or rope the player catches in the air and swings on (`swing` ability), letting go with jump |
+| 28c | `MDSRunWall` | Progression | A stretch of back wall over a pit to run along (`wall_run` ability) |
 | 29 | `MDSMovingPlatform` | Progression | A platform that moves along a route of points (or a Path2D), back and forth or round, from the start, on touch or once a condition is met; the player rides it |
 | 30 | `MDSCrumblingPlatform` | Progression | Shakes when stood on, breaks, and comes back after a while |
 | 31 | `MDSSpring` | Progression | A spring pad that launches the player to a set height, the arc its MDSMovementConfig gives |
@@ -68,6 +70,7 @@ Every MDS object you use to make a game, from the ones every game needs to the o
 | 46 | `MDSHurtbox` | Combat | Where something can be hit: an Area2D with a collision shape, on the `player_hurtbox` layer (team PLAYER) or the `enemy_hurtbox` layer (ENEMY,... |
 | 47 | `MDSKnockback` | Combat | Pushes its `body` back when it is hit, and stuns it for `hitstun_time`: the player's Hurt state and enemies wait for `is_stunned` to end |
 | 48 | `MDSProjectile` | Combat | A shot: spells and sub-weapons of the player (fired on `special`, costing mana), a turret's bolt |
+| 48b | `MDSReturningWeapon` | Combat | A thrown blade that comes back to the player's hand, hitting on the way out and back (`throw` ability) |
 | 49 | `MDSDamageNumber` | Combat | A hit's damage, floating up from the body it hurt and fading |
 | 50 | `MDSEnemy` | Enemies and bosses | An enemy: a CharacterBody2D in the `enemy` group (the scanner counts it, dark rooms light it, the camera director watches it) on the `enemy` layer,... |
 | 51 | `MDSEnemyData` | Enemies and bosses | An enemy's definition (`MDSEnemy`): its stats, what it drops, its currency and XP, and its bestiary entry (the pause menu's Bestiary lists the... |
@@ -180,6 +183,8 @@ Every MDS object you use to make a game, from the ones every game needs to the o
 | 156 | `MDSPlayerState` | The player's insides | A state of `MDSPlayer`'s state machine |
 | 157 | `MDSInputBuffer` | The player's insides | Remembers presses for a moment, so a jump pressed just before landing still jumps, and a dash or an attack pressed during another move still happens... |
 | 158 | `MDSPlayerVisual` | The player's insides | The player's placeholder look: a small cloaked figure drawn in code (no art needed), facing the way it moves, squashed when crouching or sliding,... |
+| 158b | `MDSPlayerPowers` | The player's insides | The player's shadow return and slowed time (`shadow` and `slow_time` abilities) |
+| 158c | `MDSPlayerShadow` | The player's insides | The shadow the `shadow` power leaves: a faded copy of the player to come back to |
 | 159 | `MDSGameplayDebug` | The player's insides | Runtime debug hotkeys (debug builds only, when project setting debug_keys is true): F1: overlay (state names, hitboxes, velocity) F2: grant all... |
 
 ## 1. Foundations: every MDS game has these
@@ -444,6 +449,12 @@ How the player moves (`MDSPlayer`): one feel profile, in px and seconds. MDS roo
 | `cling_fast_slide_speed` | float | `280.0` | How fast a cling grip slides down with down held, px/s. |
 | `cling_time` | float | `0.0` | Seconds a cling grip holds before it tires and slides down (0: it never tires). |
 | `cling_jump_velocity` |  | `Vector2(240, -460)` | Kicking off a wall gripped with cling_grip and no wall_jump: away from the wall (x) and up (y). |
+| **Wall run** | | | |
+| `wall_run_speed` | float | `480.0` | Speed up a wall, px/s, slowing to nothing over `wall_run_time` (about 110 px up). |
+| `wall_run_time` | float | `0.45` | Seconds a run up a wall lasts. One run up a wall and one along an `MDSRunWall` each time the player lands or grips. |
+| `wall_run_side_speed` | float | `330.0` | Speed along an `MDSRunWall`, px/s. |
+| `wall_run_side_time` | float | `1.1` | How long a run along an `MDSRunWall` holds up before the player drops off, seconds. |
+| `wall_run_kick` | Vector2 | `Vector2(300, -460)` | Kicking off a wall run with jump and no `wall_jump`: away (x) and up (y). |
 | **Dash and slide** | | | |
 | `dash_speed` | float | `600.0` | Dash speed (dash, air_dash). |
 | `dash_time` | float | `0.16` | How long a dash lasts (s): dash_speed x dash_time is its distance. |
@@ -464,6 +475,14 @@ How the player moves (`MDSPlayer`): one feel profile, in px and seconds. MDS roo
 | `grapple_range` | float | `260.0` | How far the grapple reaches a grapple point. |
 | `grapple_pull_speed` | float | `700.0` | How fast the grapple pulls. |
 | `ground_pound_speed` | float | `900.0` | Speed of the ground pound's slam. |
+| **Swing** | | | |
+| `swing_catch` | float | `28.0` | How near an `MDSSwingPoint` the hands must come to catch it, px. |
+| `swing_pump` | float | `5.0` | Push on a swing from left and right held, rad/s². |
+| `swing_damping` | float (range) | `0.15` | Loss of a swing's speed each second (0: none). |
+| `swing_max_angle` | float (range) | `120.0` | Furthest a swing goes from straight down, degrees. |
+| `swing_rope_max_angle` | float (range) | `80.0` | Furthest a rope goes from straight down, degrees (past level a rope would go slack). |
+| `swing_jump_boost` | float | `320.0` | Upward push on letting go with jump, px/s, added to the swing's own speed. |
+| `swing_regrab_time` | float | `0.3` | Seconds after letting go before a swing catches the player again. |
 | **Floors** | | | |
 | `max_floor_angle` | float (range) | `45.0` | Steepest floor walked on (degrees). |
 | `floor_snap_length` | float | `8.0` | How far the body sticks to floors going down slopes. |
@@ -971,6 +990,44 @@ A ring the player's grapple hooks (`grapple` ability): the nearest one in reach 
 | `radius` | float | `14.0` | _(not documented)_ |
 | `color` |  | `Color(0.75, 0.9, 1.0)` | _(not documented)_ |
 
+### 28b. `MDSSwingPoint`
+
+**Is a:** `MDSSwingPoint` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_swing_point.gd`
+
+A pole, bar or rope the player swings on. With the `swing` ability, the player's hands coming within `MDSMovementConfig.swing_catch` px of it in the air catch it (down held doesn't), and the player swings below it like a pendulum (the **Swing** state), keeping the speed it came in with. Left and right pump the swing, jump lets go with the swing's speed and a push up, and down drops off. A BAR holds the player at arm's length; a ROPE can be caught anywhere along it, `length` px long. Catching one gives back the air jumps and air dashes, as landing does. A marker: nothing is saved.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSSwingPoint`. Also on the Room view's **Effects > Gameplay Objects** menu (**Swing bar**, **Swing rope**).
+
+**Use it in your game:** A row of bars across a pit, swung from one to the next, or a rope that flings the player up to a ledge when let go at the top of its arc.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `enabled` | bool | `true` | Off, it can't be caught. |
+| `kind` | Kind | `BAR` | BAR (hands on it) or ROPE (hangs `length` px). |
+| `length` | float | `140.0` | A rope's length, from the point to the hands, px. |
+| `width` | float | `56.0` | A bar's width, as drawn, px. |
+| `color` | Color | | How it is drawn. |
+
+### 28c. `MDSRunWall`
+
+**Is a:** `MDSRunWall` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_run_wall.gd`
+
+A stretch of back wall to run along, over a pit. With the `wall_run` ability, jumping into it while pressing left or right runs along it (`MDSMovementConfig.wall_run_side_speed`) for `MDSMovementConfig.wall_run_side_time` seconds, holding up, and then the player drops off. Caught near its bottom edge, the run climbs onto its middle first; it lasts while any of the body is on it. Jump kicks off it, up and on in the way the run went. A marker of `size`, centred on the node: nothing is saved.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSRunWall`. Also on the Room view's **Effects > Gameplay Objects** menu (**Run wall**).
+
+**Use it in your game:** A gap too wide to jump, crossed by running along the wall behind it; or two run walls one after another with a kick-off between them.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `size` | Vector2 | `Vector2(480, 120)` | Its area, centred on the node. The run holds only while the player is inside it. |
+| `enabled` | bool | `true` | Off, it can't be run along. |
+| `color` | Color | | How it is drawn. |
+
 ### 29. `MDSMovingPlatform`
 
 **Is a:** `MDSMovingPlatform` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_moving_platform.gd`
@@ -1234,9 +1291,11 @@ The player's attacks, a child of `MDSPlayer`: they run alongside its movement (i
 | `mana_per_hit` | int | `3` | _(not documented)_ |
 | `charge_time` | float | `0.6` | _(not documented)_ |
 | `parry_window` | float | `0.12` | _(not documented)_ |
-| `blocked_states` | PackedStringArray | `["Locked", "Rest", "Dead", "Hurt", "LedgeGrab", "LedgeClimb", "Climb", "Grapple", "Slide", "Dash", "AirDash", "GroundPound", "Swim"]` | States the player can't attack in. |
+| `throw_attack` | MDSAttackData | | The returning throw's damage and knockback (`throw` ability). |
+| `throw_weapon` | PackedScene | | Your own `MDSReturningWeapon` scene for the throw; empty, a spinning blade drawn in code. |
+| `blocked_states` | PackedStringArray | `["Locked", "Rest", "Dead", "Hurt", "LedgeGrab", "LedgeClimb", "Climb", "Grapple", "Slide", "Dash", "AirDash", "GroundPound", "Swim", "Swing", "WallRun"]` | States the player can't attack in. |
 
-**Signals** (Node dock > Signals, to connect): `attack_started(attack: MDSAttackData)`, `attack_ended(attack: MDSAttackData)`, `hit(target: Node, info: MDSDamageInfo)`, `parried(info: MDSDamageInfo)`
+**Signals** (Node dock > Signals, to connect): `attack_started(attack: MDSAttackData)`, `attack_ended(attack: MDSAttackData)`, `hit(target: Node, info: MDSDamageInfo)`, `parried(info: MDSDamageInfo)`, `weapon_thrown(weapon: MDSReturningWeapon)`
 
 ### 42. `MDSAttackData`
 
@@ -1406,6 +1465,30 @@ A shot: spells and sub-weapons of the player (fired on `special`, costing mana),
 | `passes_walls` | bool | `false` | _(not documented)_ |
 | `radius` | float | `10.0` | _(not documented)_ |
 | `color` |  | `Color(0.65, 0.85, 1.0)` | _(not documented)_ |
+
+### 48b. `MDSReturningWeapon`
+
+**Is a:** `MDSReturningWeapon` → `MDSHitbox` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_returning_weapon.gd`
+
+A thrown weapon that comes back, like a chakram or a glaive. The player throws it with `throw` (B, gamepad right trigger) and the `throw` ability. It spins out at `speed` toward where the player aims (left, right, up, down or between; forward with nothing pressed), and comes back on reaching `throw_range` px or a wall, picking up speed and going through walls, until the player catches it. It hits each enemy once on the way out and once on the way back, going through them. One is out at a time; it is gone after `max_time` seconds if it can't get back. Its damage and knockback come from the attack controller's `throw_attack`, and it follows slowed time as the player does.
+
+**Add it in Godot:** The attack controller (`MDSAttackController`) makes one for each throw. To use your own look, make a scene with an `MDSReturningWeapon` at its root and set it as the controller's `throw_weapon`.
+
+**Use it in your game:** A weapon that hits enemies behind the player on its way back, or reaches switches across a gap.
+
+**Inspector properties** (plus those of `MDSHitbox`):
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `speed` | float | `720.0` | Out speed, px/s. |
+| `return_speed` | float | `900.0` | Speed it builds up to on the way back, px/s. |
+| `throw_range` | float | `280.0` | How far it goes before it comes back, px. |
+| `max_time` | float | `4.0` | Seconds it lives at most. |
+| `catch_distance` | float | `26.0` | How near the player it is caught, px. |
+| `radius` | float | `12.0` | Its circle, without a shape of its own. |
+| `color` | Color | | How it is drawn. |
+
+**Signals** (Node dock > Signals, to connect): `caught()`, `turned(at_wall: bool)`
 
 ### 49. `MDSDamageNumber`
 
@@ -3971,7 +4054,7 @@ You only open these to add an ability or change how one behaves.
 
 **Is a:** `MDSStateMachine` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/state/mds_state_machine.gd`
 
-A finite state machine shared by the player, enemies and bosses: its `MDSState` children are the states, by name. Only the current one runs (its physics_update, update and handle_input). `transition_to` changes state when the target's `MDSState.can_enter` allows it; `force` changes it anyway (hurt, death, locks).
+A finite state machine shared by the player, enemies and bosses: its `MDSState` children are the states, by name. Only the current one runs (its physics_update, update and handle_input). `transition_to` changes state when the target's `MDSState.can_enter` allows it; `force` changes it anyway (hurt, death, locks). A state added after the machine is ready (as a player adds new states to an older scene) joins it too.
 
 **Add it in Godot:** Part of the player or an enemy: they make it when it's missing. Add your own with **Add Child Node** > search `MDSStateMachine` to set its properties.
 
@@ -4034,7 +4117,7 @@ Remembers presses for a moment, so a jump pressed just before landing still jump
 
 | Property | Type | Default | What it does |
 |---|---|---|---|
-| `actions` | PackedStringArray | `["jump", "dash", "attack", "special", "grapple", "fly"]` | The actions it remembers. |
+| `actions` | PackedStringArray | `["jump", "dash", "attack", "special", "grapple", "fly", "shadow", "time", "throw"]` | The actions it remembers (`BUILT_IN`). A player adds any built-in action an older scene's buffer lacks. |
 | `default_window` | float | `0.12` | How long (s) a press is remembered when the asker gives no time of its own. |
 
 ### 158. `MDSPlayerVisual`
@@ -4053,6 +4136,44 @@ The player's placeholder look: a small cloaked figure drawn in code (no art need
 | `cloak_color` |  | `Color(0.18, 0.2, 0.28)` | _(not documented)_ |
 | `body_color` |  | `Color(0.92, 0.9, 0.86)` | _(not documented)_ |
 | `trim_color` |  | `Color(0.85, 0.3, 0.3)` | _(not documented)_ |
+
+### 158b. `MDSPlayerPowers`
+
+**Is a:** `MDSPlayerPowers` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player_powers.gd`
+
+The player's powers over time and place, a child of `MDSPlayer` named "Powers".
+
+- `shadow` (R, gamepad left trigger), with the `shadow` ability: the first press leaves the player's shadow (`MDSPlayerShadow`) where it stands; the next press takes the player back to it at once, and the shadow is gone. A shadow fades after `shadow_time` seconds (0: it stays), and is gone when the room changes or the player dies.
+- `time` (T, gamepad left stick press), with the `slow_time` ability: everything but the player runs at `slow_scale` for `slow_duration` seconds, then `slow_cooldown` seconds pass before it can again. Pressing it again ends it early. Enemies, shots, platforms and hazards slow down; the player moves, jumps and attacks at full speed. A hit-stop during it comes back to the slowed speed, not to full speed (`MDSGameplay.set_base_time_scale`).
+
+Both count time as the player feels it, not slowed time.
+
+**Add it in Godot:** Part of the player: it makes it when it's missing. Add your own with **Add Child Node** > search `MDSPlayerPowers` to set its properties.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `shadow_time` | float | `0.0` | Seconds a shadow lasts (0: until it is used, the room changes or the player dies). |
+| `shadow_color` | Color | `Color(0.55, 0.4, 1.0, 0.6)` | The shadow's tint. |
+| `slow_scale` | float | `0.35` | How fast everything but the player runs while time is slowed. |
+| `slow_duration` | float | `4.0` | Seconds time stays slowed. |
+| `slow_cooldown` | float | `3.0` | Seconds after slowed time ends before it can start again. |
+| `blocked_states` | PackedStringArray | `["Locked", "Rest", "Dead"]` | States the powers can't be used in. |
+
+**Signals** (Node dock > Signals, to connect): `shadow_placed(at: Vector2)`, `shadow_returned(from: Vector2, to: Vector2)`, `slow_time_started()`, `slow_time_ended()`
+
+### 158c. `MDSPlayerShadow`
+
+**Is a:** `MDSPlayerShadow` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player_shadow.gd`
+
+The shadow the `shadow` power leaves: a faded copy of how the player looked, where it stood. It does nothing itself; the player is taken back to it on the next press. It keeps the player's state, facing and body size, so a 3D view can draw it as a see-through figure.
+
+**Add it in Godot:** `MDSPlayerPowers` makes it; you don't add it yourself.
+
+**Inspector properties**:
+
+_No Inspector properties of its own._
 
 ### 159. `MDSGameplayDebug`
 
@@ -4085,6 +4206,7 @@ Children of the player's `StateMachine`. Core states always work; ability states
 | `MDSPlayerWallSlideState` | `wall_jump` | With `wall_jump`: falling against a wall while pressing toward it slides down it slowly (`MDSMovementConfig.wall_slide_speed`); jump kicks off it (WallJump). |
 | `MDSPlayerWallJumpState` | always | Kicked off a wall: up and away from it (`MDSMovementConfig.wall_jump_velocity`), steering locked for `MDSMovementConfig.wall_jump_lock` seconds. |
 | `MDSPlayerWallClingState` | `cling_grip` | With `cling_grip`: jumping into a wall grips it (`MDSMovementConfig.cling_on_touch`; off, it needs pressing toward the wall). A jump press while pressing toward the wall jumps up it (`MDSMovementConfig.cling_hop_velocity`) in an arc out from the wall and back (`MDSMovementConfig.cling_hop_arc`), and it grips again where the jump tops out; jumping past its top hops up onto it. With nothing pressed it slides down slowly (`MDSMovementConfig.cling_slide_speed`), and down slides fast (`MDSMovementConfig.cling_fast_slide_speed`). A jump press without pressing toward the wall kicks off (a wall jump with `wall_jump`, else `MDSMovementConfig.cling_jump_velocity`); pressing away lets go. With `MDSMovementConfig.cling_time` above 0 the grip tires and slides down. Animations: `animation` (gripping), `climb_animation` (`wall_climb`, while jumping up) and `slide_animation` (`wall_cling_slide`), each falling back to `wall_cling`. It comes before WallSlide, and gives back air dashes and air jumps. |
+| `MDSPlayerWallRunState` | `wall_run` | With `wall_run`: jumping beside a wall while pressing toward it runs up it (`MDSMovementConfig.wall_run_speed`), slowing to nothing over `wall_run_time`; past the wall's top it hops up onto it. Jumping into an `MDSRunWall` while pressing left or right runs along it (`wall_run_side_speed`, `wall_run_side_time`). Jump kicks off (a wall jump with `wall_jump`, else `wall_run_kick`). One run each way until the player lands or grips; it gives back the air dashes. Animations `wall_run` and `wall_run_side`. |
 | `MDSPlayerDashState` | `dash` | With `dash`: a burst along the ground (`MDSMovementConfig.dash_speed` for `MDSMovementConfig.dash_time` s), then `MDSMovementConfig.dash_cooldown` s before the next. |
 | `MDSPlayerAirDashState` | `air_dash` | With `air_dash`: a dash in the air, straight across (gravity waits), up to `MDSMovementConfig.air_dashes` times before landing. |
 | `MDSPlayerSlideState` | `slide` | With `slide`: down + dash on the ground slides along it, the body half as tall, under low gaps (`MDSMovementConfig.slide_speed` for `MDSMovementConfig.slide_time` s). Under a low ceiling it ends crouching, until there is room to stand. |
@@ -4095,6 +4217,7 @@ Children of the player's `StateMachine`. Core states always work; ability states
 | `MDSPlayerGlideState` | `glide` | With `glide`: falling with jump held, the player glides down slowly (`MDSMovementConfig.glide_fall_speed`) and steers; letting go of jump ends it. With `toggled` (the options' "Glide: press to toggle") a jump press while falling starts it and the next one ends it, so jump needn't be held. |
 | `MDSPlayerFlyState` | `fly` | With `fly`: pressing fly (G, gamepad B) takes off, on the ground or in the air, and the player flies in any direction with no gravity (`MDSMovementConfig.fly_speed`, `MDSMovementConfig.fly_accel`). It lasts `MDSMovementConfig.fly_time` seconds; pressing fly again ends it early and keeps what is left, and landing fills it again. Animations: `animation` (`fly`) and `ending_animation` (`fly_end`, falling back to `fly`) for the last `ending_time` seconds. |
 | `MDSPlayerGrappleState` | `grapple` | With `grapple`: pressing grapple hooks the nearest `MDSGrapplePoint` in reach (`MDSMovementConfig.grapple_range`) and in sight, and pulls the player to it (`MDSMovementConfig.grapple_pull_speed`); the speed carries on after. |
+| `MDSPlayerSwingState` | `swing` | With `swing`: hands coming within `MDSMovementConfig.swing_catch` px of an `MDSSwingPoint` in the air catch it, and the player swings below it like a pendulum. Left and right pump it (`swing_pump`), it slows a little (`swing_damping`), never past `swing_max_angle` (a rope never past `swing_rope_max_angle`). Jump lets go with the swing's speed and a push up (`swing_jump_boost`); down drops off. Animation `swing`. |
 | `MDSPlayerGroundPoundState` | `ground_pound` | With `ground_pound`: down + dash in the air slams straight down (`MDSMovementConfig.ground_pound_speed`); it breaks `cracked_floor` breakables (`MDSBreakable`) it lands on and hits what is under it. |
 
 ## Appendix A: editor-only objects (not for your game)

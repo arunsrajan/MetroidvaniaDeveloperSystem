@@ -27,6 +27,10 @@ func _ready() -> void:
 		body = get_parent()
 	for c in get_children():
 		register(c)
+	# A state added later (a player built before a new ability state existed gets it added at
+	# its _ready, after this one) joins too.
+	if not child_entered_tree.is_connected(register):
+		child_entered_tree.connect(register)
 	if not current:
 		var start := initial_state if states.has(initial_state) else (StringName(states.keys()[0]) if not states.is_empty() else &"")
 		if not String(start).is_empty():

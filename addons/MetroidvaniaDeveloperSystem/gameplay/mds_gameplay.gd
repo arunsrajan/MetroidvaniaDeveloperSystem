@@ -719,6 +719,14 @@ func _end_hitstop() -> void:
 		Engine.time_scale = _time_scale_before
 		_hitstop_token = 0
 
+## Sets the game's time scale the game runs at between hit-stops (slowed time,
+## [MDSPlayerPowers]): during a hit-stop it is what the hit-stop comes back to.
+func set_base_time_scale(s: float) -> void:
+	if _hitstop_token != 0:
+		_time_scale_before = s
+	else:
+		Engine.time_scale = s
+
 func _exit_tree() -> void:
 	_end_hitstop()
 

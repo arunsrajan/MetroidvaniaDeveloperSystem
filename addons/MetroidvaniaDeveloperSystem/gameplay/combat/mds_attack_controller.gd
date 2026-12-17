@@ -12,6 +12,9 @@ extends Node2D
 ## - Hold [code]attack[/code] for [member charge_time] with the [code]charge_attack[/code] ability:
 ##   the charged attack on release.
 ## - [code]special[/code]: the [member spell] (an [MDSProjectile]), costing its mana.
+## - [code]throw[/code] with the [code]throw[/code] ability: the weapon that comes back
+##   ([member throw_weapon], an [MDSReturningWeapon], hitting with [member throw_attack]), aimed
+##   with the direction held; one is out at a time.
 ## - With the [code]super_attack[/code] ability every attack also breaks [code]reinforced[/code]
 ##   breakables; with [code]parry[/code], an attack pressed within [member parry_window] of being
 ##   hit blocks the hit and stuns the attacker.
@@ -25,6 +28,8 @@ signal hit(target: Node, info: MDSDamageInfo)
 signal parried(info: MDSDamageInfo)
 ## A spell was cast.
 signal spell_cast(attack: MDSAttackData)
+## The weapon that comes back was thrown.
+signal weapon_thrown(weapon: MDSReturningWeapon)
 
 enum Phase { NONE, STARTUP, ACTIVE, RECOVERY }
 
@@ -34,13 +39,17 @@ enum Phase { NONE, STARTUP, ACTIVE, RECOVERY }
 @export var down_attack: MDSAttackData
 @export var charge_attack: MDSAttackData
 @export var spell: MDSAttackData
+## What the thrown weapon hits with (empty: 1 damage).
+@export var throw_attack: MDSAttackData
+## The thrown weapon: a scene whose root is an [MDSReturningWeapon] (empty: a plain one).
+@export var throw_weapon: PackedScene
 ## Upward speed of a pogo bounce.
 @export var pogo_velocity := 520.0
 @export var mana_per_hit := 3
 @export var charge_time := 0.6
 @export var parry_window := 0.12
 ## States the player can't attack in.
-@export var blocked_states: PackedStringArray = ["Locked", "Rest", "Dead", "Hurt", "LedgeGrab", "LedgeClimb", "Climb", "Grapple", "Slide", "Dash", "AirDash", "GroundPound", "Swim"]
+@export var blocked_states: PackedStringArray = ["Locked", "Rest", "Dead", "Hurt", "LedgeGrab", "LedgeClimb", "Climb", "Grapple", "Swing", "WallRun", "Slide", "Dash", "AirDash", "GroundPound", "Swim"]
 
 var current: MDSAttackData
 var phase: Phase = Phase.NONE
@@ -52,6 +61,8 @@ var _charged := false
 var _last_attack_press := -10.0
 var _clock := 0.0
 var _bounced := false ## this swing already bounced the player (pogo)
+## The thrown weapon while it is out, else null.
+var thrown: MDSReturningWeapon
 
 func _ready() -> void:
 	if ground_combo.is_empty():
@@ -75,6 +86,9 @@ func _ready() -> void:
 		charge_attack.hitbox_offset = Vector2(56, 0)
 		charge_attack.knockback = Vector2(420, -220)
 		charge_attack.hitstop_ms = 110
+	if not throw_attack:
+		throw_attack = _make("throw", 1, [])
+		throw_attack.knockback = Vector2(180, -80)
 	hitbox = get_node_or_null(^"AttackHitbox") as MDSHitbox
 	if not hitbox:
 		hitbox = MDSHitbox.make(MDSHitbox.Team.PLAYER, Vector2(56, 40))
@@ -108,10 +122,12 @@ func is_attacking() -> bool:
 	return phase != Phase.NONE
 
 func _physics_process(delta: float) -> void:
-	_clock += delta
 	var p := _player()
 	if not p:
 		return
+	# The player's attacks keep full speed while time is slowed.
+	delta *= p.time_factor
+	_clock += delta
 	if p.held(&"attack"):
 		_charge += delta
 	if p.pressed("attack"):
@@ -131,6 +147,9 @@ func _physics_process(delta: float) -> void:
 	if p.pressed("special") and spell and can_attack():
 		p.buffer.consume("special")
 		cast(spell)
+	if p.pressed("throw") and p.has_ability("throw") and can_attack() and not is_instance_valid(thrown):
+		p.buffer.consume("throw")
+		throw_now()
 	if not p.pressed("attack") or not can_attack():
 		return
 	var next := _choose(p)
@@ -234,6 +253,27 @@ func cast(a: MDSAttackData) -> bool:
 	MDSProjectile.fire(a.projectile, parent, p.global_position + Vector2(p.facing * 30, -6), dir, MDSHitbox.Team.PLAYER, a, p)
 	spell_cast.emit(a)
 	return true
+
+## Throws the weapon that comes back toward the direction held (forward with none). Returns it,
+## or null when one is already out.
+func throw_now() -> MDSReturningWeapon:
+	var p := _player()
+	if not p or is_instance_valid(thrown):
+		return null
+	var aim := Vector2(roundf(p.input_x()), roundf(p.input_y()))
+	if aim == Vector2.ZERO or (aim.y > 0.0 and aim.x == 0.0 and p.is_on_floor()):
+		aim = Vector2(p.facing, 0)
+	if aim.x != 0.0:
+		p.facing = int(signf(aim.x))
+	var parent: Node = p.get_parent() if p.get_parent() else p
+	thrown = MDSReturningWeapon.throw_from(throw_weapon, parent, p.global_position + Vector2(p.facing * 18, -10), aim, p, throw_attack)
+	if not thrown:
+		return null
+	thrown.damage_bonus = p.get_damage_bonus()
+	thrown.extra_breaks = PackedStringArray(["reinforced"]) if p.has_ability("super_attack") else PackedStringArray()
+	thrown.hit_landed.connect(func(target: Node, info: MDSDamageInfo) -> void: hit.emit(target, info))
+	weapon_thrown.emit(thrown)
+	return thrown
 
 func _on_hit(target: Node, info: MDSDamageInfo) -> void:
 	var p := _player()

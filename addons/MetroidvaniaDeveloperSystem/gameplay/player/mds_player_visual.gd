@@ -41,6 +41,9 @@ func _draw() -> void:
 	var lean := 0.0
 	if _state in [&"WallSlide", &"WallCling"]:
 		lean = -4.0 * _facing
+	elif _state == &"WallRun":
+		# Leaning into the run.
+		lean = 5.0 * _facing
 	var top := feet - h
 	# Cloak.
 	var cloak := PackedVector2Array([
@@ -63,6 +66,11 @@ func _draw() -> void:
 		draw_arc(Vector2(0, (top + feet) * 0.5), w * 0.9, 0, TAU, 20, Color(1, 0.4, 0.3, 0.6), 2.0)
 	elif _state == &"Glide":
 		draw_line(Vector2(-w * 1.1, top + h * 0.35), Vector2(w * 1.1, top + h * 0.35), cloak_color.lightened(0.3), 4.0)
+	elif _state == &"Swing":
+		# Both arms up to the bar or rope.
+		var shoulder := top + h * 0.42
+		for dir: float in [-1.0, 1.0]:
+			draw_line(Vector2(dir * w * 0.3, shoulder), Vector2(dir * w * 0.12, top - 2.0), body_color, 3.0)
 	elif _state == &"Fly":
 		# Two wings out from the shoulders.
 		var shoulder := top + h * 0.4

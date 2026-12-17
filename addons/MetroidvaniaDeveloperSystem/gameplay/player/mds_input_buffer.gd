@@ -6,8 +6,11 @@ extends Node
 ## [method record] every physics frame, before its states run; states ask [method has] and
 ## [method consume].
 
+## The presses the player's built-in moves read through the buffer.
+const BUILT_IN: PackedStringArray = ["jump", "dash", "attack", "special", "grapple", "fly", "shadow", "time", "throw"]
+
 ## The actions it remembers.
-@export var actions: PackedStringArray = ["jump", "dash", "attack", "special", "grapple", "fly"]
+@export var actions: PackedStringArray = BUILT_IN
 ## How long (s) a press is remembered when the asker gives no time of its own.
 @export var default_window := 0.12
 

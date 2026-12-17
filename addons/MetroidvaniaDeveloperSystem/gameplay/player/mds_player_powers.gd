@@ -1,0 +1,185 @@
+@icon("res://addons/MetroidvaniaDeveloperSystem/icons/gameplay/mds_player_powers.svg")
+class_name MDSPlayerPowers
+extends Node2D
+## The player's powers over time and place, a child of [MDSPlayer] ("Powers"):
+##
+## - [code]shadow[/code] (R, gamepad left trigger), with the [code]shadow[/code] ability: the first
+##   press leaves the player's shadow where it is; the next press takes the player back to it at
+##   once, and the shadow is gone. A shadow fades after [member shadow_time] seconds (0: it stays),
+##   and is gone when the room changes or the player dies.
+## - [code]time[/code] (T, gamepad left stick press), with [code]slow_time[/code]: everything but
+##   the player runs at [member slow_scale] for [member slow_duration] seconds, then
+##   [member slow_cooldown] seconds pass before it can again. Pressing it again ends it early.
+##   Enemies, shots, platforms and hazards slow down; the player moves, jumps and attacks at full
+##   speed. A hit-stop during it comes back to the slowed speed, not to full speed.
+##
+## Both count time as the player feels it (real time), not slowed time.
+
+signal shadow_placed(at: Vector2)
+signal shadow_returned(from: Vector2, to: Vector2)
+signal slow_time_started
+signal slow_time_ended
+
+## Seconds a shadow lasts (0: until it is used, the room changes or the player dies).
+@export var shadow_time := 0.0
+@export var shadow_color := Color(0.55, 0.4, 1.0, 0.6)
+## How fast everything but the player runs while time is slowed (1: full speed).
+@export_range(0.05, 1.0, 0.01) var slow_scale := 0.35
+## Seconds time stays slowed.
+@export var slow_duration := 4.0
+## Seconds after slowed time ends before it can start again.
+@export var slow_cooldown := 3.0
+## States the powers can't be used in.
+@export var blocked_states: PackedStringArray = ["Locked", "Rest", "Dead"]
+
+## Where the shadow is (global), or [constant Vector2.INF] with none.
+var shadow_position := Vector2.INF
+## The shadow in the room (a faded copy of the player).
+var shadow: MDSPlayerShadow
+## Seconds left of the shadow (with [member shadow_time] above 0).
+var shadow_left := 0.0
+## Seconds left of slowed time (0: time runs as usual).
+var slow_left := 0.0
+## Seconds before slowed time can start again.
+var cooldown_left := 0.0
+
+var _game: Node
+
+func _player() -> MDSPlayer:
+	return get_parent() as MDSPlayer
+
+## Whether the player has a shadow out.
+func has_shadow() -> bool:
+	return shadow_position != Vector2.INF
+
+## Whether time is slowed now.
+func is_slowing() -> bool:
+	return slow_left > 0.0
+
+## Whether the powers can be used now.
+func can_use() -> bool:
+	var p := _player()
+	return p != null and p.can_take_input() and p.machine and p.machine.current != null and not blocked_states.has(String(p.machine.get_state()))
+
+func _physics_process(_delta: float) -> void:
+	var p := _player()
+	if not p:
+		return
+	_watch_rooms(p)
+	# One physics tick of real time, whatever the time scale.
+	var real := 1.0 / float(Engine.physics_ticks_per_second)
+	cooldown_left = maxf(0.0, cooldown_left - real)
+	if slow_left > 0.0:
+		slow_left -= real
+		if slow_left <= 0.0:
+			end_slow_time()
+	if has_shadow() and shadow_time > 0.0:
+		shadow_left -= real
+		if shadow_left <= 0.0:
+			clear_shadow()
+		elif shadow:
+			shadow.modulate.a = shadow_color.a * clampf(shadow_left / minf(shadow_time, 1.0), 0.0, 1.0)
+	if not can_use():
+		return
+	if p.pressed("shadow") and p.has_ability("shadow"):
+		p.buffer.consume("shadow")
+		if has_shadow():
+			return_to_shadow()
+		else:
+			place_shadow()
+	if p.pressed("time") and p.has_ability("slow_time"):
+		p.buffer.consume("time")
+		if is_slowing():
+			end_slow_time()
+		else:
+			start_slow_time()
+
+func _watch_rooms(p: MDSPlayer) -> void:
+	if p.game == _game:
+		return
+	if _game and is_instance_valid(_game) and _game.is_connected(&"room_loaded", _on_room_loaded):
+		_game.disconnect(&"room_loaded", _on_room_loaded)
+	_game = p.game
+	if _game:
+		_game.connect(&"room_loaded", _on_room_loaded)
+	if not p.died.is_connected(clear_shadow):
+		p.died.connect(clear_shadow)
+
+func _on_room_loaded(_room: String) -> void:
+	clear_shadow()
+
+# --- Shadow ---------------------------------------------------------------------------------------
+
+## Leaves the shadow where the player is (one at a time: a new one takes the old one's place).
+func place_shadow() -> void:
+	var p := _player()
+	if not p:
+		return
+	clear_shadow()
+	shadow_position = p.global_position
+	shadow_left = shadow_time
+	shadow = MDSPlayerShadow.of(p, shadow_color)
+	var parent: Node = p.get_parent() if p.get_parent() else p
+	parent.add_child(shadow)
+	shadow.global_position = shadow_position
+	shadow_placed.emit(shadow_position)
+
+## Takes the player back to the shadow, at rest, and the shadow is gone. Returns whether it did.
+func return_to_shadow() -> bool:
+	var p := _player()
+	if not p or not has_shadow():
+		return false
+	var from := p.global_position
+	var to := shadow_position
+	clear_shadow()
+	p.global_position = to
+	p.velocity = Vector2.ZERO
+	p.reset_physics_interpolation()
+	if p.machine.has_state(&"Fall"):
+		p.machine.force(&"Fall")
+	shadow_returned.emit(from, to)
+	return true
+
+## The shadow is gone, if there is one.
+func clear_shadow() -> void:
+	shadow_position = Vector2.INF
+	shadow_left = 0.0
+	if is_instance_valid(shadow):
+		shadow.queue_free()
+	shadow = null
+
+# --- Slowed time -----------------------------------------------------------------------------------
+
+## Slows everything but the player for [member slow_duration] seconds. Returns whether it did.
+func start_slow_time() -> bool:
+	var p := _player()
+	if not p or is_slowing() or cooldown_left > 0.0:
+		return false
+	slow_left = slow_duration
+	_set_scale(slow_scale)
+	p.time_factor = 1.0 / slow_scale
+	slow_time_started.emit()
+	return true
+
+## Time runs as usual again, and the cooldown starts.
+func end_slow_time() -> void:
+	if slow_left <= 0.0 and is_equal_approx(_player().time_factor if _player() else 1.0, 1.0):
+		return
+	slow_left = 0.0
+	cooldown_left = slow_cooldown
+	_set_scale(1.0)
+	if _player():
+		_player().time_factor = 1.0
+	slow_time_ended.emit()
+
+func _set_scale(s: float) -> void:
+	var p := _player()
+	if p and p.gameplay and p.gameplay.has_method(&"set_base_time_scale"):
+		p.gameplay.set_base_time_scale(s)
+	else:
+		Engine.time_scale = s
+
+func _exit_tree() -> void:
+	if is_slowing():
+		end_slow_time()
+	clear_shadow()
