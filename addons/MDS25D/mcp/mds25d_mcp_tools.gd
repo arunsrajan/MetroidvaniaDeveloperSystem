@@ -2,10 +2,18 @@
 class_name MDS25DMcpTools
 extends MDSMcpToolsObjects
 ## MCP tools of MDS 2.5D, added to MDS's MCP server while the add-on is enabled: the world's 2.5D
-## settings, 3D props and depth paths in a room, checking a 3D model, and timing an attack to an
-## animation. Scenes are opened, changed and saved as MDS's own node tools do.
+## settings; the 2.5D view in the game scene (what it shows, its lights, its art style and how rooms
+## are built in 3D); 3D models for the player, enemies and bosses (their animations and what they
+## hold); 3D looks for gameplay objects; a room's own 3D scene; 3D props and depth paths in a room;
+## checking a 3D model; timing an attack to an animation; and a read of all of it. Scenes are
+## opened, changed and saved as MDS's own node tools do.
 
 const PROP_KINDS := ["tree", "pine", "bush", "rock", "pillar", "crystal", "mushroom", "crate", "grass", "lantern", "stalagmite", "arch"]
+## The files a 3D scene can come from.
+const SCENE_3D_EXTENSIONS := ["tscn", "scn", "glb", "gltf", "fbx", "blend", "obj"]
+const GAME_HELP := "The game scene (res://....tscn with an MDSWorldGame). Default: the project's play scene."
+const SCENE_3D_HELP := "res://... a 3D scene (.glb, .gltf, .fbx, .blend or .tscn)"
+const ATTACHMENT_SHAPES := ["sword", "spear", "shield", "lantern", "hat", "orb"]
 
 func _register() -> void:
 	var where := _where_schema()
@@ -22,6 +30,39 @@ func _register() -> void:
 		{"path": S.text("res://...glb, .gltf or .tscn")}, ["path"], _check_model)
 	_add("mds25d_match_attack", "Times an attack (MDSAttackData .tres) to a model's attack animation from its markers (hit, hit_end): the frames it would need. apply: true writes them into the attack.", AUTHOR,
 		{"model": S.text("res://...glb"), "animation": S.text("Its name in the model"), "attack": S.text("res://....tres"), "fps": S.number("", 1.0, 240.0), "apply": S.boolean()}, ["model", "animation"], _match_attack)
+	var game := {"game": S.text(GAME_HELP), "on_unsaved": _unsaved_schema()}
+	_add("mds25d_view", "Reads or sets the 2.5D view (MDS25DView) in the game scene, adding one if it has none: hiding the 2D ground and backgrounds, which bodies get a 3D model by themselves (auto_models: groups), 3D scenes for enemies and objects (enemy_models: class name, group, script or node name -> scene; object_models: kind or class -> scene; \"\" removes one), auto_objects, effects_3d and draw_distance (m). Projection, tilt, angle and ppm are the world's: mds25d_settings. Leave all out to read it.", AUTHOR,
+		game.merged({"hide_2d_ground": S.boolean(), "hide_2d_backgrounds": S.boolean(), "auto_models": S.array(S.text()), "auto_objects": S.boolean(),
+			"enemy_models": S.any_object("{key: res://... 3D scene, or \"\" to remove}"), "object_models": S.any_object("{kind or class: res://... 3D scene, or \"\" to remove}"),
+			"effects_3d": S.boolean(), "draw_distance": S.number("m, 0: everything", 0.0, 1000.0)}), [], _view)
+	_add("mds25d_light", "Sets how the 2.5D view lights the 3D world: a sun with shadows (sun, sun_color, sun_energy, sun_down and sun_side in degrees), 3D lights made from MDS's 2D lights (lights_3d, light_depth m in front of the play plane, light_energy_scale), and the world's look (environment: res://... Environment .tres, \"\" for the plain one).", AUTHOR,
+		game.merged({"sun": S.boolean(), "sun_color": S.text("#rrggbb"), "sun_energy": S.number("", 0.0, 8.0), "sun_down": S.number("Degrees down from level", -90.0, 90.0),
+			"sun_side": S.number("Degrees from behind the camera toward the right", -180.0, 180.0), "lights_3d": S.boolean(), "light_depth": S.number("", 0.0, 10.0),
+			"light_energy_scale": S.number("", 0.0, 16.0), "environment": S.text("res://....tres, or \"\"")}), [], _light)
+	_add("mds25d_art_style", "Sets one look for all the 3D (MDS25DArtStyle): preset toon (bands of light and an outline), standard (Godot's shading) or off (none), then shading, bands, shade, rim, outline, outline_color, outline_width (m), outline_rooms. use: an art style .tres to share; save_as: save this one as a .tres.", AUTHOR,
+		game.merged({"preset": S.choice(["toon", "standard", "off"]), "shading": S.choice(["standard", "toon"]), "bands": S.integer("", 1, 8), "shade": S.number("", 0.0, 1.0),
+			"rim": S.number("", 0.0, 1.0), "outline": S.boolean(), "outline_color": S.text("#rrggbb"), "outline_width": S.number("", 0.0, 0.2), "outline_rooms": S.boolean(),
+			"use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _art_style)
+	_add("mds25d_room_style", "Sets how rooms without a 3D scene are built in 3D from their collision (MDS25DRoomStyle): ground depth behind and in front (m), one-way platforms, the back wall, the plain colors, textures and big-room chunks. reset: start from the defaults. use / save_as: a room style .tres.", AUTHOR,
+		game.merged({"reset": S.boolean(), "depth_back": S.number("m", 0.0, 30.0), "depth_front": S.number("m", 0.0, 10.0), "platform_depth": S.number("m", 0.05, 10.0),
+			"platform_thickness": S.number("px", 2.0, 128.0), "back_wall": S.boolean(), "back_wall_depth": S.number("m", 0.5, 60.0), "back_wall_color": S.text("#rrggbb"),
+			"back_wall_margin": S.number("px", 0.0, 4096.0), "plain_side": S.text("#rrggbb"), "plain_top": S.text("#rrggbb"), "top_lighten": S.number("", 0.0, 1.0),
+			"use_textures": S.boolean(), "texture_metres": S.number("", 0.25, 32.0), "roughness": S.number("", 0.0, 1.0), "chunk_size": S.number("px, 0: one mesh", 0.0, 16384.0),
+			"draw_distance": S.number("m, 0: always", 0.0, 1000.0), "use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_style)
+	_add("mds25d_model", "Gives the player, an enemy, a boss or any 2D body a 3D look (MDS25DModel under it), or changes it: model (a 3D scene; \"\" for the built-in figure), animations (MDS state or attack id -> the model's animation; replaces the map), height px, offset px, depth m, turn_time s, hide_2d_visual, model_faces_right, the built-in figure's color, limb_color and glow, and attachments (things held or worn; replaces the list). Checks the model and says which animation each state plays. Body: node in a room (mds_room_items) or in a scene (default its root).", AUTHOR,
+		where.merged({"node": S.text("The body, a node path; default the root"), "model": S.text(SCENE_3D_HELP + ", or \"\""), "animations": S.any_object("{state: animation name}"),
+			"height": S.number("px, 0: the body's size", 0.0), "offset": S.point(), "depth": S.number("m", -30.0, 10.0), "turn_time": S.number("s", 0.0, 1.0),
+			"hide_2d_visual": S.boolean(), "model_faces_right": S.boolean(), "color": S.text("#rrggbb"), "limb_color": S.text("#rrggbb"), "glow": S.boolean(),
+			"glow_color": S.text("#rrggbb"), "glow_energy": S.number("", 0.0, 16.0),
+			"attachments": S.array(S.any_object("{scene or shape (%s), point (a bone, or hand_r, hand_l, head, torso, hips, foot_r, foot_l), offset [x,y,z] m, rotation [x,y,z] degrees, scale, states [..], color, glow, glow_color}" % ", ".join(ATTACHMENT_SHAPES))),
+			"on_unsaved": _unsaved_schema()}), [], _model)
+	_add("mds25d_object", "Gives a gameplay object (pickup, bench, door, switch, NPC, swing bar...) its own 3D look (MDS25DObject under it), or changes it: kind (a built-in shape, auto: from its class), scene_3d (a 3D scene; \"\" for the built-in shape), depth m, hide_2d.", AUTHOR,
+		where.merged({"node": S.text("The object, a node path"), "kind": S.choice(["auto"] + MDS25DObject.KINDS), "scene_3d": S.text(SCENE_3D_HELP + ", or \"\""),
+			"depth": S.number("m", -10.0, 10.0), "hide_2d": S.boolean(), "on_unsaved": _unsaved_schema()}), ["node"], _object)
+	_add("mds25d_room_scene", "Gives a room its own 3D scene, shown in place of the room built from its collision (scene_3d; \"\" to build it from collision again). The scene's origin is the room's origin; 1 m is the view's ppm px.", AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "scene_3d": S.text(SCENE_3D_HELP + ", or \"\"")}, ["room", "scene_3d"], _room_scene)
+	_add("mds25d_get", "Reads a game's 2.5D setup: the world's settings, the game scene's view (lights, art style, room style, models), and for a room its 3D scene, the 3D models, object looks, props and depth path in it.", READ,
+		{"world": _world_schema(), "game": S.text(GAME_HELP), "room": S.text("A room, for what is 3D in it"), "scene": S.text("Or a scene file")}, [], _get_all)
 
 const SETTINGS := {"on": "view_25d", "projection": "view_25d_projection", "tilt": "view_25d_tilt", "angle": "view_25d_angle", "ppm": "view_25d_ppm"}
 
@@ -48,12 +89,9 @@ func _settings(args: Dictionary, _report: Callable) -> Dictionary:
 func _add_prop(args: Dictionary, _report: Callable) -> Dictionary:
 	var scene3d: PackedScene = null
 	if args.has("scene_3d"):
-		scene3d = MDSGuardedLoad.scene(str(args.scene_3d))
+		scene3d = _scene_3d(str(args.scene_3d))
 		if not scene3d:
-			return ctx.fail("not_found", "%s isn't a scene in the project." % args.scene_3d)
-		var r := MDS25DModelCheck.check_scene(scene3d)
-		if r.problems.size() > 0 and str(r.problems[0]).contains("not a 3D node"):
-			return ctx.fail("not_3d", "%s isn't a 3D scene." % args.scene_3d)
+			return ctx.error
 	var opened := _edit_scene(args)
 	if opened.is_empty():
 		return ctx.error
@@ -154,4 +192,552 @@ func _match_attack(args: Dictionary, _report: Callable) -> Dictionary:
 			if err != OK:
 				return ctx.fail("save_failed", "Could not save %s: %s." % [ap_path, error_string(err)])
 			out["applied"] = true
+	return out
+
+# --- Helpers ---------------------------------------------------------------------------------------
+
+## The 3D scene at [param path]. Null: see [member MDSMcpContext.error].
+func _scene_3d(path: String) -> PackedScene:
+	var p := MDSMcpGuard.normalize(path)
+	if p.is_empty() or not p.get_extension().to_lower() in SCENE_3D_EXTENSIONS or not ResourceLoader.exists(p):
+		ctx.error = ctx.fail("not_found", "%s isn't a 3D scene in the project." % path, "Import .glb, .gltf, .fbx or .blend files as scenes (Godot's default), or give a .tscn with a Node3D root.")
+		return null
+	var scene := load(p) as PackedScene
+	var inst: Node = scene.instantiate() if scene else null
+	var is_3d := inst is Node3D
+	if inst:
+		inst.free()
+	if not is_3d:
+		ctx.error = ctx.fail("not_3d", "%s isn't a 3D scene." % path, "Its root must be a Node3D; import a model as a scene.")
+		return null
+	return scene
+
+## A resource of [param type] at [param path] the arguments name. Null: see [member MDSMcpContext.error].
+func _resource(path: String, type: String) -> Resource:
+	var p := MDSMcpGuard.normalize(path)
+	var r: Resource = load(p) if not p.is_empty() and ResourceLoader.exists(p) else null
+	if not r or not (r.is_class(type) or (r.get_script() and r.get_script().get_global_name() == type)):
+		ctx.error = ctx.fail("not_found", "%s isn't a %s in the project." % [path, type])
+		return null
+	return r
+
+## The game scene's path. Empty: see [member MDSMcpContext.error].
+func _game_path(args: Dictionary) -> String:
+	var given := str(args.get("game", ProjectSettings.get_setting(MDSPlayHere.SETTING_PLAY_SCENE, "")))
+	if given.is_empty():
+		ctx.error = ctx.fail("bad_arguments", "Give game: the game scene.", "mds_game_scene_create makes one.")
+		return ""
+	var p := MDSMcpGuard.normalize(given)
+	if p.is_empty() or not p.get_extension() in ["tscn", "scn"] or not FileAccess.file_exists(p):
+		ctx.error = ctx.fail("not_found", "%s isn't a scene in the project." % given)
+		return ""
+	return p
+
+## The game scene, its MDSWorldGame and its view: {packed, root, path, game, view, added}. [param edit]:
+## to change it (adds a view if it has none). Empty: see [member MDSMcpContext.error].
+func _open_game(args: Dictionary, edit: bool) -> Dictionary:
+	var p := _game_path(args)
+	if p.is_empty():
+		return {}
+	var opened := _edit_scene({"scene": p, "on_unsaved": args.get("on_unsaved", "refuse")}) if edit else _open_scene(p)
+	if opened.is_empty():
+		return {}
+	var root: Node = opened.root
+	var games := [root] if root is MDSWorldGame else root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is MDSWorldGame)
+	if games.is_empty():
+		root.free()
+		ctx.error = ctx.fail("no_game", "%s has no MDSWorldGame." % p, "Give the game scene: mds_game_scene_create makes one.")
+		return {}
+	opened.game = games[0]
+	var views := root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is MDS25DView)
+	opened.view = views[0] if not views.is_empty() else null
+	opened.added = false
+	if not opened.view and edit:
+		var v := MDS25DView.new()
+		v.name = "View25D"
+		opened.game.add_child(v, true)
+		v.owner = root
+		opened.view = v
+		opened.added = true
+	return opened
+
+## Frees a game scene opened only to read.
+static func _close(opened: Dictionary) -> void:
+	if not opened.is_empty() and is_instance_valid(opened.root):
+		opened.root.free()
+
+## Whether [param args] has any of [param keys].
+static func _has_any(args: Dictionary, keys: Array) -> bool:
+	return keys.any(func(k: String) -> bool: return args.has(k))
+
+## Sets [param keys] ({argument: [property, kind]}, kind bool, float, int or color) of [param obj]
+## from [param args]. Returns a failure, or {}.
+func _set_all(obj: Object, args: Dictionary, keys: Dictionary) -> Dictionary:
+	for k: String in keys:
+		if not args.has(k):
+			continue
+		var prop: String = keys[k][0]
+		match keys[k][1]:
+			"bool":
+				obj.set(prop, bool(args[k]))
+			"float":
+				obj.set(prop, float(args[k]))
+			"int":
+				obj.set(prop, int(args[k]))
+			"color":
+				if not Color.html_is_valid(str(args[k])):
+					return ctx.fail("bad_arguments", "%s: %s is not a color." % [k, args[k]])
+				obj.set(prop, Color(str(args[k])))
+	return {}
+
+## Saves a resource that lives in its own file (not inside a scene) after it changed. Returns a failure, or {}.
+func _save_shared(r: Resource) -> Dictionary:
+	if not r or r.resource_path.is_empty() or r.resource_path.contains("::"):
+		return {}
+	if not ctx.touch(r.resource_path):
+		return ctx.error
+	var err := ResourceSaver.save(r, r.resource_path)
+	return {} if err == OK else ctx.fail("save_failed", "Could not save %s: %s." % [r.resource_path, error_string(err)])
+
+## Saves [param r] as [param path] and returns the saved one (null: see [member MDSMcpContext.error]).
+func _save_as(r: Resource, path: String) -> Resource:
+	var p := MDSMcpGuard.normalize(path)
+	if p.is_empty() or p.get_extension() != "tres":
+		ctx.error = ctx.fail("bad_arguments", "%s must be a .tres path inside res://." % path)
+		return null
+	if not ctx.touch(p):
+		return null
+	var copy := r.duplicate(true)
+	var err := ResourceSaver.save(copy, p)
+	if err != OK:
+		ctx.error = ctx.fail("save_failed", "Could not save %s: %s." % [p, error_string(err)])
+		return null
+	return ResourceLoader.load(p, "", ResourceLoader.CACHE_MODE_REPLACE)
+
+static func _file_of(r: Resource) -> String:
+	return r.resource_path if r and not r.resource_path.is_empty() and not r.resource_path.contains("::") else ""
+
+static func _hex(c: Color) -> String:
+	return "#" + c.to_html(c.a < 1.0)
+
+static func _paths(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k in d:
+		var v: Variant = d[k]
+		out[str(k)] = v.resource_path if v is Resource else str(v)
+	return out
+
+# --- The view --------------------------------------------------------------------------------------
+
+const VIEW_KEYS := {"hide_2d_ground": ["hide_2d_ground", "bool"], "hide_2d_backgrounds": ["hide_2d_backgrounds", "bool"],
+	"auto_objects": ["auto_objects", "bool"], "effects_3d": ["effects_3d", "bool"], "draw_distance": ["draw_distance", "float"]}
+const LIGHT_KEYS := {"sun": ["sun", "bool"], "sun_color": ["sun_color", "color"], "sun_energy": ["sun_energy", "float"],
+	"lights_3d": ["lights_3d", "bool"], "light_depth": ["light_depth", "float"], "light_energy_scale": ["light_energy_scale", "float"]}
+const ART_KEYS := {"bands": ["bands", "int"], "shade": ["shade", "float"], "rim": ["rim", "float"], "outline": ["outline", "bool"],
+	"outline_color": ["outline_color", "color"], "outline_width": ["outline_width", "float"], "outline_rooms": ["outline_rooms", "bool"]}
+const ROOM_KEYS := {"depth_back": ["depth_back", "float"], "depth_front": ["depth_front", "float"], "platform_depth": ["platform_depth", "float"],
+	"platform_thickness": ["platform_thickness", "float"], "back_wall": ["back_wall", "bool"], "back_wall_depth": ["back_wall_depth", "float"],
+	"back_wall_color": ["back_wall_color", "color"], "back_wall_margin": ["back_wall_margin", "float"], "plain_side": ["plain_side", "color"],
+	"plain_top": ["plain_top", "color"], "top_lighten": ["top_lighten", "float"], "use_textures": ["use_textures", "bool"],
+	"texture_metres": ["texture_metres", "float"], "roughness": ["roughness", "float"], "chunk_size": ["chunk_size", "float"],
+	"draw_distance": ["draw_distance", "float"]}
+
+## What a view shows and how, for a reply.
+static func _view_info(opened: Dictionary) -> Dictionary:
+	var v: MDS25DView = opened.view
+	if not v:
+		return {"game": opened.path, "view": "none", "note": "The game scene has no MDS25DView: with the world's 2.5D view on (mds25d_settings), MDS 2.5D adds one with the defaults when the game starts."}
+	var out := {"game": opened.path, "view": str(opened.root.get_path_to(v))}
+	for k: String in VIEW_KEYS:
+		out[k] = v.get(VIEW_KEYS[k][0])
+	out.auto_models = Array(v.auto_models)
+	out.enemy_models = _paths(v.enemy_models)
+	out.object_models = _paths(v.object_models)
+	var light := {"sun_color": _hex(v.sun_color), "sun_down": v.sun_angles.x, "sun_side": v.sun_angles.y,
+		"environment": v.environment.resource_path if v.environment else ""}
+	for k: String in LIGHT_KEYS:
+		if k != "sun_color":
+			light[k] = v.get(LIGHT_KEYS[k][0])
+	out.light = light
+	out.art_style = _art_info(v.art_style)
+	out.room_style = _room_info(v.room_style)
+	return out
+
+static func _art_info(a: MDS25DArtStyle) -> Dictionary:
+	if not a:
+		return {"preset": "off"}
+	var out := {"shading": "toon" if a.shading == MDS25DArtStyle.Shading.TOON else "standard", "file": _file_of(a)}
+	for k: String in ART_KEYS:
+		out[k] = _hex(a.get(k)) if a.get(k) is Color else a.get(k)
+	return out
+
+static func _room_info(r: MDS25DRoomStyle) -> Dictionary:
+	var style := r if r else MDS25DRoomStyle.new()
+	var out := {"default": r == null, "file": _file_of(r)}
+	for k: String in ROOM_KEYS:
+		out[k] = _hex(style.get(k)) if style.get(k) is Color else style.get(k)
+	return out
+
+## Opens the game scene, calls [param change] (view, opened) -> failure or {} when the arguments
+## change something, saves, and replies with the view.
+func _with_view(args: Dictionary, changing: bool, change: Callable) -> Dictionary:
+	var opened := _open_game(args, changing)
+	if opened.is_empty():
+		return ctx.error
+	if not changing:
+		var info := _view_info(opened)
+		_close(opened)
+		return info
+	var bad: Dictionary = change.call(opened.view, opened)
+	if not bad.is_empty():
+		return _drop_scene(opened, bad)
+	var out := _view_info(opened)
+	out.added_view = opened.added
+	var bad2 := _save_scene(opened)
+	return bad2 if not bad2.is_empty() else out
+
+func _view(args: Dictionary, _report: Callable) -> Dictionary:
+	var maps := {}
+	for k in ["enemy_models", "object_models"]:
+		if not args.has(k):
+			continue
+		if not args[k] is Dictionary:
+			return ctx.fail("bad_arguments", "%s is {key: scene}." % k)
+		var m := {}
+		for key in args[k]:
+			var given := str(args[k][key])
+			if given.is_empty():
+				m[str(key)] = ""
+				continue
+			if not _scene_3d(given):
+				return ctx.error
+			m[str(key)] = MDSMcpGuard.normalize(given)
+		maps[k] = m
+	var changing := _has_any(args, VIEW_KEYS.keys() + ["auto_models", "enemy_models", "object_models"])
+	return _with_view(args, changing, func(v: MDS25DView, _o: Dictionary) -> Dictionary:
+		var bad := _set_all(v, args, VIEW_KEYS)
+		if not bad.is_empty():
+			return bad
+		if args.has("auto_models"):
+			v.auto_models = PackedStringArray(args.auto_models.map(func(g: Variant) -> String: return str(g)))
+		for k: String in maps:
+			var d: Dictionary = (v.get(k) as Dictionary).duplicate()
+			for key: String in maps[k]:
+				if str(maps[k][key]).is_empty():
+					d.erase(key)
+				else:
+					d[key] = maps[k][key]
+			v.set(k, d)
+		return {})
+
+func _light(args: Dictionary, _report: Callable) -> Dictionary:
+	var env: Environment = null
+	if args.has("environment") and not str(args.environment).is_empty():
+		env = _resource(str(args.environment), "Environment") as Environment
+		if not env:
+			return ctx.error
+	var changing := _has_any(args, LIGHT_KEYS.keys() + ["sun_down", "sun_side", "environment"])
+	return _with_view(args, changing, func(v: MDS25DView, _o: Dictionary) -> Dictionary:
+		var bad := _set_all(v, args, LIGHT_KEYS)
+		if not bad.is_empty():
+			return bad
+		v.sun_angles = Vector2(float(args.get("sun_down", v.sun_angles.x)), float(args.get("sun_side", v.sun_angles.y)))
+		if args.has("environment"):
+			v.environment = env
+		return {})
+
+func _art_style(args: Dictionary, _report: Callable) -> Dictionary:
+	var used: MDS25DArtStyle = null
+	if args.has("use"):
+		used = _resource(str(args.use), "MDS25DArtStyle") as MDS25DArtStyle
+		if not used:
+			return ctx.error
+	if args.get("preset", "") == "off" and _has_any(args, ART_KEYS.keys() + ["shading", "use", "save_as"]):
+		return ctx.fail("bad_arguments", "preset off takes the art style away: give nothing else with it.")
+	var changing := _has_any(args, ART_KEYS.keys() + ["preset", "shading", "use", "save_as"])
+	return _with_view(args, changing, func(v: MDS25DView, _o: Dictionary) -> Dictionary:
+		if args.get("preset", "") == "off":
+			v.art_style = null
+			return {}
+		var style: MDS25DArtStyle = used
+		if not style and args.has("preset"):
+			style = MDS25DArtStyle.toon_outline()
+			if args.preset == "standard":
+				style.shading = MDS25DArtStyle.Shading.STANDARD
+				style.outline = false
+		if not style:
+			style = v.art_style if v.art_style else MDS25DArtStyle.toon_outline()
+		if args.has("shading"):
+			style.shading = MDS25DArtStyle.Shading.TOON if args.shading == "toon" else MDS25DArtStyle.Shading.STANDARD
+		var bad := _set_all(style, args, ART_KEYS)
+		if not bad.is_empty():
+			return bad
+		if args.has("save_as"):
+			style = _save_as(style, str(args.save_as)) as MDS25DArtStyle
+			if not style:
+				return ctx.error
+		elif _has_any(args, ART_KEYS.keys() + ["shading"]):
+			bad = _save_shared(style)
+			if not bad.is_empty():
+				return bad
+		v.art_style = style
+		return {})
+
+func _room_style(args: Dictionary, _report: Callable) -> Dictionary:
+	var used: MDS25DRoomStyle = null
+	if args.has("use"):
+		used = _resource(str(args.use), "MDS25DRoomStyle") as MDS25DRoomStyle
+		if not used:
+			return ctx.error
+	var changing := _has_any(args, ROOM_KEYS.keys() + ["reset", "use", "save_as"])
+	return _with_view(args, changing, func(v: MDS25DView, _o: Dictionary) -> Dictionary:
+		var style: MDS25DRoomStyle = used
+		if not style:
+			style = MDS25DRoomStyle.new() if args.get("reset", false) or not v.room_style else v.room_style
+		var bad := _set_all(style, args, ROOM_KEYS)
+		if not bad.is_empty():
+			return bad
+		if args.has("save_as"):
+			style = _save_as(style, str(args.save_as)) as MDS25DRoomStyle
+			if not style:
+				return ctx.error
+		elif _has_any(args, ROOM_KEYS.keys()):
+			bad = _save_shared(style)
+			if not bad.is_empty():
+				return bad
+		v.room_style = style
+		return {})
+
+# --- Models and objects ----------------------------------------------------------------------------
+
+const MODEL_KEYS := {"height": ["height", "float"], "depth": ["depth", "float"], "turn_time": ["turn_time", "float"],
+	"hide_2d_visual": ["hide_2d_visual", "bool"], "model_faces_right": ["model_faces_right", "bool"], "color": ["color", "color"],
+	"limb_color": ["limb_color", "color"], "glow": ["glow", "bool"], "glow_color": ["glow_color", "color"], "glow_energy": ["glow_energy", "float"]}
+
+## The attachment [param d] describes. Null: see [member MDSMcpContext.error].
+func _attachment(d: Variant) -> MDS25DAttachment:
+	if not d is Dictionary:
+		ctx.error = ctx.fail("bad_arguments", "Each attachment is an object: {shape or scene, point, ...}.")
+		return null
+	var a := MDS25DAttachment.new()
+	if d.has("scene"):
+		a.scene = _scene_3d(str(d.scene))
+		if not a.scene:
+			return null
+	if d.has("shape"):
+		if not d.shape in ATTACHMENT_SHAPES:
+			ctx.error = ctx.fail("bad_arguments", "%s is not a shape: %s." % [d.shape, ", ".join(ATTACHMENT_SHAPES)])
+			return null
+		a.shape = str(d.shape)
+	a.point = str(d.get("point", a.point))
+	for k in ["offset", "rotation"]:
+		if d.has(k):
+			var v: Variant = d[k]
+			if not v is Array or v.size() != 3:
+				ctx.error = ctx.fail("bad_arguments", "%s is [x, y, z]." % k)
+				return null
+			a.set("offset" if k == "offset" else "rotation_degrees", Vector3(float(v[0]), float(v[1]), float(v[2])))
+	if d.has("scale"):
+		a.scale = maxf(float(d.scale), 0.05)
+	if d.has("states"):
+		a.states = PackedStringArray(Array(d.states).map(func(s: Variant) -> String: return str(s)))
+	var bad := _set_all(a, d, {"color": ["color", "color"], "glow": ["glow", "bool"], "glow_color": ["glow_color", "color"]})
+	if not bad.is_empty():
+		ctx.error = bad
+		return null
+	return a
+
+static func _attachment_info(a: MDS25DAttachment) -> Dictionary:
+	var out := {"point": a.point, "scale": a.scale}
+	if a.scene:
+		out.scene = a.scene.resource_path
+	else:
+		out.shape = a.shape
+	if not a.states.is_empty():
+		out.states = Array(a.states)
+	if a.offset != Vector3.ZERO:
+		out.offset = [a.offset.x, a.offset.y, a.offset.z]
+	if a.rotation_degrees != Vector3.ZERO:
+		out.rotation = [a.rotation_degrees.x, a.rotation_degrees.y, a.rotation_degrees.z]
+	if a.glow:
+		out.glow = _hex(a.glow_color)
+	return out
+
+static func _model_info(root: Node, m: MDS25DModel) -> Dictionary:
+	var out := {"body": str(root.get_path_to(m.get_parent())), "node": str(root.get_path_to(m)),
+		"model": m.model.resource_path if m.model else "", "animations": m.animations.duplicate(),
+		"attachments": m.attachments.map(func(a: MDS25DAttachment) -> Dictionary: return _attachment_info(a))}
+	if not m.model:
+		out.figure = {"color": _hex(m.color), "limb_color": _hex(m.limb_color), "glow": m.glow}
+	return out
+
+## The first child of [param body] that passes [param test], or null.
+static func _child_of(body: Node, test: Callable) -> Node:
+	for c in body.get_children():
+		if test.call(c):
+			return c
+	return null
+
+func _model(args: Dictionary, _report: Callable) -> Dictionary:
+	var scene: PackedScene = null
+	if args.has("model") and not str(args.model).is_empty():
+		scene = _scene_3d(str(args.model))
+		if not scene:
+			return ctx.error
+	if args.has("animations") and not args.animations is Dictionary:
+		return ctx.fail("bad_arguments", "animations is {state: animation name}.")
+	var attachments: Array[MDS25DAttachment] = []
+	for d in args.get("attachments", []):
+		var a := _attachment(d)
+		if not a:
+			return ctx.error
+		attachments.append(a)
+	var opened := _edit_scene(args)
+	if opened.is_empty():
+		return ctx.error
+	var root: Node = opened.root
+	var body := root.get_node_or_null(NodePath(str(args.get("node", "."))))
+	if not body is Node2D:
+		return _drop_scene(opened, ctx.fail("node_not_found", "%s isn't a 2D body in %s." % [args.get("node", "."), opened.path], "mds_room_items or mds_scene_tree lists them."))
+	var m := _child_of(body, func(c: Node) -> bool: return c is MDS25DModel) as MDS25DModel
+	var added := m == null
+	if added:
+		m = MDS25DModel.new()
+		m.name = "Model3D"
+		body.add_child(m, true)
+		m.owner = root
+	if args.has("model"):
+		m.model = scene
+	if args.has("animations"):
+		var map := {}
+		for k in args.animations:
+			map[str(k)] = str(args.animations[k])
+		m.animations = map
+	if args.has("offset"):
+		m.offset = _vec2(args.offset)
+	var bad := _set_all(m, args, MODEL_KEYS)
+	if not bad.is_empty():
+		return _drop_scene(opened, bad)
+	if args.has("attachments"):
+		m.attachments = attachments
+	var out := _model_info(root, m)
+	out.scene = opened.path
+	out.added = added
+	if m.model:
+		var r := MDS25DModelCheck.check_scene(m.model, m.animations)
+		out.check = {"ok": r.ok, "problems": r.problems, "warnings": r.warnings, "states": r.states, "animations": r.animations}
+		var missing := m.attachments.filter(func(a: MDS25DAttachment) -> bool:
+			return not a.point in MDS25DFigure.POINTS and not a.point in r.get("bones", []))
+		if not missing.is_empty():
+			out.check.warnings = r.warnings + ["The model has no bone %s for an attachment." % ", ".join(missing.map(func(a: MDS25DAttachment) -> String: return a.point))]
+	else:
+		var off := m.attachments.filter(func(a: MDS25DAttachment) -> bool: return not a.point in MDS25DFigure.POINTS)
+		if not off.is_empty():
+			out.warnings = ["The built-in figure has no point %s: its points are %s." % [", ".join(off.map(func(a: MDS25DAttachment) -> String: return a.point)), ", ".join(MDS25DFigure.POINTS)]]
+	var bad2 := _save_scene(opened)
+	return bad2 if not bad2.is_empty() else out
+
+func _object(args: Dictionary, _report: Callable) -> Dictionary:
+	var scene: PackedScene = null
+	if args.has("scene_3d") and not str(args.scene_3d).is_empty():
+		scene = _scene_3d(str(args.scene_3d))
+		if not scene:
+			return ctx.error
+	var opened := _edit_scene(args)
+	if opened.is_empty():
+		return ctx.error
+	var root: Node = opened.root
+	var obj := root.get_node_or_null(NodePath(str(args.node)))
+	if not obj is Node2D or obj == root:
+		return _drop_scene(opened, ctx.fail("node_not_found", "%s isn't an object in %s." % [args.node, opened.path], "mds_room_items lists them."))
+	var look := _child_of(obj, func(c: Node) -> bool: return c is MDS25DObject) as MDS25DObject
+	var kind := str(args.get("kind", look.kind if look else "auto"))
+	if kind == "auto" and MDS25DObject.kind_of(obj).is_empty() and not scene and not (look and look.scene):
+		return _drop_scene(opened, ctx.fail("unknown_object", "MDS 2.5D has no built-in look for %s (%s)." % [args.node, obj.get_class()], "Give kind (%s) or scene." % ", ".join(MDS25DObject.KINDS)))
+	var added := look == null
+	if added:
+		look = MDS25DObject.new()
+		look.name = "Look3D"
+		obj.add_child(look, true)
+		look.owner = root
+	look.kind = kind
+	if args.has("scene_3d"):
+		look.scene = scene
+	var bad := _set_all(look, args, {"depth": ["depth", "float"], "hide_2d": ["hide_2d", "bool"]})
+	if not bad.is_empty():
+		return _drop_scene(opened, bad)
+	var out := {"scene": opened.path, "node": str(root.get_path_to(look)), "added": added, "kind": look.kind,
+		"shows": look.scene.resource_path if look.scene else (look.kind if look.kind != "auto" else MDS25DObject.kind_of(obj)), "depth": look.depth}
+	var bad2 := _save_scene(opened)
+	return bad2 if not bad2.is_empty() else out
+
+func _room_scene(args: Dictionary, _report: Callable) -> Dictionary:
+	var path := ""
+	if not str(args.scene_3d).is_empty():
+		if not _scene_3d(str(args.scene_3d)):
+			return ctx.error
+		path = MDSMcpGuard.normalize(str(args.scene_3d))
+	var world := ctx.edit_world(args)
+	if not world or not ctx.has_room(world, str(args.room)):
+		return ctx.error
+	world.set_room_value(str(args.room), MDS25DView.ROOM_SCENE_KEY, path)
+	var bad := ctx.save_world(world)
+	return bad if not bad.is_empty() else {"world": world.path, "room": args.room, "scene_3d": path, "built_from_collision": path.is_empty()}
+
+# --- Reading it all --------------------------------------------------------------------------------
+
+func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
+	var out := {}
+	var world := ctx.read_world(args)
+	if not world and (args.has("world") or args.has("room")):
+		return ctx.error
+	if world:
+		var settings := {"world": world.path}
+		for k: String in SETTINGS:
+			settings[k] = world.get_setting(SETTINGS[k], null)
+		out.settings = settings
+	if args.has("game") or not str(ProjectSettings.get_setting(MDSPlayHere.SETTING_PLAY_SCENE, "")).is_empty():
+		var opened := _open_game(args, false)
+		if opened.is_empty():
+			if args.has("game"):
+				return ctx.error
+		else:
+			var info := _view_info(opened)
+			_close(opened)
+			out.view = info
+	if args.has("room") or args.has("scene"):
+		var room := {}
+		var p := ""
+		if args.has("room") and not args.has("scene"):
+			if not ctx.has_room(world, str(args.room)):
+				return ctx.error
+			room.scene_3d = str(world.get_room_value(str(args.room), MDS25DView.ROOM_SCENE_KEY, ""))
+			p = world.get_scene_path(str(args.room))
+		else:
+			p = _scene_path(args)
+			if p.is_empty():
+				return ctx.error
+		room.scene = p
+		if p.is_empty():
+			out.room = room
+			return out
+		var opened := _open_scene(p)
+		if opened.is_empty():
+			return ctx.error
+		var root: Node = opened.root
+		var all := root.find_children("*", "", true, false)
+		room.models = all.filter(func(n: Node) -> bool: return n is MDS25DModel).map(func(m: MDS25DModel) -> Dictionary: return _model_info(root, m))
+		room.objects = all.filter(func(n: Node) -> bool: return n is MDS25DObject).map(func(o: MDS25DObject) -> Dictionary:
+			return {"object": str(root.get_path_to(o.get_parent())), "kind": o.kind, "scene": o.scene.resource_path if o.scene else "", "depth": o.depth})
+		room.objects_by_themselves = all.filter(func(n: Node) -> bool:
+			return not MDS25DObject.kind_of(n).is_empty() and not n.get_children().any(func(c: Node) -> bool: return c is MDS25DObject)).map(func(n: Node) -> Dictionary:
+				return {"object": str(root.get_path_to(n)), "kind": MDS25DObject.kind_of(n)})
+		room.props = all.filter(func(n: Node) -> bool: return n is MDS25DProp).map(func(pr: MDS25DProp) -> Dictionary:
+			return {"node": str(root.get_path_to(pr)), "kind": pr.kind, "scene": pr.scene.resource_path if pr.scene else "", "depth": pr.depth, "copies": pr.placements().size()})
+		var path := MDS25DPath.find_in(root)
+		room.depth_path = Array(path.bends).map(func(b: Vector3) -> Dictionary: return {"x": b.x, "angle": b.y, "radius": b.z}) if path else []
+		root.free()
+		out.room = room
+	if out.is_empty():
+		return ctx.fail("bad_arguments", "Give world, game, room or scene.")
 	return out

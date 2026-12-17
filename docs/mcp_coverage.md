@@ -147,6 +147,26 @@ These answer with an error when the server runs on its own, with the editor clos
 
 `mds_room_preview` draws the room's tile layers, freeform shapes, gates and enemies itself, so it isn't the game's rendering. Stamps, effects and pictures aren't in it: `mds_room_items` lists them.
 
+## MDS 2.5D (the add-on in `addons/MDS25D/`)
+
+The add-on adds these while it is enabled. Each has a node or resource behind it, so the generic node tools reach them too; these do it in one call and check what they are given.
+
+| What | Tool |
+|---|---|
+| The world's 2.5D view: on, perspective or orthographic, tilt, angle, pixels in a metre | `mds25d_settings` |
+| The view in the game scene: hiding the 2D ground and backgrounds, which bodies get a model by themselves, 3D scenes for enemies, bosses and objects, 3D effects, draw distance | `mds25d_view` |
+| The sun, 3D lights from MDS's 2D lights, the world's Environment | `mds25d_light` |
+| Toon bands and outline for all the 3D | `mds25d_art_style` |
+| How rooms are built in 3D from their collision: depth, back wall, colors, textures, chunks | `mds25d_room_style` |
+| A room's own 3D scene in place of the built one | `mds25d_room_scene` |
+| A 3D model for the player, an enemy or a boss: its animations for each state and attack, size, depth, the built-in figure's colors and glow, things held or worn | `mds25d_model` |
+| A gameplay object's 3D look: a built-in shape or a 3D scene | `mds25d_object` |
+| 3D props in front of and behind the play plane | `mds25d_add_prop` |
+| A room's play plane bending into the screen | `mds25d_add_path` |
+| Checking a 3D model before it is used | `mds25d_check_model` |
+| Timing an attack's frames to a model's animation | `mds25d_match_attack` |
+| Reading all of it for a world, its game scene and a room | `mds25d_get` |
+
 ## What has no tool
 
 These only change how the panel looks, or are other ways of doing what a tool does directly:
