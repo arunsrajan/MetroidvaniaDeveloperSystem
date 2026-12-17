@@ -21,6 +21,9 @@ signal asset_changed(asset: MDSPipelineAsset)
 signal transition_finished
 ## The Auto quality stepped to [param quality] (an [enum MDSPipelineAsset.Quality]).
 signal quality_changed(quality: int)
+## The render layers' SubViewports were made again (a Look with other layers): add-ons that put
+## nodes into them ([method get_layer_viewport]) do it again.
+signal layers_rebuilt
 
 const GROUP := &"mds_pipeline"
 
@@ -49,6 +52,14 @@ const GROUP := &"mds_pipeline"
 ## Nodes of these groups are put on the Actor render layer (rim light, outlines that read it) while
 ## the Look draws that layer. A node in the group "mds_no_actor" is left alone.
 @export var actor_groups: PackedStringArray = ["player", "enemy", "enemies", "npc"]
+## Render layers whose SubViewport also draws the 3D world (with a Camera3D an add-on puts in it, see
+## [method get_layer_viewport]), under the 2D items, so the Look's passes run over 3D too. MDS draws
+## no 3D itself: this is for add-ons such as MDS 2.5D. Empty: no layer draws 3D.
+@export var layers_3d: PackedStringArray = []:
+	set(v):
+		layers_3d = v
+		for layer_name: StringName in _layers:
+			(_layers[layer_name] as SubViewport).disable_3d = not draws_3d(layer_name)
 @export_group("Debugging")
 ## Measures what each pass costs on the GPU ([method get_stats], the [MDSPipelineStats] overlay).
 @export var profiling := false
@@ -632,7 +643,7 @@ func _rebuild_layers() -> void:
 		var vp := SubViewport.new()
 		vp.name = "MDSLayer_%s" % def.layer_name
 		vp.world_2d = root_vp.world_2d # same world: the level isn't duplicated
-		vp.disable_3d = true
+		vp.disable_3d = not draws_3d(def.layer_name)
 		vp.canvas_cull_mask = def.cull_mask
 		vp.transparent_bg = def.transparent
 		vp.use_hdr_2d = def.hdr
@@ -645,6 +656,11 @@ func _rebuild_layers() -> void:
 		vp.size = _screen_size()
 		add_child(vp)
 		_layers[def.layer_name] = vp
+	layers_rebuilt.emit()
+
+## Whether the SubViewport of render layer [param layer_name] draws 3D ([member layers_3d]).
+func draws_3d(layer_name: StringName) -> bool:
+	return layers_3d.has(String(layer_name))
 
 func _create_output() -> void:
 	_output_tex = Texture2DRD.new()

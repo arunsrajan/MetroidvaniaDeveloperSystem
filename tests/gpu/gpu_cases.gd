@@ -111,6 +111,8 @@ static func cases() -> Array:
 	# Its code is loaded only when it runs, so the other cases start exactly as before.
 	out.append({"name": "boss_fight_start", "look": "none", "frames": 2, "fixed_fps": true, "setup": _boss_fight.bind(45), "check": _check_boss})
 	out.append({"name": "boss_fight_later", "look": "none", "frames": 2, "fixed_fps": true, "setup": _boss_fight.bind(240), "check": _check_boss})
+	# The MDS 2.5D add-on: a 3D block and a glowing ball under the default Look (world and glow).
+	out.append({"name": "mds25d_pipeline", "look": "default", "setup": _mds25d, "check": _check_mds25d})
 	return out
 
 ## [param look] with an MDSRimLightPass after its light pass (or first).
@@ -580,3 +582,14 @@ static func _creature_masked(fixture: Node, _pipeline: MDSPipeline) -> void:
 	p.strength = 4.0
 	var s := _creature(fixture, Vector2(160, 110), 4.0, p)
 	(s.get_child(0) as MDSGlow).mask = ImageTexture.create_from_image(img)
+
+# The 2.5D case's code is in its own file, loaded only when the case runs: the add-on's scripts
+# load MDSWorldGame and much of MDS with it, and loading them before the other cases changes
+# look_glowshroom_hollow's picture (it does on main too, with any reference to MDSWorldGame here).
+static func _mds25d(fixture: Node, pipeline: MDSPipeline) -> void:
+	var s: Variant = load("res://tests/gpu/gpu_mds25d.gd")
+	await s.setup(fixture, pipeline)
+
+static func _check_mds25d(fixture: Node, pipeline: MDSPipeline) -> String:
+	var s: Variant = load("res://tests/gpu/gpu_mds25d.gd")
+	return s.check(fixture, pipeline)
