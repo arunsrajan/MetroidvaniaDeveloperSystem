@@ -1,0 +1,107 @@
+@tool
+@icon("res://addons/MDS25D/icons/mds25d_prop.svg")
+class_name MDS25DProp
+extends Node2D
+## A 3D prop placed in a 2D room: a tree, a rock, a crystal, your own 3D scene. Put it where it
+## stands (its origin is the prop's foot) and set how far behind or in front of the play plane it
+## is ([member depth]). It is only for looks: nothing collides with it, and the 2D game ignores it.
+## In 2D it draws an outline in the editor and nothing in the game; [MDS25DView] shows it in 3D.
+##
+## [member scene] is any 3D scene (a .glb or .gltf, or a scene of your own); without one it is the
+## built-in [member kind] ([constant MDS25DShapes.PROPS]). [member scatter] places several copies
+## along [member scatter_width], each a little different, for a row of grass or a stand of trees.
+
+const GROUP := &"mds25d_prop"
+
+## A 3D scene to show. Empty: the built-in [member kind].
+@export var scene: PackedScene:
+	set(v):
+		scene = v
+		queue_redraw()
+@export_enum("tree", "pine", "bush", "rock", "pillar", "crystal", "mushroom", "crate", "grass", "lantern", "stalagmite", "arch") var kind := "tree":
+	set(v):
+		kind = v
+		queue_redraw()
+## How tall it is (px, like the 2D world). With a [member scene]: its height is scaled to this
+## (0: as the scene is, 1 m = 1 m).
+@export_range(0.0, 2048.0, 1.0, "or_greater") var size := 128.0:
+	set(v):
+		size = v
+		queue_redraw()
+## How far it stands in front of (+) or behind (-) the play plane (m).
+@export_range(-30.0, 10.0, 0.05) var depth := -1.5
+## Its color (transparent: the built-in prop's own).
+@export var color := Color(0, 0, 0, 0)
+## Turns it around its up axis (degrees).
+@export_range(-180.0, 180.0, 1.0) var turn := 0.0
+## Makes it glow with MDS-SRP's glow (and Godot's).
+@export var glow := false
+@export var glow_color := Color(1.0, 0.85, 0.5)
+@export_range(0.0, 16.0, 0.1) var glow_energy := 1.5
+@export_group("Scatter")
+## How many copies, spread over [member scatter_width] (1: just this one).
+@export_range(1, 64) var scatter := 1:
+	set(v):
+		scatter = maxi(v, 1)
+		queue_redraw()
+## How wide a row the copies spread over (px), centred on the node.
+@export_range(0.0, 8192.0, 1.0) var scatter_width := 256.0:
+	set(v):
+		scatter_width = v
+		queue_redraw()
+## How much deeper or nearer a copy may be (m), and how much bigger or smaller (fraction).
+@export_range(0.0, 10.0, 0.05) var scatter_depth := 0.5
+@export_range(0.0, 0.9, 0.01) var scatter_size := 0.25
+## Makes a different scatter.
+@export var seed := 0
+
+func _enter_tree() -> void:
+	add_to_group(GROUP)
+
+## Where each copy stands: [{at: Vector2 (2D world px), depth, size (px), turn (deg), seed}].
+func placements() -> Array:
+	var out: Array = []
+	var origin := global_position if is_inside_tree() else position
+	if scatter <= 1:
+		out.append({"at": origin, "depth": depth, "size": size, "turn": turn, "seed": seed})
+		return out
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(seed) + 17
+	for i in scatter:
+		var x := lerpf(-scatter_width * 0.5, scatter_width * 0.5, (float(i) + rng.randf_range(0.2, 0.8)) / scatter)
+		out.append({"at": origin + Vector2(x, 0), "depth": depth + rng.randf_range(-scatter_depth, scatter_depth),
+			"size": size * (1.0 + rng.randf_range(-scatter_size, scatter_size)), "turn": turn + rng.randf_range(-180.0, 180.0), "seed": seed + i})
+	return out
+
+## One copy in 3D, [param ppm] pixels to a metre, its own space (stands on y = 0, faces +z).
+func make_3d(ppm: float, copy: Dictionary) -> Node3D:
+	var height_m: float = float(copy.size) / maxf(ppm, 0.001)
+	var n: Node3D
+	if scene:
+		var inst := scene.instantiate()
+		n = inst as Node3D
+		if not n:
+			if inst:
+				inst.free()
+			n = MDS25DShapes.prop("crate", height_m, Color.MAGENTA)
+		elif height_m > 0.0:
+			var b := MDS25DShapes.bounds_of(n)
+			if b.size.y > 0.0001:
+				n.scale *= height_m / b.size.y
+	else:
+		n = MDS25DShapes.prop(kind, maxf(height_m, 0.05), color, int(copy.seed))
+	if glow:
+		MDS25DGlow.mark(n, glow_color, glow_energy)
+	return n
+
+func _draw() -> void:
+	if not Engine.is_editor_hint():
+		return
+	var col := Color(0.55, 1.0, 0.6, 0.8)
+	for c in placements():
+		var at: Vector2 = (c.at as Vector2) - (global_position if is_inside_tree() else position)
+		var h: float = c.size
+		var w := h * (1.0 if kind in ["crate", "arch", "bush", "rock", "grass"] else 0.5)
+		draw_rect(Rect2(at + Vector2(-w * 0.5, -h), Vector2(w, h)), Color(col, 0.08))
+		draw_rect(Rect2(at + Vector2(-w * 0.5, -h), Vector2(w, h)), col, false, 1.5)
+	draw_string(ThemeDB.fallback_font, Vector2(-20, 14), "3D %s" % ("scene" if scene else kind), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)

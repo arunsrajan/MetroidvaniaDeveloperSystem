@@ -14,24 +14,86 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
 - **One game scene:** add an `MDS25DView` node as a child of your `MDSWorldGame`.
 - **Every game of a world:** enable the add-on (Project Settings > Plugins > MDS 2.5D) and set the
   world setting `view_25d` to `true`. The add-on's `MDS25D` autoload then gives the game a view.
-  `view_25d_angle` (degrees) and `view_25d_ppm` (pixels to a metre) tune it.
+  `view_25d_projection` (`perspective` or `orthographic`), `view_25d_tilt` and `view_25d_angle`
+  (degrees) and `view_25d_ppm` (pixels to a metre) tune it.
 
 ## What the view does
 
 - **Camera:** `MDS25DCamera` follows the 2D camera every frame (position, zoom and turn), so the 3D
-  play plane is exactly where the 2D world is drawn. 64 px is 1 m by default; `view_angle` is the
-  perspective (0: flat, orthogonal).
+  play plane is exactly where the 2D world is drawn. 64 px is 1 m by default.
+  - **Perspective** (the default): `view_angle` is the field of view (degrees); a small angle looks
+    nearly flat, a large one shows more depth.
+  - **Orthographic** (`projection`, world setting `view_25d_projection` = `"orthographic"`): no
+    perspective, the classic 2.5D side view. `tilt` (degrees, world setting `view_25d_tilt`) looks
+    down on the play plane so the tops of the ground show; the plane is stretched by 1/cos(tilt) so
+    the 2D and 3D still line up pixel for pixel. `MDS25DView.set_projection()` changes it in play.
 - **Rooms:** each room's 3D is built from what collides in it (`MDS25DRoomBuilder`): solid
   freeform shapes, platforms, tile layers and static bodies become blocks with lighter tops, with a
   wall behind (`MDS25DRoomStyle`). The 2D ground is faded out but still collides. A room can use a
   hand-made 3D scene instead: the room value `scene_3d` in the world file.
-- **Characters:** the player and enemies get an `MDS25DModel`: your own 3D model (a `.glb` or scene,
-  scaled to the body, its animations played by state name) or a built-in jointed figure that poses
-  for each MDS player state. It stands on the body's feet and turns with `facing`.
+- **Large rooms:** the ground is merged into chunks (`MDS25DRoomStyle.chunk_size`, 2048 px), each
+  one mesh, so Godot can skip the chunks off screen; `draw_distance` (on the view or the style, m)
+  stops drawing what is further from the camera than that.
+- **Depth paths:** an `MDS25DPath` in a room bends its play plane in 3D: each bend (x px, angle,
+  radius) turns the corridor into the screen or out of it. The ground, characters, props, lights
+  and camera follow the bend; the 2D game still plays left to right.
+- **Characters:** the player, enemies and bosses get an `MDS25DModel`: your own 3D model (a `.glb`
+  or scene, scaled to the body, its animations played by state name) or a built-in figure. The
+  player's figure poses for each MDS player state; enemies get a creature that fits their look
+  (crawler, bat, turret, beetle, worm, knight; `MDS25DCreature`) and bosses a large knight with a
+  sword. `MDS25DView.enemy_models` gives enemies your own models, by class name, group, script or node name.
+- **Attacks:** an attack's swing is timed to the 2D attack's frames: the model's attack animation is
+  sped up or slowed so its `hit` marker lands as the hitbox comes out (`MDS25DAttackTiming`). The
+  MCP tool `mds25d_match_attack` does the reverse, setting the attack's frames from the animation.
+- **Attachments:** `MDS25DModel.attachments` hangs weapons, shields, lanterns, hats or orbs
+  (`MDS25DAttachment`: a built-in shape or your scene) on a hand, the head, torso, hips or a foot,
+  shown always or only in some states.
+- **Objects:** pickups, benches, checkpoints, map boards, switches, doors, arena bars, barriers,
+  breakable walls, NPCs and lore tablets get a 3D look (`MDS25DObject`, `auto_objects`) that
+  follows the 2D object and shows its state: a door slides open, a switch is thrown, a checkpoint
+  lights up. `object_models` (kind -> scene) or an `MDS25DObject` you add yourself sets your own.
+- **Props:** an `MDS25DProp` in a room puts 3D scenery in front of or behind the play plane: a
+  built-in kind (tree, pine, bush, rock, pillar, crystal, mushroom, crate, grass, lantern,
+  stalagmite, arch) or your scene, one or scattered along a stretch. Props never collide.
+- **Lights:** every `MDSLight` gets a 3D light with shadows (`lights_3d`, `MDS25DLights`), with its
+  colour, radius, flicker and pulse, a little in front of the plane (`light_depth`).
+- **Effects:** hit sparks (`MDSHitParticles`) burst in 3D, and the player kicks up dust when landing,
+  jumping and running (`effects_3d`, `MDS25DEffects`).
+- **Art style:** an `MDS25DArtStyle` on the view gives everything toon shading (`bands`, `shade`,
+  `rim`) and an ink outline (`outline_color`, `outline_width`; `outline_rooms` for the ground too).
 - **MDS-SRP:** with a Look running, the 3D is drawn inside the pipeline's world layer, so grade,
   fog and light shafts apply to it. `MDS25DGlow.mark()` (or `MDS25DModel.glow`) makes 3D glow with
   MDS-SRP's bloom.
 
-## Not yet
+## In the editor
 
-3D paths that turn in depth, 3D lighting from MDS lights, MCP tools and editor tools for the add-on.
+Enabling the add-on adds a **2.5D** dock (`MDS25DPreview`): the room open in the 2D editor as the
+game will draw it, rebuilt as you edit, with its props, objects and lights. Pick perspective or
+orthographic, the tilt and the angle; **Follow 2D view** keeps the 3D camera on the 2D editor's
+view, and **Toon** tries the art style. `MDS25DPath`, `MDS25DProp` and `MDS25DObject` have their own
+icons, and paths and props draw where they are in the 2D editor.
+
+## MCP tools
+
+With the add-on enabled, the MDS MCP server gains: `mds25d_settings` (the world's view: on,
+projection, tilt, angle, ppm), `mds25d_add_prop`, `mds25d_add_path` (bends: [] removes it),
+`mds25d_check_model` (the check below) and `mds25d_match_attack`.
+
+## Importing models
+
+`MDS25DModelCheck.check("res://models/knight.glb")` (or the MCP tool `mds25d_check_model`) says
+what to fix in a model. To pass:
+
+- **A 3D scene with meshes:** a `.glb` or `.gltf` (best), `.blend`, `.fbx` or `.tscn`, imported as a
+  scene (Godot's default for glTF).
+- **Feet at the origin**, standing on y = 0. The model is scaled to the body's height, so any size
+  works, but a model far off its origin is placed wrong.
+- **Facing:** the front along +z (glTF's front). A model that faces left in its own scene sets
+  `model_faces_right` off.
+- **Animations named for the states:** idle, run, jump, fall, attack, hurt, death, wallslide, dash
+  (`MDS25DModel.animations` maps other names). A state with no animation keeps the last one playing.
+- **Hit markers:** in each attack animation, a marker `hit` (or `hit_start`) where the blow lands and
+  `hit_end` where it stops (Animation panel: right-click the time line > Insert Marker).
+- **Bones for attachments:** a skeleton with bones named like `hand_r`, `hand.r`, `RightHand` or
+  Mixamo's `mixamorig:RightHand` (also head, spine/chest, hips, feet).
+- **Not too heavy:** under about 60,000 triangles; characters are small on screen.

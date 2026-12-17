@@ -55,7 +55,9 @@ static func _scan(n: Node, room: Node, style: MDS25DRoomStyle, out: Array) -> vo
 		if layer.enabled and layer.collision_enabled and layer.tile_set:
 			_tiles(layer, room, style, out)
 		return
-	if (n is StaticBody2D or n is AnimatableBody2D) and n.process_mode != Node.PROCESS_MODE_DISABLED:
+	# Doors, bars, barriers and breakable walls get their own 3D ([MDS25DObject]), which opens,
+	# lifts and breaks with them.
+	if (n is StaticBody2D or n is AnimatableBody2D) and n.process_mode != Node.PROCESS_MODE_DISABLED and MDS25DObject.kind_of(n).is_empty():
 		var xf := _xf(n as Node2D, room)
 		for c in n.get_children():
 			var poly := PackedVector2Array()
@@ -140,22 +142,27 @@ static func merge_cells(cells: Dictionary) -> Array[Rect2i]:
 		done.append(open[s])
 	return done
 
-## The room in 3D, a Node3D holding one mesh per piece of ground and the back wall.
-## [param bounds]: the room's rectangle in the 2D world (px), for the back wall; empty: the ground's.
-static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.DEFAULT_PPM, bounds := Rect2()) -> Node3D:
+## The room in 3D: a Node3D holding the ground (merged into one mesh per [member
+## MDS25DRoomStyle.chunk_size] square, per kind and texture, so the parts of a large room out of
+## view are not drawn) and the back wall. [param bounds]: the room's rectangle in the 2D world (px),
+## for the back wall; empty: the ground's. [param mapping]: where the 2D world is drawn in 3D (with
+## a tilt or a depth path); null: straight on, [param ppm] pixels to a metre.
+static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.DEFAULT_PPM, bounds := Rect2(), mapping: MDS25DMapping = null) -> Node3D:
 	if not style:
 		style = MDS25DRoomStyle.new()
+	if not mapping:
+		mapping = MDS25DMapping.new(ppm)
+	var cuts := mapping.bend_cuts() if mapping.has_bends() else PackedFloat64Array()
 	var root := Node3D.new()
 	root.name = "Room3D"
 	var solids := collect(room, style)
 	var all := Rect2()
 	var first := true
-	var i := 0
+	var groups := {} ## key -> {tool: SurfaceTool, texture, aabb}
+	var order: Array = []
 	for s: Dictionary in solids:
 		var poly: PackedVector2Array = s.polygon
-		var r := Rect2(poly[0], Vector2.ZERO)
-		for p in poly:
-			r = r.expand(p)
+		var r := _rect(poly)
 		all = r if first else all.merge(r)
 		first = false
 		var z0 := -style.depth_back
@@ -164,11 +171,29 @@ static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.
 			z0 = -style.platform_depth * 0.5
 			z1 = style.platform_depth * 0.5
 			poly = _platform_slab(poly, style.platform_thickness)
+		var key := "%s|%s|%s" % [_chunk(r.get_center(), style.chunk_size), s.kind, s.texture.resource_path if s.texture and not s.texture.resource_path.is_empty() else str(s.texture)]
+		if not groups.has(key):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groups[key] = {"tool": st, "texture": s.texture, "kind": s.kind, "count": 0}
+			order.append(key)
+		var g: Dictionary = groups[key]
+		add_prism(g.tool, poly, mapping, z0, z1, s.side, s.top, true, cuts)
+		g.count += 1
+	var i := 0
+	for key: String in order:
+		var g: Dictionary = groups[key]
 		var mi := MeshInstance3D.new()
 		mi.name = "Ground%d" % i
 		i += 1
-		mi.mesh = prism(poly, ppm, z0, z1, s.side, s.top)
-		mi.material_override = _material(style, s.texture, ppm)
+		mi.mesh = (g.tool as SurfaceTool).commit()
+		mi.material_override = _material(style, g.texture, ppm)
+		mi.set_meta(&"mds25d_kind", g.kind)
+		mi.set_meta(&"mds25d_pieces", g.count)
+		if style.draw_distance > 0.0:
+			mi.visibility_range_end = style.draw_distance
+			mi.visibility_range_end_margin = style.draw_distance * 0.1
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mi)
 	if style.back_wall:
 		var wall := bounds if bounds.has_area() else all
@@ -176,19 +201,31 @@ static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.
 			wall = wall.grow(style.back_wall_margin)
 			var mi := MeshInstance3D.new()
 			mi.name = "BackWall"
-			mi.mesh = prism(MDSGeometry.rect_polygon(wall), ppm, -style.back_wall_depth - 0.1, -style.back_wall_depth, style.back_wall_color, style.back_wall_color, false)
-			var m := _material(style, null, ppm)
-			mi.material_override = m
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			add_prism(st, MDSGeometry.rect_polygon(wall), mapping, -style.back_wall_depth - 0.1, -style.back_wall_depth, style.back_wall_color, style.back_wall_color, true, cuts)
+			mi.mesh = st.commit()
+			mi.material_override = _material(style, null, ppm)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 	root.set_meta(&"mds25d_pieces", solids.size())
+	root.set_meta(&"mds25d_chunks", order.size())
 	return root
 
-## A one-way platform's outline cut to its top [param thickness] px (a thin slab, not a block).
-static func _platform_slab(poly: PackedVector2Array, thickness: float) -> PackedVector2Array:
+static func _rect(poly: PackedVector2Array) -> Rect2:
 	var r := Rect2(poly[0], Vector2.ZERO)
 	for p in poly:
 		r = r.expand(p)
+	return r
+
+static func _chunk(p: Vector2, size: float) -> Vector2i:
+	if size <= 0.0:
+		return Vector2i.ZERO
+	return Vector2i(floori(p.x / size), floori(p.y / size))
+
+## A one-way platform's outline cut to its top [param thickness] px (a thin slab, not a block).
+static func _platform_slab(poly: PackedVector2Array, thickness: float) -> PackedVector2Array:
+	var r := _rect(poly)
 	if r.size.y <= thickness:
 		return poly
 	var cut := Geometry2D.intersect_polygons(poly, MDSGeometry.rect_polygon(Rect2(r.position, Vector2(r.size.x, thickness))))
@@ -214,37 +251,94 @@ static func _material(style: MDS25DRoomStyle, texture: Texture2D, ppm: float) ->
 static func prism(poly: PackedVector2Array, ppm: float, z0: float, z1: float, side: Color, top: Color, front_face := true) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := poly.size()
-	if n < 3:
+	if poly.size() < 3:
 		return ArrayMesh.new()
+	add_prism(st, poly, MDS25DMapping.new(ppm), z0, z1, side, top, front_face)
+	return st.commit()
+
+## Adds the block of [param poly] to [param st], drawn through [param mapping]. [param cuts]: 2D x
+## positions (px, sorted) where it is cut into strips, so it can follow a bending path.
+static func add_prism(st: SurfaceTool, poly: PackedVector2Array, mapping: MDS25DMapping, z0: float, z1: float, side: Color, top: Color, front_face := true, cuts := PackedFloat64Array()) -> void:
+	if poly.size() < 3:
+		return
 	var sgn := 1.0 if MDSGeometry.signed_area(poly) > 0.0 else -1.0
+	var edge_poly := _split_edges(poly, cuts) if not cuts.is_empty() else poly
+	var n := edge_poly.size()
 	# Sides.
 	for i in n:
-		var a := poly[i]
-		var b := poly[(i + 1) % n]
+		var a := edge_poly[i]
+		var b := edge_poly[(i + 1) % n]
 		var d := b - a
 		if d.length_squared() < 0.0001:
 			continue
 		var out2 := Vector2(d.y, -d.x).normalized() * sgn
-		var normal := Vector3(out2.x, -out2.y, 0.0)
 		var c := top if out2.y < -0.5 else side
-		var a0 := MDS25DSpace.to_3d(a, ppm, z0)
-		var a1 := MDS25DSpace.to_3d(a, ppm, z1)
-		var b0 := MDS25DSpace.to_3d(b, ppm, z0)
-		var b1 := MDS25DSpace.to_3d(b, ppm, z1)
+		var a0 := mapping.to_world(a, z0)
+		var a1 := mapping.to_world(a, z1)
+		var b0 := mapping.to_world(b, z0)
+		var b1 := mapping.to_world(b, z1)
+		# The face's own normal, turned to point out of the block.
+		var normal := (b0 - a0).cross(a1 - a0).normalized()
+		var flat_out := mapping.basis_at((a.x + b.x) * 0.5) * Vector3(out2.x, -out2.y, 0.0)
+		if normal.dot(flat_out) < 0.0:
+			normal = -normal
 		for v in [a0, b0, b1, a0, b1, a1]:
 			st.set_color(c)
 			st.set_normal(normal)
 			st.add_vertex(v)
 	# Front face.
 	if front_face:
-		var tris := triangulate(poly)
-		for k in range(0, tris.size(), 3):
-			for j in 3:
-				st.set_color(side)
-				st.set_normal(Vector3.BACK)
-				st.add_vertex(MDS25DSpace.to_3d(poly[tris[k + j]], ppm, z1))
-	return st.commit()
+		var parts: Array = [poly] if cuts.is_empty() else _strips(poly, cuts)
+		for part: PackedVector2Array in parts:
+			var tris := triangulate(part)
+			for k in range(0, tris.size(), 3):
+				var pa := part[tris[k]]
+				var pb := part[tris[k + 1]]
+				var pc := part[tris[k + 2]]
+				var normal := mapping.normal_at((pa.x + pb.x + pc.x) / 3.0)
+				for p in [pa, pb, pc]:
+					st.set_color(side)
+					st.set_normal(normal)
+					st.add_vertex(mapping.to_world(p, z1))
+
+## [param poly] with a point added wherever an edge crosses one of [param cuts] (x, px).
+static func _split_edges(poly: PackedVector2Array, cuts: PackedFloat64Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := poly.size()
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		out.append(a)
+		if is_equal_approx(a.x, b.x):
+			continue
+		var lo := minf(a.x, b.x)
+		var hi := maxf(a.x, b.x)
+		var xs: Array = []
+		for x in cuts:
+			if x > lo + 0.01 and x < hi - 0.01:
+				xs.append(x)
+		if a.x > b.x:
+			xs.reverse()
+		for x: float in xs:
+			out.append(a.lerp(b, (x - a.x) / (b.x - a.x)))
+	return out
+
+## [param poly] cut into vertical strips at [param cuts] (x, px).
+static func _strips(poly: PackedVector2Array, cuts: PackedFloat64Array) -> Array:
+	var r := _rect(poly)
+	var edges: Array = [r.position.x - 1.0]
+	for x in cuts:
+		if x > r.position.x and x < r.end.x:
+			edges.append(x)
+	edges.append(r.end.x + 1.0)
+	if edges.size() == 2:
+		return [poly]
+	var out: Array = []
+	for i in edges.size() - 1:
+		var band := MDSGeometry.rect_polygon(Rect2(edges[i], r.position.y - 1.0, edges[i + 1] - edges[i], r.size.y + 2.0))
+		for piece in Geometry2D.intersect_polygons(poly, band):
+			out.append(piece)
+	return out
 
 ## Triangles of a 2D outline (indices); outlines that cross themselves are cut by a Delaunay
 ## triangulation of their points, keeping the triangles inside.

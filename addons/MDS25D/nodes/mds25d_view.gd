@@ -3,8 +3,9 @@
 class_name MDS25DView
 extends Node
 ## Shows an MDS game in 2.5D: the 2D game runs as it always does (movement, collision, combat,
-## rooms, gates, the room camera), and a 3D world is drawn under it, seen through a perspective
-## camera that follows the 2D camera exactly ([MDS25DCamera]).
+## rooms, gates, the room camera), and a 3D world is drawn under it, seen through a camera that
+## follows the 2D camera exactly ([MDS25DCamera]): in perspective, or orthographic with a tilt
+## ([member projection], [member tilt]).
 ##
 ## Add it to the game scene, under the [MDSWorldGame] (or turn on [b]2.5D view[/b] in the world's
 ## settings: [code]view_25d[/code], and the MDS 2.5D add-on adds one). For every room it shows:
@@ -13,7 +14,11 @@ extends Node
 ## - otherwise the room built in 3D from its 2D collision ([MDS25DRoomBuilder], [member room_style]).
 ## The flat ground, the 2D backgrounds and MDS's drawn 2.5D are hidden while the 3D shows (the
 ## physics stays). Characters get a 3D look from an [MDS25DModel] under them; with
-## [member auto_models] the player and enemies get the built-in figure until they have one.
+## [member auto_models] the player, enemies and bosses get a built-in one until they have one.
+## Pickups, doors, switches, benches and the like get an [MDS25DObject] ([member auto_objects]),
+## [MDS25DProp]s in a room are shown in 3D, MDS's 2D lights light the 3D too ([member lights_3d]),
+## hit particles and dust fly in 3D ([member effects_3d]), and a room's [MDS25DPath] bends its play
+## plane in 3D. [member art_style] gives it all one look (toon bands and an outline).
 ##
 ## With MDS-SRP running ([MDSPipeline]), the 3D world is drawn inside the pipeline's world layer, so
 ## the Look's glow, fog, light shafts and colour grading cover the 3D rooms too.
@@ -23,6 +28,8 @@ const GROUP := &"mds25d_view"
 const SETTING := "view_25d"
 const SETTING_ANGLE := "view_25d_angle"
 const SETTING_PPM := "view_25d_ppm"
+const SETTING_PROJECTION := "view_25d_projection"
+const SETTING_TILT := "view_25d_tilt"
 ## The room key naming a room's 3D scene.
 const ROOM_SCENE_KEY := "scene_3d"
 
@@ -30,8 +37,17 @@ const ROOM_SCENE_KEY := "scene_3d"
 @export var game: MDSWorldGame
 ## Pixels in one metre: how big the 2D world is in 3D. 64 makes a 64 px tile one metre.
 @export var pixels_per_metre := MDS25DSpace.DEFAULT_PPM
+enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
+## PERSPECTIVE: things behind the play plane move slower as the view scrolls ([member view_angle]).
+## ORTHOGRAPHIC: no perspective; everything moves together, and [member tilt] shows the tops.
+@export var projection: ViewProjection = ViewProjection.PERSPECTIVE
 ## The camera's perspective, top to bottom (degrees): small is flat, large is deep.
 @export_range(5.0, 100.0, 0.5) var view_angle := 30.0
+## With ORTHOGRAPHIC: how far the camera looks down (degrees; 0 straight on). The 3D world is
+## stretched up to match ([MDS25DMapping]), so the play plane still lines up with the 2D game.
+@export_range(0.0, 60.0, 0.5) var tilt := 0.0
+## One look for all the 3D: toon bands of light and an outline. Empty: Godot's own shading.
+@export var art_style: MDS25DArtStyle
 ## How rooms without a 3D scene are built.
 @export var room_style: MDS25DRoomStyle
 ## Hide the room's flat ground (it still collides).
@@ -40,7 +56,17 @@ const ROOM_SCENE_KEY := "scene_3d"
 ## 3D world. They come back as layers in depth in a later version of MDS 2.5D.
 @export var hide_2d_backgrounds := true
 ## Bodies in these groups get an [MDS25DModel] (the built-in figure) if they have none.
-@export var auto_models: PackedStringArray = ["player", "enemy"]
+@export var auto_models: PackedStringArray = ["player", "enemy", "boss"]
+## 3D scenes for enemies and bosses: a class name ("MDSBoss"), a group, a script path or a node
+## name -> a PackedScene (or its path). The first that fits wins; others get the built-in creature.
+@export var enemy_models: Dictionary = {}
+## Gameplay objects ([MDS25DObject]) get a 3D look by themselves.
+@export var auto_objects := true
+## 3D scenes for objects: a kind ([constant MDS25DObject.KINDS]), a class name or a script path ->
+## a PackedScene (or its path).
+@export var object_models: Dictionary = {}
+## Things further than this from the camera are not drawn (m; 0: everything is drawn).
+@export_range(0.0, 1000.0, 1.0) var draw_distance := 0.0
 @export_group("Light")
 ## A sun with shadows. Off: light the 3D world yourself.
 @export var sun := true
@@ -52,6 +78,15 @@ const ROOM_SCENE_KEY := "scene_3d"
 ## The world's look (sky, ambient light, fog, glow). Empty: a plain one, unless the scene already
 ## has a WorldEnvironment.
 @export var environment: Environment
+## MDS's 2D lights ([MDSLight]) light the 3D world too ([MDS25DLights]).
+@export var lights_3d := true
+## How far in front of the play plane the 3D lights stand (m).
+@export_range(0.0, 10.0, 0.05) var light_depth := 1.2
+## How strong the 3D lights are, compared with the 2D ones.
+@export_range(0.0, 16.0, 0.05) var light_energy_scale := 1.5
+@export_group("Effects")
+## Hit particles fly in 3D, and the player throws up dust ([MDS25DEffects]).
+@export var effects_3d := true
 
 ## The 3D root everything 3D hangs under.
 var root3d: Node3D
@@ -59,6 +94,14 @@ var root3d: Node3D
 var camera: MDS25DCamera
 ## The rooms shown: room id -> their Node3D.
 var rooms: Dictionary = {}
+## Where the 2D world is drawn in 3D (the tilt's stretch, the current room's depth path).
+var mapping := MDS25DMapping.new()
+## The 3D lights made from MDS lights, and the 3D effects.
+var lights: MDS25DLights
+var effects: MDS25DEffects
+var _time := 0.0
+var _player: Node2D
+var _settings_read := false
 var _pipeline: MDSPipeline
 var _pipe_cameras: Dictionary = {} ## layer name -> MDS25DCamera
 var _hidden: Array = [] ## [CanvasItem, what it was]
@@ -83,7 +126,9 @@ func _ready() -> void:
 	if not room_style:
 		room_style = MDS25DRoomStyle.new()
 	if game:
-		_read_settings()
+		if game.world:
+			_settings_read = true
+			_read_settings()
 		if hide_2d_backgrounds:
 			# Set before the first room is dressed (the game starts deferred).
 			game.room_parallax = false
@@ -99,7 +144,13 @@ func _ready() -> void:
 	_tune(camera)
 	add_child(camera)
 	camera.make_current()
+	_update_mapping()
 	_make_light()
+	lights = MDS25DLights.new()
+	lights.depth = light_depth
+	lights.energy_scale = light_energy_scale
+	lights.draw_distance = draw_distance
+	effects = MDS25DEffects.new(self, root3d)
 	get_tree().node_added.connect(_on_node_added)
 	for g in auto_models:
 		for n in get_tree().get_nodes_in_group(g):
@@ -117,10 +168,95 @@ func _read_settings() -> void:
 	var p: Variant = game.world.get_setting(SETTING_PPM, null)
 	if p != null and float(p) > 0.0:
 		pixels_per_metre = float(p)
+	var pr: Variant = game.world.get_setting(SETTING_PROJECTION, null)
+	if pr != null:
+		projection = ViewProjection.ORTHOGRAPHIC if str(pr).to_lower().begins_with("orth") or str(pr) == "1" else ViewProjection.PERSPECTIVE
+	var t: Variant = game.world.get_setting(SETTING_TILT, null)
+	if t != null:
+		tilt = clampf(float(t), 0.0, 60.0)
+
+func _update_mapping() -> void:
+	mapping.ppm = pixels_per_metre
+	mapping.tilt = tilt if projection == ViewProjection.ORTHOGRAPHIC else 0.0
 
 func _tune(c: MDS25DCamera) -> void:
 	c.pixels_per_metre = pixels_per_metre
 	c.view_angle = view_angle
+	c.projection = Camera3D.PROJECTION_ORTHOGONAL if projection == ViewProjection.ORTHOGRAPHIC else Camera3D.PROJECTION_PERSPECTIVE
+	c.tilt = tilt
+	c.mapping = mapping
+
+## Changes the projection and tilt while the game runs; rooms are built again to match.
+func set_projection(p_projection: ViewProjection, p_tilt := -1.0) -> void:
+	projection = p_projection
+	if p_tilt >= 0.0:
+		tilt = p_tilt
+	var old := mapping.stretch()
+	_update_mapping()
+	for c: MDS25DCamera in [camera] + _pipe_cameras.values():
+		if c and is_instance_valid(c):
+			_tune(c)
+	if not is_equal_approx(old, mapping.stretch()):
+		rebuild_rooms()
+
+## The 3D point the 2D point [param p] (px) is drawn at, [param depth] m in front of the play plane.
+func to_world(p: Vector2, depth := 0.0) -> Vector3:
+	return mapping.to_world(p, depth)
+
+## The basis of a thing standing at 2D x [param x] (turned with a depth path, stretched with a tilt).
+func basis_at(x: float) -> Basis:
+	return mapping.basis_at(x)
+
+## Every room shown, built again (after the mapping changed).
+func rebuild_rooms() -> void:
+	var shown := _room_nodes.duplicate()
+	for id: String in shown:
+		remove_room(id)
+	for id: String in shown:
+		var room: Node2D = shown[id]
+		if is_instance_valid(room) and room.is_inside_tree():
+			_show_room(id, room)
+
+## The 3D scene [member enemy_models] gives [param body], or null.
+func enemy_model_for(body: Node) -> PackedScene:
+	return _model_in(enemy_models, body, "")
+
+## The 3D scene [member object_models] gives [param obj] of kind [param kind], or null.
+func object_model_for(obj: Node, kind: String) -> PackedScene:
+	return _model_in(object_models, obj, kind)
+
+static func _model_in(models: Dictionary, n: Node, kind: String) -> PackedScene:
+	if models.is_empty() or not n:
+		return null
+	var keys: Array = []
+	if not kind.is_empty():
+		keys.append(kind)
+	var sc := n.get_script() as Script
+	while sc:
+		if not sc.get_global_name().is_empty():
+			keys.append(String(sc.get_global_name()))
+		if not sc.resource_path.is_empty():
+			keys.append(sc.resource_path)
+		sc = sc.get_base_script()
+	keys.append(String(n.name))
+	for g in n.get_groups():
+		keys.append(String(g))
+	for k: String in keys:
+		if models.has(k):
+			var v: Variant = models[k]
+			if v is String and ResourceLoader.exists(v):
+				v = load(v)
+			if v is PackedScene:
+				return v
+	return null
+
+## Stops drawing everything under [param node] further than [param dist] m from the camera.
+static func set_draw_distance(node: Node, dist: float) -> void:
+	for c in node.find_children("*", "GeometryInstance3D", true, false):
+		var g := c as GeometryInstance3D
+		g.visibility_range_end = dist
+		g.visibility_range_end_margin = dist * 0.1
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 func _make_light() -> void:
 	if sun:
@@ -150,14 +286,40 @@ static func default_environment() -> Environment:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	return e
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	_follow_pipeline()
+	_time += delta
+	if lights:
+		lights.prune()
+		lights.sync(self, _time)
+	if effects and effects_3d:
+		if not _player or not is_instance_valid(_player):
+			_player = get_tree().get_first_node_in_group(&"player") as Node2D
+			if _player:
+				effects.watch_player(_player)
+		effects.tick(_player, delta)
 
 # --- Rooms --------------------------------------------------------------------------------------
 
 func _on_room_loaded(id: String) -> void:
+	if not _settings_read and game.world:
+		# The game reads its world after its children are ready.
+		_settings_read = true
+		_read_settings()
+		_update_mapping()
+		for c: MDS25DCamera in [camera] + _pipe_cameras.values():
+			if c and is_instance_valid(c):
+				_tune(c)
+	# The current room's depth path bends the play plane; rooms already shown follow it.
+	var before := mapping.bend_cuts()
+	mapping.set_path(MDS25DPath.find_in(game.room_node))
+	if mapping.bend_cuts() != before:
+		for other: String in rooms.keys():
+			if other != id:
+				remove_room(other)
+		remove_room(id)
 	_show_room(id, game.room_node)
 	# Rooms no longer loaded (left behind, unstreamed) go.
 	for other: String in rooms.keys():
@@ -180,9 +342,19 @@ func _show_room(id: String, room: Node2D) -> void:
 		return
 	rooms[id] = built
 	_room_nodes[id] = room
+	_add_props(room, built)
+	if art_style:
+		art_style.apply(built, true)
+	if draw_distance > 0.0:
+		set_draw_distance(built, draw_distance)
 	root3d.add_child(built)
 	if hide_2d_ground:
 		_hide_ground(room)
+	if lights_3d and lights:
+		lights.add_under(room, root3d)
+	if auto_objects:
+		for n in room.find_children("*", "", true, false):
+			_give_object(n)
 	if not room.tree_exiting.is_connected(_on_room_gone):
 		room.tree_exiting.connect(_on_room_gone.bind(id, room))
 
@@ -200,16 +372,44 @@ func build_room(id: String, room: Node2D) -> Node3D:
 		var inst := scene.instantiate() if scene else null
 		if inst is Node3D:
 			var n3 := inst as Node3D
-			n3.position = MDS25DSpace.to_3d(room.global_position, pixels_per_metre)
+			n3.position = to_world(room.global_position)
+			n3.basis = basis_at(room.global_position.x)
 			n3.name = "Room3D_%s" % id
 			return n3
 		if inst:
 			inst.free()
 		push_warning("MDS25DView: %s of room %s is not a 3D scene; the room is built from its collision." % [path, id])
 	var bounds := game.world.get_room_bounds(id) if game and game.world else Rect2()
-	var built := MDS25DRoomBuilder.build(room, room_style, pixels_per_metre, bounds)
+	var built := MDS25DRoomBuilder.build(room, room_style, pixels_per_metre, bounds, mapping)
 	built.name = "Room3D_%s" % id
 	return built
+
+## The room's [MDS25DProp]s, in 3D under [param built].
+func _add_props(room: Node, built: Node3D) -> int:
+	var holder := make_props(room, mapping)
+	if not holder:
+		return 0
+	# Rooms from a 3D scene are placed by their origin; props are in the world's frame.
+	built.add_child(holder)
+	holder.top_level = true
+	return holder.get_child_count()
+
+## The [MDS25DProp]s under [param room] in 3D, drawn through [param map] (null when there are none).
+static func make_props(room: Node, map: MDS25DMapping) -> Node3D:
+	var holder: Node3D
+	for c in room.find_children("*", "Node2D", true, false):
+		if not c is MDS25DProp or not (c as MDS25DProp).visible:
+			continue
+		var prop := c as MDS25DProp
+		if not holder:
+			holder = Node3D.new()
+			holder.name = "Props"
+		for copy: Dictionary in prop.placements():
+			var made := prop.make_3d(map.ppm, copy)
+			var at: Vector2 = copy.at
+			made.transform = Transform3D(map.basis_at(at.x) * Basis(Vector3.UP, deg_to_rad(float(copy.turn))) * made.basis, map.to_world(at, float(copy.depth)))
+			holder.add_child(made)
+	return holder
 
 func remove_room(id: String) -> void:
 	var n: Node3D = rooms.get(id)
@@ -250,10 +450,38 @@ func show_2d_ground() -> void:
 # --- Characters -----------------------------------------------------------------------------------
 
 func _on_node_added(n: Node) -> void:
-	if auto_models.is_empty() or not n is Node2D:
+	if not n is Node2D:
 		return
-	# Bodies join their group in _ready, after they enter the tree.
-	_maybe_give_model.call_deferred(n)
+	if effects_3d and effects and n is MDSHitParticles:
+		# Placed just after it is added.
+		_burst_3d.call_deferred(n)
+		return
+	if lights_3d and lights and n is MDSLight:
+		_add_light.call_deferred(n)
+	if auto_objects and not MDS25DObject.kind_of(n).is_empty():
+		_give_object.call_deferred(n)
+	if not auto_models.is_empty():
+		# Bodies join their group in _ready, after they enter the tree.
+		_maybe_give_model.call_deferred(n)
+
+func _burst_3d(p: Node) -> void:
+	if is_instance_valid(p) and p.is_inside_tree():
+		effects.from_2d(p as CPUParticles2D)
+
+func _add_light(l: Node) -> void:
+	if is_instance_valid(l) and l.is_inside_tree() and root3d:
+		lights.add(l as MDSLight, root3d)
+
+## Gives [param n] an [MDS25DObject] if it is an object and has none.
+func _give_object(n: Node) -> void:
+	if not is_instance_valid(n) or not n.is_inside_tree() or MDS25DObject.kind_of(n).is_empty():
+		return
+	for c in n.get_children():
+		if c is MDS25DObject:
+			return
+	var o := MDS25DObject.new()
+	o.name = "Object25D"
+	n.add_child(o)
 
 func _maybe_give_model(n: Node) -> void:
 	if not is_instance_valid(n):
@@ -271,7 +499,7 @@ func _give_model(n: Node2D) -> void:
 			return
 	var m := MDS25DModel.new()
 	m.name = "Model25D"
-	if n.is_in_group(&"enemy"):
+	if n.is_in_group(&"enemy") or n.is_in_group(&"boss"):
 		m.color = Color("#b8403a")
 		m.limb_color = Color("#5a1f1c")
 	n.add_child(m)
@@ -334,3 +562,5 @@ func _exit_tree() -> void:
 	if get_viewport():
 		get_viewport().disable_3d = false
 	show_2d_ground()
+	if lights:
+		lights.clear()

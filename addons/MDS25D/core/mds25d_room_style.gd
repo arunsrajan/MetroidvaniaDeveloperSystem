@@ -33,3 +33,9 @@ extends Resource
 ## Metres a texture repeats over (with [member use_textures]).
 @export_range(0.25, 32.0, 0.05) var texture_metres := 4.0
 @export_range(0.0, 1.0, 0.01) var roughness := 0.9
+@export_group("Large rooms")
+## The ground is merged into one mesh per square this big (px), so the parts of a large room out of
+## view are left out of drawing (0: one mesh per kind for the whole room).
+@export_range(0.0, 16384.0, 1.0) var chunk_size := 2048.0
+## Ground further than this from the camera is not drawn (m; 0: always drawn).
+@export_range(0.0, 1000.0, 1.0) var draw_distance := 0.0

@@ -152,7 +152,7 @@ func _builder() -> void:
 	check(rr.position.is_equal_approx(Vector2(1152, 500)), "pieces are in world pixels, the room's position included (%s)" % rr)
 	var style := MDS25DRoomStyle.new()
 	var built := MDS25DRoomBuilder.build(room, style, 64.0, Rect2(1152, 0, 1152, 648))
-	check(int(built.get_meta(&"mds25d_pieces")) == pieces.size(), "one mesh for each piece")
+	check(int(built.get_meta(&"mds25d_pieces")) == pieces.size(), "every piece is built")
 	var wall := built.get_node_or_null(^"BackWall") as MeshInstance3D
 	check(wall != null, "a wall stands behind the room")
 	var ground := built.get_node(^"Ground0") as MeshInstance3D
@@ -160,14 +160,15 @@ func _builder() -> void:
 	check_near(a.position.z, -style.depth_back, 0.001, "ground runs back behind the play plane")
 	check_near(a.end.z, style.depth_front, 0.001, "...and a little in front of it")
 	check_near(a.position.x, 1152.0 / 64.0, 0.01, "...at its place in the world, in metres")
-	var plat_aabb := AABB()
+	var plat: MeshInstance3D
 	for c in built.get_children():
-		if c is MeshInstance3D and c.name != &"BackWall":
-			var b: AABB = (c as MeshInstance3D).mesh.get_aabb()
-			if is_equal_approx(b.position.y, -340.0 / 64.0) or is_equal_approx(b.end.y, -300.0 / 64.0):
-				plat_aabb = b
-	check_near(plat_aabb.size.y, style.platform_thickness / 64.0, 0.001, "a platform is a thin slab: its top, not its whole shape")
-	check_near(plat_aabb.size.z, style.platform_depth, 0.001, "...and less deep than the ground")
+		if c is MeshInstance3D and c.get_meta(&"mds25d_kind", "") == MDS25DRoomBuilder.PLATFORM:
+			plat = c
+	check(plat != null, "platforms get their own mesh")
+	var ledge: Dictionary = pieces.filter(func(p: Dictionary) -> bool: return p.node.name == &"Ledge")[0]
+	var slab := MDS25DRoomBuilder._platform_slab(ledge.polygon, style.platform_thickness)
+	check_near(MDS25DRoomBuilder._rect(slab).size.y, style.platform_thickness, 0.001, "a platform is a thin slab: its top, not its whole shape")
+	check_near(plat.mesh.get_aabb().size.z if plat else 0.0, style.platform_depth, 0.001, "...and less deep than the ground")
 	var arrays := ground.mesh.surface_get_arrays(0)
 	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
 	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
