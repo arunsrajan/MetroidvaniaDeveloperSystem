@@ -87,9 +87,22 @@ icons, and paths and props draw where they are in the 2D editor.
 
 ## MCP tools
 
-With the add-on enabled, the MDS MCP server gains: `mds25d_settings` (the world's view: on,
-projection, tilt, angle, ppm), `mds25d_add_prop`, `mds25d_add_path` (bends: [] removes it),
-`mds25d_check_model` (the check below) and `mds25d_match_attack`.
+With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.5D:
+
+- `mds25d_settings`: the world's view (on, projection, tilt, angle, ppm).
+- `mds25d_view`: the `MDS25DView` in the game scene (added if it has none): hiding the 2D ground and
+  backgrounds, `auto_models`, `enemy_models`, `object_models`, `auto_objects`, `effects_3d`, `draw_distance`.
+- `mds25d_light`: the sun, 3D lights from MDS lights, and the Environment.
+- `mds25d_art_style`: toon, standard or off, and each of its values; `use` and `save_as` share a `.tres`.
+- `mds25d_room_style`: how rooms are built from collision; `reset`, `use` and `save_as`.
+- `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
+- `mds25d_model`: an `MDS25DModel` on the player, an enemy, a boss or any 2D body, with its
+  animations, size, depth, figure colors and glow, and attachments. It checks the model and says
+  which animation each state plays.
+- `mds25d_object`: an `MDS25DObject` on a gameplay object: a built-in kind or a 3D scene.
+- `mds25d_add_prop`, `mds25d_add_path` (bends: [] removes it), `mds25d_check_model` (the check below)
+  and `mds25d_match_attack`.
+- `mds25d_get`: reads all of it for a world, its game scene and a room.
 
 ## Importing models
 

@@ -1,6 +1,8 @@
 extends "res://tests/mcp_test_case.gd"
 ## MDS 2.5D's MCP tools (addons/MDS25D/mcp): the world's 2.5D settings, 3D props and depth paths in
-## a scene, checking a 3D model and timing an attack to its animation.
+## a scene, checking a 3D model and timing an attack to its animation; the view in the game scene,
+## its lights, art style and room style; 3D models on bodies, object looks, a room's 3D scene, and
+## reading it all.
 
 const TOOLS := preload("res://addons/MDS25D/mcp/mds25d_mcp_tools.gd")
 
@@ -11,12 +13,16 @@ func _run() -> void:
 	await _settings()
 	await _props_and_paths()
 	await _models()
+	await _view_tools()
+	await _model_tools()
+	await _object_and_room_tools()
 	end_server()
 	MDSMcpProtocol.unregister_group(TOOLS)
 
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
-	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack"]:
+	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -91,3 +97,124 @@ func _models() -> void:
 	check((load_fresh(apath) as MDSAttackData).startup_frames == 15, "...written into the attack when asked")
 	await refused("mds25d_match_attack", {"model": path, "animation": "Idle"}, "no_marker")
 	await refused("mds25d_match_attack", {"model": path, "animation": "Nope"}, "not_found")
+
+## The game scene made for these checks.
+const GAME := WORK + "/game.tscn"
+const HERO := WORK + "/models/hero.tscn"
+
+func _view_tools() -> void:
+	await ok("mds_game_scene_create", {"world": WORLD, "path": GAME, "include_gameplay_kit": false})
+	var read: Dictionary = await ok("mds25d_view", {"game": GAME})
+	check(read.view == "none" and str(read.note).contains("mds25d_settings"), "a game scene without a view says so (%s)" % read)
+	var r: Dictionary = await ok("mds25d_view", {"game": GAME, "hide_2d_backgrounds": false, "auto_models": ["player"], "draw_distance": 120,
+		"enemy_models": {"MDSBoss": HERO}, "object_models": {"bench": HERO}})
+	check(r.added_view == true and r.hide_2d_backgrounds == false and r.auto_models == ["player"] and is_equal_approx(float(r.draw_distance), 120.0), "a view is added and set (%s)" % r)
+	var view := _game_view()
+	check(view and view.get_parent() is MDSWorldGame and view.enemy_models.get("MDSBoss") == HERO and view.object_models.get("bench") == HERO, "...under the game, with its 3D scenes for bosses and benches")
+	_free_owner(view)
+	r = await ok("mds25d_view", {"game": GAME, "enemy_models": {"MDSBoss": ""}})
+	check(r.added_view == false and r.enemy_models.is_empty() and r.object_models.has("bench"), "a second call changes the same view; \"\" takes a scene away (%s)" % r)
+	await refused("mds25d_view", {"game": GAME, "enemy_models": {"MDSBoss": WORK + "/none.glb"}}, "not_found")
+	await refused("mds25d_view", {"game": WORK + "/g/room.tscn"}, "no_game")
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	ResourceSaver.save(env, WORK + "/env.tres")
+	r = await ok("mds25d_light", {"game": GAME, "sun_energy": 2.5, "sun_down": 70, "sun_color": "#ffcc88", "lights_3d": false, "environment": WORK + "/env.tres"})
+	check(is_equal_approx(float(r.light.sun_energy), 2.5) and is_equal_approx(float(r.light.sun_down), 70.0) and r.light.lights_3d == false and r.light.environment == WORK + "/env.tres", "lights are set (%s)" % r.light)
+	view = _game_view()
+	check(view.sun_angles == Vector2(70, -35) and view.sun_color == Color("#ffcc88") and view.environment != null, "...in the game scene")
+	_free_owner(view)
+	await refused("mds25d_light", {"game": GAME, "sun_color": "orange-ish"}, "bad_arguments")
+	await refused("mds25d_light", {"game": GAME, "environment": WORK + "/w.mdsworld.json"}, "not_found")
+
+	r = await ok("mds25d_art_style", {"game": GAME, "preset": "toon", "bands": 4, "outline_color": "#202040", "outline_width": 0.05})
+	check(r.art_style.shading == "toon" and r.art_style.bands == 4 and r.art_style.outline_color == "#202040" and r.art_style.file == "", "a toon art style is set in the scene (%s)" % r.art_style)
+	r = await ok("mds25d_art_style", {"game": GAME, "rim": 0.5, "save_as": WORK + "/look.tres"})
+	check(r.art_style.file == WORK + "/look.tres" and r.art_style.bands == 4 and is_equal_approx(float(r.art_style.rim), 0.5), "...changed and saved to share (%s)" % r.art_style)
+	check((load_fresh(WORK + "/look.tres") as MDS25DArtStyle).bands == 4, "...the file holds it")
+	await ok("mds25d_art_style", {"game": GAME, "bands": 2})
+	check((load_fresh(WORK + "/look.tres") as MDS25DArtStyle).bands == 2, "changing a shared style changes its file")
+	r = await ok("mds25d_art_style", {"game": GAME, "preset": "standard"})
+	check(r.art_style.shading == "standard" and r.art_style.outline == false, "the standard preset: Godot's shading, no outline")
+	r = await ok("mds25d_art_style", {"game": GAME, "preset": "off"})
+	check(r.art_style.preset == "off" and _game_view_then(func(v: MDS25DView) -> bool: return v.art_style == null), "off takes it away")
+	await refused("mds25d_art_style", {"game": GAME, "preset": "off", "bands": 3}, "bad_arguments")
+	await ok("mds25d_art_style", {"game": GAME, "use": WORK + "/look.tres"})
+	check(_game_view_then(func(v: MDS25DView) -> bool: return v.art_style and v.art_style.resource_path == WORK + "/look.tres"), "use shares a saved style")
+
+	r = await ok("mds25d_room_style", {"game": GAME})
+	check(r.room_style.default == true and is_equal_approx(float(r.room_style.depth_back), 3.0), "reading the room style gives the defaults (%s)" % r.room_style)
+	r = await ok("mds25d_room_style", {"game": GAME, "depth_back": 6, "back_wall_color": "#102030", "use_textures": false, "chunk_size": 0})
+	check(r.room_style.default == false and is_equal_approx(float(r.room_style.depth_back), 6.0) and r.room_style.back_wall_color == "#102030" and r.room_style.use_textures == false, "the room style is set (%s)" % r.room_style)
+	r = await ok("mds25d_room_style", {"game": GAME, "reset": true, "platform_depth": 2})
+	check(is_equal_approx(float(r.room_style.depth_back), 3.0) and is_equal_approx(float(r.room_style.platform_depth), 2.0), "reset starts again from the defaults")
+	await refused("mds25d_room_style", {"game": GAME, "depth_back": 99}, "bad_arguments")
+
+func _model_tools() -> void:
+	var body := WORK + "/g/knight.tscn"
+	await ok("mds_scene_create", {"path": body, "class": "CharacterBody2D"})
+	var r: Dictionary = await ok("mds25d_model", {"scene": body, "model": HERO, "animations": {"Attack": "Slash", "run": "Idle"}, "height": 96, "depth": -0.5,
+		"attachments": [{"shape": "sword", "point": "hand_r", "states": ["Attack"], "offset": [0, 0.1, 0]}, {"scene": HERO, "point": "Spine", "scale": 0.3}]})
+	check(r.added == true and r.model == HERO and r.animations.get("Attack") == "Slash", "a 3D model is put on a body (%s)" % r)
+	check(r.check.ok == true and r.check.states.get("attack") == "Slash", "...checked, with the animation each state plays (%s)" % r.check.states)
+	check(str(r.check.warnings).contains("no bone Spine"), "...and told an attachment's bone isn't there")
+	var root := (load_fresh(body) as PackedScene).instantiate()
+	var m := root.get_node_or_null("Model3D") as MDS25DModel
+	check(m and m.model.resource_path == HERO and is_equal_approx(m.height, 96.0) and m.attachments.size() == 2 and m.attachments[0].states == PackedStringArray(["Attack"]) and m.attachments[0].offset == Vector3(0, 0.1, 0), "...in the scene file")
+	root.free()
+	r = await ok("mds25d_model", {"scene": body, "model": "", "color": "#40a0ff", "attachments": [{"shape": "lantern", "point": "hips", "glow": true}]})
+	check(r.added == false and r.model == "" and r.figure.color == "#40a0ff" and r.attachments[0].shape == "lantern" and not r.has("warnings"), "the same model goes back to the built-in figure (%s)" % r)
+	r = await ok("mds25d_model", {"scene": body, "attachments": [{"shape": "orb", "point": "tail"}]})
+	check(str(r.get("warnings")).contains("tail"), "the figure has no point tail: a warning")
+	await refused("mds25d_model", {"scene": body, "attachments": [{"shape": "axe"}]}, "bad_arguments")
+	await refused("mds25d_model", {"scene": body, "attachments": [{"offset": [1, 2]}]}, "bad_arguments")
+	await refused("mds25d_model", {"scene": body, "node": "Nope"}, "node_not_found")
+	await refused("mds25d_model", {"scene": body, "model": body}, "not_3d")
+	# An enemy in a room.
+	await ok("mds_room_scene_create", {"world": WORLD, "room": "R1"})
+	var e: Dictionary = await ok("mds_node_add", {"world": WORLD, "room": "R1", "class": "MDSEnemy", "name": "Brute", "pos": {"x": 400, "y": 500}})
+	r = await ok("mds25d_model", {"world": WORLD, "room": "R1", "node": str(e.node), "model": HERO})
+	check(r.body == str(e.node) and r.check.ok, "an enemy in a room gets a model (%s)" % r)
+
+func _object_and_room_tools() -> void:
+	var b: Dictionary = await ok("mds_node_add", {"world": WORLD, "room": "R1", "class": "MDSBench", "name": "Bench", "pos": {"x": 200, "y": 500}})
+	var r: Dictionary = await ok("mds25d_object", {"world": WORLD, "room": "R1", "node": str(b.node), "depth": 0.5})
+	check(r.added == true and r.shows == "bench" and is_equal_approx(float(r.depth), 0.5), "a bench gets its own 3D look (%s)" % r)
+	r = await ok("mds25d_object", {"world": WORLD, "room": "R1", "node": str(b.node), "scene_3d": HERO})
+	check(r.added == false and r.shows == HERO, "...then a 3D scene of its own (%s)" % r)
+	var plain: Dictionary = await ok("mds_node_add", {"world": WORLD, "room": "R1", "class": "Node2D", "name": "Statue", "pos": {"x": 600, "y": 500}})
+	await refused("mds25d_object", {"world": WORLD, "room": "R1", "node": str(plain.node)}, "unknown_object")
+	r = await ok("mds25d_object", {"world": WORLD, "room": "R1", "node": str(plain.node), "kind": "tablet"})
+	check(r.shows == "tablet", "any node can take a built-in look by kind")
+	r = await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": HERO})
+	check(r.scene_3d == HERO and str(MDSWorld.load_world(WORLD).get_room_value("R2", MDS25DView.ROOM_SCENE_KEY, "")) == HERO, "a room is given its own 3D scene")
+	await refused("mds25d_room_scene", {"world": WORLD, "room": "R9", "scene_3d": HERO}, "room_not_found")
+	await refused("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": WORK + "/g/knight.tscn"}, "not_3d")
+	await ok("mds25d_add_prop", {"world": WORLD, "room": "R1", "pos": {"x": 900, "y": 500}, "kind": "rock"})
+	var g: Dictionary = await ok("mds25d_get", {"world": WORLD, "game": GAME, "room": "R1"})
+	check(g.settings.on == true and g.view.light.lights_3d == false, "reading gives the settings and the view (%s)" % g.keys())
+	check(g.room.models.size() == 1 and g.room.objects.size() == 2 and g.room.props.size() == 1 and g.room.scene_3d == "", "...and what is 3D in the room (%s)" % g.room)
+	g = await ok("mds25d_get", {"world": WORLD, "room": "R2"})
+	check(g.room.scene_3d == HERO, "...with the room's own 3D scene")
+	r = await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": ""})
+	check(r.built_from_collision == true, "\"\" builds the room from its collision again")
+
+## The view in the game scene file (its scene root is freed by [method _free_owner]).
+func _game_view() -> MDS25DView:
+	var root := (load_fresh(GAME) as PackedScene).instantiate()
+	var views := root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is MDS25DView)
+	if views.is_empty():
+		root.free()
+		return null
+	return views[0]
+
+func _free_owner(n: Node) -> void:
+	if n:
+		(n.owner if n.owner else n).free()
+
+func _game_view_then(test: Callable) -> bool:
+	var v := _game_view()
+	var r: bool = v != null and test.call(v)
+	_free_owner(v)
+	return r
