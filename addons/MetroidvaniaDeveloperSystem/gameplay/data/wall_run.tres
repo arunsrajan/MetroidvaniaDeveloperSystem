@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MDSAbilityData" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_ability_data.gd" id="1_wall01"]
+
+[resource]
+script = ExtResource("1_wall01")
+id = "wall_run"
+display_name = "Wall Run"
+description = "Jump beside a wall pressing toward it to run up it, and jump into a run wall over a pit to run along it."
+requires = PackedStringArray()
+input_action = &"jump"

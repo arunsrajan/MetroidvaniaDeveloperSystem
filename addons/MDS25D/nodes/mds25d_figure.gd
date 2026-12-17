@@ -165,6 +165,18 @@ func pose(p_state: StringName, velocity: Vector2, delta: float, attack_progress 
 			arms_up = 2.6
 			lean = -0.2
 			tuck = 0.4
+		"WallRun":
+			# Running hard, up the wall or along it.
+			var f := 3.5
+			swing = sin(t * TAU * f * 0.5) * 1.0
+			arms = -swing * 0.6
+			arms_up = 0.5
+			lean = 0.3
+		"Swing":
+			# Hanging from both hands, legs trailing the swing.
+			arms_up = PI
+			swing = clampf(-velocity.x / 900.0, -0.6, 0.6)
+			tuck = 0.15
 		"Dash", "AirDash", "Slide":
 			lean = 0.7
 			arms = -1.1

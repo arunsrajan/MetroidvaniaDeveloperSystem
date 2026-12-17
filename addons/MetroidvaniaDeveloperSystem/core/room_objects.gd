@@ -227,7 +227,7 @@ static func protected_rects(root: Node, margin := 40.0) -> Array[Rect2]:
 ## What the Room view's Effects tool places from its Gameplay Objects list: id -> the class it is.
 const GAMEPLAY_OBJECTS := {
 	"ability_pickup": "MDSAbilityPickup", "item_pickup": "MDSPickup", "health_fragment": "MDSHealthUpgrade", "breakable_wall": "MDSBreakable", "cracked_floor": "MDSBreakable",
-	"switch": "MDSSwitch", "hazard": "MDSHazard", "checkpoint": "MDSCheckpoint", "grapple_point": "MDSGrapplePoint", "enemy_walker": "MDSWalker", "enemy_flyer": "MDSFlyer",
+	"switch": "MDSSwitch", "hazard": "MDSHazard", "checkpoint": "MDSCheckpoint", "grapple_point": "MDSGrapplePoint", "swing_bar": "MDSSwingPoint", "swing_rope": "MDSSwingPoint", "run_wall": "MDSRunWall", "enemy_walker": "MDSWalker", "enemy_flyer": "MDSFlyer",
 	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
 	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
 	"moving_platform": "MDSMovingPlatform", "crumbling_platform": "MDSCrumblingPlatform", "timed_platform": "MDSTimedPlatform", "falling_platform": "MDSFallingPlatform",
@@ -284,6 +284,18 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 			node = MDSGrapplePoint.new()
 			node.name = "GrapplePoint"
 			node.position = Vector2(at.x, floor_y - 120)
+		"swing_bar", "swing_rope":
+			var swing := MDSSwingPoint.new()
+			swing.kind = MDSSwingPoint.Kind.BAR if kind == "swing_bar" else MDSSwingPoint.Kind.ROPE
+			swing.name = "SwingBar" if kind == "swing_bar" else "SwingRope"
+			# A bar hangs high enough to swing under; a rope's top is higher still.
+			swing.position = Vector2(at.x, floor_y - (150.0 if kind == "swing_bar" else 300.0))
+			node = swing
+		"run_wall":
+			var run := MDSRunWall.new()
+			run.name = "RunWall"
+			run.position = Vector2(at.x, floor_y - 90.0 - run.size.y * 0.5)
+			node = run
 		"enemy_walker", "enemy_flyer", "enemy_turret", "enemy_charger", "enemy_ambusher":
 			# The template scene, standing on the floor (its origin is its middle); flyers hover.
 			var type := kind.trim_prefix("enemy_")

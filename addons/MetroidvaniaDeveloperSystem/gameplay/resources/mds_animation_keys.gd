@@ -9,14 +9,14 @@ const MOVES: Array[StringName] = [&"strike", &"dash", &"leap", &"fly", &"vanish"
 ## Moves that only play an animation made for them, and otherwise leave what is playing.
 const EXACT: Array[StringName] = [&"wait", &"vanish", &"cue"]
 ## A player's animations that aren't states or attacks.
-const PLAYER_EXTRAS: Array[StringName] = [&"parry", &"attack_spell"]
+const PLAYER_EXTRAS: Array[StringName] = [&"parry", &"attack_spell", &"attack_throw", &"shadow_step"]
 ## What these show happens once, not over and over.
-const ONE_SHOTS: Array[StringName] = [&"jump", &"wall_jump", &"air_dash", &"dash", &"ledge_climb", &"hurt", &"dead", &"parry", &"attack", &"strike", &"leap", &"shoot", &"zones", &"summon", &"vanish", &"swipe", &"slam", &"volley", &"reveal", &"turn", &"fire", &"windup", &"phase_change"]
+const ONE_SHOTS: Array[StringName] = [&"jump", &"wall_jump", &"air_dash", &"dash", &"ledge_climb", &"shadow_step", &"hurt", &"dead", &"parry", &"attack", &"strike", &"leap", &"shoot", &"zones", &"summon", &"vanish", &"swipe", &"slam", &"volley", &"reveal", &"turn", &"fire", &"windup", &"phase_change"]
 ## What plays instead of each, when it is missing. Anything else: idle.
 const NEXT := {
 	&"run": &"walk", &"walk": &"run", &"jump": &"fall", &"fall": &"jump", &"wall_jump": &"jump",
 	&"air_dash": &"dash", &"dash": &"run", &"slide": &"crouch", &"wall_slide": &"fall",
-	&"ledge_grab": &"wall_slide", &"wall_cling": &"wall_slide", &"wall_climb": &"wall_cling", &"wall_cling_slide": &"wall_cling", &"fly_end": &"fly", &"ledge_climb": &"climb", &"climb": &"wall_slide",
+	&"ledge_grab": &"wall_slide", &"wall_cling": &"wall_slide", &"wall_climb": &"wall_cling", &"wall_cling_slide": &"wall_cling", &"fly_end": &"fly", &"wall_run": &"wall_climb", &"wall_run_side": &"run", &"swing": &"grapple", &"shadow_step": &"dash", &"ledge_climb": &"climb", &"climb": &"wall_slide",
 	&"swim": &"fall", &"glide": &"fall", &"grapple": &"jump", &"ground_pound": &"fall",
 	&"parry": &"attack", &"rest": &"crouch", &"dead": &"hurt", &"stunned": &"hurt",
 	&"phase_change": &"stagger", &"stagger": &"hurt",

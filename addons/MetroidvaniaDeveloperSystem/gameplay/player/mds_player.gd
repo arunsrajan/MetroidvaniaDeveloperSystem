@@ -36,7 +36,7 @@ signal state_changed(from: StringName, to: StringName)
 const SCENE := "res://addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player.tscn"
 const STATE_DIR := "res://addons/MetroidvaniaDeveloperSystem/gameplay/player/states/"
 ## The states the ready-made player has, in order.
-const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch", "WallSlide", "WallJump", "WallCling", "Dash", "AirDash", "Slide", "LedgeGrab", "LedgeClimb", "Climb", "Swim", "Glide", "Fly", "Grapple", "GroundPound", "Attack", "Hurt", "Dead", "Rest", "Locked"]
+const STATE_NAMES: PackedStringArray = ["Idle", "Run", "Jump", "Fall", "Crouch", "WallSlide", "WallJump", "WallCling", "WallRun", "Dash", "AirDash", "Slide", "LedgeGrab", "LedgeClimb", "Climb", "Swim", "Glide", "Fly", "Grapple", "Swing", "GroundPound", "Attack", "Hurt", "Dead", "Rest", "Locked"]
 
 ## How the player moves. Empty: the defaults.
 @export var movement: MDSMovementConfig
@@ -70,6 +70,8 @@ var buffer: MDSInputBuffer
 var hurtbox: Node
 var knockback: Node
 var attacks: Node
+## Its powers over time and place (shadow, slowed time): an [MDSPlayerPowers] named "Powers".
+var powers: Node
 var visual: Node
 var interact_area: Area2D
 var wall_check_left: RayCast2D
@@ -107,6 +109,9 @@ var _exceptions: Dictionary = {} ## one-way platform -> seconds left of dropping
 var _buffs: Array = [] ## {stat, amount, left}
 var _locks: Dictionary = {} ## reason -> true, while something holds the player still
 ## While locked: the x it walks to ([method walk_to]; NAN: none) and how fast.
+## How much faster than the game the player runs: above 1 while time is slowed
+## ([MDSPlayerPowers]), so the player alone keeps full speed.
+var time_factor := 1.0
 var walk_target := NAN
 var walk_speed := 0.0
 
@@ -193,6 +198,11 @@ func _build_missing(scene_owner: Node = null) -> void:
 		buffer = MDSInputBuffer.new()
 		buffer.name = "InputBuffer"
 		_add(buffer, own)
+	# The player's own moves read these presses through the buffer; a buffer saved before one
+	# existed (fly, shadow, time, throw) gets it added, or that move could never start.
+	for act in MDSInputBuffer.BUILT_IN:
+		if not buffer.actions.has(act):
+			buffer.actions.append(act)
 	hurtbox = get_node_or_null(^"Hurtbox")
 	if not hurtbox and ResourceLoader.exists("res://addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_hurtbox.gd"):
 		hurtbox = MDSHurtbox.make(MDSHurtbox.Team.PLAYER, body_size * Vector2(0.8, 0.9))
@@ -208,6 +218,11 @@ func _build_missing(scene_owner: Node = null) -> void:
 		attacks = MDSAttackController.new()
 		attacks.name = "Attacks"
 		_add(attacks, own)
+	powers = get_node_or_null(^"Powers")
+	if not powers:
+		powers = MDSPlayerPowers.new()
+		powers.name = "Powers"
+		_add(powers, own)
 	wall_check_left = _ray("WallCheckL", Vector2(0, 4), Vector2(-body_size.x * 0.5 - 6, 0), own)
 	wall_check_right = _ray("WallCheckR", Vector2(0, 4), Vector2(body_size.x * 0.5 + 6, 0), own)
 	ledge_check = _ray("LedgeCheck", Vector2(0, -body_size.y * 0.5 - 6), Vector2(body_size.x * 0.5 + 10, 0), own)
@@ -270,6 +285,8 @@ func _bind_game() -> void:
 # --- Every frame ---------------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	# While time is slowed the player runs at full speed.
+	delta *= time_factor
 	_tick(delta)
 	buffer.record(delta, can_take_input())
 	if is_locked() and machine.has_state(&"Locked") and not machine.is_in(&"Locked") and not machine.is_in(&"Dead"):
@@ -412,8 +429,12 @@ func apply_gravity(delta: float, multiplier := 1.0) -> void:
 
 ## Moves (move_and_slide), first sliding past a ceiling corner it would bump into.
 func move() -> void:
+	# While time is slowed, the move covers the player's full-speed distance.
+	var f := time_factor
+	velocity *= f
 	_correct_corner(get_physics_process_delta_time())
 	move_and_slide()
+	velocity /= f
 	if is_on_ceiling() and velocity.y < 0.0:
 		velocity.y = 0.0
 
@@ -756,6 +777,10 @@ func _apply_animations() -> void:
 		c.attack_started.connect(_show_attack)
 		c.parried.connect(func(_i: MDSDamageInfo) -> void: _show_once(&"parry"))
 		c.spell_cast.connect(func(_a: MDSAttackData) -> void: _show_once(&"attack_spell"))
+		c.weapon_thrown.connect(func(_w: Node) -> void: _show_once(&"attack_throw"))
+	var pw := powers as MDSPlayerPowers
+	if pw and not pw.shadow_returned.is_connected(_on_shadow_step):
+		pw.shadow_returned.connect(_on_shadow_step)
 	_show_state(machine.get_state())
 	_update_visual()
 
@@ -803,6 +828,9 @@ func show_animation(key: StringName, fallback: StringName = &"") -> void:
 func _show_attack(a: MDSAttackData) -> void:
 	if visual is MDSCharacterSprite:
 		(visual as MDSCharacterSprite).set_action(MDSAnimationKeys.of_attack(a), attacks, a.total_time())
+
+func _on_shadow_step(_from: Vector2, _to: Vector2) -> void:
+	_show_once(&"shadow_step")
 
 func _show_once(key: StringName) -> void:
 	if visual is MDSCharacterSprite:

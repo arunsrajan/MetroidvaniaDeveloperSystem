@@ -4,7 +4,8 @@ class_name MDS25DObject
 extends Node
 ## A 3D look for an MDS gameplay object, under it: pickups (a spinning gem, a coin, a heart, a
 ## glowing orb for an ability), benches, checkpoints, map boards, switches, doors, arena bars,
-## barriers, breakable walls, NPCs and lore tablets. The 2D object still does everything (it is
+## barriers, breakable walls, NPCs, lore tablets, bars and ropes to swing on, run walls, the
+## thrown blade and the player's shadow. The 2D object still does everything (it is
 ## collected, sat on, opened, broken); this only follows it every frame, shows its state (a door
 ## opening, a switch thrown) and hides its 2D drawing. [MDS25DView] gives one to every object it
 ## knows ([method kind_of]) unless [member MDS25DView.auto_objects] is off; add your own to set a
@@ -12,7 +13,7 @@ extends Node
 
 ## Kinds, and the classes that are each.
 const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch",
-	"door", "bars", "barrier", "breakable", "npc", "tablet"]
+	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow"]
 
 ## A 3D scene to show. Empty: the built-in shape of [member kind] (or [member MDS25DView.object_models]).
 @export var scene: PackedScene:
@@ -21,7 +22,7 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 		if is_inside_tree() and not Engine.is_editor_hint():
 			rebuild()
 ## The built-in shape. auto: picked from the object's class ([method kind_of]).
-@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet") var kind := "auto"
+@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow") var kind := "auto"
 ## How far in front of (+) or behind (-) the play plane it stands (m).
 @export_range(-10.0, 10.0, 0.05) var depth := 0.0
 ## Hides the object's 2D drawing while the 3D shows.
@@ -67,6 +68,14 @@ static func kind_of(n: Node) -> String:
 		return "tablet"
 	if n is MDSGate and (n as MDSGate).mode == MDSGate.Mode.INTERACT:
 		return "door"
+	if n is MDSSwingPoint:
+		return "swing"
+	if n is MDSRunWall:
+		return "run_wall"
+	if n is MDSReturningWeapon:
+		return "blade"
+	if n is MDSPlayerShadow:
+		return "shadow"
 	return ""
 
 func _enter_tree() -> void:
@@ -251,6 +260,62 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 		"tablet":
 			root.add_child(S.mesh(S.box(Vector3(maxf(w, 0.6), maxf(h, 0.8), 0.18)), S.mat(Color(0.5, 0.5, 0.48), 0.95), Vector3(0, maxf(h, 0.8) * 0.5, 0), Vector3(-0.08, 0, 0)))
 			root.add_child(S.mesh(S.box(Vector3(maxf(w, 0.6) * 0.7, 0.03, 0.02)), S.mat(Color(0.5, 0.8, 1.0), 0.3, Color(0.5, 0.8, 1.0), 1.5), Vector3(0, maxf(h, 0.8) * 0.6, 0.1)))
+		"swing":
+			var metal := S.mat(c, 0.45)
+			var sk: Variant = n.get(&"kind")
+			if not sk is int or sk == MDSSwingPoint.Kind.BAR:
+				var bw := _num(n, &"width", 56.0) / ppm
+				root.add_child(S.mesh(S.cylinder(0.035, 0.035, bw, 8), metal, Vector3.ZERO, Vector3(0, 0, PI * 0.5)))
+				for x in [-bw * 0.5, bw * 0.5]:
+					root.add_child(S.mesh(S.box(Vector3(0.08, 0.08, 0.5)), S.mat(c.darkened(0.4)), Vector3(x, 0, -0.25)))
+			else:
+				root.add_child(S.mesh(S.sphere(0.07), S.mat(c.darkened(0.4)), Vector3.ZERO))
+				var rope := Node3D.new()
+				rope.name = "Moving"
+				root.add_child(rope)
+				var rl := _num(n, &"length", 140.0) / ppm
+				rope.add_child(S.mesh(S.cylinder(0.025, 0.025, rl, 6), S.mat(Color(0.6, 0.5, 0.35)), Vector3(0, -rl * 0.5, 0), Vector3.ZERO, Vector3.ONE, "Rope"))
+		"run_wall":
+			# A carved stone panel on the back wall, worn where feet have run.
+			var stone := S.mat(c)
+			root.add_child(S.mesh(S.box(Vector3(w, h, 0.12)), stone, Vector3(0, 0, -0.75)))
+			var worn := S.mat(c.darkened(0.35))
+			var x := -w * 0.5 + 0.3
+			var k := 0
+			while x < w * 0.5 - 0.15:
+				root.add_child(S.mesh(S.box(Vector3(0.16, 0.08, 0.02)), worn, Vector3(x, 0.09 if k % 2 == 0 else -0.09, -0.68)))
+				x += 0.55
+				k += 1
+		"blade":
+			var spin := Node3D.new()
+			spin.name = "Moving"
+			root.add_child(spin)
+			var gold := S.mat(c, 0.25, c, 1.2)
+			var r := w * 0.5
+			for k in 3:
+				var a := TAU * k / 3.0
+				spin.add_child(S.mesh(S.box(Vector3(r * 1.1, r * 0.28, 0.03)), gold, Vector3(cos(a), sin(a), 0) * r * 0.55, Vector3(0, 0, a + 0.4)))
+			var ring := TorusMesh.new()
+			ring.inner_radius = r * 0.25
+			ring.outer_radius = r * 0.4
+			spin.add_child(S.mesh(ring, S.mat(c.darkened(0.3), 0.3), Vector3.ZERO, Vector3(PI * 0.5, 0, 0)))
+		"shadow":
+			var f := MDS25DFigure.new()
+			var sz2: Variant = n.get(&"size")
+			f.height = (sz2 as Vector2).y / ppm if sz2 is Vector2 else h
+			f.color = Color(0.4, 0.3, 0.75)
+			f.limb_color = Color(0.25, 0.16, 0.5)
+			f.name = "Moving"
+			f._build()
+			for mi in f.meshes():
+				var m := (mi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color.a = 0.55
+				m.emission_enabled = true
+				m.emission = Color(0.45, 0.3, 1.0)
+				m.emission_energy_multiplier = 0.6
+				mi.material_override = m
+			root.add_child(f)
 		_:
 			root.add_child(S.mesh(S.box(Vector3(w, h, 0.5)), S.mat(c), Vector3(0, h * 0.5, 0)))
 	return root
@@ -258,8 +323,12 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 ## Where the shape stands in the 2D world: the object's feet for things on the ground, its middle
 ## for things that float or are centred (pickups, bars, barriers, breakables).
 static func anchor_of(p_kind: String, n: Node2D, ppm: float) -> Vector2:
-	if p_kind in ["ability", "health", "coin", "gem", "bars", "breakable"]:
+	if p_kind in ["ability", "health", "coin", "gem", "bars", "breakable", "swing", "run_wall", "blade"]:
 		return n.global_position
+	if p_kind == "shadow":
+		# Its feet.
+		var sz2: Variant = n.get(&"size")
+		return n.global_position + Vector2(0, (sz2 as Vector2).y * 0.5 if sz2 is Vector2 else 30.0)
 	if p_kind == "barrier":
 		for c in n.get_children():
 			if c is CollisionShape2D and c.shape:
@@ -324,12 +393,45 @@ func _show_state(ppm: float, dt: float) -> void:
 			moving.rotation.y = lerp_angle(moving.rotation.y, -1.1 if near else 0.0, clampf(dt * 6.0, 0.0, 1.0))
 		"checkpoint":
 			moving.rotation.y = _time
+		"swing":
+			# A held rope points at the hands.
+			var held: bool = _object.get(&"_held") == true
+			var target := 0.0
+			var game := MDSWorldGame.instance
+			if held and game and game.player is MDSPlayer:
+				var sw := (game.player as MDSPlayer).machine.current as MDSPlayerSwingState
+				if sw and sw.point == _object:
+					target = sw.angle
+			moving.rotation.z = target if held else lerp_angle(moving.rotation.z, 0.0, clampf(dt * 3.0, 0.0, 1.0))
+			var rope := moving.get_node_or_null(^"Rope") as Node3D
+			if rope and held and game and game.player is MDSPlayer:
+				var sw2 := (game.player as MDSPlayer).machine.current as MDSPlayerSwingState
+				if sw2 and sw2.point == _object:
+					var rl := maxf((sw2.radius - (game.player as MDSPlayer).body_size.y * 0.5 - 2.0) / ppm, 0.05)
+					rope.scale.y = rl / maxf(_num(_object, &"length", 140.0) / ppm, 0.05)
+					rope.position.y = -rl * 0.5
+			elif rope:
+				rope.scale.y = 1.0
+				rope.position.y = -_num(_object, &"length", 140.0) / ppm * 0.5
+		"blade":
+			moving.rotation.z = _time * 22.0
+		"shadow":
+			var f := moving as MDS25DFigure
+			if f:
+				f.rotation.y = PI * 0.5 if _num(_object, &"facing", 1.0) > 0.0 else -PI * 0.5
+				var st: Variant = _object.get(&"state")
+				f.pose(StringName(st) if st is String or st is StringName else &"Idle", Vector2.ZERO, 0.0)
 		"npc":
 			var f := moving as MDS25DFigure
 			var face: Variant = _object.get(&"facing")
 			if f:
 				f.rotation.y = PI * 0.5 if (face is int and face > 0) else -PI * 0.5
 				f.pose(&"Idle", Vector2.ZERO, dt)
+
+## A number property of the object, or [param fallback] where it has none.
+static func _num(n: Object, prop: StringName, fallback: float) -> float:
+	var v: Variant = n.get(prop) if n else null
+	return float(v) if v is float or v is int else fallback
 
 ## The height a barrier lifts by (px).
 static func size_of_barrier(n: Node) -> float:
