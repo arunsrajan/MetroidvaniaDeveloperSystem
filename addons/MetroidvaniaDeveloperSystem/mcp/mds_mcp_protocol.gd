@@ -37,10 +37,26 @@ var groups: Array[MDSMcpTools] = []
 
 var _busy := false
 var _client := ""
+## Tool groups other add-ons added ([method register_group]): scripts extending [MDSMcpTools].
+static var extra_groups: Array[Script] = []
+
+## Adds a tool group of another add-on (a script extending [MDSMcpTools]) to every MCP server made
+## from now on; an add-on calls it when it is enabled and [method unregister_group] when disabled.
+## Its tools go after MDS's own.
+static func register_group(script: Script) -> void:
+	if script and not extra_groups.has(script):
+		extra_groups.append(script)
+
+static func unregister_group(script: Script) -> void:
+	extra_groups.erase(script)
 
 func _init(host: MDSMcpHost = null, tier: MDSMcpGuard.Tier = MDSMcpGuard.Tier.AUTHOR, data_dir := MDSMcpGuard.DATA_DIR) -> void:
 	ctx = MDSMcpContext.new(host if host else MDSMcpHost.new(), MDSMcpGuard.new(tier, data_dir))
 	groups.assign([MDSMcpToolsCore.new(), MDSMcpToolsWorld.new(), MDSMcpToolsRoom.new(), MDSMcpToolsGame.new(), MDSMcpToolsCheck.new(), MDSMcpToolsObjects.new(), MDSMcpToolsFight.new(), MDSMcpToolsMap.new(), MDSMcpToolsTerrain.new(), MDSMcpToolsMetSys.new(), MDSMcpToolsSrp.new()])
+	for script in extra_groups:
+		var extra: Variant = script.new()
+		if extra is MDSMcpTools:
+			groups.append(extra)
 	for group in groups:
 		group.register(self)
 	resources = MDSMcpResources.new(self)
