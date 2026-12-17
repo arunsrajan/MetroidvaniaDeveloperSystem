@@ -1546,7 +1546,7 @@ The templates are `MDSWalker`, `MDSFlyer`, `MDSTurret`, `MDSCharger` and `MDSAmb
 | `resume_state` | StringName | `&""` | The state it goes back to after being hurt (empty: the first state). |
 | `use_navigation` | bool | `true` | Steer along the room's navigation (`MDSRoomNavigation`) where it has one, to reach the player around walls; off, or with none, it heads straight for them. |
 
-**Signals** (Node dock > Signals, to connect): `died`, `hurt(info: MDSDamageInfo)`
+**Signals** (Node dock > Signals, to connect): `died`, `hurt(info: MDSDamageInfo)`, `move_started(move: MDSMove, animation: StringName, seconds: float, hit_seconds: float)` (a move of its fight started: the animation it asks for, `MDSMove.animation` or its kind's, how long it lasts and when its blow lands, in real seconds; MDS 2.5D plays it on the enemy's 3D model), `move_ended(move: MDSMove)`
 
 ### 51. `MDSEnemyData`
 

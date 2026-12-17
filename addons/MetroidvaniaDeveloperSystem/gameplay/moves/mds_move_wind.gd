@@ -18,6 +18,9 @@ extends MDSMove
 func animation_seconds() -> float:
 	return windup + seconds
 
+func hit_seconds() -> float:
+	return windup
+
 func _start(ctx: MDSMoveContext) -> void:
 	ctx.enemy.face_player()
 	var r := ctx.arena_rect()

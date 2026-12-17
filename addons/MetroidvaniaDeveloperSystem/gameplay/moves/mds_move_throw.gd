@@ -30,6 +30,9 @@ enum Aim { AT_PLAYER, FORWARD }
 func animation_seconds() -> float:
 	return windup + recovery
 
+func hit_seconds() -> float:
+	return windup
+
 func _start(ctx: MDSMoveContext) -> void:
 	mem(ctx)[&"thrown"] = false
 	ctx.enemy.face_player()

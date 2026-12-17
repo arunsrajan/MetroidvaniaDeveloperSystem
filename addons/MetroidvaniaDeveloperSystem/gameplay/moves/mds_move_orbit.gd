@@ -25,6 +25,9 @@ enum Launch { AT_PLAYER, OUTWARD, NONE }
 func animation_seconds() -> float:
 	return seconds + launch_interval * count + recovery
 
+func hit_seconds() -> float:
+	return seconds
+
 func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	var orbs: Array = []
