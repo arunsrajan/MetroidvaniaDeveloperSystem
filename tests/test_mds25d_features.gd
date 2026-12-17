@@ -5,6 +5,7 @@ extends "res://tests/test_case.gd"
 ## - large rooms: ground merged into chunks; doors, bars and breakable walls left to their objects;
 ## - 3D props, scattered; 3D objects (pickups, doors, switches, save points) and their state;
 ## - built-in models for every enemy look and bosses, attachments, attack timing from markers;
+## - fight moves playing their own animation on an enemy's model, timed to the hit; loose names;
 ## - the toon and outline art style; MDS lights in 3D; 3D hit particles and dust;
 ## - the model check; the editor preview; the view putting it all together in a running game.
 
@@ -20,6 +21,7 @@ func _run() -> void:
 	_objects()
 	_acrobatics()
 	await _swing_hang()
+	await _fight_moves()
 	_creatures()
 	_attack_timing()
 	_attachments()
@@ -303,6 +305,118 @@ func _swing_hang() -> void:
 			check(rel.normalized().distance_to(dir) < 0.02, "on a rope at %.1f rad, the model hangs straight out from the hands (%s)" % [a, rel.normalized()])
 	p.queue_free()
 	rope.queue_free()
+	await get_tree().process_frame
+
+## A model scene with animations named loosely, and a strike with a hit marker.
+func _move_model() -> PackedScene:
+	var root := Node3D.new()
+	root.name = "Brute"
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	mesh.position.y = 0.5
+	root.add_child(mesh)
+	mesh.owner = root
+	var ap := AnimationPlayer.new()
+	root.add_child(ap)
+	ap.owner = root
+	var lib := AnimationLibrary.new()
+	for n: String in ["Armature|Idle", "run_loop", "strike_heavy", "dash", "Fight"]:
+		var a := Animation.new()
+		a.length = 1.0 if n == "strike_heavy" else 0.8
+		var tr := a.add_track(Animation.TYPE_VALUE)
+		a.track_set_path(tr, NodePath("../MeshInstance3D:position:x"))
+		a.track_insert_key(tr, 0.0, 0.0)
+		a.track_insert_key(tr, a.length, 0.1)
+		if n == "strike_heavy":
+			a.add_marker("hit", 0.5)
+		lib.add_animation(n, a)
+	ap.add_animation_library("", lib)
+	mesh.name = "MeshInstance3D"
+	var ps := PackedScene.new()
+	ps.pack(root)
+	root.free()
+	return ps
+
+func _fight_moves() -> void:
+	# MDS only tells: a move shown by its context says its animation and its timing, sped up.
+	var e := MDSEnemy.new()
+	e.body_size = Vector2(40, 60)
+	var told: Array = []
+	e.move_started.connect(func(mv: MDSMove, anim: StringName, secs: float, hit: float) -> void: told.append([mv, anim, secs, hit]))
+	e.move_ended.connect(func(mv: MDSMove) -> void: told.append([mv, &"ended"]))
+	var ctx := MDSMoveContext.new(e)
+	ctx.speed_scale = 2.0
+	var strike := MDSMoveStrike.new()
+	strike.windup = 0.4
+	ctx.show_move(strike)
+	ctx.hide_move(strike)
+	check(told.size() == 2 and told[0][1] == &"strike", "a move starting tells its animation, the one of its kind (%s)" % [told])
+	if told.size() == 2:
+		check_near(float(told[0][3]), 0.2, 0.0001, "and when its blow lands, in real seconds (sped up by the phase)")
+		check_near(float(told[0][2]), strike.animation_seconds() / 2.0, 0.0001, "and how long it lasts")
+		check(told[1][1] == &"ended", "a move ending says so")
+	strike.animation = &"slam"
+	check(strike.animation_name() == &"slam", "a move's own animation wins over its kind's")
+	strike.animation = &""
+	for mv: MDSMove in [MDSMoveDash.new(), MDSMoveBeam.new(), MDSMoveShoot.new(), MDSMoveThrow.new(), MDSMoveWind.new(), MDSMoveBurrow.new(), MDSMoveOrbit.new()]:
+		check(mv.hit_seconds() > 0.0 and mv.hit_seconds() <= mv.animation_seconds(), "%s knows when its blow lands (%.2f of %.2f s)" % [mv.animation_key(), mv.hit_seconds(), mv.animation_seconds()])
+	check(MDSMoveWait.new().hit_seconds() == 0.0, "a wait has no blow")
+	# MDS 2.5D plays it on the enemy's model.
+	var m := MDS25DModel.new()
+	m.model = _move_model()
+	m.animations = {&"Jump": "dash"}
+	e.add_child(m)
+	add_child(e)
+	await get_tree().process_frame
+	check(m.player != null, "the model's own AnimationPlayer is found")
+	if not m.player:
+		e.queue_free()
+		return
+	check(m.find_animation(&"Idle") == "Armature|Idle", "a state plays a loosely named animation (Idle: Armature|Idle)")
+	check(m.find_animation(&"Run") == "run_loop", "Run plays run_loop")
+	check(m.find_animation(&"Jump") == "dash", "a mapped name wins")
+	check(m.find_animation(&"WallSlide") == "", "a state the model has nothing for finds nothing")
+	var ok_names := MDS25DModelCheck.anim_for("idle", ["Armature|Idle"], {}) == m.find_animation(&"Idle")
+	check(ok_names, "the game finds names the way the model check does")
+	e.move_started.emit(strike, strike.animation_name(), 1.2, 0.25)
+	check(m.player.current_animation == "strike_heavy", "a strike plays the model's strike animation (%s)" % m.player.current_animation)
+	check_near(m.player.get_playing_speed(), 0.5 / 0.25, 0.001, "sped up so its hit marker lands with the strike's blow")
+	check(m.get_move() == strike, "the move shown is the strike")
+	m.sync(0.1)
+	check(m.player.current_animation == "strike_heavy", "the state's animation doesn't cut the move short")
+	var wait := MDSMoveWait.new()
+	e.move_started.emit(wait, wait.animation_name(), 0.5, 0.0)
+	check(m.player.current_animation == "strike_heavy", "a move the model has no animation for leaves the one playing")
+	e.move_ended.emit(wait)
+	e.move_ended.emit(strike)
+	check(m.get_move() == null and m.shown_state != &"Move", "when the move ends the state's animation comes back")
+	m.sync(0.1)
+	check(m.player.current_animation != "strike_heavy", "and plays (%s)" % m.player.current_animation)
+	var dash := MDSMoveDash.new()
+	e.move_started.emit(dash, dash.animation_name(), 0.4, 0.0)
+	check(m.player.current_animation == "dash", "a dash plays the model's dash")
+	check_near(m.player.get_playing_speed(), 0.8 / 0.4, 0.001, "without a hit marker, stretched over the move")
+	e.move_ended.emit(dash)
+	# A knight with no model of its own swings in time with the move.
+	var k := MDSEnemy.new()
+	k.look = MDSEnemy.Look.KNIGHT
+	k.body_size = Vector2(40, 60)
+	var km := MDS25DModel.new()
+	k.add_child(km)
+	add_child(k)
+	await get_tree().process_frame
+	var fig: Variant = km._creature.parts.get("figure") if km._creature else null
+	k.move_started.emit(strike, &"strike", 1.0, 0.25)
+	if fig is MDS25DFigure:
+		check_near((fig as MDS25DFigure).attack_windup, 0.25, 0.001, "a knight winds up for as long as the strike does")
+	else:
+		check(false, "a knight has a built-in figure")
+	km.sync(0.5)
+	check_near(km.move_progress(), 0.5, 0.001, "and swings through the strike as it runs")
+	k.move_ended.emit(strike)
+	check(km.move_progress() < 0.0, "and stops when it ends")
+	e.queue_free()
+	k.queue_free()
 	await get_tree().process_frame
 
 func _arm_angle(f: MDS25DFigure) -> float:

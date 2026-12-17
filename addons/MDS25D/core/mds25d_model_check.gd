@@ -145,6 +145,12 @@ static func check_scene(scene: PackedScene, p_animations: Dictionary = {}) -> Di
 
 ## The animation playing state [param st]: the mapped one, else one named like it.
 static func _anim_for(st: String, names: Array, mapped: Dictionary) -> String:
+	return anim_for(st, names, mapped)
+
+## The animation of [param names] for [param st] (lower case: "idle", "wallslide", "strike"):
+## mapped to it in [param mapped] (any case), named so (any case), or named starting or ending with
+## it ("run_loop", "Armature|Idle", "IdleBreathing"); "" if none. [MDS25DModel] plays by the same rule.
+static func anim_for(st: String, names: Array, mapped: Dictionary) -> String:
 	for k in mapped:
 		if String(k).to_lower() == st and names.has(String(mapped[k])):
 			return String(mapped[k])

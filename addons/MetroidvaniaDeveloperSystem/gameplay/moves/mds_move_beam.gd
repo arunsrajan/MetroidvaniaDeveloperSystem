@@ -31,6 +31,9 @@ enum Aim { AT_PLAYER, AT_WHERE_PLAYER_WAS, ANGLE }
 func animation_seconds() -> float:
 	return telegraph + active
 
+func hit_seconds() -> float:
+	return telegraph
+
 func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	ctx.enemy.face_player()

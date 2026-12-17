@@ -45,6 +45,13 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
 - **Attacks:** an attack's swing is timed to the 2D attack's frames: the model's attack animation is
   sped up or slowed so its `hit` marker lands as the hitbox comes out (`MDS25DAttackTiming`). The
   MCP tool `mds25d_match_attack` does the reverse, setting the attack's frames from the animation.
+- **Fight moves:** an enemy or boss fighting with moves (the Fight editor's) plays each move's own
+  animation on its model: the move's `animation`, else its kind (`strike`, `dash`, `beam`,
+  `shoot`...), mapped in `MDS25DModel.animations` or found by name. It is sped up or slowed so its
+  `hit` marker lands with the move's blow (its windup or telegraph), or stretched over the move
+  without one; a move the model has no animation for keeps the state's. A knight or boss creature
+  swings in time with it. MDS only tells (`MDSEnemy.move_started`, `move_ended`), so a 2D game
+  loads no 3D code.
 - **Attachments:** `MDS25DModel.attachments` hangs weapons, shields, lanterns, hats or orbs
   (`MDS25DAttachment`: a built-in shape or your scene) on a hand, the head, torso, hips or a foot,
   shown always or only in some states.
@@ -108,8 +115,11 @@ what to fix in a model. To pass:
   works, but a model far off its origin is placed wrong.
 - **Facing:** the front along +z (glTF's front). A model that faces left in its own scene sets
   `model_faces_right` off.
-- **Animations named for the states:** idle, run, jump, fall, attack, hurt, death, wallslide, dash
-  (`MDS25DModel.animations` maps other names). A state with no animation keeps the last one playing.
+- **Animations named for the states:** idle, run, jump, fall, attack, hurt, death, wallslide, dash,
+  in any case, or starting or ending with it (`run_loop`, `Armature|Idle`); `MDS25DModel.animations`
+  maps other names. The game finds them as the model check does. A state with no animation keeps
+  the last one playing. A boss's fight moves are found the same way by their kind (`strike`, `dash`,
+  `beam`...) or the move's `animation`.
 - **Hit markers:** in each attack animation, a marker `hit` (or `hit_start`) where the blow lands and
   `hit_end` where it stops (Animation panel: right-click the time line > Insert Marker).
 - **Bones for attachments:** a skeleton with bones named like `hand_r`, `hand.r`, `RightHand` or
