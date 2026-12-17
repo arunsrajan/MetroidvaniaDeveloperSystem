@@ -16,6 +16,8 @@ var arm_l: Node3D
 var arm_r: Node3D
 var leg_l: Node3D
 var leg_r: Node3D
+## The share of an attack spent winding up (its startup frames over all its frames).
+var attack_windup := 0.2
 ## The pose shown: the state, and how far its cycle has run (s).
 var state: StringName = &""
 var cycle := 0.0
@@ -63,10 +65,10 @@ func _build() -> void:
 	nose.material_override = _limb_mat
 	nose.position = Vector3(0, 0, h * 0.1)
 	head.add_child(nose)
-	arm_l = _limb(torso, Vector3(h * 0.16, h * 0.34, 0), h * 0.34, h * 0.045)
-	arm_r = _limb(torso, Vector3(-h * 0.16, h * 0.34, 0), h * 0.34, h * 0.045)
-	leg_l = _limb(hips, Vector3(h * 0.07, 0, 0), leg, h * 0.06)
-	leg_r = _limb(hips, Vector3(-h * 0.07, 0, 0), leg, h * 0.06)
+	arm_l = _limb(torso, Vector3(h * 0.16, h * 0.34, 0), h * 0.34, h * 0.045, "ArmL")
+	arm_r = _limb(torso, Vector3(-h * 0.16, h * 0.34, 0), h * 0.34, h * 0.045, "ArmR")
+	leg_l = _limb(hips, Vector3(h * 0.07, 0, 0), leg, h * 0.06, "LegL")
+	leg_r = _limb(hips, Vector3(-h * 0.07, 0, 0), leg, h * 0.06, "LegR")
 
 func _capsule(radius: float, length: float, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -78,14 +80,45 @@ func _capsule(radius: float, length: float, mat: Material) -> MeshInstance3D:
 	return mi
 
 ## A limb hanging from [param at] (its pivot), swinging around x (forward and back).
-func _limb(parent: Node3D, at: Vector3, length: float, radius: float) -> Node3D:
+func _limb(parent: Node3D, at: Vector3, length: float, radius: float, p_name := "") -> Node3D:
 	var pivot := Node3D.new()
 	pivot.position = at
+	if not p_name.is_empty():
+		pivot.name = p_name
 	parent.add_child(pivot)
 	var m := _capsule(radius, length, _limb_mat)
 	m.position.y = -length * 0.5
 	pivot.add_child(m)
+	# Its end (a hand, a foot), where attachments go.
+	var tip := Node3D.new()
+	tip.name = "Tip"
+	tip.position.y = -length
+	pivot.add_child(tip)
 	return pivot
+
+## The points things can be attached to ([MDS25DAttachment]): hand_r (the leading hand), hand_l,
+## head, torso, hips, foot_r, foot_l.
+const POINTS := ["hand_r", "hand_l", "head", "torso", "hips", "foot_r", "foot_l"]
+
+## The node of attachment point [param point] ([constant POINTS]), or null.
+func point(p_point: String) -> Node3D:
+	_build()
+	match p_point:
+		"hand_r":
+			return arm_r.get_node(^"Tip")
+		"hand_l":
+			return arm_l.get_node(^"Tip")
+		"head":
+			return head
+		"torso":
+			return torso
+		"hips":
+			return hips
+		"foot_r":
+			return leg_r.get_node(^"Tip")
+		"foot_l":
+			return leg_l.get_node(^"Tip")
+	return null
 
 ## Every mesh of the figure (to mark it glowing).
 func meshes() -> Array[MeshInstance3D]:
@@ -95,7 +128,9 @@ func meshes() -> Array[MeshInstance3D]:
 	return out
 
 ## Poses the figure for [param p_state] (an MDS state name), moving at [param velocity] (px/s).
-func pose(p_state: StringName, velocity: Vector2, delta: float) -> void:
+## [param attack_progress] (0 to 1, -1: none) times an attack's swing to its frames: wound back
+## through the startup, swinging through the active frames, following through after.
+func pose(p_state: StringName, velocity: Vector2, delta: float, attack_progress := -1.0) -> void:
 	_build()
 	if p_state != state:
 		state = p_state
@@ -145,7 +180,10 @@ func pose(p_state: StringName, velocity: Vector2, delta: float) -> void:
 			arms_up = 2.8
 			swing = sin(t * 5.0) * 0.4
 		"Attack":
-			arms_up = 1.4 + sin(minf(t * 10.0, PI)) * 1.2
+			if attack_progress >= 0.0:
+				arms_up = attack_swing(attack_progress, attack_windup)
+			else:
+				arms_up = 1.4 + sin(minf(t * 10.0, PI)) * 1.2
 			lean = 0.25
 		"GroundPound":
 			tuck = 1.2
@@ -170,3 +208,12 @@ func pose(p_state: StringName, velocity: Vector2, delta: float) -> void:
 	leg_l.rotation.x = -swing - tuck
 	leg_r.rotation.x = swing - tuck * 0.6
 	rotation.z = spin
+
+## How high the arms are (rad, forward) [param progress] of the way through an attack whose
+## first [param windup] is winding up: raised back to the top, then swung down and through.
+static func attack_swing(progress: float, windup: float) -> float:
+	var w := clampf(windup, 0.01, 0.95)
+	if progress < w:
+		return lerpf(0.4, 3.0, smoothstep(0.0, 1.0, progress / w))
+	var swing := clampf((progress - w) / maxf(1.0 - w, 0.01) * 2.5, 0.0, 1.0)
+	return lerpf(3.0, 0.2, swing)

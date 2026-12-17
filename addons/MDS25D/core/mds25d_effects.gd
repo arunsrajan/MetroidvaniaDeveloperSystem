@@ -1,0 +1,146 @@
+@tool
+class_name MDS25DEffects
+extends RefCounted
+## 3D effects for MDS 2.5D: every burst of [MDSHitParticles] (blood, sparks, embers, ink...) flies
+## in 3D too, out of the play plane toward and away from the camera, in the burst's colors and
+## glow; and the player throws up dust when landing, jumping and running. The 2D burst is hidden
+## (it would be drawn flat over the 3D). [MDS25DView] runs it with [member MDS25DView.effects_3d].
+
+## Seconds between dust puffs while running.
+const RUN_DUST_EVERY := 0.22
+
+var view: MDS25DView
+var parent: Node3D
+## How many 3D bursts are going.
+var live := 0
+var _run_left := 0.0
+
+func _init(p_view: MDS25DView = null, p_parent: Node3D = null) -> void:
+	view = p_view
+	parent = p_parent
+
+## A 3D burst like [param p] (an [MDSHitParticles]): hides [param p] and returns the 3D one.
+func from_2d(p: CPUParticles2D) -> CPUParticles3D:
+	if not view or not parent or not is_instance_valid(p):
+		return null
+	var ppm := view.pixels_per_metre
+	var b := CPUParticles3D.new()
+	b.name = "Burst3D"
+	b.one_shot = true
+	b.explosiveness = p.explosiveness
+	b.amount = maxi(p.amount, 1)
+	b.lifetime = p.lifetime
+	b.direction = Vector3(p.direction.x, -p.direction.y, 0.0)
+	b.spread = clampf(p.spread, 10.0, 180.0)
+	b.flatness = 0.0
+	b.initial_velocity_min = p.initial_velocity_min / ppm
+	b.initial_velocity_max = p.initial_velocity_max / ppm
+	b.gravity = Vector3(p.gravity.x, -p.gravity.y, 0.0) / ppm
+	b.damping_min = p.damping_min / ppm
+	b.damping_max = p.damping_max / ppm
+	b.color = p.color
+	b.color_ramp = p.color_ramp
+	b.color_initial_ramp = p.color_initial_ramp
+	var size := maxf(p.scale_amount_max, 1.0) * 4.0 / ppm
+	var q := SphereMesh.new()
+	q.radius = size * 0.5
+	q.height = size
+	q.radial_segments = 6
+	q.rings = 3
+	b.mesh = q
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b.material_override = m
+	b.scale_amount_min = p.scale_amount_min
+	b.scale_amount_max = p.scale_amount_max
+	b.position = view.to_world(p.global_position, 0.0)
+	if p.material is CanvasItemMaterial and (p.material as CanvasItemMaterial).blend_mode == CanvasItemMaterial.BLEND_MODE_ADD or p.get_meta(&"glow", 0.0) > 0.0:
+		MDS25DGlow.mark(b, p.color, 2.0)
+	_launch(b)
+	p.modulate.a = 0.0
+	return b
+
+## A puff of dust at [param at] (2D world px), [param amount] grains.
+func dust(at: Vector2, amount := 10, color := Color(0.78, 0.72, 0.62, 0.9)) -> CPUParticles3D:
+	if not view or not parent:
+		return null
+	var b := CPUParticles3D.new()
+	b.name = "Dust3D"
+	b.one_shot = true
+	b.explosiveness = 0.9
+	b.amount = amount
+	b.lifetime = 0.55
+	b.direction = Vector3.UP
+	b.spread = 80.0
+	b.initial_velocity_min = 0.6
+	b.initial_velocity_max = 1.6
+	b.gravity = Vector3(0, -1.5, 0)
+	b.damping_min = 1.5
+	b.damping_max = 3.0
+	b.scale_amount_min = 0.6
+	b.scale_amount_max = 1.4
+	var grad := Gradient.new()
+	grad.set_color(0, color)
+	grad.set_color(1, Color(color, 0.0))
+	b.color_ramp = grad
+	var q := SphereMesh.new()
+	q.radius = 0.05
+	q.height = 0.1
+	q.radial_segments = 6
+	q.rings = 3
+	b.mesh = q
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b.material_override = m
+	b.position = view.to_world(at, 0.0)
+	_launch(b)
+	return b
+
+func _launch(b: CPUParticles3D) -> void:
+	parent.add_child(b)
+	b.emitting = true
+	live += 1
+	var t := b.get_tree().create_timer(b.lifetime + 0.2, false) if b.is_inside_tree() else null
+	if t:
+		t.timeout.connect(func() -> void:
+			live -= 1
+			if is_instance_valid(b):
+				b.queue_free())
+
+## Dust for the player's moves.
+func watch_player(p: Node) -> void:
+	if not p:
+		return
+	for s in [&"landed", &"jumped"]:
+		if p.has_signal(s):
+			var c := Callable(self, "_on_move").bind(p, s)
+			if not p.is_connected(s, c):
+				p.connect(s, c)
+
+func _on_move(p: Node2D, what: StringName) -> void:
+	if not is_instance_valid(p):
+		return
+	dust(_feet(p), 14 if what == &"landed" else 8)
+
+## Dust while the player runs on the ground, now and then.
+func tick(p: Node2D, delta: float) -> void:
+	if not p or not is_instance_valid(p) or not p is CharacterBody2D:
+		return
+	var body := p as CharacterBody2D
+	if body.is_on_floor() and absf(body.velocity.x) > 160.0:
+		_run_left -= delta
+		if _run_left <= 0.0:
+			_run_left = RUN_DUST_EVERY
+			dust(_feet(p), 4)
+	else:
+		_run_left = 0.0
+
+static func _feet(p: Node2D) -> Vector2:
+	for c in p.get_children():
+		if c is CollisionShape2D and c.shape:
+			var r := (c.shape as Shape2D).get_rect()
+			return p.global_transform * ((c as Node2D).transform * Vector2(r.get_center().x, r.end.y))
+	return p.global_position

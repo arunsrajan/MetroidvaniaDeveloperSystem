@@ -19,6 +19,13 @@ extends Camera3D
 @export var follow := true
 ## Also follow in the editor (for previews).
 @export var follow_in_editor := false
+## With an orthographic projection: how far it looks down at the play plane (degrees). The world
+## it sees must be stretched up to match ([member mapping]: [MDS25DView] does it).
+@export_range(0.0, 60.0, 0.5) var tilt := 0.0
+
+## Where the 2D world is drawn in 3D (null: [MDS25DSpace], straight and not stretched). Its bends
+## turn the camera; its tilt is the camera's [member tilt] when orthographic.
+var mapping: MDS25DMapping
 
 ## The view it copied last: {centre, zoom, rotation, height}, see [method MDS25DSpace.view_of].
 var last_view := {}
@@ -55,18 +62,32 @@ func sync_to(canvas_xf: Transform2D, screen: Vector2) -> void:
 	var ppm := maxf(pixels_per_metre, 0.001)
 	var height_m: float = v.height / ppm
 	keep_aspect = Camera3D.KEEP_HEIGHT
-	var at := MDS25DSpace.to_3d(v.centre, ppm)
+	var ortho := projection == Camera3D.PROJECTION_ORTHOGONAL
+	var map := mapping
+	if map:
+		map.ppm = ppm
+		map.tilt = tilt if ortho else 0.0
+	var at: Vector3 = map.to_world(v.centre) if map else MDS25DSpace.to_3d(v.centre, ppm)
+	var b := Basis.IDENTITY
+	if map and map.has_bends():
+		b = Basis(Vector3.UP, map.heading_at((v.centre as Vector2).x))
+	if ortho and tilt > 0.0:
+		b = b * Basis(Vector3.RIGHT, -deg_to_rad(tilt))
+	# The 2D view's rotation turns the picture; a Camera2D rotated by r shows the world turned by -r.
+	b = b * Basis(Vector3.BACK, v.rotation)
 	var dist: float
-	if projection == Camera3D.PROJECTION_ORTHOGONAL:
+	if ortho:
 		size = height_m
 		dist = maxf(height_m, 10.0)
 	else:
 		fov = view_angle
 		dist = MDS25DSpace.distance_for(height_m, view_angle)
 	far = dist + maxf(200.0, height_m * 20.0)
-	# The 2D view's rotation turns the picture; a Camera2D rotated by r shows the world turned by -r.
-	transform = Transform3D(Basis(Vector3.BACK, v.rotation), at + Vector3(0, 0, dist))
+	transform = Transform3D(b, at + b.z * dist)
 
 ## How far the camera stands from the play plane (m).
 func get_distance() -> float:
-	return position.z
+	var map := mapping
+	var c: Vector2 = last_view.get("centre", Vector2.ZERO)
+	var at: Vector3 = map.to_world(c) if map else MDS25DSpace.to_3d(c, pixels_per_metre)
+	return position.distance_to(at)

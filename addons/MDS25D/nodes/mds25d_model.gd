@@ -10,8 +10,15 @@ extends Node
 ## [member model] is any 3D scene (a .glb or .gltf import, or a scene of your own) with an
 ## AnimationPlayer; [member animations] maps MDS states (Idle, Run, Jump, Fall, WallSlide, Dash,
 ## LedgeGrab, Attack...) to its animation names, and a state left out plays one of the same name if
-## the model has it. Without a model it shows a simple jointed figure posed from the state, so a
-## game is playable in 2.5D before any 3D art exists.
+## the model has it. Without a model it shows a simple jointed figure posed from the state (an
+## enemy shows the built-in 3D creature of its look, [MDS25DCreature]), so a game is playable in
+## 2.5D before any 3D art exists.
+##
+## Attacks: with an [MDSAttackController] on the body (the player's), each attack plays the
+## animation named for its id in [member animations] (else "Attack"), sped up or slowed so its
+## [code]hit[/code] marker lands as the hitbox comes out ([MDS25DAttackTiming]); the built-in
+## figure swings in time with the attack's frames. [member attachments] hang things from the
+## model's bones or the figure's hands (a sword, a lantern).
 
 ## The 3D scene shown. Empty: the built-in figure.
 @export var model: PackedScene:
@@ -33,6 +40,8 @@ extends Node
 @export var hide_2d_visual := true
 ## Off: the model art faces left (-x) in its own scene.
 @export var model_faces_right := true
+## Things held or worn (a sword, a shield, a lantern), each hanging from a bone or a figure's point.
+@export var attachments: Array[MDS25DAttachment] = []
 @export_group("Built-in figure")
 @export var color := Color("#d9a441")
 @export var limb_color := Color("#8a5a2b")
@@ -51,7 +60,16 @@ var _body: Node2D
 var _view: MDS25DView
 var _yaw := 0.0
 var _figure: MDS25DFigure
+var _creature: MDS25DCreature
 var _hidden_visual: CanvasItem
+var _hid_self := false
+var _hidden_more: Array[CanvasItem] = []
+## The attack shown, and how long it has run (s).
+var _attack: MDSAttackData
+var _attack_time := 0.0
+var _controller: Node
+## Attachments made: [MDS25DAttachment, Node3D].
+var _attached: Array = []
 
 func _enter_tree() -> void:
 	if not RenderingServer.frame_pre_draw.is_connected(_on_pre_draw):
@@ -63,6 +81,14 @@ func _exit_tree() -> void:
 	if _hidden_visual and is_instance_valid(_hidden_visual):
 		_hidden_visual.visible = true
 	_hidden_visual = null
+	for v in _hidden_more:
+		if is_instance_valid(v):
+			v.visible = true
+	_hidden_more.clear()
+	if _hid_self and _body and is_instance_valid(_body):
+		_body.self_modulate.a = 1.0
+	_hid_self = false
+	_watch_attacks(null)
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
@@ -80,13 +106,19 @@ func rebuild() -> void:
 	instance = null
 	player = null
 	_figure = null
+	_creature = null
+	_attached.clear()
 	shown_state = &""
 	_body = get_body()
 	if not _body:
 		return
 	var h_m := get_height() / _ppm()
-	if model:
-		var inst := model.instantiate()
+	var shown := model
+	var view := _get_view()
+	if not shown and view:
+		shown = view.enemy_model_for(_body)
+	if shown:
+		var inst := shown.instantiate()
 		instance = inst as Node3D
 		if not instance:
 			inst.free()
@@ -96,6 +128,18 @@ func rebuild() -> void:
 		if aabb.size.y > 0.0001:
 			instance.scale = Vector3.ONE * (h_m / aabb.size.y)
 		player = instance.find_children("*", "AnimationPlayer", true, false).pop_front() as AnimationPlayer
+	elif _body is MDSEnemy or _body.is_in_group(&"enemy"):
+		_creature = MDS25DCreature.new()
+		_creature.kind = MDS25DCreature.kind_for(_body)
+		var bs: Variant = _body.get(&"body_size")
+		var px: Vector2 = bs if bs is Vector2 else Vector2(get_height(), get_height())
+		_creature.size = Vector2(px.x, get_height()) / _ppm()
+		if _creature.kind in ["knight", "boss"]:
+			_creature.size.y = get_height() / _ppm()
+		var bc: Variant = _body.get(&"body_color")
+		_creature.color = bc if bc is Color else color
+		_creature.build()
+		instance = _creature
 	else:
 		_figure = MDS25DFigure.new()
 		_figure.color = color
@@ -107,17 +151,23 @@ func rebuild() -> void:
 	var holder := Node3D.new()
 	holder.name = "%s_3D" % _body.name
 	holder.add_child(instance)
-	if not model_faces_right and model:
+	if not model_faces_right and shown:
 		instance.rotation.y = PI
+	_attach(h_m)
 	if glow:
 		MDS25DGlow.mark(holder, glow_color, glow_energy)
+	if view and view.art_style:
+		view.art_style.apply(holder)
 	# A Node3D under this (non-3D) node sits in the 3D world by its own transform.
 	add_child(holder, false, Node.INTERNAL_MODE_FRONT)
 	instance = holder
 	_yaw = _target_yaw()
 	_hide_visual()
+	_watch_attacks(_find_controller())
 	sync()
 
+## Hides the body's own drawing: its "Visual" child, an enemy's sprite, and what an enemy draws
+## itself (MDSEnemy draws its shape in [code]_draw[/code]).
 func _hide_visual() -> void:
 	if not hide_2d_visual or not _body:
 		return
@@ -125,6 +175,99 @@ func _hide_visual() -> void:
 	if v and v.visible:
 		v.visible = false
 		_hidden_visual = v
+	var spr: Variant = _body.get(&"sprite")
+	if spr is CanvasItem and (spr as CanvasItem).visible and spr != v:
+		(spr as CanvasItem).visible = false
+		_hidden_more.append(spr)
+	if _body is MDSEnemy and not _hid_self:
+		_body.self_modulate.a = 0.0
+		_hid_self = true
+
+## Hangs [member attachments] on the model, [param h_m] metres tall.
+func _attach(h_m: float) -> void:
+	for a in attachments:
+		if not a:
+			continue
+		var at := attach_point(a.point)
+		if not at:
+			push_warning("MDS25DModel: %s has no bone or point named %s." % [_body.name, a.point])
+			continue
+		var n := a.make(h_m)
+		at.add_child(n)
+		_attached.append([a, n])
+
+## The node attachments hang from at [param point]: the figure's point, else a bone of the model's
+## skeleton (a [BoneAttachment3D] is made for it). Null if there is neither.
+func attach_point(p_point: String) -> Node3D:
+	var fig: MDS25DFigure = _figure
+	if not fig and _creature:
+		fig = _creature.parts.get("figure")
+	if fig:
+		return fig.point(p_point)
+	if not instance:
+		return null
+	for sk in instance.find_children("*", "Skeleton3D", true, false):
+		var skel := sk as Skeleton3D
+		if skel.find_bone(p_point) >= 0:
+			var ba := BoneAttachment3D.new()
+			ba.name = "Attach_%s" % p_point
+			ba.bone_name = p_point
+			skel.add_child(ba)
+			return ba
+	return null
+
+func _find_controller() -> Node:
+	if not _body:
+		return null
+	for c in _body.get_children():
+		if c is MDSAttackController:
+			return c
+	return null
+
+func _watch_attacks(c: Node) -> void:
+	if _controller and is_instance_valid(_controller):
+		if _controller.attack_started.is_connected(_on_attack_started):
+			_controller.attack_started.disconnect(_on_attack_started)
+		if _controller.attack_ended.is_connected(_on_attack_ended):
+			_controller.attack_ended.disconnect(_on_attack_ended)
+	_controller = c
+	if c:
+		c.attack_started.connect(_on_attack_started)
+		c.attack_ended.connect(_on_attack_ended)
+
+## The attack shown now, or null.
+func get_attack() -> MDSAttackData:
+	return _attack
+
+## How far through the attack shown it is (0 to 1; -1 without one).
+func attack_progress() -> float:
+	return MDS25DAttackTiming.progress(_attack, _attack_time) if _attack else -1.0
+
+func _on_attack_started(a: MDSAttackData) -> void:
+	_attack = a
+	_attack_time = 0.0
+	if _figure:
+		_figure.attack_windup = MDS25DAttackTiming.windup(a)
+	if player:
+		var anim := attack_animation(a)
+		if not anim.is_empty():
+			player.play(anim, 0.05, MDS25DAttackTiming.speed_for(player.get_animation(anim), a))
+			shown_state = &"Attack"
+
+func _on_attack_ended(_a: MDSAttackData) -> void:
+	_attack = null
+	shown_state = &""
+
+## The model's animation for [param a]: the one mapped to its id, else "Attack" (mapped or not);
+## "" when the model has none.
+func attack_animation(a: MDSAttackData) -> String:
+	if not player or not a:
+		return ""
+	for key in [a.id, "Attack"]:
+		var name := String(animations.get(key, animations.get(StringName(key), key)))
+		if player.has_animation(name):
+			return name
+	return ""
 
 ## The model's height in px: [member height], else the body's collision shape.
 func get_height() -> float:
@@ -151,10 +294,14 @@ func feet() -> Vector2:
 			return b.global_transform * bottom
 	return b.global_position + Vector2(0, get_height() * 0.5)
 
-func _ppm() -> float:
+func _get_view() -> MDS25DView:
 	if not _view or not is_instance_valid(_view):
 		_view = MDS25DView.find(get_tree()) if is_inside_tree() else null
-	return _view.pixels_per_metre if _view else MDS25DSpace.DEFAULT_PPM
+	return _view
+
+func _ppm() -> float:
+	var v := _get_view()
+	return v.pixels_per_metre if v else MDS25DSpace.DEFAULT_PPM
 
 func _facing() -> int:
 	var b := get_body()
@@ -188,6 +335,7 @@ func sync(delta := -1.0) -> void:
 	if not instance or not _body or not is_instance_valid(_body):
 		return
 	var ppm := _ppm()
+	var view := _get_view()
 	var dt := delta if delta >= 0.0 else get_process_delta_time()
 	var target := _target_yaw()
 	if turn_time <= 0.0 or dt <= 0.0:
@@ -195,17 +343,29 @@ func sync(delta := -1.0) -> void:
 	else:
 		_yaw = lerp_angle(_yaw, target, clampf(dt / turn_time * 3.0, 0.0, 1.0))
 	var at := feet() + Vector2(offset.x * _facing(), offset.y)
-	instance.transform = Transform3D(Basis(Vector3.UP, _yaw), MDS25DSpace.to_3d(at, ppm, depth))
+	var where := view.to_world(at, depth) if view else MDS25DSpace.to_3d(at, ppm, depth)
+	var b := view.basis_at(at.x) if view else Basis.IDENTITY
+	instance.transform = Transform3D(b * Basis(Vector3.UP, _yaw), where)
 	instance.visible = _body.is_visible_in_tree()
+	# A body flickering while invulnerable (modulate) flickers in 3D too.
+	if _body.modulate.a < 0.5:
+		instance.visible = false
 	var state := get_state()
+	if _attack:
+		_attack_time += dt
 	var vel: Vector2 = _body.get(&"velocity") if _body.get(&"velocity") is Vector2 else Vector2.ZERO
 	if _figure:
-		_figure.pose(state, vel, dt)
-	elif player and state != shown_state:
+		_figure.pose(&"Attack" if _attack else state, vel, dt, attack_progress())
+	elif _creature:
+		_creature.pose(state, vel, dt, attack_progress())
+	elif player and state != shown_state and not _attack:
 		var anim := String(animations.get(state, animations.get(String(state), state)))
 		if player.has_animation(anim):
 			player.play(anim, 0.12)
-	shown_state = state
+	if not _attack:
+		shown_state = state
+	for pair in _attached:
+		(pair[1] as Node3D).visible = (pair[0] as MDS25DAttachment).shows_in(&"Attack" if _attack else state)
 
 static func _aabb(n: Node) -> AABB:
 	var out := AABB()
