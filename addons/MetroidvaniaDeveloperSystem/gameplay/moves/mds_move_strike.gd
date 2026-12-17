@@ -24,6 +24,9 @@ extends MDSMove
 func animation_seconds() -> float:
 	return windup + active + recovery
 
+func hit_seconds() -> float:
+	return windup
+
 func _start(ctx: MDSMoveContext) -> void:
 	mem(ctx)[&"armed"] = false
 	if face_player:

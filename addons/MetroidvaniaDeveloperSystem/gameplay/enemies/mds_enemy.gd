@@ -19,6 +19,13 @@ extends CharacterBody2D
 
 signal died
 signal hurt(info: MDSDamageInfo)
+## A move of its fight ([MDSMove]) started: [param animation] is the animation it asks for
+## ([method MDSMove.animation_name]), [param seconds] how long it lasts and [param hit_seconds] when
+## its blow lands (both in real seconds, 0: not known). Another add-on can show it (MDS 2.5D plays
+## it on the enemy's 3D model, timed to the hit); MDS itself only tells.
+signal move_started(move: MDSMove, animation: StringName, seconds: float, hit_seconds: float)
+## That move ended, however it went.
+signal move_ended(move: MDSMove)
 
 enum Respawn { ON_ROOM_LOAD, ON_REST, NEVER }
 enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }

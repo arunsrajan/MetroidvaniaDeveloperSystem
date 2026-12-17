@@ -30,6 +30,9 @@ enum Aim { TOWARD_PLAYER, AWAY_FROM_PLAYER, FORWARD, BACKWARD, AT_PLAYER, ANGLE 
 func animation_seconds() -> float:
 	return windup + seconds
 
+func hit_seconds() -> float:
+	return windup
+
 func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	m[&"dir"] = Vector2.ZERO

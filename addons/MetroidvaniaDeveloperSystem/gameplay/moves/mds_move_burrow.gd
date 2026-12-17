@@ -20,6 +20,9 @@ extends MDSMove
 func animation_seconds() -> float:
 	return seconds + telegraph
 
+func hit_seconds() -> float:
+	return seconds + telegraph
+
 func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	var e := ctx.enemy

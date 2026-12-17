@@ -102,6 +102,15 @@ func animation_key() -> StringName:
 func animation_seconds() -> float:
 	return 0.0
 
+## Seconds from its start to its hit (its windup or telegraph), for animations timed so the blow
+## lands then (0: it has no hit of its own, or it isn't known).
+func hit_seconds() -> float:
+	return 0.0
+
+## The animation name it asks for: [member animation], else the one of its kind ([method animation_key]).
+func animation_name() -> StringName:
+	return animation if animation != &"" else animation_key()
+
 ## What this enemy keeps about this move, for this run of it.
 func mem(ctx: MDSMoveContext) -> Dictionary:
 	return ctx.memory(self)

@@ -42,6 +42,19 @@ static func speed_for(anim: Animation, attack: MDSAttackData) -> float:
 		return clampf(anim.length / attack.total_time(), 0.1, 10.0)
 	return 1.0
 
+## How fast to play [param anim] for a fight move lasting [param seconds] whose blow lands at
+## [param hit_seconds] (1: as it is): its hit marker on the blow, else the whole animation over the
+## move, else as it is.
+static func speed_for_move(anim: Animation, seconds: float, hit_seconds: float) -> float:
+	if not anim or anim.length <= 0.0:
+		return 1.0
+	var hit := hit_time(anim)
+	if hit > 0.0 and hit_seconds > 0.0:
+		return clampf(hit / hit_seconds, 0.1, 10.0)
+	if seconds > 0.0:
+		return clampf(anim.length / seconds, 0.1, 10.0)
+	return 1.0
+
 ## The frames (at [param fps]) an attack would have to match [param anim]:
 ## {startup, active, recovery}, from its markers; empty without a hit marker.
 static func frames_from(anim: Animation, fps := 60.0) -> Dictionary:

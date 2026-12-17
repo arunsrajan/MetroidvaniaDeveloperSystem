@@ -14,10 +14,20 @@ extends Node
 ## enemy shows the built-in 3D creature of its look, [MDS25DCreature]), so a game is playable in
 ## 2.5D before any 3D art exists.
 ##
+## Names are found loosely, as [MDS25DModelCheck] finds them: any case, and a name that starts or
+## ends with the state ("run_loop", "Armature|Idle") plays for it.
+##
 ## Attacks: with an [MDSAttackController] on the body (the player's), each attack plays the
 ## animation named for its id in [member animations] (else "Attack"), sped up or slowed so its
 ## [code]hit[/code] marker lands as the hitbox comes out ([MDS25DAttackTiming]); the built-in
-## figure swings in time with the attack's frames. [member attachments] hang things from the
+## figure swings in time with the attack's frames.
+##
+## Fight moves: an enemy or boss fighting with moves ([MDSMove], set in the Fight editor) tells
+## each move it starts ([signal MDSEnemy.move_started]). Its animation ([member MDSMove.animation],
+## else the move's kind: "strike", "dash", "beam"...), mapped in [member animations] or found by
+## name, plays for as long as the move runs, sped up or slowed so its hit marker lands with the
+## move's blow (its windup or telegraph). A move the model has no animation for keeps the state's.
+## A knight or boss creature swings in time with it. [member attachments] hang things from the
 ## model's bones or the figure's hands (a sword, a lantern).
 
 ## The 3D scene shown. Empty: the built-in figure.
@@ -68,6 +78,10 @@ var _hidden_more: Array[CanvasItem] = []
 var _attack: MDSAttackData
 var _attack_time := 0.0
 var _controller: Node
+## Fight moves running, each [move, animation played ("": none), seconds, hit seconds, time run].
+var _moves: Array = []
+## Wanted name -> the model's animation found for it ("": none), for this model.
+var _found := {}
 ## Attachments made: [MDS25DAttachment, Node3D].
 var _attached: Array = []
 
@@ -89,6 +103,7 @@ func _exit_tree() -> void:
 		_body.self_modulate.a = 1.0
 	_hid_self = false
 	_watch_attacks(null)
+	_watch_moves(null)
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
@@ -108,7 +123,10 @@ func rebuild() -> void:
 	_figure = null
 	_creature = null
 	_attached.clear()
+	_found.clear()
+	_moves.clear()
 	shown_state = &""
+	_watch_moves(null)
 	_body = get_body()
 	if not _body:
 		return
@@ -164,6 +182,7 @@ func rebuild() -> void:
 	_yaw = _target_yaw()
 	_hide_visual()
 	_watch_attacks(_find_controller())
+	_watch_moves(_body if _body.has_signal(&"move_started") else null)
 	sync()
 
 ## Hides the body's own drawing: its "Visual" child, an enemy's sprite, and what an enemy draws
@@ -235,6 +254,83 @@ func _watch_attacks(c: Node) -> void:
 		c.attack_started.connect(_on_attack_started)
 		c.attack_ended.connect(_on_attack_ended)
 
+var _move_source: Node
+
+func _watch_moves(b: Node) -> void:
+	if _move_source and is_instance_valid(_move_source):
+		if _move_source.is_connected(&"move_started", _on_move_started):
+			_move_source.disconnect(&"move_started", _on_move_started)
+		if _move_source.is_connected(&"move_ended", _on_move_ended):
+			_move_source.disconnect(&"move_ended", _on_move_ended)
+	_move_source = b
+	if b:
+		b.connect(&"move_started", _on_move_started)
+		b.connect(&"move_ended", _on_move_ended)
+
+## The model's animation for [param wanted] (a state, an attack id, a move's animation): mapped in
+## [member animations] or found by name ([method MDS25DModelCheck.anim_for]); "" when it has none.
+func find_animation(wanted: StringName) -> String:
+	if not player or wanted == &"":
+		return ""
+	if _found.has(wanted):
+		return _found[wanted]
+	var key := String(wanted)
+	var name := ""
+	var mapped: Variant = animations.get(wanted, animations.get(key))
+	if mapped != null and player.has_animation(String(mapped)):
+		name = String(mapped)
+	elif player.has_animation(key):
+		name = key
+	else:
+		var names: Array = []
+		for a in player.get_animation_list():
+			names.append(String(a))
+		name = MDS25DModelCheck.anim_for(key.to_lower(), names, animations)
+	_found[wanted] = name
+	return name
+
+## The fight move shown now (the last one started that the model animates), or null.
+func get_move() -> MDSMove:
+	for i in range(_moves.size() - 1, -1, -1):
+		if _moves[i][1] != "" or not player:
+			return _moves[i][0]
+	return null
+
+## How far through the move shown it is (0 to 1; -1 without one, or when its length isn't known).
+func move_progress() -> float:
+	var e := _shown_move()
+	if e.is_empty() or float(e[2]) <= 0.0:
+		return -1.0
+	return clampf(float(e[4]) / float(e[2]), 0.0, 1.0)
+
+func _shown_move() -> Array:
+	for i in range(_moves.size() - 1, -1, -1):
+		var e: Array = _moves[i]
+		if e[1] != "" or (not player and float(e[3]) > 0.0):
+			return e
+	return []
+
+func _on_move_started(move: MDSMove, anim: StringName, seconds: float, hit_seconds: float) -> void:
+	_on_move_ended(move)
+	var name := find_animation(anim)
+	_moves.append([move, name, seconds, hit_seconds, 0.0])
+	if name != "":
+		player.play(name, 0.08, MDS25DAttackTiming.speed_for_move(player.get_animation(name), seconds, hit_seconds))
+		shown_state = &"Move"
+	elif not player and hit_seconds > 0.0 and seconds > 0.0 and _creature:
+		var f: Variant = _creature.parts.get("figure")
+		if f is MDS25DFigure:
+			(f as MDS25DFigure).attack_windup = clampf(hit_seconds / seconds, 0.05, 0.9)
+
+func _on_move_ended(move: MDSMove) -> void:
+	for i in range(_moves.size() - 1, -1, -1):
+		if _moves[i][0] == move:
+			var was_shown: bool = _moves[i][1] != ""
+			_moves.remove_at(i)
+			if was_shown and _shown_move().is_empty():
+				shown_state = &""
+			return
+
 ## The attack shown now, or null.
 func get_attack() -> MDSAttackData:
 	return _attack
@@ -264,8 +360,8 @@ func attack_animation(a: MDSAttackData) -> String:
 	if not player or not a:
 		return ""
 	for key in [a.id, "Attack"]:
-		var name := String(animations.get(key, animations.get(StringName(key), key)))
-		if player.has_animation(name):
+		var name := find_animation(StringName(key))
+		if name != "":
 			return name
 	return ""
 
@@ -365,16 +461,19 @@ func sync(delta := -1.0) -> void:
 	var state := get_state()
 	if _attack:
 		_attack_time += dt
+	for e: Array in _moves:
+		e[4] = float(e[4]) + dt
+	var moving := not _shown_move().is_empty()
 	var vel: Vector2 = _body.get(&"velocity") if _body.get(&"velocity") is Vector2 else Vector2.ZERO
 	if _figure:
 		_figure.pose(&"Attack" if _attack else state, vel, dt, attack_progress())
 	elif _creature:
-		_creature.pose(state, vel, dt, attack_progress())
-	elif player and state != shown_state and not _attack:
-		var anim := String(animations.get(state, animations.get(String(state), state)))
-		if player.has_animation(anim):
+		_creature.pose(state, vel, dt, attack_progress() if _attack else move_progress())
+	elif player and state != shown_state and not _attack and not moving:
+		var anim := find_animation(state)
+		if anim != "":
 			player.play(anim, 0.12)
-	if not _attack:
+	if not _attack and not moving:
 		shown_state = state
 	for pair in _attached:
 		(pair[1] as Node3D).visible = (pair[0] as MDS25DAttachment).shows_in(&"Attack" if _attack else state)

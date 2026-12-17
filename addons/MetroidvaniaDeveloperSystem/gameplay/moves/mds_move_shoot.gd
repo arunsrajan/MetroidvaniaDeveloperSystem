@@ -47,6 +47,9 @@ enum Aim { AT_PLAYER, AT_WHERE_PLAYER_WAS, FORWARD, DOWN, UP, FAN_AT_PLAYER, ALL
 func animation_seconds() -> float:
 	return windup + interval * count + recovery
 
+func hit_seconds() -> float:
+	return windup
+
 func _start(ctx: MDSMoveContext) -> void:
 	var m := mem(ctx)
 	m[&"fired"] = 0
