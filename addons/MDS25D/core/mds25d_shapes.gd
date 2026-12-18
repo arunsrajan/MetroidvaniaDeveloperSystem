@@ -8,7 +8,14 @@ extends RefCounted
 ## them and [MDS25DGlow] can make them glow.
 
 ## The built-in props.
-const PROPS := ["tree", "pine", "bush", "rock", "pillar", "crystal", "mushroom", "crate", "grass", "lantern", "stalagmite", "arch"]
+const PROPS := ["tree", "pine", "bush", "rock", "pillar", "crystal", "mushroom", "crate", "grass", "lantern", "stalagmite", "arch", "gear", "cog", "water_wheel"]
+## The props that turn: their wheel is a child named [constant SPIN_PART], turning around its own
+## z axis (toward the camera) about its hub.
+const MACHINES := ["gear", "cog", "water_wheel"]
+const SPIN_PART := "Spin"
+## Parts that turn by themselves ([method set_spin], [method spin_all]).
+const SPIN_GROUP := &"mds25d_spin"
+const SPIN_META := &"mds25d_spin"
 
 ## A plain material.
 static func mat(color: Color, roughness := 0.8, emission := Color(0, 0, 0, 0), energy := 1.5) -> StandardMaterial3D:
@@ -139,9 +146,95 @@ static func prop(kind: String, size := 1.0, color := Color(0, 0, 0, 0), seed := 
 			root.add_child(mesh(box(Vector3(h * 0.18, h, h * 0.25)), stone, Vector3(-h * 0.45, h * 0.5, 0)))
 			root.add_child(mesh(box(Vector3(h * 0.18, h, h * 0.25)), stone, Vector3(h * 0.45, h * 0.5, 0)))
 			root.add_child(mesh(box(Vector3(h * 1.1, h * 0.16, h * 0.28)), stone, Vector3(0, h * 1.05, 0)))
+		"gear":
+			# A spoked wooden wheel with teeth and a brass ring, its hub h/2 up.
+			var r := h * 0.5
+			var wood := mat(c if c.a > 0.0 else Color("#5f5040"), 0.85)
+			var brass := mat(Color("#a8843c"), 0.35)
+			brass.metallic = 0.6
+			var w := _wheel(root, r)
+			var sides := 12
+			var side := 2.0 * r * tan(PI / sides) + r * 0.02
+			for i in sides:
+				var a := TAU * i / sides
+				w.add_child(mesh(box(Vector3(side, r * 0.14, r * 0.22)), wood, Vector3(cos(a), sin(a), 0) * r * 0.93, Vector3(0, 0, a + PI / 2)))
+			for i in 4:
+				w.add_child(mesh(box(Vector3(r * 1.8, r * 0.08, r * 0.16)), wood, Vector3.ZERO, Vector3(0, 0, PI * i / 4)))
+			for i in 24:
+				var a := TAU * (i + 0.5) / 24
+				w.add_child(mesh(box(Vector3(r * 0.1, r * 0.14, r * 0.18)), wood, Vector3(cos(a), sin(a), 0) * r * 1.04, Vector3(0, 0, a + PI / 2)))
+			var ring := TorusMesh.new()
+			ring.inner_radius = r * 0.6
+			ring.outer_radius = r * 0.67
+			ring.rings = 32
+			ring.ring_segments = 8
+			w.add_child(mesh(ring, brass, Vector3(0, 0, r * 0.1), Vector3(PI / 2, 0, 0), Vector3.ONE, "Ring"))
+			w.add_child(mesh(cylinder(r * 0.14, r * 0.14, r * 0.34, 12), brass, Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3.ONE, "Hub"))
+		"cog":
+			# A solid iron cog with square teeth, its hub h/2 up.
+			var r := h * 0.5
+			var iron := mat(c if c.a > 0.0 else Color("#6c6964"), 0.45)
+			iron.metallic = 0.7
+			var dark := mat(iron.albedo_color.darkened(0.45), 0.6)
+			var w := _wheel(root, r)
+			w.add_child(mesh(cylinder(r * 0.86, r * 0.86, r * 0.24, 24), iron, Vector3.ZERO, Vector3(PI / 2, 0, 0)))
+			for i in 14:
+				var a := TAU * i / 14
+				w.add_child(mesh(box(Vector3(r * 0.2, r * 0.22, r * 0.24)), iron, Vector3(cos(a), sin(a), 0) * r * 0.92, Vector3(0, 0, a + PI / 2)))
+			for i in 5:
+				var a := TAU * i / 5
+				w.add_child(mesh(cylinder(r * 0.13, r * 0.13, r * 0.26, 10), dark, Vector3(cos(a), sin(a), 0) * r * 0.5, Vector3(PI / 2, 0, 0)))
+			w.add_child(mesh(cylinder(r * 0.2, r * 0.2, r * 0.36, 12), dark, Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3.ONE, "Hub"))
+		"water_wheel":
+			# A wooden wheel with paddles between two rims, its hub h/2 up.
+			var r := h * 0.5
+			var wood := mat(c if c.a > 0.0 else Color("#6b5038"), 0.9)
+			var plank := mat(wood.albedo_color.darkened(0.15), 0.9)
+			var w := _wheel(root, r)
+			var sides := 16
+			var side := 2.0 * r * tan(PI / sides) + r * 0.02
+			for z in [-0.22, 0.22]:
+				for i in sides:
+					var a := TAU * i / sides
+					w.add_child(mesh(box(Vector3(side, r * 0.07, r * 0.06)), wood, Vector3(cos(a) * r * 0.9, sin(a) * r * 0.9, z * r * 2.0), Vector3(0, 0, a + PI / 2)))
+				for i in 8:
+					w.add_child(mesh(box(Vector3(r * 1.8, r * 0.06, r * 0.06)), wood, Vector3(0, 0, z * r * 2.0), Vector3(0, 0, PI * i / 8)))
+			for i in sides:
+				var a := TAU * (i + 0.5) / sides
+				w.add_child(mesh(box(Vector3(r * 0.3, r * 0.04, r * 0.92)), plank, Vector3(cos(a), sin(a), 0) * r * 0.95, Vector3(0, 0, a)))
+			w.add_child(mesh(cylinder(r * 0.12, r * 0.12, r * 1.0, 10), plank, Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3.ONE, "Hub"))
 		_:
 			root.add_child(mesh(box(Vector3(h, h, h)), mat(c if c.a > 0.0 else Color("#888888")), Vector3(0, h * 0.5, 0)))
 	return root
+
+## The turning part of a machine of radius [param r]: its hub r up, with an axle into the wall.
+static func _wheel(root: Node3D, r: float) -> Node3D:
+	var w := Node3D.new()
+	w.name = SPIN_PART
+	w.position = Vector3(0, r, 0)
+	root.add_child(w)
+	root.add_child(mesh(cylinder(r * 0.07, r * 0.07, r * 1.4, 8), mat(Color("#3a3634"), 0.6), Vector3(0, r, -r * 0.7), Vector3(PI / 2, 0, 0), Vector3.ONE, "Axle"))
+	return w
+
+## Makes [param node] turn [param degrees_per_second] around its own z axis, every frame that
+## [method spin_all] runs (the view runs it). 0 stops it.
+static func set_spin(node: Node3D, degrees_per_second: float) -> void:
+	if is_zero_approx(degrees_per_second):
+		node.remove_meta(SPIN_META)
+		if node.is_in_group(SPIN_GROUP):
+			node.remove_from_group(SPIN_GROUP)
+		return
+	node.set_meta(SPIN_META, deg_to_rad(degrees_per_second))
+	node.add_to_group(SPIN_GROUP)
+
+## Turns every part of [param tree] that [method set_spin] set turning, by [param delta] s.
+static func spin_all(tree: SceneTree, delta: float) -> void:
+	if not tree:
+		return
+	for n in tree.get_nodes_in_group(SPIN_GROUP):
+		var n3 := n as Node3D
+		if n3:
+			n3.rotate_object_local(Vector3.BACK, float(n3.get_meta(SPIN_META, 0.0)) * delta)
 
 ## Every [MeshInstance3D] under [param node].
 static func meshes_of(node: Node) -> Array[MeshInstance3D]:

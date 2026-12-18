@@ -17,8 +17,9 @@ extends Node
 ## [member auto_models] the player, enemies and bosses get a built-in one until they have one.
 ## Pickups, doors, switches, benches and the like get an [MDS25DObject] ([member auto_objects]),
 ## [MDS25DProp]s in a room are shown in 3D, MDS's 2D lights light the 3D too ([member lights_3d]),
-## hit particles and dust fly in 3D ([member effects_3d]), and a room's [MDS25DPath] bends its play
-## plane in 3D. [member art_style] gives it all one look (toon bands and an outline).
+## hit particles and dust fly in 3D ([member effects_3d]), MDS's water and waterfalls stand in 3D
+## ([member water_3d]), machine props turn ([member MDS25DProp.spin]), and a room's [MDS25DPath]
+## bends its play plane in 3D. [member art_style] gives it all one look (toon bands and an outline).
 ##
 ## With MDS-SRP running ([MDSPipeline]), the 3D world is drawn inside the pipeline's world layer, so
 ## the Look's glow, fog, light shafts and colour grading cover the 3D rooms too.
@@ -87,6 +88,19 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 @export_group("Effects")
 ## Hit particles fly in 3D, and the player throws up dust ([MDS25DEffects]).
 @export var effects_3d := true
+@export_group("Water")
+## MDS's 2D water ([MDSWater], [MDSWaterfall], [MDSHotWaterfall]) stands in 3D too
+## ([MDS25DWater]); its 2D drawing hides while the 3D shows (swimming and pushes still work).
+@export var water_3d := true
+## How far a pool reaches behind the play plane (m; below 0: the room style's
+## [member MDS25DRoomStyle.depth_back]).
+@export_range(-1.0, 30.0, 0.05) var water_depth_back := -1.0
+## How far a pool reaches in front of the play plane (m; below 0: the room style's
+## [member MDS25DRoomStyle.depth_front]).
+@export_range(-1.0, 10.0, 0.05) var water_depth_front := -1.0
+## How far a waterfall stands from the play plane (m; - behind). A fall set to BACKGROUND or
+## FOREGROUND, or with the metadata [code]mds25d_depth[/code], stands where that says.
+@export_range(-30.0, 10.0, 0.05) var waterfall_depth := -0.4
 
 ## The 3D root everything 3D hangs under.
 var root3d: Node3D
@@ -291,6 +305,7 @@ func _process(delta: float) -> void:
 		return
 	_follow_pipeline()
 	_time += delta
+	MDS25DShapes.spin_all(get_tree(), delta)
 	if lights:
 		lights.prune()
 		lights.sync(self, _time)
@@ -345,11 +360,15 @@ func _show_room(id: String, room: Node2D) -> void:
 	_add_props(room, built)
 	if art_style:
 		art_style.apply(built, true)
+	if water_3d:
+		_add_water(room, built)
 	if draw_distance > 0.0:
 		set_draw_distance(built, draw_distance)
 	root3d.add_child(built)
 	if hide_2d_ground:
 		_hide_ground(room)
+	if water_3d:
+		_hide_water(room)
 	if lights_3d and lights:
 		lights.add_under(room, root3d)
 	if auto_objects:
@@ -422,6 +441,27 @@ static func make_props(room: Node, map: MDS25DMapping) -> Node3D:
 			made.transform = Transform3D(map.basis_at(at.x) * Basis(Vector3.UP, deg_to_rad(float(copy.turn))) * made.basis, map.to_world(at, float(copy.depth)))
 			holder.add_child(made)
 	return holder
+
+## The room's water in 3D under [param built] ([MDS25DWater]); how many pools and falls.
+func _add_water(room: Node, built: Node3D) -> int:
+	var back := water_depth_back if water_depth_back >= 0.0 else (room_style.depth_back if room_style else 3.0)
+	var front := water_depth_front if water_depth_front >= 0.0 else (room_style.depth_front if room_style else 0.6)
+	var holder := MDS25DWater.make(room, mapping, back, front, waterfall_depth)
+	if not holder:
+		return 0
+	built.add_child(holder)
+	holder.top_level = true
+	return holder.get_child_count()
+
+## Hides the drawing of the room's 2D water (it still works) while its 3D shows.
+func _hide_water(room: Node) -> void:
+	var already: Array = _hidden.map(func(h: Array) -> Object: return h[0])
+	for w: Node in MDS25DWater.sources(room):
+		var ci := w as CanvasItem
+		if ci in already:
+			continue
+		_hidden.append([ci, ci.modulate, true])
+		ci.modulate = Color(1, 1, 1, 0)
 
 func remove_room(id: String) -> void:
 	var n: Node3D = rooms.get(id)

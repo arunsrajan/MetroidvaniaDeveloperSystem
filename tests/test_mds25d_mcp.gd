@@ -59,6 +59,11 @@ func _props_and_paths() -> void:
 	root.free()
 	await refused("mds25d_add_path", {"scene": scene, "bends": [{"x": 1}]}, "bad_arguments")
 	await refused("mds25d_add_prop", {"scene": scene, "pos": {"x": 0, "y": 0}, "scene_3d": WORK + "/none.glb"}, "not_found")
+	r = await ok("mds25d_add_prop", {"scene": scene, "pos": {"x": 600, "y": 400}, "kind": "water_wheel", "size": 256, "spin": -40})
+	root = (load_fresh(scene) as PackedScene).instantiate()
+	var wheel := root.get_node_or_null(NodePath(str(r.node))) as MDS25DProp
+	check(wheel and wheel.kind == "water_wheel" and is_equal_approx(wheel.spin, -40.0), "a turning water wheel is added")
+	root.free()
 
 func _models() -> void:
 	var hero := Node3D.new()
@@ -114,6 +119,8 @@ func _view_tools() -> void:
 	_free_owner(view)
 	r = await ok("mds25d_view", {"game": GAME, "enemy_models": {"MDSBoss": ""}})
 	check(r.added_view == false and r.enemy_models.is_empty() and r.object_models.has("bench"), "a second call changes the same view; \"\" takes a scene away (%s)" % r)
+	r = await ok("mds25d_view", {"game": GAME, "water_3d": false, "water_depth_back": 4.5, "waterfall_depth": -1.2})
+	check(r.water_3d == false and is_equal_approx(float(r.water_depth_back), 4.5) and is_equal_approx(float(r.waterfall_depth), -1.2) and is_equal_approx(float(r.water_depth_front), -1.0), "the view's water is set and read (%s)" % r)
 	await refused("mds25d_view", {"game": GAME, "enemy_models": {"MDSBoss": WORK + "/none.glb"}}, "not_found")
 	await refused("mds25d_view", {"game": WORK + "/g/room.tscn"}, "no_game")
 
