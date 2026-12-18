@@ -77,7 +77,23 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   player had. The built-in figure has poses for wall running and swinging.
 - **Props:** an `MDS25DProp` in a room puts 3D scenery in front of or behind the play plane: a
   built-in kind (tree, pine, bush, rock, pillar, crystal, mushroom, crate, grass, lantern,
-  stalagmite, arch) or your scene, one or scattered along a stretch. Props never collide.
+  stalagmite, arch, gear, cog, water wheel) or your scene, one or scattered along a stretch. Props
+  never collide.
+- **Machinery:** the gear (a spoked wooden wheel with teeth and a brass ring), the cog (a solid iron
+  wheel) and the water wheel (paddles between two rims) turn about their hub on an axle into the
+  wall. Set `MDS25DProp.spin` (degrees a second; + anticlockwise as the camera sees it). A scene of
+  your own turns its part named `Spin`, or the whole scene about its origin.
+- **Water:** MDS's 2D water stands in 3D (`water_3d`, `MDS25DWater`). An `MDSWater` becomes a pool
+  whose top edge is the surface, reaching from behind the play plane to in front of it
+  (`water_depth_back`, `water_depth_front`; the room style's depths when left at -1): its surface
+  waves and shines, the body darkens with depth and shows the stone through it, bent, light ripples
+  across it and foam rings the surface where it meets stone, all in the 2D water's colours. An
+  `MDSWaterfall` becomes a falling sheet with its lip curling back into the wall, streaks pouring
+  at its `flow_speed`, white water where it lands and mist rising; an `MDSHotWaterfall` glows and
+  steams. A fall stands `waterfall_depth` m from the play plane (-0.4), further back or in front of
+  the player when its `depth` is BACKGROUND or FOREGROUND, or exactly where the metadata
+  `mds25d_depth` says. The 2D node keeps working (swimming, drag, a fall's push); only its drawing
+  hides while the 3D shows.
 - **Lights:** every `MDSLight` gets a 3D light with shadows (`lights_3d`, `MDS25DLights`), with its
   colour, radius, flicker and pulse, a little in front of the plane (`light_depth`).
 - **Effects:** hit sparks (`MDSHitParticles`) burst in 3D, and the player kicks up dust when landing,
@@ -102,7 +118,9 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
 
 - `mds25d_settings`: the world's view (on, projection, tilt, angle, ppm).
 - `mds25d_view`: the `MDS25DView` in the game scene (added if it has none): hiding the 2D ground and
-  backgrounds, `auto_models`, `enemy_models`, `object_models`, `auto_objects`, `effects_3d`, `draw_distance`.
+  backgrounds, `auto_models`, `enemy_models`, `object_models`, `auto_objects`, `effects_3d`, `draw_distance`,
+  and the water (`water_3d`, `water_depth_back`, `water_depth_front`, `waterfall_depth`). Water
+  itself is placed with MDS's `mds_room_place` (effect `water`, `waterfall`, `hot_waterfall`).
 - `mds25d_light`: the sun, 3D lights from MDS lights, and the Environment.
 - `mds25d_art_style`: toon, standard or off, and each of its values; `use` and `save_as` share a `.tres`.
 - `mds25d_room_style`: how rooms are built from collision; `reset`, `use` and `save_as`.
@@ -114,7 +132,7 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
   animations, size, depth, figure colors and glow, and attachments. It checks the model and says
   which animation each state plays.
 - `mds25d_object`: an `MDS25DObject` on a gameplay object: a built-in kind or a 3D scene.
-- `mds25d_add_prop`, `mds25d_add_path` (bends: [] removes it), `mds25d_check_model` (the check below)
+- `mds25d_add_prop` (with `spin` for machines), `mds25d_add_path` (bends: [] removes it), `mds25d_check_model` (the check below)
   and `mds25d_match_attack`.
 - `mds25d_get`: reads all of it for a world, its game scene and a room.
 

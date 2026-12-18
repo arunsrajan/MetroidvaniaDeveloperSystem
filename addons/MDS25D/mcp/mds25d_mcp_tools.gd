@@ -8,7 +8,7 @@ extends MDSMcpToolsObjects
 ## checking a 3D model; timing an attack to an animation; and a read of all of it. Scenes are
 ## opened, changed and saved as MDS's own node tools do.
 
-const PROP_KINDS := ["tree", "pine", "bush", "rock", "pillar", "crystal", "mushroom", "crate", "grass", "lantern", "stalagmite", "arch"]
+const PROP_KINDS := ["tree", "pine", "bush", "rock", "pillar", "crystal", "mushroom", "crate", "grass", "lantern", "stalagmite", "arch", "gear", "cog", "water_wheel"]
 ## The files a 3D scene can come from.
 const SCENE_3D_EXTENSIONS := ["tscn", "scn", "glb", "gltf", "fbx", "blend", "obj"]
 const GAME_HELP := "The game scene (res://....tscn with an MDSWorldGame). Default: the project's play scene."
@@ -20,10 +20,10 @@ func _register() -> void:
 	_add("mds25d_settings", "Reads or sets the world's 2.5D view: on, projection (perspective or orthographic), tilt (degrees, orthographic only: shows the tops of things), angle (perspective's field of view), ppm (pixels in a metre). Leave all out to read them.", AUTHOR,
 		{"world": _world_schema(), "on": S.boolean(), "projection": S.choice(["perspective", "orthographic"]), "tilt": S.number("", 0.0, 60.0),
 			"angle": S.number("", 5.0, 100.0), "ppm": S.number("", 8.0, 1024.0)}, [], _settings)
-	_add("mds25d_add_prop", "Adds a 3D prop (MDS25DProp) to a room: a built-in kind or a 3D scene (scene: res://...glb), standing at pos (its foot), depth m in front (+) or behind (-) the play plane. scatter copies spread over scatter_width px.", AUTHOR,
+	_add("mds25d_add_prop", "Adds a 3D prop (MDS25DProp) to a room: a built-in kind or a 3D scene (scene: res://...glb), standing at pos (its foot), depth m in front (+) or behind (-) the play plane. scatter copies spread over scatter_width px. spin turns it (degrees a second; gear, cog and water_wheel turn their wheel, a scene its part named Spin).", AUTHOR,
 		where.merged({"pos": S.point(), "kind": S.choice(PROP_KINDS), "scene_3d": S.text("res://... a 3D scene"), "size": S.number("Height, px", 1.0),
 			"depth": S.number("", -30.0, 10.0), "color": S.text("#rrggbb"), "scatter": S.integer("", 1, 64), "scatter_width": S.number("", 0.0),
-			"glow": S.boolean(), "seed": S.integer(), "parent": S.text(), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["pos"], _add_prop)
+			"glow": S.boolean(), "spin": S.number("", -720.0, 720.0), "seed": S.integer(), "parent": S.text(), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["pos"], _add_prop)
 	_add("mds25d_add_path", "Adds or replaces a room's depth path (MDS25DPath): its play plane bends in 3D at each bend {x: px from the room's origin, angle: degrees (+ into the screen), radius: px}. bends: [] removes it.", AUTHOR,
 		where.merged({"bends": S.array(S.any_object("{x, angle, radius}")), "on_unsaved": _unsaved_schema()}), ["bends"], _add_path)
 	_add("mds25d_check_model", "Checks a 3D model for MDS 2.5D: meshes, height, origin at the feet, facing, animations for each state, hit markers on attacks, hand bones for attachments. Says what to fix.", READ,
@@ -31,10 +31,11 @@ func _register() -> void:
 	_add("mds25d_match_attack", "Times an attack (MDSAttackData .tres) to a model's attack animation from its markers (hit, hit_end): the frames it would need. apply: true writes them into the attack.", AUTHOR,
 		{"model": S.text("res://...glb"), "animation": S.text("Its name in the model"), "attack": S.text("res://....tres"), "fps": S.number("", 1.0, 240.0), "apply": S.boolean()}, ["model", "animation"], _match_attack)
 	var game := {"game": S.text(GAME_HELP), "on_unsaved": _unsaved_schema()}
-	_add("mds25d_view", "Reads or sets the 2.5D view (MDS25DView) in the game scene, adding one if it has none: hiding the 2D ground and backgrounds, which bodies get a 3D model by themselves (auto_models: groups), 3D scenes for enemies and objects (enemy_models: class name, group, script or node name -> scene; object_models: kind or class -> scene; \"\" removes one), auto_objects, effects_3d and draw_distance (m). Projection, tilt, angle and ppm are the world's: mds25d_settings. Leave all out to read it.", AUTHOR,
+	_add("mds25d_view", "Reads or sets the 2.5D view (MDS25DView) in the game scene, adding one if it has none: hiding the 2D ground and backgrounds, which bodies get a 3D model by themselves (auto_models: groups), 3D scenes for enemies and objects (enemy_models: class name, group, script or node name -> scene; object_models: kind or class -> scene; \"\" removes one), auto_objects, effects_3d, draw_distance (m), and MDS's water in 3D: water_3d, pools reaching water_depth_back m behind and water_depth_front m in front of the play plane (-1: the room style's), waterfall_depth (m, - behind). Water itself is placed with mds_room_place (effect water, waterfall, hot_waterfall). Projection, tilt, angle and ppm are the world's: mds25d_settings. Leave all out to read it.", AUTHOR,
 		game.merged({"hide_2d_ground": S.boolean(), "hide_2d_backgrounds": S.boolean(), "auto_models": S.array(S.text()), "auto_objects": S.boolean(),
 			"enemy_models": S.any_object("{key: res://... 3D scene, or \"\" to remove}"), "object_models": S.any_object("{kind or class: res://... 3D scene, or \"\" to remove}"),
-			"effects_3d": S.boolean(), "draw_distance": S.number("m, 0: everything", 0.0, 1000.0)}), [], _view)
+			"effects_3d": S.boolean(), "draw_distance": S.number("m, 0: everything", 0.0, 1000.0), "water_3d": S.boolean(),
+			"water_depth_back": S.number("", -1.0, 30.0), "water_depth_front": S.number("", -1.0, 10.0), "waterfall_depth": S.number("", -30.0, 10.0)}), [], _view)
 	_add("mds25d_light", "Sets how the 2.5D view lights the 3D world: a sun with shadows (sun, sun_color, sun_energy, sun_down and sun_side in degrees), 3D lights made from MDS's 2D lights (lights_3d, light_depth m in front of the play plane, light_energy_scale), and the world's look (environment: res://... Environment .tres, \"\" for the plain one).", AUTHOR,
 		game.merged({"sun": S.boolean(), "sun_color": S.text("#rrggbb"), "sun_energy": S.number("", 0.0, 8.0), "sun_down": S.number("Degrees down from level", -90.0, 90.0),
 			"sun_side": S.number("Degrees from behind the camera toward the right", -180.0, 180.0), "lights_3d": S.boolean(), "light_depth": S.number("", 0.0, 10.0),
@@ -123,7 +124,7 @@ func _add_prop(args: Dictionary, _report: Callable) -> Dictionary:
 		prop.kind = str(args.kind)
 	if scene3d:
 		prop.scene = scene3d
-	for k in ["size", "depth", "scatter_width"]:
+	for k in ["size", "depth", "scatter_width", "spin"]:
 		if args.has(k):
 			prop.set(k, float(args[k]))
 	for k in ["scatter", "seed"]:
@@ -347,7 +348,9 @@ static func _paths(d: Dictionary) -> Dictionary:
 # --- The view --------------------------------------------------------------------------------------
 
 const VIEW_KEYS := {"hide_2d_ground": ["hide_2d_ground", "bool"], "hide_2d_backgrounds": ["hide_2d_backgrounds", "bool"],
-	"auto_objects": ["auto_objects", "bool"], "effects_3d": ["effects_3d", "bool"], "draw_distance": ["draw_distance", "float"]}
+	"auto_objects": ["auto_objects", "bool"], "effects_3d": ["effects_3d", "bool"], "draw_distance": ["draw_distance", "float"],
+	"water_3d": ["water_3d", "bool"], "water_depth_back": ["water_depth_back", "float"], "water_depth_front": ["water_depth_front", "float"],
+	"waterfall_depth": ["waterfall_depth", "float"]}
 const LIGHT_KEYS := {"sun": ["sun", "bool"], "sun_color": ["sun_color", "color"], "sun_energy": ["sun_energy", "float"],
 	"lights_3d": ["lights_3d", "bool"], "light_depth": ["light_depth", "float"], "light_energy_scale": ["light_energy_scale", "float"]}
 const ART_KEYS := {"bands": ["bands", "int"], "shade": ["shade", "float"], "rim": ["rim", "float"], "outline": ["outline", "bool"],
@@ -846,7 +849,7 @@ func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
 			return not MDS25DObject.kind_of(n).is_empty() and not n.get_children().any(func(c: Node) -> bool: return c is MDS25DObject)).map(func(n: Node) -> Dictionary:
 				return {"object": str(root.get_path_to(n)), "kind": MDS25DObject.kind_of(n)})
 		room.props = all.filter(func(n: Node) -> bool: return n is MDS25DProp).map(func(pr: MDS25DProp) -> Dictionary:
-			return {"node": str(root.get_path_to(pr)), "kind": pr.kind, "scene": pr.scene.resource_path if pr.scene else "", "depth": pr.depth, "copies": pr.placements().size()})
+			return {"node": str(root.get_path_to(pr)), "kind": pr.kind, "scene": pr.scene.resource_path if pr.scene else "", "depth": pr.depth, "spin": pr.spin, "copies": pr.placements().size()})
 		var path := MDS25DPath.find_in(root)
 		room.depth_path = Array(path.bends).map(func(b: Vector3) -> Dictionary: return {"x": b.x, "angle": b.y, "radius": b.z}) if path else []
 		root.free()
