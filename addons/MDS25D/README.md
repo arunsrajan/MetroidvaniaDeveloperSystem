@@ -109,7 +109,12 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
 Enabling the add-on adds a **2.5D** dock (`MDS25DPreview`): the room open in the 2D editor as the
 game will draw it, rebuilt as you edit, with its props, objects and lights. Pick perspective or
 orthographic, the tilt and the angle; **Follow 2D view** keeps the 3D camera on the 2D editor's
-view, and **Toon** tries the art style. `MDS25DPath`, `MDS25DProp` and `MDS25DObject` have their own
+view, and **Toon** tries the art style. When the room has its own 3D scene (the room value
+`scene_3d`), the dock shows that scene, with the room's 2D collision drawn over it on the play plane
+(solid ground in cyan, one-way platforms in yellow) so you can line the model up with where the
+player walks. **Room's 3D scene** switches back to the ground built from collision, and
+**Collision** hides the outline. A missing file, or a scene that isn't 3D, falls back to the built
+ground with a note. `MDS25DPath`, `MDS25DProp` and `MDS25DObject` have their own
 icons, and paths and props draw where they are in the 2D editor.
 
 ## MCP tools
