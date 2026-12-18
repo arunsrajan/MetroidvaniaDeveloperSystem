@@ -160,17 +160,24 @@ static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.
 	var first := true
 	var groups := {} ## key -> {tool: SurfaceTool, texture, aabb}
 	var order: Array = []
+	var kit := style.kit
 	for s: Dictionary in solids:
 		var poly: PackedVector2Array = s.polygon
+		if kit:
+			s = s.duplicate()
+			var rock: bool = kit.cave_inside and s.kind == SOLID
+			s.side = kit.rock_color if rock else kit.stone_color
+			s.top = kit.top_color
+			s.texture = null
 		var r := _rect(poly)
 		all = r if first else all.merge(r)
 		first = false
 		var z0 := -style.depth_back
 		var z1 := style.depth_front
 		if s.kind == PLATFORM:
-			z0 = -style.platform_depth * 0.5
-			z1 = style.platform_depth * 0.5
-			poly = _platform_slab(poly, style.platform_thickness)
+			z1 = platform_depth(style) * 0.5
+			z0 = -z1
+			poly = _platform_slab(poly, platform_thickness(style))
 		var key := "%s|%s|%s" % [_chunk(r.get_center(), style.chunk_size), s.kind, s.texture.resource_path if s.texture and not s.texture.resource_path.is_empty() else str(s.texture)]
 		if not groups.has(key):
 			var st := SurfaceTool.new()
@@ -187,7 +194,10 @@ static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.
 		mi.name = "Ground%d" % i
 		i += 1
 		mi.mesh = (g.tool as SurfaceTool).commit()
-		mi.material_override = _material(style, g.texture, ppm)
+		if kit:
+			mi.material_override = kit.rock_material(style) if kit.cave_inside and g.kind == SOLID else kit.material(style)
+		else:
+			mi.material_override = _material(style, g.texture, ppm)
 		mi.set_meta(&"mds25d_kind", g.kind)
 		mi.set_meta(&"mds25d_pieces", g.count)
 		if style.draw_distance > 0.0:
@@ -195,22 +205,39 @@ static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.
 			mi.visibility_range_end_margin = style.draw_distance * 0.1
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mi)
+	var room_rect := bounds if bounds.has_area() else all
+	if kit:
+		root.add_child(kit.dress(solids, room_rect, style, mapping, cuts))
 	if style.back_wall:
-		var wall := bounds if bounds.has_area() else all
+		var wall := room_rect
 		if wall.has_area():
-			wall = wall.grow(style.back_wall_margin)
+			# With a kit the wall stands far back, in its haze, behind the arcade and the ruins.
+			var depth := kit.back_depth if kit else style.back_wall_depth
+			var color := kit.haze_color if kit else style.back_wall_color
+			wall = wall.grow(style.back_wall_margin + (depth * mapping.ppm if kit else 0.0))
 			var mi := MeshInstance3D.new()
 			mi.name = "BackWall"
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			add_prism(st, MDSGeometry.rect_polygon(wall), mapping, -style.back_wall_depth - 0.1, -style.back_wall_depth, style.back_wall_color, style.back_wall_color, true, cuts)
+			add_prism(st, MDSGeometry.rect_polygon(wall), mapping, -depth - 0.1, -depth, color, color, true, cuts)
 			mi.mesh = st.commit()
 			mi.material_override = _material(style, null, ppm)
+			if kit:
+				(mi.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				(mi.material_override as StandardMaterial3D).vertex_color_is_srgb = true
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
 	root.set_meta(&"mds25d_pieces", solids.size())
 	root.set_meta(&"mds25d_chunks", order.size())
 	return root
+
+## How deep (m) one-way platforms are built: the kit's, where it deepens them, or the style's.
+static func platform_depth(style: MDS25DRoomStyle) -> float:
+	return style.kit.platform_depth if style.kit and style.kit.deep_platforms else style.platform_depth
+
+## How thick (px) one-way platforms are built: the kit's, where it deepens them, or the style's.
+static func platform_thickness(style: MDS25DRoomStyle) -> float:
+	return style.kit.platform_height if style.kit and style.kit.deep_platforms else style.platform_thickness
 
 static func _rect(poly: PackedVector2Array) -> Rect2:
 	var r := Rect2(poly[0], Vector2.ZERO)

@@ -22,7 +22,7 @@ func _run() -> void:
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -151,6 +151,26 @@ func _view_tools() -> void:
 	check(is_equal_approx(float(r.room_style.depth_back), 3.0) and is_equal_approx(float(r.room_style.platform_depth), 2.0), "reset starts again from the defaults")
 	await refused("mds25d_room_style", {"game": GAME, "depth_back": 99}, "bad_arguments")
 
+	r = await ok("mds25d_room_kit", {"game": GAME})
+	check(r.room_style.kit.preset == "off", "no room kit at first (%s)" % r.room_style.kit)
+	r = await ok("mds25d_room_kit", {"game": GAME, "preset": "castle", "border_width": 60, "rock_color": "#405060", "pillars_above": false, "seed": 7})
+	var kit: Dictionary = r.room_style.kit
+	check(kit.stone_color == "#6f7276" and is_equal_approx(float(kit.border_width), 60.0) and kit.rock_color == "#405060" and kit.pillars_above == false and int(kit.seed) == 7, "a castle kit is set and changed (%s)" % kit)
+	check(is_equal_approx(float(r.room_style.depth_back), 3.0), "...keeping the room style")
+	check(_game_view_then(func(v: MDS25DView) -> bool: return v.room_style and v.room_style.kit and is_equal_approx(v.room_style.kit.border_width, 60.0)), "...in the game scene")
+	r = await ok("mds25d_room_kit", {"game": GAME, "support_scene": HERO, "ruin_scenes": [HERO], "save_as": WORK + "/kit.tres"})
+	check(r.room_style.kit.support_scene == HERO and r.room_style.kit.ruin_scenes == [HERO] and r.room_style.kit.file == WORK + "/kit.tres", "its own 3D pieces, saved to share (%s)" % r.room_style.kit)
+	r = await ok("mds25d_room_kit", {"game": GAME, "support_scene": ""})
+	check(r.room_style.kit.support_scene == "" and (load(WORK + "/kit.tres") as MDS25DRoomKit).support_scene == null, "\"\" goes back to the built-in pillar, in the shared kit too")
+	await refused("mds25d_room_kit", {"game": GAME, "support_scene": WORK + "/look.tres"}, "not_found")
+	await refused("mds25d_room_kit", {"game": GAME, "border_width": 9999}, "bad_arguments")
+	await refused("mds25d_room_kit", {"game": GAME, "stone_color": "sandy"}, "bad_arguments")
+	await refused("mds25d_room_kit", {"game": GAME, "preset": "off", "ledges": false}, "bad_arguments")
+	r = await ok("mds25d_room_kit", {"game": GAME, "preset": "off"})
+	check(r.room_style.kit.preset == "off" and _game_view_then(func(v: MDS25DView) -> bool: return v.room_style.kit == null), "off takes the kit away")
+	r = await ok("mds25d_room_kit", {"game": GAME, "use": WORK + "/kit.tres"})
+	check(r.room_style.kit.file == WORK + "/kit.tres" and r.room_style.kit.stone_color == "#6f7276", "use shares a saved kit")
+
 func _model_tools() -> void:
 	var body := WORK + "/g/knight.tscn"
 	await ok("mds_scene_create", {"path": body, "class": "CharacterBody2D"})
@@ -193,7 +213,7 @@ func _object_and_room_tools() -> void:
 	await refused("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": WORK + "/g/knight.tscn"}, "not_3d")
 	await ok("mds25d_add_prop", {"world": WORLD, "room": "R1", "pos": {"x": 900, "y": 500}, "kind": "rock"})
 	var g: Dictionary = await ok("mds25d_get", {"world": WORLD, "game": GAME, "room": "R1"})
-	check(g.settings.on == true and g.view.light.lights_3d == false, "reading gives the settings and the view (%s)" % g.keys())
+	check(g.settings.on == true and g.view.light.lights_3d == false, "reading gives the settings and the view (%s)" % [g.keys()])
 	check(g.room.models.size() == 1 and g.room.objects.size() == 2 and g.room.props.size() == 1 and g.room.scene_3d == "", "...and what is 3D in the room (%s)" % g.room)
 	g = await ok("mds25d_get", {"world": WORLD, "room": "R2"})
 	check(g.room.scene_3d == HERO, "...with the room's own 3D scene")

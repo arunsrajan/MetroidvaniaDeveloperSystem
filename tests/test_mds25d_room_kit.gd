@@ -1,0 +1,143 @@
+extends "res://tests/test_case.gd"
+## MDS 2.5D's room kit (MDS25DRoomKit), dressing the rooms built from collision:
+## - the presets and the built-in stone and rock textures;
+## - sandstone borders along the ground's edges (floors' tops the whole depth), none against other ground;
+## - deep one-way platforms, held up by pillars at their edges, with room to walk under and above them;
+## - the builder: cave rock inside the ground, stone on the platforms, the kit's pieces and its haze.
+
+func _run() -> void:
+	_presets_and_textures()
+	_borders()
+	_frames()
+	_builder()
+
+## A test room: a floor, a wall on the right, a one-way platform over the floor and a second one
+## stacked over it.
+static func _room() -> Node2D:
+	var room := Node2D.new()
+	for r: Array in [[Rect2(0, 640, 1920, 440), false], [Rect2(1500, 380, 420, 260), false],
+			[Rect2(400, 430, 520, 24), true], [Rect2(440, 230, 300, 24), true], [Rect2(1000, 250, 360, 24), true]]:
+		var body := StaticBody2D.new()
+		var cs := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = (r[0] as Rect2).size
+		cs.shape = shape
+		cs.position = (r[0] as Rect2).get_center()
+		cs.one_way_collision = r[1]
+		body.add_child(cs)
+		room.add_child(body)
+	return room
+
+func _presets_and_textures() -> void:
+	check(MDS25DRoomKit.PRESETS == ["sandstone", "castle", "temple"], "three built-in looks")
+	var sand := MDS25DRoomKit.preset("sandstone")
+	var castle := MDS25DRoomKit.preset("castle")
+	var temple := MDS25DRoomKit.preset("temple")
+	check(sand.stone_color.r > sand.stone_color.b and castle.stone_color.r < castle.stone_color.b + 0.05, "sandstone is warm, castle stone grey")
+	check(temple.band_color.a > 0.0 and sand.band_color.a == 0.0, "the temple's ledges carry blue bands; sandstone's none")
+	check(sand.cave_inside and sand.deep_platforms and sand.supports and sand.pillars_above, "a kit dresses with cave rock, deep platforms and pillars by default")
+	var stone := MDS25DRoomKit.builtin_stone()
+	var rock := MDS25DRoomKit.builtin_rock()
+	check(stone and stone.get_width() == 256 and rock and rock.get_width() == 256, "built-in stone and rock textures")
+	check(MDS25DRoomKit.builtin_rock() == rock, "...the rock made once")
+	var img := rock.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var seam := 0.0
+	for y in range(0, 256, 8):
+		seam += absf(img.get_pixel(0, y).get_luminance() - img.get_pixel(255, y).get_luminance())
+	check(seam / 32.0 < 0.12, "the rock tiles without a seam (%.3f)" % (seam / 32.0))
+	var style := MDS25DRoomStyle.new()
+	style.kit = sand
+	check(sand.rock_material(style).albedo_texture == rock and sand.material(style).albedo_texture == stone, "the rock material for the cave, the stone one for the rest")
+	check(sand.material(style).vertex_color_is_srgb, "the colors are read as on screen")
+
+func _borders() -> void:
+	var kit := MDS25DRoomKit.preset("sandstone")
+	var room := _room()
+	var solids := MDS25DRoomBuilder.collect(room)
+	var strips := kit.borders(solids)
+	check(not strips.is_empty(), "the ground gets stone borders (%d)" % strips.size())
+	check(strips.any(func(s: Dictionary) -> bool: return s.top) and strips.any(func(s: Dictionary) -> bool: return not s.top), "...along floors' tops and the other edges")
+	# The floor and the wall touch at x 1500..1920, y 640: no border runs along where they meet.
+	var along_join := strips.filter(func(s: Dictionary) -> bool:
+		var r := MDS25DRoomBuilder._rect(s.polygon)
+		return r.position.x >= 1500.0 and r.end.y <= 640.0 + kit.border_width + 2.0 and r.position.y >= 640.0 - 2.0)
+	check(along_join.is_empty(), "no border where the floor meets the wall (%d)" % along_join.size())
+	for s: Dictionary in strips:
+		var r := MDS25DRoomBuilder._rect(s.polygon)
+		if minf(r.size.x, r.size.y) > kit.border_width + 3.0:
+			check(false, "a border is no wider than border_width (%s)" % r)
+			break
+	kit.border_width = 0.0
+	var dressed := kit.dress(solids, Rect2(0, 0, 1920, 1080), MDS25DRoomStyle.new(), MDS25DMapping.new(64.0))
+	check(not dressed.get_meta(&"mds25d_kit").has("borders"), "border_width 0: no borders")
+	dressed.free()
+	room.free()
+
+func _frames() -> void:
+	var kit := MDS25DRoomKit.preset("sandstone")
+	var style := MDS25DRoomStyle.new()
+	style.kit = kit
+	var room := _room()
+	var solids := MDS25DRoomBuilder.collect(room)
+	var frames := kit.frames(solids, style)
+	check(frames.size() == 3, "every one-way platform is held up (%d)" % frames.size())
+	var low: Dictionary = frames.filter(func(f: Dictionary) -> bool: return is_equal_approx((f.rect as Rect2).position.x, 400.0))[0]
+	var high: Dictionary = frames.filter(func(f: Dictionary) -> bool: return is_equal_approx((f.rect as Rect2).position.x, 440.0))[0]
+	var lone: Dictionary = frames.filter(func(f: Dictionary) -> bool: return is_equal_approx((f.rect as Rect2).position.x, 1000.0))[0]
+	var xs: PackedFloat64Array = low.xs
+	check(xs.size() >= 2 and xs[0] < 400.0 + kit.support_width and xs[xs.size() - 1] > 920.0 - kit.support_width, "pillars stand at the platform's left and right edges (%s)" % xs)
+	check(is_equal_approx(low.bottoms[0], 640.0), "...down to the floor")
+	check(is_equal_approx(high.bottoms[0], 430.0), "a stacked platform's pillars stand on the platform under it (%s)" % high.bottoms)
+	check(low.top == -INF, "no frame above a platform with another lying over it")
+	check(is_equal_approx(lone.top, 250.0 - kit.above_height), "a frame stands above a platform with nothing over it")
+	check(Array(lone.bottoms).all(func(b: float) -> bool: return is_equal_approx(b, 640.0)), "...a lone platform's pillars reach the floor (%s)" % lone.bottoms)
+	kit.support_max = 100.0
+	var short: Dictionary = kit.frames(solids, style).filter(func(f: Dictionary) -> bool: return is_equal_approx((f.rect as Rect2).position.x, 1000.0))[0]
+	check(Array(short.bottoms).all(func(b: float) -> bool: return b == -INF), "no ground within support_max: no pillar down to it (%s)" % short.bottoms)
+	kit.support_max = 720.0
+	kit.pillars_above = false
+	check(kit.frames(solids, style).all(func(f: Dictionary) -> bool: return f.top == -INF), "pillars_above off: no frames above")
+	var z := kit.pillar_depths(style)
+	check(z.y <= -kit.walk_room + 0.001 and z.x < -kit.platform_depth * 0.5, "the pillars stand behind the play plane, leaving room to walk (%s)" % z)
+	room.free()
+
+func _builder() -> void:
+	var room := _room()
+	var plain := MDS25DRoomStyle.new()
+	check(is_equal_approx(MDS25DRoomBuilder.platform_depth(plain), plain.platform_depth) and is_equal_approx(MDS25DRoomBuilder.platform_thickness(plain), plain.platform_thickness), "no kit: the style's platforms")
+	var style := MDS25DRoomStyle.new()
+	style.kit = MDS25DRoomKit.preset("temple")
+	check(is_equal_approx(MDS25DRoomBuilder.platform_depth(style), style.kit.platform_depth) and is_equal_approx(MDS25DRoomBuilder.platform_thickness(style), style.kit.platform_height), "a kit's deep platforms")
+	style.kit.deep_platforms = false
+	check(is_equal_approx(MDS25DRoomBuilder.platform_depth(style), style.platform_depth), "deep_platforms off: the style's again")
+	style.kit.deep_platforms = true
+	var built := MDS25DRoomBuilder.build(room, style, 64.0, Rect2(0, 0, 1920, 1080))
+	var kit_node := built.get_node_or_null(^"Kit")
+	check(kit_node != null, "the room is dressed")
+	var counts: Dictionary = kit_node.get_meta(&"mds25d_kit") if kit_node else {}
+	check(int(counts.get("borders", 0)) > 0 and int(counts.get("ledges", 0)) > 0 and int(counts.get("supports", 0)) >= 6 and int(counts.get("arches", 0)) > 0 and int(counts.get("ruins", 0)) > 0, "...with borders, ledges, pillars, an arcade and ruins (%s)" % counts)
+	for n in ["Borders", "Ledges", "Supports", "InnerWalls", "Arcade", "Ruins"]:
+		check(kit_node and kit_node.get_node_or_null(NodePath(n)) is MeshInstance3D, "...%s built as one mesh" % n)
+	var rock_ground := false
+	var stone_platform: MeshInstance3D = null
+	for c in built.get_children():
+		if not (c is MeshInstance3D and c.name.begins_with("Ground")):
+			continue
+		var tex := (c.material_override as StandardMaterial3D).albedo_texture
+		rock_ground = rock_ground or tex == MDS25DRoomKit.builtin_rock()
+		if tex == MDS25DRoomKit.builtin_stone():
+			stone_platform = c
+	check(rock_ground, "the ground inside is carved cave rock")
+	check(stone_platform != null, "the platforms are stone")
+	if stone_platform:
+		var aabb := stone_platform.mesh.get_aabb()
+		check(aabb.size.z > style.kit.platform_depth - 0.01, "the platforms are deep slabs (%.2f m)" % aabb.size.z)
+	style.kit.cave_inside = false
+	var plain_built := MDS25DRoomBuilder.build(room, style, 64.0, Rect2(0, 0, 1920, 1080))
+	var no_cave: Dictionary = plain_built.get_node(^"Kit").get_meta(&"mds25d_kit")
+	check(not no_cave.has("borders"), "cave_inside off: plain stone, no borders")
+	built.free()
+	plain_built.free()
+	room.free()
