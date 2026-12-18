@@ -53,6 +53,16 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   player's figure poses for each MDS player state; enemies get a creature that fits their look
   (crawler, bat, turret, beetle, worm, knight; `MDS25DCreature`) and bosses a large knight with a
   sword. `MDS25DView.enemy_models` gives enemies your own models, by class name, group, script or node name.
+- **A model's own animations:** the animations embedded in a model's `.fbx`, `.glb`, `.gltf` or
+  `.blend` are listed in the inspector under **Animation map**, one dropdown per movement state
+  (Idle, Run, Jump, Fall, WallSlide, Dash... every state of the player's, or an enemy's), so a model
+  whose animations are named `Sprint` or `Rig|Breathing` is mapped without typing names. The picks
+  go into `MDS25DModel.animations`; `(by name)` leaves a state to be found by name. Movement states
+  loop even when the file's animation doesn't (`loop_moves`).
+- **Animation frames per second:** `MDS25DModel.animation_fps` shows the animation in whole frames:
+  0 moves it smoothly every frame drawn, 8 to 12 holds each pose for a moment as hand-drawn
+  animation does. `animation_speed` plays it faster or slower (1: as made); attacks and fight moves
+  stay timed to their blow either way. The built-in figure follows both.
 - **Attacks:** an attack's swing is timed to the 2D attack's frames: the model's attack animation is
   sped up or slowed so its `hit` marker lands as the hitbox comes out (`MDS25DAttackTiming`). The
   MCP tool `mds25d_match_attack` does the reverse, setting the attack's frames from the animation.
@@ -136,7 +146,8 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
   (`""` for the built-in one); `use` and `save_as` share a `.tres`.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_model`: an `MDS25DModel` on the player, an enemy, a boss or any 2D body, with its
-  animations, size, depth, figure colors and glow, and attachments. It checks the model and says
+  animations, `animation_fps`, `animation_speed`, `loop_moves`, size, depth, figure colors and glow,
+  and attachments. It checks the model, lists its own animations (`model_animations`) and says
   which animation each state plays.
 - `mds25d_object`: an `MDS25DObject` on a gameplay object: a built-in kind or a 3D scene.
 - `mds25d_add_prop` (with `spin` for machines), `mds25d_add_path` (bends: [] removes it), `mds25d_check_model` (the check below)
@@ -155,8 +166,9 @@ what to fix in a model. To pass:
 - **Facing:** the front along +z (glTF's front). A model that faces left in its own scene sets
   `model_faces_right` off.
 - **Animations named for the states:** idle, run, jump, fall, attack, hurt, death, wallslide, dash,
-  in any case, or starting or ending with it (`run_loop`, `Armature|Idle`); `MDS25DModel.animations`
-  maps other names. The game finds them as the model check does. A state with no animation keeps
+  in any case, or starting or ending with it (`run_loop`, `Armature|Idle`; the object name an
+  export puts before `|` is left out); the inspector's **Animation map** (or
+  `MDS25DModel.animations`) maps other names. The game finds them as the model check does. A state with no animation keeps
   the last one playing. A boss's fight moves are found the same way by their kind (`strike`, `dash`,
   `beam`...) or the move's `animation`.
 - **Hit markers:** in each attack animation, a marker `hit` (or `hit_start`) where the blow lands and

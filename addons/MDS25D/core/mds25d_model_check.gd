@@ -37,6 +37,25 @@ static func check(path: String, p_animations: Dictionary = {}) -> Dictionary:
 	out.path = path
 	return out
 
+## The names of the animations in [param scene]'s first AnimationPlayer (those embedded in an
+## imported .fbx, .glb, .gltf or .blend), without Godot's RESET track; empty if it has none.
+static func animation_names(scene: PackedScene) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not scene:
+		return out
+	var inst := scene.instantiate()
+	if not inst:
+		return out
+	var ap := inst.find_children("*", "AnimationPlayer", true, false).pop_front() as AnimationPlayer
+	if not ap and inst is AnimationPlayer:
+		ap = inst
+	if ap:
+		for a in ap.get_animation_list():
+			if a != &"RESET":
+				out.append(String(a))
+	inst.free()
+	return out
+
 ## The check of [param scene]: {ok, problems: [what must change], warnings: [what may be wrong],
 ## notes, height (m), triangles, faces ("+z", "-z", "+x", "-x" or "?"), origin_offset (m, feet to
 ## origin), animations: [names], states: {state: animation or ""}, attack_hits: {animation: hit time
@@ -149,19 +168,25 @@ static func _anim_for(st: String, names: Array, mapped: Dictionary) -> String:
 
 ## The animation of [param names] for [param st] (lower case: "idle", "wallslide", "strike"):
 ## mapped to it in [param mapped] (any case), named so (any case), or named starting or ending with
-## it ("run_loop", "Armature|Idle", "IdleBreathing"); "" if none. [MDS25DModel] plays by the same rule.
+## it ("run_loop", "Armature|Idle", "IdleBreathing"); "" if none. The object name an .fbx or .glb
+## puts before "|" ("Runner|Airborne") is left out, so it never matches by itself. [MDS25DModel]
+## plays by the same rule.
 static func anim_for(st: String, names: Array, mapped: Dictionary) -> String:
 	for k in mapped:
 		if String(k).to_lower() == st and names.has(String(mapped[k])):
 			return String(mapped[k])
 	for n: String in names:
-		if n.to_lower() == st:
+		if n.to_lower() == st or short_name(n).to_lower() == st:
 			return n
 	for n: String in names:
-		var l := n.to_lower().replace("_", "").replace("-", "").replace(" ", "")
-		if l.begins_with(st) or l.ends_with(st) or l.contains("|" + st):
+		var l := short_name(n).to_lower().replace("_", "").replace("-", "").replace(" ", "")
+		if l.begins_with(st) or l.ends_with(st):
 			return n
 	return ""
+
+## [param anim] without the object name an export puts before "|": "Armature|Idle" -> "Idle".
+static func short_name(anim: String) -> String:
+	return anim.get_slice("|", anim.get_slice_count("|") - 1)
 
 ## The bone of [param skel] that attachment point [param point] means (or a bone name itself), or "".
 static func bone_for(skel: Skeleton3D, point: String) -> String:
