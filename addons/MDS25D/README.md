@@ -78,7 +78,9 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
 - **Props:** an `MDS25DProp` in a room puts 3D scenery in front of or behind the play plane: a
   built-in kind (tree, pine, bush, rock, pillar, crystal, mushroom, crate, grass, lantern,
   stalagmite, arch, gear, cog, water wheel) or your scene, one or scattered along a stretch. Props
-  never collide.
+  never collide. Each one turns about its up axis (`turn`) and leans about its foot, toward the
+  camera or away (`lean`) and to the right or left (`lean_side`), as the camera sees it; scattered
+  copies can each lean their own way (`scatter_lean`), for fallen columns or a crooked row of posts.
 - **Machinery:** the gear (a spoked wooden wheel with teeth and a brass ring), the cog (a solid iron
   wheel) and the water wheel (paddles between two rims) turn about their hub on an axle into the
   wall. Set `MDS25DProp.spin` (degrees a second; + anticlockwise as the camera sees it). A scene of

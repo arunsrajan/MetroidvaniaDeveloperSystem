@@ -20,10 +20,11 @@ func _register() -> void:
 	_add("mds25d_settings", "Reads or sets the world's 2.5D view: on, projection (perspective or orthographic), tilt (degrees, orthographic only: shows the tops of things), angle (perspective's field of view), ppm (pixels in a metre). Leave all out to read them.", AUTHOR,
 		{"world": _world_schema(), "on": S.boolean(), "projection": S.choice(["perspective", "orthographic"]), "tilt": S.number("", 0.0, 60.0),
 			"angle": S.number("", 5.0, 100.0), "ppm": S.number("", 8.0, 1024.0)}, [], _settings)
-	_add("mds25d_add_prop", "Adds a 3D prop (MDS25DProp) to a room: a built-in kind or a 3D scene (scene: res://...glb), standing at pos (its foot), depth m in front (+) or behind (-) the play plane. scatter copies spread over scatter_width px. spin turns it (degrees a second; gear, cog and water_wheel turn their wheel, a scene its part named Spin).", AUTHOR,
+	_add("mds25d_add_prop", "Adds a 3D prop (MDS25DProp) to a room: a built-in kind or a 3D scene (scene: res://...glb), standing at pos (its foot), depth m in front (+) or behind (-) the play plane. scatter copies spread over scatter_width px. spin turns it (degrees a second; gear, cog and water_wheel turn their wheel, a scene its part named Spin). turn turns it about its up axis; lean tilts it toward the camera (+) or away, lean_side to the right (+) or left, both degrees about its foot; scatter_lean lets each copy lean up to that much more every way.", AUTHOR,
 		where.merged({"pos": S.point(), "kind": S.choice(PROP_KINDS), "scene_3d": S.text("res://... a 3D scene"), "size": S.number("Height, px", 1.0),
 			"depth": S.number("", -30.0, 10.0), "color": S.text("#rrggbb"), "scatter": S.integer("", 1, 64), "scatter_width": S.number("", 0.0),
-			"glow": S.boolean(), "spin": S.number("", -720.0, 720.0), "seed": S.integer(), "parent": S.text(), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["pos"], _add_prop)
+			"glow": S.boolean(), "spin": S.number("", -720.0, 720.0), "turn": S.number("", -180.0, 180.0), "lean": S.number("", -90.0, 90.0),
+			"lean_side": S.number("", -90.0, 90.0), "scatter_lean": S.number("", 0.0, 90.0), "seed": S.integer(), "parent": S.text(), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["pos"], _add_prop)
 	_add("mds25d_add_path", "Adds or replaces a room's depth path (MDS25DPath): its play plane bends in 3D at each bend {x: px from the room's origin, angle: degrees (+ into the screen), radius: px}. bends: [] removes it.", AUTHOR,
 		where.merged({"bends": S.array(S.any_object("{x, angle, radius}")), "on_unsaved": _unsaved_schema()}), ["bends"], _add_path)
 	_add("mds25d_check_model", "Checks a 3D model for MDS 2.5D: meshes, height, origin at the feet, facing, animations for each state, hit markers on attacks, hand bones for attachments. Says what to fix.", READ,
@@ -124,7 +125,7 @@ func _add_prop(args: Dictionary, _report: Callable) -> Dictionary:
 		prop.kind = str(args.kind)
 	if scene3d:
 		prop.scene = scene3d
-	for k in ["size", "depth", "scatter_width", "spin"]:
+	for k in ["size", "depth", "scatter_width", "spin", "turn", "lean", "lean_side", "scatter_lean"]:
 		if args.has(k):
 			prop.set(k, float(args[k]))
 	for k in ["scatter", "seed"]:
@@ -849,7 +850,7 @@ func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
 			return not MDS25DObject.kind_of(n).is_empty() and not n.get_children().any(func(c: Node) -> bool: return c is MDS25DObject)).map(func(n: Node) -> Dictionary:
 				return {"object": str(root.get_path_to(n)), "kind": MDS25DObject.kind_of(n)})
 		room.props = all.filter(func(n: Node) -> bool: return n is MDS25DProp).map(func(pr: MDS25DProp) -> Dictionary:
-			return {"node": str(root.get_path_to(pr)), "kind": pr.kind, "scene": pr.scene.resource_path if pr.scene else "", "depth": pr.depth, "spin": pr.spin, "copies": pr.placements().size()})
+			return {"node": str(root.get_path_to(pr)), "kind": pr.kind, "scene": pr.scene.resource_path if pr.scene else "", "depth": pr.depth, "spin": pr.spin, "turn": pr.turn, "lean": pr.lean, "lean_side": pr.lean_side, "copies": pr.placements().size()})
 		var path := MDS25DPath.find_in(root)
 		room.depth_path = Array(path.bends).map(func(b: Vector3) -> Dictionary: return {"x": b.x, "angle": b.y, "radius": b.z}) if path else []
 		root.free()

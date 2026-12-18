@@ -426,7 +426,8 @@ static func make_props(room: Node, map: MDS25DMapping) -> Node3D:
 		for copy: Dictionary in prop.placements():
 			var made := prop.make_3d(map.ppm, copy)
 			var at: Vector2 = copy.at
-			made.transform = Transform3D(map.basis_at(at.x) * Basis(Vector3.UP, deg_to_rad(float(copy.turn))) * made.basis, map.to_world(at, float(copy.depth)))
+			var lean := MDS25DProp.lean_basis(float(copy.get("lean", 0.0)), float(copy.get("lean_side", 0.0)))
+			made.transform = Transform3D(map.basis_at(at.x) * lean * Basis(Vector3.UP, deg_to_rad(float(copy.turn))) * made.basis, map.to_world(at, float(copy.depth)))
 			holder.add_child(made)
 	return holder
 

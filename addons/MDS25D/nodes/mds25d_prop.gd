@@ -34,6 +34,14 @@ const GROUP := &"mds25d_prop"
 @export var color := Color(0, 0, 0, 0)
 ## Turns it around its up axis (degrees).
 @export_range(-180.0, 180.0, 1.0) var turn := 0.0
+## Leans it toward the camera (+) or away from it (-), about its foot (degrees), as the camera sees it
+## whichever way it is turned.
+@export_range(-90.0, 90.0, 1.0) var lean := 0.0
+## Leans it to the right (+) or the left (-), about its foot (degrees), as the camera sees it.
+@export_range(-90.0, 90.0, 1.0) var lean_side := 0.0:
+	set(v):
+		lean_side = v
+		queue_redraw()
 ## Turns it (degrees a second; + anticlockwise as the camera sees it; 0 still): a built-in
 ## machine ([constant MDS25DShapes.MACHINES]) turns its wheel about the hub; a [member scene] turns
 ## its part named [constant MDS25DShapes.SPIN_PART], or the whole scene about its origin.
@@ -56,18 +64,20 @@ const GROUP := &"mds25d_prop"
 ## How much deeper or nearer a copy may be (m), and how much bigger or smaller (fraction).
 @export_range(0.0, 10.0, 0.05) var scatter_depth := 0.5
 @export_range(0.0, 0.9, 0.01) var scatter_size := 0.25
+## How much more each copy may lean, every way (degrees): fallen columns, a crooked row of posts.
+@export_range(0.0, 90.0, 1.0) var scatter_lean := 0.0
 ## Makes a different scatter.
 @export var seed := 0
 
 func _enter_tree() -> void:
 	add_to_group(GROUP)
 
-## Where each copy stands: [{at: Vector2 (2D world px), depth, size (px), turn (deg), seed}].
+## Where each copy stands: [{at: Vector2 (2D world px), depth, size (px), turn, lean, lean_side (deg), seed}].
 func placements() -> Array:
 	var out: Array = []
 	var origin := global_position if is_inside_tree() else position
 	if scatter <= 1:
-		out.append({"at": origin, "depth": depth, "size": size, "turn": turn, "seed": seed})
+		out.append({"at": origin, "depth": depth, "size": size, "turn": turn, "lean": lean, "lean_side": lean_side, "seed": seed})
 		return out
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(seed) + 17
@@ -75,7 +85,16 @@ func placements() -> Array:
 		var x := lerpf(-scatter_width * 0.5, scatter_width * 0.5, (float(i) + rng.randf_range(0.2, 0.8)) / scatter)
 		out.append({"at": origin + Vector2(x, 0), "depth": depth + rng.randf_range(-scatter_depth, scatter_depth),
 			"size": size * (1.0 + rng.randf_range(-scatter_size, scatter_size)), "turn": turn + rng.randf_range(-180.0, 180.0), "seed": seed + i})
+	# Drawn after the rest, so a scatter_lean leaves where the copies stand as it was.
+	for c: Dictionary in out:
+		c.lean = clampf(lean + rng.randf_range(-scatter_lean, scatter_lean), -90.0, 90.0)
+		c.lean_side = clampf(lean_side + rng.randf_range(-scatter_lean, scatter_lean), -90.0, 90.0)
 	return out
+
+## The lean of a copy, in the camera's frame: [param forward] toward the camera (+), [param side]
+## to the right (+), both degrees, about the foot.
+static func lean_basis(forward: float, side: float) -> Basis:
+	return Basis(Vector3.FORWARD, deg_to_rad(side)) * Basis(Vector3.RIGHT, deg_to_rad(forward))
 
 ## One copy in 3D, [param ppm] pixels to a metre, its own space (stands on y = 0, faces +z).
 func make_3d(ppm: float, copy: Dictionary) -> Node3D:
@@ -109,6 +128,11 @@ func _draw() -> void:
 		var at: Vector2 = (c.at as Vector2) - (global_position if is_inside_tree() else position)
 		var h: float = c.size
 		var w := h * (1.0 if kind in ["crate", "arch", "bush", "rock", "grass", "gear", "cog", "water_wheel"] else 0.5)
-		draw_rect(Rect2(at + Vector2(-w * 0.5, -h), Vector2(w, h)), Color(col, 0.08))
-		draw_rect(Rect2(at + Vector2(-w * 0.5, -h), Vector2(w, h)), col, false, 1.5)
+		var a := deg_to_rad(float(c.get("lean_side", 0.0)))
+		var box := PackedVector2Array([Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0), Vector2(w * 0.5, -h), Vector2(-w * 0.5, -h)])
+		for i in box.size():
+			box[i] = at + box[i].rotated(a)
+		draw_colored_polygon(box, Color(col, 0.08))
+		box.append(box[0])
+		draw_polyline(box, col, 1.5)
 	draw_string(ThemeDB.fallback_font, Vector2(-20, 14), "3D %s" % ("scene" if scene else kind), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)

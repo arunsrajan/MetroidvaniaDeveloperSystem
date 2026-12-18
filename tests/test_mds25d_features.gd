@@ -177,6 +177,32 @@ func _props() -> void:
 	var holder := MDS25DView.make_props(room, map)
 	check(holder and holder.get_child_count() == 1 and (holder.get_child(0) as Node3D).position.is_equal_approx(map.to_world(Vector2(500, 600), -2.0)), "a room's props stand where they are, at their depth")
 	holder.free()
+	# Leaning: toward the camera, to the side, and each copy its own way.
+	p.lean = 30.0
+	holder = MDS25DView.make_props(room, map)
+	var up := (holder.get_child(0) as Node3D).basis.y.normalized()
+	check(up.z > 0.45 and absf(up.x) < 0.01, "a prop leaning forward tips its top toward the camera (%s)" % up)
+	check((holder.get_child(0) as Node3D).position.is_equal_approx(map.to_world(Vector2(500, 600), -2.0)), "...about its foot")
+	holder.free()
+	p.lean = 0.0
+	p.lean_side = 20.0
+	p.turn = 90.0
+	holder = MDS25DView.make_props(room, map)
+	up = (holder.get_child(0) as Node3D).basis.y.normalized()
+	check(up.x > 0.3 and absf(up.z) < 0.01, "leaning to the side tips it right as the camera sees it, whichever way it's turned (%s)" % up)
+	holder.free()
+	p.lean_side = 0.0
+	p.turn = 0.0
+	p.scatter = 6
+	var still := p.placements()
+	p.scatter_lean = 25.0
+	var leaning := p.placements()
+	check(leaning.all(func(c: Dictionary) -> bool: return absf(c.lean) <= 25.0 and absf(c.lean_side) <= 25.0)
+		and leaning.any(func(c: Dictionary) -> bool: return absf(c.lean) > 1.0), "scatter_lean leans each copy its own way, within the limit")
+	check(range(6).all(func(i: int) -> bool: return (still[i].at as Vector2).is_equal_approx(leaning[i].at) and is_equal_approx(still[i].size, leaning[i].size)),
+		"...leaving where the copies stand and their sizes as they were")
+	p.scatter = 1
+	p.scatter_lean = 0.0
 	room.free()
 	var scene := Node3D.new()
 	var mi := MeshInstance3D.new()
