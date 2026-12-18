@@ -59,10 +59,11 @@ func _props_and_paths() -> void:
 	root.free()
 	await refused("mds25d_add_path", {"scene": scene, "bends": [{"x": 1}]}, "bad_arguments")
 	await refused("mds25d_add_prop", {"scene": scene, "pos": {"x": 0, "y": 0}, "scene_3d": WORK + "/none.glb"}, "not_found")
-	r = await ok("mds25d_add_prop", {"scene": scene, "pos": {"x": 600, "y": 400}, "kind": "water_wheel", "size": 256, "spin": -40})
+	r = await ok("mds25d_add_prop", {"scene": scene, "pos": {"x": 600, "y": 400}, "kind": "water_wheel", "size": 256, "spin": -40, "lean": 12, "lean_side": -8, "turn": 30})
 	root = (load_fresh(scene) as PackedScene).instantiate()
 	var wheel := root.get_node_or_null(NodePath(str(r.node))) as MDS25DProp
 	check(wheel and wheel.kind == "water_wheel" and is_equal_approx(wheel.spin, -40.0), "a turning water wheel is added")
+	check(wheel and is_equal_approx(wheel.lean, 12.0) and is_equal_approx(wheel.lean_side, -8.0) and is_equal_approx(wheel.turn, 30.0), "...leaning and turned as asked")
 	root.free()
 
 func _models() -> void:
