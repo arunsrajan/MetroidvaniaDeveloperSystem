@@ -368,21 +368,33 @@ func build_room(id: String, room: Node2D) -> Node3D:
 	if game and game.world:
 		path = str(game.world.get_room_value(id, ROOM_SCENE_KEY, ""))
 	if not path.is_empty() and ResourceLoader.exists(path):
-		var scene := load(path) as PackedScene
-		var inst := scene.instantiate() if scene else null
-		if inst is Node3D:
-			var n3 := inst as Node3D
-			n3.position = to_world(room.global_position)
-			n3.basis = basis_at(room.global_position.x)
+		var n3 := room_scene(path, room, mapping)
+		if n3:
 			n3.name = "Room3D_%s" % id
 			return n3
-		if inst:
-			inst.free()
 		push_warning("MDS25DView: %s of room %s is not a 3D scene; the room is built from its collision." % [path, id])
 	var bounds := game.world.get_room_bounds(id) if game and game.world else Rect2()
 	var built := MDS25DRoomBuilder.build(room, room_style, pixels_per_metre, bounds, mapping)
 	built.name = "Room3D_%s" % id
 	return built
+
+## The 3D scene at [param path] (a room's [constant ROOM_SCENE_KEY]) placed where [param room] is,
+## drawn through [param map]: its origin on the room's origin, z = 0 on the play plane. Null when it
+## can't be loaded or is not a 3D scene.
+static func room_scene(path: String, room: Node2D, map: MDS25DMapping) -> Node3D:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	var inst := scene.instantiate() if scene else null
+	if not inst is Node3D:
+		if inst:
+			inst.free()
+		return null
+	var n3 := inst as Node3D
+	var at := room.global_position if room.is_inside_tree() else room.position
+	n3.position = map.to_world(at)
+	n3.basis = map.basis_at(at.x)
+	return n3
 
 ## The room's [MDS25DProp]s, in 3D under [param built].
 func _add_props(room: Node, built: Node3D) -> int:
