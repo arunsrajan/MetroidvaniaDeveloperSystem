@@ -2,10 +2,18 @@
 class_name MDS25DPreview
 extends VBoxContainer
 ## The 2.5D preview dock: the room open in the 2D editor, shown in 3D as the game will show it
-## (its ground built from collision, its props, depth path, objects and lights), from the 2D
+## (its own 3D scene when the world names one, [constant MDS25DView.ROOM_SCENE_KEY], else its ground
+## built from collision; its props, depth path, objects and lights), from the 2D
 ## editor's own view or framing the whole room. Perspective or orthographic with a tilt, as the
 ## world sets them; changing them here is only for looking (the world's settings: Project >
 ## World settings, or the mds25d_settings MCP tool). It rebuilds a moment after the room changes.
+## Over a room's own 3D scene it draws the 2D collision on the play plane ([b]Collision[/b]): solid
+## ground in cyan, one-way platforms in yellow, outlined and see-through, in front of the model, to
+## line the model up with the ground the player walks on.
+
+## The colors of the collision drawn over a room's own 3D scene: solid ground, one-way platforms.
+const SOLID_COLOR := Color(0.35, 0.95, 1.0)
+const PLATFORM_COLOR := Color(1.0, 0.85, 0.3)
 
 const REBUILD_DELAY := 0.4
 
@@ -14,6 +22,10 @@ var camera: MDS25DCamera
 var mapping := MDS25DMapping.new()
 var style := MDS25DRoomStyle.new()
 var art_style: MDS25DArtStyle
+## The world of the room shown (an [MDSWorld], or null): where its 3D scene is named.
+var world: Object
+## The room's own 3D scene shown now ("" when it is built from collision).
+var room_scene_path := ""
 var _world: Node3D
 var _content: Node3D
 var _projection: OptionButton
@@ -21,6 +33,8 @@ var _tilt: HSlider
 var _angle: HSlider
 var _follow: CheckBox
 var _toon: CheckBox
+var _own: CheckBox
+var _ghost: CheckBox
 var _info: Label
 var _timer: Timer
 var _room: Node
@@ -53,6 +67,18 @@ func _init() -> void:
 	_toon.tooltip_text = "Toon bands and an outline (MDS25DArtStyle)."
 	_toon.toggled.connect(func(_on: bool) -> void: request_rebuild())
 	bar.add_child(_toon)
+	_own = CheckBox.new()
+	_own.text = "Room's 3D scene"
+	_own.button_pressed = true
+	_own.tooltip_text = "On: the room's own 3D scene, when the world names one (scene_3d). Off: the room built from its collision."
+	_own.toggled.connect(func(_on: bool) -> void: request_rebuild())
+	bar.add_child(_own)
+	_ghost = CheckBox.new()
+	_ghost.text = "Collision"
+	_ghost.button_pressed = true
+	_ghost.tooltip_text = "Over the room's own 3D scene: its 2D collision as see-through blocks, to line the two up."
+	_ghost.toggled.connect(func(_on: bool) -> void: request_rebuild())
+	bar.add_child(_ghost)
 	var refresh := Button.new()
 	refresh.text = "Rebuild"
 	refresh.pressed.connect(rebuild)
@@ -107,7 +133,8 @@ func _slider(lo: float, hi: float, v: float, tip: String) -> HSlider:
 	return s
 
 ## Sets the controls from the world's settings ([param world], an MDSWorld or null).
-func read_world(world: Object) -> void:
+func read_world(p_world: Object) -> void:
+	world = p_world
 	if not world or not world.has_method(&"get_setting"):
 		return
 	var pr := str(world.call(&"get_setting", MDS25DView.SETTING_PROJECTION, "perspective"))
@@ -120,6 +147,24 @@ func read_world(world: Object) -> void:
 
 func is_orthographic() -> bool:
 	return _projection.get_selected_id() == 1
+
+## Shows the room's own 3D scene (on) or the room built from its collision (off), and the collision
+## over the scene ([param collision]).
+func set_room_scene_shown(on: bool, collision := true) -> void:
+	_own.set_pressed_no_signal(on)
+	_ghost.set_pressed_no_signal(collision)
+	rebuild()
+
+## The 3D scene the world names for the room shown ("" when none, or the room is not the world's).
+func scene_of_room() -> String:
+	if not world or not _room or not is_instance_valid(_room) or _room.scene_file_path.is_empty():
+		return ""
+	if not world.has_method(&"find_room_by_scene") or not world.has_method(&"get_room_value"):
+		return ""
+	var id := str(world.call(&"find_room_by_scene", _room.scene_file_path))
+	if id.is_empty():
+		return ""
+	return str(world.call(&"get_room_value", id, MDS25DView.ROOM_SCENE_KEY, ""))
 
 ## Sets the preview's projection and tilt (also for tests and the MCP tools).
 func set_view(ortho: bool, tilt := 0.0, angle := 30.0) -> void:
@@ -163,8 +208,27 @@ func rebuild() -> void:
 	mapping.set_path(MDS25DPath.find_in(_room))
 	_content = Node3D.new()
 	_content.name = "Preview"
-	var built := MDS25DRoomBuilder.build(_room, style, mapping.ppm, Rect2(), mapping)
-	_content.add_child(built)
+	room_scene_path = ""
+	var wanted := scene_of_room() if _own.button_pressed else ""
+	var built: Node3D
+	var note := ""
+	if not wanted.is_empty():
+		built = MDS25DView.room_scene(wanted, _room as Node2D, mapping)
+		if built:
+			room_scene_path = wanted
+			built.name = "RoomScene"
+		else:
+			note = ", built from collision: its 3D scene %s %s" % [wanted.get_file(), "is not a 3D scene" if ResourceLoader.exists(wanted) else "is missing"]
+	var overlay: MeshInstance3D
+	if built:
+		_content.add_child(built)
+		if _ghost.button_pressed:
+			overlay = collision_overlay(_room, mapping)
+			if overlay:
+				_content.add_child(overlay)
+	else:
+		built = MDS25DRoomBuilder.build(_room, style, mapping.ppm, Rect2(), mapping)
+		_content.add_child(built)
 	var props := MDS25DView.make_props(_room, mapping)
 	if props:
 		_content.add_child(props)
@@ -189,11 +253,82 @@ func rebuild() -> void:
 			lights += 1
 	if art_style:
 		art_style.apply(_content, true)
+		if overlay:
+			overlay.material_override = _overlay_material()
 	_world.add_child(_content)
 	_bounds = _room_bounds(built)
-	_info.text = "%d pieces of ground, %d props, %d objects, %d lights%s" % [int(built.get_meta(&"mds25d_pieces", 0)),
-		props.get_child_count() if props else 0, objects, lights, ", a depth path" if mapping.has_bends() else ""]
+	if room_scene_path:
+		_bounds = _collision_bounds(_room)
+		if _bounds.size == Vector2.ZERO:
+			_bounds = _scene_bounds(built)
+	var what := "%s's own 3D scene" % room_scene_path.get_file() if room_scene_path else "%d pieces of ground" % int(built.get_meta(&"mds25d_pieces", 0))
+	_info.text = "%s, %d props, %d objects, %d lights%s%s" % [what,
+		props.get_child_count() if props else 0, objects, lights, ", a depth path" if mapping.has_bends() else "", note]
 	_retune()
+
+## What collides in [param room], drawn on the play plane through [param map]: each shape filled
+## see-through and outlined, solid ground in [constant SOLID_COLOR], one-way platforms in
+## [constant PLATFORM_COLOR], in front of everything (null when nothing collides).
+static func collision_overlay(room: Node, map: MDS25DMapping) -> MeshInstance3D:
+	var shapes := MDS25DRoomBuilder.collect(room)
+	if shapes.is_empty():
+		return null
+	var fill := SurfaceTool.new()
+	fill.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lines := SurfaceTool.new()
+	lines.begin(Mesh.PRIMITIVE_LINES)
+	for s: Dictionary in shapes:
+		var poly: PackedVector2Array = s.polygon
+		if poly.size() < 3:
+			continue
+		var col := PLATFORM_COLOR if s.kind == MDS25DRoomBuilder.PLATFORM else SOLID_COLOR
+		var tris := Geometry2D.triangulate_polygon(poly)
+		for i in tris:
+			fill.set_color(Color(col, 0.3))
+			fill.add_vertex(map.to_world(poly[i], 0.05))
+		for i in poly.size():
+			lines.set_color(Color(col, 1.0))
+			lines.add_vertex(map.to_world(poly[i], 0.05))
+			lines.set_color(Color(col, 1.0))
+			lines.add_vertex(map.to_world(poly[(i + 1) % poly.size()], 0.05))
+	var mesh := fill.commit()
+	lines.commit(mesh)
+	var mi := MeshInstance3D.new()
+	mi.name = "Collision"
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = _overlay_material()
+	return mi
+
+static func _overlay_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = true
+	m.render_priority = 10
+	return m
+
+## The room's place in 2D px from a 3D scene's bounds.
+func _scene_bounds(n: Node3D) -> Rect2:
+	var a := n.transform * MDS25DShapes.bounds_of(n)
+	if not a.has_volume() and a.size.x <= 0.0:
+		return Rect2()
+	return Rect2(a.position.x * mapping.ppm, -a.end.y / mapping.stretch() * mapping.ppm, a.size.x * mapping.ppm, a.size.y / mapping.stretch() * mapping.ppm)
+
+## The 2D extent of what collides in [param room], in pixels (empty when nothing collides).
+static func _collision_bounds(room: Node) -> Rect2:
+	var r := Rect2()
+	var first := true
+	for s: Dictionary in MDS25DRoomBuilder.collect(room):
+		for p: Vector2 in s.polygon:
+			if first:
+				r = Rect2(p, Vector2.ZERO)
+				first = false
+			else:
+				r = r.expand(p)
+	return r
 
 func _room_bounds(built: Node3D) -> Rect2:
 	var r := Rect2()
