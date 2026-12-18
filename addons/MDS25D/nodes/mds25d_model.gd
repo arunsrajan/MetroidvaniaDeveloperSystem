@@ -56,6 +56,13 @@ extends Node
 		animation_fps = maxi(v, 0)
 		_anim_clock = 0.0
 		_apply_playback()
+## A state's own frames a second (state name -> fps; "Attack" for every attack), over
+## [member animation_fps] while that state shows. A state left out, or at 0, uses [member animation_fps].
+## The inspector's [b]Animation map[/b] sets it, beside each state's animation.
+@export var animation_fps_by_state: Dictionary = {}:
+	set(v):
+		animation_fps_by_state = v
+		_apply_playback()
 ## How fast the model's animations play (1: as made, 0.5: half as fast).
 @export_range(0.05, 4.0, 0.05) var animation_speed := 1.0:
 	set(v):
@@ -122,6 +129,8 @@ const ENEMY_STATES: Array[StringName] = [&"Idle", &"Patrol", &"Chase", &"Run", &
 const MAP_PREFIX := "animation_map/"
 ## The Animation map's choice for a state left to be found by name.
 const BY_NAME := "(by name)"
+## The Animation map's frames-a-second setting for a state: "animation_map/<state> fps".
+const FPS_SUFFIX := " fps"
 
 func _enter_tree() -> void:
 	if not RenderingServer.frame_pre_draw.is_connected(_on_pre_draw):
@@ -468,8 +477,23 @@ func _apply_playback() -> void:
 	if not player or not is_instance_valid(player):
 		return
 	player.speed_scale = animation_speed
-	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if animation_fps > 0 \
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if _steps() \
 		else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+
+## Frames a second shown for [param state]: its own ([member animation_fps_by_state]) when set, else
+## [member animation_fps]. 0: smooth.
+func fps_for(state: StringName) -> int:
+	var own := int(animation_fps_by_state.get(String(state), 0))
+	return own if own > 0 else animation_fps
+
+## Whether any state holds poses, so the AnimationPlayer is stepped by hand.
+func _steps() -> bool:
+	if animation_fps > 0:
+		return true
+	for v in animation_fps_by_state.values():
+		if int(v) > 0:
+			return true
+	return false
 
 ## The animations in [member model] (embedded in its .fbx, .glb, .gltf or .blend, or in its own
 ## AnimationPlayer), as the inspector's Animation map offers them. Empty without a model.
@@ -496,7 +520,7 @@ func movement_states() -> PackedStringArray:
 			for st in (m as Object).get(&"states"):
 				if not String(st) in out:
 					out.append(String(st))
-	for k in animations:
+	for k in animations.keys() + animation_fps_by_state.keys():
 		if not String(k) in out:
 			out.append(String(k))
 	return out
@@ -504,21 +528,29 @@ func movement_states() -> PackedStringArray:
 func _get_property_list() -> Array[Dictionary]:
 	var props: Array[Dictionary] = []
 	var names := model_animations()
-	if names.is_empty():
-		return props
 	var choices := PackedStringArray([BY_NAME])
 	for n in names:
 		# An enum hint splits on "," and reads "name:value": such names can't be offered.
 		if not "," in n and not ":" in n:
 			choices.append(n)
 	props.append({"name": "Animation map", "type": TYPE_NIL, "usage": PROPERTY_USAGE_GROUP, "hint_string": MAP_PREFIX})
-	for st in movement_states():
-		props.append({"name": MAP_PREFIX + st, "type": TYPE_STRING, "hint": PROPERTY_HINT_ENUM,
-			"hint_string": ",".join(choices), "usage": PROPERTY_USAGE_EDITOR})
+	var states := movement_states()
+	if not "Attack" in states:
+		states.append("Attack")
+	for st in states:
+		# The dropdown only with a model (the built-in figure has no animations to pick); its frames
+		# a second always, the figure following them too.
+		if not names.is_empty():
+			props.append({"name": MAP_PREFIX + st, "type": TYPE_STRING, "hint": PROPERTY_HINT_ENUM,
+				"hint_string": ",".join(choices), "usage": PROPERTY_USAGE_EDITOR})
+		props.append({"name": MAP_PREFIX + st + FPS_SUFFIX, "type": TYPE_INT, "hint": PROPERTY_HINT_RANGE,
+			"hint_string": "0,60,1", "usage": PROPERTY_USAGE_EDITOR})
 	return props
 
 func _get(property: StringName) -> Variant:
 	var p := String(property)
+	if p.begins_with(MAP_PREFIX) and p.ends_with(FPS_SUFFIX):
+		return int(animation_fps_by_state.get(p.trim_prefix(MAP_PREFIX).trim_suffix(FPS_SUFFIX), 0))
 	if p.begins_with(MAP_PREFIX):
 		return String(animations.get(p.trim_prefix(MAP_PREFIX), BY_NAME))
 	return null
@@ -528,6 +560,15 @@ func _set(property: StringName, value: Variant) -> bool:
 	if not p.begins_with(MAP_PREFIX):
 		return false
 	var st := p.trim_prefix(MAP_PREFIX)
+	if st.ends_with(FPS_SUFFIX):
+		var by := animation_fps_by_state.duplicate()
+		var fps := clampi(int(value), 0, 60)
+		if fps <= 0:
+			by.erase(st.trim_suffix(FPS_SUFFIX))
+		else:
+			by[st.trim_suffix(FPS_SUFFIX)] = fps
+		animation_fps_by_state = by
+		return true
 	var map := animations.duplicate()
 	if String(value) == BY_NAME or String(value).is_empty():
 		map.erase(st)
@@ -573,20 +614,24 @@ func sync(delta := -1.0) -> void:
 	if _body.modulate.a < 0.5:
 		instance.visible = false
 	var state := get_state()
-	# With animation_fps, the animation moves on only in whole frames of 1/fps seconds.
+	# With frames a second for what shows (the state's own, else animation_fps), the animation moves
+	# on only in whole frames of 1/fps seconds.
 	var anim_dt := dt
-	if animation_fps > 0:
-		var step := 1.0 / animation_fps
+	var fps := fps_for(&"Attack" if _attack else state)
+	if fps > 0:
+		var step := 1.0 / fps
 		_anim_clock += maxf(dt, 0.0)
 		anim_dt = floorf(_anim_clock / step + 0.0001) * step
 		_anim_clock = maxf(_anim_clock - anim_dt, 0.0)
+	else:
+		_anim_clock = 0.0
 	if _attack:
 		_attack_time += dt
 	for e: Array in _moves:
 		e[4] = float(e[4]) + dt
 	var moving := not _shown_move().is_empty()
 	var vel: Vector2 = _body.get(&"velocity") if _body.get(&"velocity") is Vector2 else Vector2.ZERO
-	var posing := animation_fps <= 0 or anim_dt > 0.0
+	var posing := fps <= 0 or anim_dt > 0.0
 	if _figure and posing:
 		_figure.pose(&"Attack" if _attack else state, vel, anim_dt * animation_speed, attack_progress())
 	elif _creature and posing:
@@ -601,7 +646,7 @@ func sync(delta := -1.0) -> void:
 			var again := find_animation(state)
 			if again != "":
 				player.play(again)
-	if player and animation_fps > 0 and anim_dt > 0.0:
+	if player and _steps() and anim_dt > 0.0:
 		player.advance(anim_dt)
 	if not _attack and not moving:
 		shown_state = state

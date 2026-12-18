@@ -195,6 +195,9 @@ func _model_tools() -> void:
 	check(sm and sm.animation_fps == 12 and is_equal_approx(sm.animation_speed, 1.5) and not sm.loop_moves and sm.animations.get("Attack") == "Slash", "...in the scene file, the map kept")
 	saved.free()
 	await refused("mds25d_model", {"scene": body, "animation_fps": 90}, "bad_arguments")
+	r = await ok("mds25d_model", {"scene": body, "animation_fps_by_state": {"Run": 12, "Idle": 0}})
+	check(r.animation_fps_by_state.size() == 1 and int(r.animation_fps_by_state.get("Run", 0)) == 12, "a state's own frames a second are set, 0 left out (%s)" % [r.get("animation_fps_by_state")])
+	await refused("mds25d_model", {"scene": body, "animation_fps_by_state": {"Run": 75}}, "bad_arguments")
 	var root := (load_fresh(body) as PackedScene).instantiate()
 	var m := root.get_node_or_null("Model3D") as MDS25DModel
 	check(m and m.model.resource_path == HERO and is_equal_approx(m.height, 96.0) and m.attachments.size() == 2 and m.attachments[0].states == PackedStringArray(["Attack"]) and m.attachments[0].offset == Vector3(0, 0.1, 0), "...in the scene file")

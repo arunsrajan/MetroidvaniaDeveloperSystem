@@ -62,7 +62,9 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
 - **Animation frames per second:** `MDS25DModel.animation_fps` shows the animation in whole frames:
   0 moves it smoothly every frame drawn, 8 to 12 holds each pose for a moment as hand-drawn
   animation does. `animation_speed` plays it faster or slower (1: as made); attacks and fight moves
-  stay timed to their blow either way. The built-in figure follows both.
+  stay timed to their blow either way. The built-in figure follows both. A state can have its own
+  frames a second, set under its animation in the **Animation map** (`Run fps`, `Idle fps`,
+  `Attack fps` for every attack; `animation_fps_by_state`); one left at 0 uses `animation_fps`.
 - **Attacks:** an attack's swing is timed to the 2D attack's frames: the model's attack animation is
   sped up or slowed so its `hit` marker lands as the hitbox comes out (`MDS25DAttackTiming`). The
   MCP tool `mds25d_match_attack` does the reverse, setting the attack's frames from the animation.
@@ -146,7 +148,7 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
   (`""` for the built-in one); `use` and `save_as` share a `.tres`.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_model`: an `MDS25DModel` on the player, an enemy, a boss or any 2D body, with its
-  animations, `animation_fps`, `animation_speed`, `loop_moves`, size, depth, figure colors and glow,
+  animations, `animation_fps`, `animation_fps_by_state`, `animation_speed`, `loop_moves`, size, depth, figure colors and glow,
   and attachments. It checks the model, lists its own animations (`model_animations`) and says
   which animation each state plays.
 - `mds25d_object`: an `MDS25DObject` on a gameplay object: a built-in kind or a 3D scene.
