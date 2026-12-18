@@ -187,6 +187,17 @@ func _model_tools() -> void:
 	check(r.added == true and r.model == HERO and r.animations.get("Attack") == "Slash", "a 3D model is put on a body (%s)" % r)
 	check(r.check.ok == true and r.check.states.get("attack") == "Slash", "...checked, with the animation each state plays (%s)" % r.check.states)
 	check(str(r.check.warnings).contains("no bone Spine"), "...and told an attachment's bone isn't there")
+	check(r.model_animations == ["Idle", "Slash"], "...listing the model's own animations to map (%s)" % [r.get("model_animations")])
+	r = await ok("mds25d_model", {"scene": body, "animation_fps": 12, "animation_speed": 1.5, "loop_moves": false})
+	check(int(r.animation_fps) == 12 and is_equal_approx(float(r.animation_speed), 1.5) and r.loop_moves == false, "frames a second, speed and looping are set (%s)" % r)
+	var saved := (load_fresh(body) as PackedScene).instantiate()
+	var sm := saved.get_node_or_null("Model3D") as MDS25DModel
+	check(sm and sm.animation_fps == 12 and is_equal_approx(sm.animation_speed, 1.5) and not sm.loop_moves and sm.animations.get("Attack") == "Slash", "...in the scene file, the map kept")
+	saved.free()
+	await refused("mds25d_model", {"scene": body, "animation_fps": 90}, "bad_arguments")
+	r = await ok("mds25d_model", {"scene": body, "animation_fps_by_state": {"Run": 12, "Idle": 0}})
+	check(r.animation_fps_by_state.size() == 1 and int(r.animation_fps_by_state.get("Run", 0)) == 12, "a state's own frames a second are set, 0 left out (%s)" % [r.get("animation_fps_by_state")])
+	await refused("mds25d_model", {"scene": body, "animation_fps_by_state": {"Run": 75}}, "bad_arguments")
 	var root := (load_fresh(body) as PackedScene).instantiate()
 	var m := root.get_node_or_null("Model3D") as MDS25DModel
 	check(m and m.model.resource_path == HERO and is_equal_approx(m.height, 96.0) and m.attachments.size() == 2 and m.attachments[0].states == PackedStringArray(["Attack"]) and m.attachments[0].offset == Vector3(0, 0.1, 0), "...in the scene file")

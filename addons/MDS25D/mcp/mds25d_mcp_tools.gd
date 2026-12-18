@@ -68,8 +68,9 @@ func _register() -> void:
 			"ruin_color": S.text(), "ruin_scenes": S.array(S.text()),
 			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(),
 			"use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_kit)
-	_add("mds25d_model", "Gives the player, an enemy, a boss or any 2D body a 3D look (MDS25DModel under it), or changes it: model (a 3D scene; \"\" for the built-in figure), animations (MDS state or attack id -> the model's animation; replaces the map), height px, offset px, depth m, turn_time s, hide_2d_visual, model_faces_right, the built-in figure's color, limb_color and glow, and attachments (things held or worn; replaces the list). Checks the model and says which animation each state plays. Body: node in a room (mds_room_items) or in a scene (default its root).", AUTHOR,
+	_add("mds25d_model", "Gives the player, an enemy, a boss or any 2D body a 3D look (MDS25DModel under it), or changes it: model (a 3D scene; \"\" for the built-in figure), animations (MDS state or attack id -> the model's animation, one of those embedded in its .fbx, .glb, .gltf or .blend, which it reports as model_animations; replaces the map), loop_moves (movement states loop even when the file's animation doesn't), animation_fps (frames a second the animation shows at, 0: smooth; 8 to 12 holds poses as hand-drawn animation does), animation_fps_by_state (state -> its own frames a second, Attack for every attack, 0 or left out: animation_fps; replaces the map), animation_speed (1: as made), height px, offset px, depth m, turn_time s, hide_2d_visual, model_faces_right, the built-in figure's color, limb_color and glow, and attachments (things held or worn; replaces the list). Checks the model and says which animation each state plays. Body: node in a room (mds_room_items) or in a scene (default its root).", AUTHOR,
 		where.merged({"node": S.text("The body, a node path; default the root"), "model": S.text(SCENE_3D_HELP + ", or \"\""), "animations": S.any_object("{state: animation name}"),
+			"loop_moves": S.boolean(), "animation_fps": S.integer("frames a second, 0: smooth", 0, 60), "animation_fps_by_state": S.any_object("{state: frames a second, 0 to 60}"), "animation_speed": S.number("1: as made", 0.05, 4.0),
 			"height": S.number("px, 0: the body's size", 0.0), "offset": S.point(), "depth": S.number("m", -30.0, 10.0), "turn_time": S.number("s", 0.0, 1.0),
 			"hide_2d_visual": S.boolean(), "model_faces_right": S.boolean(), "color": S.text("#rrggbb"), "limb_color": S.text("#rrggbb"), "glow": S.boolean(),
 			"glow_color": S.text("#rrggbb"), "glow_energy": S.number("", 0.0, 16.0),
@@ -629,7 +630,8 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 
 const MODEL_KEYS := {"height": ["height", "float"], "depth": ["depth", "float"], "turn_time": ["turn_time", "float"],
 	"hide_2d_visual": ["hide_2d_visual", "bool"], "model_faces_right": ["model_faces_right", "bool"], "color": ["color", "color"],
-	"limb_color": ["limb_color", "color"], "glow": ["glow", "bool"], "glow_color": ["glow_color", "color"], "glow_energy": ["glow_energy", "float"]}
+	"limb_color": ["limb_color", "color"], "glow": ["glow", "bool"], "glow_color": ["glow_color", "color"], "glow_energy": ["glow_energy", "float"],
+	"loop_moves": ["loop_moves", "bool"], "animation_fps": ["animation_fps", "int"], "animation_speed": ["animation_speed", "float"]}
 
 ## The attachment [param d] describes. Null: see [member MDSMcpContext.error].
 func _attachment(d: Variant) -> MDS25DAttachment:
@@ -683,6 +685,8 @@ static func _attachment_info(a: MDS25DAttachment) -> Dictionary:
 static func _model_info(root: Node, m: MDS25DModel) -> Dictionary:
 	var out := {"body": str(root.get_path_to(m.get_parent())), "node": str(root.get_path_to(m)),
 		"model": m.model.resource_path if m.model else "", "animations": m.animations.duplicate(),
+		"model_animations": Array(m.model_animations()), "loop_moves": m.loop_moves, "animation_fps": m.animation_fps,
+		"animation_fps_by_state": m.animation_fps_by_state.duplicate(), "animation_speed": m.animation_speed,
 		"attachments": m.attachments.map(func(a: MDS25DAttachment) -> Dictionary: return _attachment_info(a))}
 	if not m.model:
 		out.figure = {"color": _hex(m.color), "limb_color": _hex(m.limb_color), "glow": m.glow}
@@ -703,6 +707,16 @@ func _model(args: Dictionary, _report: Callable) -> Dictionary:
 			return ctx.error
 	if args.has("animations") and not args.animations is Dictionary:
 		return ctx.fail("bad_arguments", "animations is {state: animation name}.")
+	var fps_by := {}
+	if args.has("animation_fps_by_state"):
+		if not args.animation_fps_by_state is Dictionary:
+			return ctx.fail("bad_arguments", "animation_fps_by_state is {state: frames a second}.")
+		for k in args.animation_fps_by_state:
+			var v: Variant = args.animation_fps_by_state[k]
+			if not (v is int or v is float) or float(v) < 0.0 or float(v) > 60.0 or float(v) != floorf(float(v)):
+				return ctx.fail("bad_arguments", "animation_fps_by_state.%s is a whole number from 0 to 60." % k)
+			if int(v) > 0:
+				fps_by[str(k)] = int(v)
 	var attachments: Array[MDS25DAttachment] = []
 	for d in args.get("attachments", []):
 		var a := _attachment(d)
@@ -730,6 +744,8 @@ func _model(args: Dictionary, _report: Callable) -> Dictionary:
 		for k in args.animations:
 			map[str(k)] = str(args.animations[k])
 		m.animations = map
+	if args.has("animation_fps_by_state"):
+		m.animation_fps_by_state = fps_by
 	if args.has("offset"):
 		m.offset = _vec2(args.offset)
 	var bad := _set_all(m, args, MODEL_KEYS)
