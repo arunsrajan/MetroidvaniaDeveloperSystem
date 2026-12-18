@@ -13,6 +13,9 @@ extends Resource
 @export_range(0.05, 10.0, 0.05) var platform_depth := 1.2
 ## How thick one-way platforms are drawn (px), from their top down.
 @export_range(2.0, 128.0, 1.0) var platform_thickness := 16.0
+## A kit of 3D pieces that dresses the rooms: stone ground, ledges, columns under platforms, an
+## arcade of arches behind and ruins in the haze ([MDS25DRoomKit]). Empty: plain blocks.
+@export var kit: MDS25DRoomKit
 @export_group("Back wall")
 ## A wall behind the room, the size of the room, so the view never looks into empty space.
 @export var back_wall := true

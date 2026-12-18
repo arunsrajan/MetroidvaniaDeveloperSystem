@@ -31,6 +31,17 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   freeform shapes, platforms, tile layers and static bodies become blocks with lighter tops, with a
   wall behind (`MDS25DRoomStyle`). The 2D ground is faded out but still collides. A room can use a
   hand-made 3D scene instead: the room value `scene_3d` in the world file.
+- **Room kit:** set `MDS25DRoomStyle.kit` to an `MDS25DRoomKit` and the rooms built from
+  collision look built from stone instead of plain blocks: the ground gets sandstone edges around
+  carved cave rock (`cave_inside`, `border_width`), the one-way platforms become deep stone slabs
+  (`deep_platforms`, `platform_depth`, `platform_height`) held up by pillars at their edges, with
+  room to walk inside, under and above them (`supports`, `pillars_above`, `inner_walls`,
+  `walk_room`), ledges run along each floor's front edge, an arcade of arches stands behind the play
+  plane and broken ruins fade into the haze far behind it. `MDS25DRoomKit.preset()` gives three
+  looks: `sandstone`, `castle` and `temple`. Every piece is built in, with a built-in stone and rock
+  texture, or your own 3D scene or texture (`ledge_scene`, `support_scene`, `arch_scene`,
+  `ruin_scenes`, `stone_texture`, `rock_texture`). Nothing in the kit collides: the 2D room still
+  does the physics.
 - **Large rooms:** the ground is merged into chunks (`MDS25DRoomStyle.chunk_size`, 2048 px), each
   one mesh, so Godot can skip the chunks off screen; `draw_distance` (on the view or the style, m)
   stops drawing what is further from the camera than that.
@@ -95,6 +106,9 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
 - `mds25d_light`: the sun, 3D lights from MDS lights, and the Environment.
 - `mds25d_art_style`: toon, standard or off, and each of its values; `use` and `save_as` share a `.tres`.
 - `mds25d_room_style`: how rooms are built from collision; `reset`, `use` and `save_as`.
+- `mds25d_room_kit`: the room kit on the room style: a preset (`sandstone`, `castle`, `temple`, or
+  `off`), each of its colors, sizes and switches, and your own 3D scenes or textures for its pieces
+  (`""` for the built-in one); `use` and `save_as` share a `.tres`.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_model`: an `MDS25DModel` on the player, an enemy, a boss or any 2D body, with its
   animations, size, depth, figure colors and glow, and attachments. It checks the model and says

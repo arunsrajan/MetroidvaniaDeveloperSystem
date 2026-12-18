@@ -49,6 +49,23 @@ func _register() -> void:
 			"back_wall_margin": S.number("px", 0.0, 4096.0), "plain_side": S.text("#rrggbb"), "plain_top": S.text("#rrggbb"), "top_lighten": S.number("", 0.0, 1.0),
 			"use_textures": S.boolean(), "texture_metres": S.number("", 0.25, 32.0), "roughness": S.number("", 0.0, 1.0), "chunk_size": S.number("px, 0: one mesh", 0.0, 16384.0),
 			"draw_distance": S.number("m, 0: always", 0.0, 1000.0), "use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_style)
+	_add("mds25d_room_kit", "Dresses the rooms built from collision with a kit of 3D stone pieces (MDS25DRoomKit on the room style): preset sandstone, castle or temple (or off: none), sandstone edges with cave rock inside (cave_inside, border_width px, border_out m), deep platforms, ledges, pillars holding up the platforms with room to walk inside and above them, an arcade of arches behind and ruins in the haze. Colors are #rrggbb, widths and heights px, depths m. Your own 3D scenes or textures for each piece (res://..., \"\" for the built-in one). use / save_as: a room kit .tres.", AUTHOR,
+		game.merged({"preset": S.choice(MDS25DRoomKit.PRESETS + ["off"]),
+			"stone_color": S.text(), "top_color": S.text(), "texture_metres": S.number("", 0.25, 32.0), "stone_texture": S.text(),
+			"cave_inside": S.boolean(), "rock_color": S.text(), "rock_metres": S.number("", 0.25, 32.0), "rock_texture": S.text(),
+			"border_width": S.number("", 0.0, 512.0), "border_out": S.number("", 0.0, 2.0),
+			"deep_platforms": S.boolean(), "platform_depth": S.number("", 0.05, 20.0), "platform_height": S.number("", 2.0, 256.0),
+			"ledges": S.boolean(), "ledge_height": S.number("", 2.0, 128.0), "ledge_out": S.number("", 0.0, 2.0), "ledge_color": S.text(),
+			"band_color": S.text("#rrggbbaa, alpha 0: none"), "ledge_scene": S.text(),
+			"supports": S.boolean(), "support_width": S.number("", 4.0, 256.0), "support_spacing": S.number("", 32.0, 8192.0), "support_max": S.number("", 16.0, 8192.0),
+			"pillars_above": S.boolean(), "above_height": S.number("", 32.0, 4096.0), "inner_walls": S.boolean(), "inner_color": S.text(),
+			"walk_room": S.number("", 0.0, 5.0), "support_scene": S.text(),
+			"arcade": S.boolean(), "arch_width": S.number("", 32.0, 4096.0), "arch_height": S.number("", 32.0, 4096.0), "pier_width": S.number("", 4.0, 1024.0),
+			"arcade_depth": S.number("", 0.0, 60.0), "arcade_thickness": S.number("", 0.05, 10.0), "arcade_color": S.text(), "arch_scene": S.text(),
+			"ruins": S.boolean(), "ruin_density": S.number("per 1000 px", 0.0, 64.0), "ruin_depth": S.number("", 0.0, 200.0), "ruin_depth_far": S.number("", 0.0, 200.0),
+			"ruin_color": S.text(), "ruin_scenes": S.array(S.text()),
+			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(),
+			"use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_kit)
 	_add("mds25d_model", "Gives the player, an enemy, a boss or any 2D body a 3D look (MDS25DModel under it), or changes it: model (a 3D scene; \"\" for the built-in figure), animations (MDS state or attack id -> the model's animation; replaces the map), height px, offset px, depth m, turn_time s, hide_2d_visual, model_faces_right, the built-in figure's color, limb_color and glow, and attachments (things held or worn; replaces the list). Checks the model and says which animation each state plays. Body: node in a room (mds_room_items) or in a scene (default its root).", AUTHOR,
 		where.merged({"node": S.text("The body, a node path; default the root"), "model": S.text(SCENE_3D_HELP + ", or \"\""), "animations": S.any_object("{state: animation name}"),
 			"height": S.number("px, 0: the body's size", 0.0), "offset": S.point(), "depth": S.number("m", -30.0, 10.0), "turn_time": S.number("s", 0.0, 1.0),
@@ -341,6 +358,21 @@ const ROOM_KEYS := {"depth_back": ["depth_back", "float"], "depth_front": ["dept
 	"plain_top": ["plain_top", "color"], "top_lighten": ["top_lighten", "float"], "use_textures": ["use_textures", "bool"],
 	"texture_metres": ["texture_metres", "float"], "roughness": ["roughness", "float"], "chunk_size": ["chunk_size", "float"],
 	"draw_distance": ["draw_distance", "float"]}
+const KIT_KEYS := {"stone_color": ["stone_color", "color"], "top_color": ["top_color", "color"], "texture_metres": ["texture_metres", "float"],
+	"cave_inside": ["cave_inside", "bool"], "rock_color": ["rock_color", "color"], "rock_metres": ["rock_metres", "float"],
+	"border_width": ["border_width", "float"], "border_out": ["border_out", "float"], "deep_platforms": ["deep_platforms", "bool"],
+	"platform_depth": ["platform_depth", "float"], "platform_height": ["platform_height", "float"], "ledges": ["ledges", "bool"],
+	"ledge_height": ["ledge_height", "float"], "ledge_out": ["ledge_out", "float"], "ledge_color": ["ledge_color", "color"],
+	"band_color": ["band_color", "color"], "supports": ["supports", "bool"], "support_width": ["support_width", "float"],
+	"support_spacing": ["support_spacing", "float"], "support_max": ["support_max", "float"], "pillars_above": ["pillars_above", "bool"],
+	"above_height": ["above_height", "float"], "inner_walls": ["inner_walls", "bool"], "inner_color": ["inner_color", "color"],
+	"walk_room": ["walk_room", "float"], "arcade": ["arcade", "bool"], "arch_width": ["arch_width", "float"], "arch_height": ["arch_height", "float"],
+	"pier_width": ["pier_width", "float"], "arcade_depth": ["arcade_depth", "float"], "arcade_thickness": ["arcade_thickness", "float"],
+	"arcade_color": ["arcade_color", "color"], "ruins": ["ruins", "bool"], "ruin_density": ["ruin_density", "float"],
+	"ruin_depth": ["ruin_depth", "float"], "ruin_depth_far": ["ruin_depth_far", "float"], "ruin_color": ["ruin_color", "color"],
+	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"]}
+## The kit's own 3D scenes and textures: {argument: is a texture}.
+const KIT_FILES := {"ledge_scene": false, "support_scene": false, "arch_scene": false, "stone_texture": true, "rock_texture": true}
 
 ## What a view shows and how, for a reply.
 static func _view_info(opened: Dictionary) -> Dictionary:
@@ -376,6 +408,19 @@ static func _room_info(r: MDS25DRoomStyle) -> Dictionary:
 	var out := {"default": r == null, "file": _file_of(r)}
 	for k: String in ROOM_KEYS:
 		out[k] = _hex(style.get(k)) if style.get(k) is Color else style.get(k)
+	out.kit = _kit_info(style.kit)
+	return out
+
+static func _kit_info(k: MDS25DRoomKit) -> Dictionary:
+	if not k:
+		return {"preset": "off"}
+	var out := {"file": _file_of(k), "ruin_scenes": k.ruin_scenes.filter(func(r: PackedScene) -> bool: return r != null).map(func(r: PackedScene) -> String: return r.resource_path)}
+	for key: String in KIT_KEYS:
+		var val: Variant = k.get(key)
+		out[key] = (val.to_html(true) if key == "band_color" else _hex(val)) if val is Color else val
+	for key: String in KIT_FILES:
+		var r: Resource = k.get(key)
+		out[key] = r.resource_path if r else ""
 	return out
 
 ## Opens the game scene, calls [param change] (view, opened) -> failure or {} when the arguments
@@ -506,6 +551,74 @@ func _room_style(args: Dictionary, _report: Callable) -> Dictionary:
 			if not bad.is_empty():
 				return bad
 		v.room_style = style
+		return {})
+
+func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
+	var used: MDS25DRoomKit = null
+	if args.has("use"):
+		used = _resource(str(args.use), "MDS25DRoomKit") as MDS25DRoomKit
+		if not used:
+			return ctx.error
+	if args.get("preset", "") == "off" and _has_any(args, KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes", "use", "save_as"]):
+		return ctx.fail("bad_arguments", "preset off takes the room kit away: give nothing else with it.")
+	var files := {}
+	for k: String in KIT_FILES:
+		if not args.has(k):
+			continue
+		if str(args[k]).is_empty():
+			files[k] = null
+			continue
+		if KIT_FILES[k]:
+			var tex := _resource(str(args[k]), "Texture2D")
+			if not tex:
+				return ctx.error
+			files[k] = tex
+		else:
+			var scene := _scene_3d(str(args[k]))
+			if not scene:
+				return ctx.error
+			files[k] = scene
+	var ruins: Array[PackedScene] = []
+	if args.has("ruin_scenes"):
+		if not args.ruin_scenes is Array:
+			return ctx.fail("bad_arguments", "ruin_scenes is a list of 3D scenes.")
+		for given in args.ruin_scenes:
+			var scene := _scene_3d(str(given))
+			if not scene:
+				return ctx.error
+			ruins.append(scene)
+	var changes := KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes"]
+	var changing := _has_any(args, changes + ["preset", "use", "save_as"])
+	return _with_view(args, changing, func(v: MDS25DView, _o: Dictionary) -> Dictionary:
+		var room: MDS25DRoomStyle = v.room_style if v.room_style else MDS25DRoomStyle.new()
+		if args.get("preset", "") == "off":
+			room.kit = null
+		else:
+			var kit: MDS25DRoomKit = used
+			if not kit and args.has("preset"):
+				kit = MDS25DRoomKit.preset(str(args.preset))
+			if not kit:
+				kit = room.kit if room.kit else MDS25DRoomKit.preset("sandstone")
+			var bad := _set_all(kit, args, KIT_KEYS)
+			if not bad.is_empty():
+				return bad
+			for k: String in files:
+				kit.set(k, files[k])
+			if args.has("ruin_scenes"):
+				kit.ruin_scenes = ruins
+			if args.has("save_as"):
+				kit = _save_as(kit, str(args.save_as)) as MDS25DRoomKit
+				if not kit:
+					return ctx.error
+			elif _has_any(args, changes):
+				bad = _save_shared(kit)
+				if not bad.is_empty():
+					return bad
+			room.kit = kit
+		var bad2 := _save_shared(room)
+		if not bad2.is_empty():
+			return bad2
+		v.room_style = room
 		return {})
 
 # --- Models and objects ----------------------------------------------------------------------------

@@ -158,6 +158,7 @@ The add-on adds these while it is enabled. Each has a node or resource behind it
 | The sun, 3D lights from MDS's 2D lights, the world's Environment | `mds25d_light` |
 | Toon bands and outline for all the 3D | `mds25d_art_style` |
 | How rooms are built in 3D from their collision: depth, back wall, colors, textures, chunks | `mds25d_room_style` |
+| Dressing those rooms with a stone kit: sandstone edges around cave rock, deep platforms on pillars, ledges, an arcade, ruins and haze; presets and your own pieces | `mds25d_room_kit` |
 | A room's own 3D scene in place of the built one | `mds25d_room_scene` |
 | A 3D model for the player, an enemy or a boss: its animations for each state and attack, size, depth, the built-in figure's colors and glow, things held or worn | `mds25d_model` |
 | A gameplay object's 3D look: a built-in shape or a 3D scene | `mds25d_object` |
