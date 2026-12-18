@@ -154,7 +154,7 @@ The add-on adds these while it is enabled. Each has a node or resource behind it
 | What | Tool |
 |---|---|
 | The world's 2.5D view: on, perspective or orthographic, tilt, angle, pixels in a metre | `mds25d_settings` |
-| The view in the game scene: hiding the 2D ground and backgrounds, which bodies get a model by themselves, 3D scenes for enemies, bosses and objects, 3D effects, draw distance | `mds25d_view` |
+| The view in the game scene: hiding the 2D ground and backgrounds, which bodies get a model by themselves, 3D scenes for enemies, bosses and objects, 3D effects, draw distance, water and waterfalls in 3D | `mds25d_view` |
 | The sun, 3D lights from MDS's 2D lights, the world's Environment | `mds25d_light` |
 | Toon bands and outline for all the 3D | `mds25d_art_style` |
 | How rooms are built in 3D from their collision: depth, back wall, colors, textures, chunks | `mds25d_room_style` |
@@ -162,7 +162,7 @@ The add-on adds these while it is enabled. Each has a node or resource behind it
 | A room's own 3D scene in place of the built one | `mds25d_room_scene` |
 | A 3D model for the player, an enemy or a boss: its animations for each state and attack, size, depth, the built-in figure's colors and glow, things held or worn | `mds25d_model` |
 | A gameplay object's 3D look: a built-in shape or a 3D scene | `mds25d_object` |
-| 3D props in front of and behind the play plane | `mds25d_add_prop` |
+| 3D props in front of and behind the play plane, and turning machines (gear, cog, water wheel) | `mds25d_add_prop` |
 | A room's play plane bending into the screen | `mds25d_add_path` |
 | Checking a 3D model before it is used | `mds25d_check_model` |
 | Timing an attack's frames to a model's animation | `mds25d_match_attack` |

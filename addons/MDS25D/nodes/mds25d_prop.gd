@@ -18,7 +18,7 @@ const GROUP := &"mds25d_prop"
 	set(v):
 		scene = v
 		queue_redraw()
-@export_enum("tree", "pine", "bush", "rock", "pillar", "crystal", "mushroom", "crate", "grass", "lantern", "stalagmite", "arch") var kind := "tree":
+@export_enum("tree", "pine", "bush", "rock", "pillar", "crystal", "mushroom", "crate", "grass", "lantern", "stalagmite", "arch", "gear", "cog", "water_wheel") var kind := "tree":
 	set(v):
 		kind = v
 		queue_redraw()
@@ -34,6 +34,10 @@ const GROUP := &"mds25d_prop"
 @export var color := Color(0, 0, 0, 0)
 ## Turns it around its up axis (degrees).
 @export_range(-180.0, 180.0, 1.0) var turn := 0.0
+## Turns it (degrees a second; + anticlockwise as the camera sees it; 0 still): a built-in
+## machine ([constant MDS25DShapes.MACHINES]) turns its wheel about the hub; a [member scene] turns
+## its part named [constant MDS25DShapes.SPIN_PART], or the whole scene about its origin.
+@export_range(-720.0, 720.0, 1.0, "or_greater", "or_less") var spin := 0.0
 ## Makes it glow with MDS-SRP's glow (and Godot's).
 @export var glow := false
 @export var glow_color := Color(1.0, 0.85, 0.5)
@@ -92,6 +96,9 @@ func make_3d(ppm: float, copy: Dictionary) -> Node3D:
 		n = MDS25DShapes.prop(kind, maxf(height_m, 0.05), color, int(copy.seed))
 	if glow:
 		MDS25DGlow.mark(n, glow_color, glow_energy)
+	if not is_zero_approx(spin):
+		var part := n.find_child(MDS25DShapes.SPIN_PART, true, false) as Node3D
+		MDS25DShapes.set_spin(part if part else n, spin)
 	return n
 
 func _draw() -> void:
@@ -101,7 +108,7 @@ func _draw() -> void:
 	for c in placements():
 		var at: Vector2 = (c.at as Vector2) - (global_position if is_inside_tree() else position)
 		var h: float = c.size
-		var w := h * (1.0 if kind in ["crate", "arch", "bush", "rock", "grass"] else 0.5)
+		var w := h * (1.0 if kind in ["crate", "arch", "bush", "rock", "grass", "gear", "cog", "water_wheel"] else 0.5)
 		draw_rect(Rect2(at + Vector2(-w * 0.5, -h), Vector2(w, h)), Color(col, 0.08))
 		draw_rect(Rect2(at + Vector2(-w * 0.5, -h), Vector2(w, h)), col, false, 1.5)
 	draw_string(ThemeDB.fallback_font, Vector2(-20, 14), "3D %s" % ("scene" if scene else kind), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
