@@ -20,11 +20,12 @@ func _register() -> void:
 	_add("mds25d_settings", "Reads or sets the world's 2.5D view: on, projection (perspective or orthographic), tilt (degrees, orthographic only: shows the tops of things), angle (perspective's field of view), ppm (pixels in a metre). Leave all out to read them.", AUTHOR,
 		{"world": _world_schema(), "on": S.boolean(), "projection": S.choice(["perspective", "orthographic"]), "tilt": S.number("", 0.0, 60.0),
 			"angle": S.number("", 5.0, 100.0), "ppm": S.number("", 8.0, 1024.0)}, [], _settings)
-	_add("mds25d_add_prop", "Adds a 3D prop (MDS25DProp) to a room: a built-in kind or a 3D scene (scene: res://...glb), standing at pos (its foot), depth m in front (+) or behind (-) the play plane. scatter copies spread over scatter_width px. spin turns it (degrees a second; gear, cog and water_wheel turn their wheel, a scene its part named Spin). turn turns it about its up axis; lean tilts it toward the camera (+) or away, lean_side to the right (+) or left, both degrees about its foot; scatter_lean lets each copy lean up to that much more every way.", AUTHOR,
+	_add("mds25d_add_prop", "Adds a 3D prop (MDS25DProp) to a room: a built-in kind or a 3D scene (scene: res://...glb), standing at pos (its foot), depth m in front (+) or behind (-) the play plane. scatter copies spread over scatter_width px. spin turns it (degrees a second; gear, cog and water_wheel turn their wheel, a scene its part named Spin). turn turns it about its up axis; lean tilts it toward the camera (+) or away, lean_side to the right (+) or left, both degrees about its foot; scatter_lean lets each copy lean up to that much more every way. A scene's own animations (clips baked in Blender) play, looping: animations false keeps it still, animation_speed (1 as made).", AUTHOR,
 		where.merged({"pos": S.point(), "kind": S.choice(PROP_KINDS), "scene_3d": S.text("res://... a 3D scene"), "size": S.number("Height, px", 1.0),
 			"depth": S.number("", -30.0, 10.0), "color": S.text("#rrggbb"), "scatter": S.integer("", 1, 64), "scatter_width": S.number("", 0.0),
 			"glow": S.boolean(), "spin": S.number("", -720.0, 720.0), "turn": S.number("", -180.0, 180.0), "lean": S.number("", -90.0, 90.0),
-			"lean_side": S.number("", -90.0, 90.0), "scatter_lean": S.number("", 0.0, 90.0), "seed": S.integer(), "parent": S.text(), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["pos"], _add_prop)
+			"lean_side": S.number("", -90.0, 90.0), "scatter_lean": S.number("", 0.0, 90.0), "seed": S.integer(), "animations": S.boolean(), "animation_speed": S.number("", 0.0, 8.0),
+			"parent": S.text(), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["pos"], _add_prop)
 	_add("mds25d_add_path", "Adds or replaces a room's depth path (MDS25DPath): its play plane bends in 3D at each bend {x: px from the room's origin, angle: degrees (+ into the screen), radius: px}. bends: [] removes it.", AUTHOR,
 		where.merged({"bends": S.array(S.any_object("{x, angle, radius}")), "on_unsaved": _unsaved_schema()}), ["bends"], _add_path)
 	_add("mds25d_check_model", "Checks a 3D model for MDS 2.5D: meshes, height, origin at the feet, facing, animations for each state, hit markers on attacks, hand bones for attachments. Says what to fix.", READ,
@@ -32,11 +33,13 @@ func _register() -> void:
 	_add("mds25d_match_attack", "Times an attack (MDSAttackData .tres) to a model's attack animation from its markers (hit, hit_end): the frames it would need. apply: true writes them into the attack.", AUTHOR,
 		{"model": S.text("res://...glb"), "animation": S.text("Its name in the model"), "attack": S.text("res://....tres"), "fps": S.number("", 1.0, 240.0), "apply": S.boolean()}, ["model", "animation"], _match_attack)
 	var game := {"game": S.text(GAME_HELP), "on_unsaved": _unsaved_schema()}
-	_add("mds25d_view", "Reads or sets the 2.5D view (MDS25DView) in the game scene, adding one if it has none: hiding the 2D ground and backgrounds, which bodies get a 3D model by themselves (auto_models: groups), 3D scenes for enemies and objects (enemy_models: class name, group, script or node name -> scene; object_models: kind or class -> scene; \"\" removes one), auto_objects, effects_3d, draw_distance (m), and MDS's water in 3D: water_3d, pools reaching water_depth_back m behind and water_depth_front m in front of the play plane (-1: the room style's), waterfall_depth (m, - behind). Water itself is placed with mds_room_place (effect water, waterfall, hot_waterfall). Projection, tilt, angle and ppm are the world's: mds25d_settings. Leave all out to read it.", AUTHOR,
+	_add("mds25d_view", "Reads or sets the 2.5D view (MDS25DView) in the game scene, adding one if it has none: hiding the 2D ground and backgrounds, which bodies get a 3D model by themselves (auto_models: groups), 3D scenes for enemies and objects (enemy_models: class name, group, script or node name -> scene; object_models: kind or class -> scene; \"\" removes one), auto_objects, effects_3d, draw_distance (m), and MDS's water in 3D: water_3d, pools reaching water_depth_back m behind and water_depth_front m in front of the play plane (-1: the room style's), waterfall_depth (m, - behind). Water itself is placed with mds_room_place (effect water, waterfall, hot_waterfall). room_animations plays the animations made in rooms' own 3D scenes as they load, animation_speed scales them and the turning props. Projection, tilt, angle and ppm are the world's: mds25d_settings. Leave all out to read it.", AUTHOR,
 		game.merged({"hide_2d_ground": S.boolean(), "hide_2d_backgrounds": S.boolean(), "auto_models": S.array(S.text()), "auto_objects": S.boolean(),
 			"enemy_models": S.any_object("{key: res://... 3D scene, or \"\" to remove}"), "object_models": S.any_object("{kind or class: res://... 3D scene, or \"\" to remove}"),
 			"effects_3d": S.boolean(), "draw_distance": S.number("m, 0: everything", 0.0, 1000.0), "water_3d": S.boolean(),
-			"water_depth_back": S.number("", -1.0, 30.0), "water_depth_front": S.number("", -1.0, 10.0), "waterfall_depth": S.number("", -30.0, 10.0)}), [], _view)
+			"water_depth_back": S.number("", -1.0, 30.0), "water_depth_front": S.number("", -1.0, 10.0), "waterfall_depth": S.number("", -30.0, 10.0),
+			"room_animations": S.boolean("Plays the animations made in rooms' own 3D scenes and props' scenes as rooms load (mds25d_room_animations sets them per room)"),
+			"animation_speed": S.number("Every room's animations and turning props: 1 as made", 0.0, 8.0)}), [], _view)
 	_add("mds25d_light", "Sets how the 2.5D view lights the 3D world: a sun with shadows (sun, sun_color, sun_energy, sun_down and sun_side in degrees), 3D lights made from MDS's 2D lights (lights_3d, light_depth m in front of the play plane, light_energy_scale), and the world's look (environment: res://... Environment .tres, \"\" for the plain one).", AUTHOR,
 		game.merged({"sun": S.boolean(), "sun_color": S.text("#rrggbb"), "sun_energy": S.number("", 0.0, 8.0), "sun_down": S.number("Degrees down from level", -90.0, 90.0),
 			"sun_side": S.number("Degrees from behind the camera toward the right", -180.0, 180.0), "lights_3d": S.boolean(), "light_depth": S.number("", 0.0, 10.0),
@@ -83,6 +86,9 @@ func _register() -> void:
 		{"world": _world_schema(), "room": S.text(), "scene_3d": S.text(SCENE_3D_HELP + ", or \"\"")}, ["room", "scene_3d"], _room_scene)
 	_add("mds25d_room_collision", "Makes a room's 2D collision from its own 3D scene (scene_3d, a model made in Blender or any 3D scene): what crosses the play plane becomes ground, one StaticBody2D named MeshCollision in the room's scene, in place of the last one made. source: auto (the scene's collision shapes, such as Blender's -col objects, else its meshes), collision or meshes. A shape or mesh named for a platform (platform, oneway) is one-way. depth: where the plane is cut, m.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "source": S.choice(Array(MDS25DMeshCollision.SOURCES)), "depth": S.number("m", -20.0, 20.0), "on_unsaved": _unsaved_schema()}, ["room"], _room_collision)
+	_add("mds25d_room_animations", "Reads or sets how the animations made in a room's own 3D scene play (clips baked in Blender in a .glb: a turning wheel, swaying vines, a gate). By default every clip plays as the room loads, all at once, looping. play: false keeps them still until game code plays them (MDS25DView.play_animation). speed: all of them (1 as made). clips: {clip: {play, loop, speed, flag} or null to put one back as it was}: flag is a story flag (an MDSSwitch's) that plays the clip forward when set and back when cleared (a looping one pauses). reset: true clears every setting first. Leave all out to read: the clips, their lengths and what each does.", AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "play": S.boolean(), "speed": S.number("", 0.0, 8.0),
+			"clips": S.any_object("{clip: {play: bool, loop: bool, speed: number, flag: text} or null}"), "reset": S.boolean()}, ["room"], _room_animations)
 	_add("mds25d_get", "Reads a game's 2.5D setup: the world's settings, the game scene's view (lights, art style, room style, models), and for a room its 3D scene, the 3D models, object looks, props and depth path in it.", READ,
 		{"world": _world_schema(), "game": S.text(GAME_HELP), "room": S.text("A room, for what is 3D in it"), "scene": S.text("Or a scene file")}, [], _get_all)
 
@@ -128,7 +134,9 @@ func _add_prop(args: Dictionary, _report: Callable) -> Dictionary:
 		prop.kind = str(args.kind)
 	if scene3d:
 		prop.scene = scene3d
-	for k in ["size", "depth", "scatter_width", "spin", "turn", "lean", "lean_side", "scatter_lean"]:
+	if args.has("animations"):
+		prop.animations = bool(args.animations)
+	for k in ["size", "depth", "scatter_width", "spin", "turn", "lean", "lean_side", "scatter_lean", "animation_speed"]:
 		if args.has(k):
 			prop.set(k, float(args[k]))
 	for k in ["scatter", "seed"]:
@@ -354,7 +362,7 @@ static func _paths(d: Dictionary) -> Dictionary:
 const VIEW_KEYS := {"hide_2d_ground": ["hide_2d_ground", "bool"], "hide_2d_backgrounds": ["hide_2d_backgrounds", "bool"],
 	"auto_objects": ["auto_objects", "bool"], "effects_3d": ["effects_3d", "bool"], "draw_distance": ["draw_distance", "float"],
 	"water_3d": ["water_3d", "bool"], "water_depth_back": ["water_depth_back", "float"], "water_depth_front": ["water_depth_front", "float"],
-	"waterfall_depth": ["waterfall_depth", "float"]}
+	"waterfall_depth": ["waterfall_depth", "float"], "room_animations": ["room_animations", "bool"], "animation_speed": ["animation_speed", "float"]}
 const LIGHT_KEYS := {"sun": ["sun", "bool"], "sun_color": ["sun_color", "color"], "sun_energy": ["sun_energy", "float"],
 	"lights_3d": ["lights_3d", "bool"], "light_depth": ["light_depth", "float"], "light_energy_scale": ["light_energy_scale", "float"]}
 const ART_KEYS := {"bands": ["bands", "int"], "shade": ["shade", "float"], "rim": ["rim", "float"], "outline": ["outline", "bool"],
@@ -845,6 +853,81 @@ func _room_collision(args: Dictionary, _report: Callable) -> Dictionary:
 	var bad := _save_scene(opened)
 	return bad if not bad.is_empty() else out
 
+func _room_animations(args: Dictionary, _report: Callable) -> Dictionary:
+	var changing := _has_any(args, ["play", "speed", "clips", "reset"])
+	var world := ctx.edit_world(args) if changing else ctx.read_world(args)
+	if not world or not ctx.has_room(world, str(args.room)):
+		return ctx.error
+	var id := str(args.room)
+	var path := str(world.get_room_value(id, MDS25DView.ROOM_SCENE_KEY, ""))
+	if path.is_empty():
+		return ctx.fail("no_scene_3d", "Room %s has no 3D scene of its own." % id, "mds25d_room_scene gives it one.")
+	var scene := _scene_3d(path)
+	if not scene:
+		return ctx.error
+	var v: Variant = world.get_room_value(id, MDS25DView.ROOM_ANIM_KEY, {})
+	var cfg: Dictionary = {} if bool(args.get("reset", false)) or not v is Dictionary else (v as Dictionary).duplicate(true)
+	var warnings: Array = []
+	var inst := scene.instantiate()
+	var names := MDS25DSceneAnimations.clip_names(inst)
+	if args.has("play"):
+		if bool(args.play):
+			cfg.erase("play")
+		else:
+			cfg["play"] = false
+	if args.has("speed"):
+		if is_equal_approx(float(args.speed), 1.0):
+			cfg.erase("speed")
+		else:
+			cfg["speed"] = maxf(float(args.speed), 0.0)
+	if args.has("clips"):
+		if not args.clips is Dictionary:
+			inst.free()
+			return ctx.fail("bad_arguments", "clips is {clip: {play, loop, speed, flag} or null}.")
+		var clips: Dictionary = cfg.get("clips", {}) if cfg.get("clips") is Dictionary else {}
+		for k: Variant in args.clips:
+			var clip := str(k)
+			if not clip in names:
+				warnings.append("%s has no clip %s (it has %s); kept for a later version of the scene." % [path.get_file(), clip, ", ".join(names)])
+			var given: Variant = args.clips[k]
+			if given == null:
+				clips.erase(clip)
+				continue
+			if not given is Dictionary:
+				inst.free()
+				return ctx.fail("bad_arguments", "clips.%s is {play, loop, speed, flag} or null." % clip)
+			var one: Dictionary = clips.get(clip, {}) if clips.get(clip) is Dictionary else {}
+			for key: String in ["play", "loop"]:
+				if given.has(key):
+					one[key] = bool(given[key])
+			if given.has("speed"):
+				one.speed = maxf(float(given.speed), 0.0)
+			if given.has("flag"):
+				if str(given.flag).strip_edges().is_empty():
+					one.erase("flag")
+				else:
+					one.flag = str(given.flag).strip_edges()
+			if one.is_empty():
+				clips.erase(clip)
+			else:
+				clips[clip] = one
+		if clips.is_empty():
+			cfg.erase("clips")
+		else:
+			cfg["clips"] = clips
+	var out := {"world": world.path, "room": id, "scene_3d": path, "settings": cfg, "clips": MDS25DSceneAnimations.describe(inst, cfg)}
+	inst.free()
+	if names.is_empty():
+		warnings.append("%s has no animations (export them from Blender with the .glb's Animation option on)." % path.get_file())
+	if not warnings.is_empty():
+		out.warnings = warnings
+	if changing:
+		world.set_room_value(id, MDS25DView.ROOM_ANIM_KEY, cfg if not cfg.is_empty() else null)
+		var bad := ctx.save_world(world)
+		if not bad.is_empty():
+			return bad
+	return out
+
 # --- Reading it all --------------------------------------------------------------------------------
 
 func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
@@ -873,6 +956,13 @@ func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
 			if not ctx.has_room(world, str(args.room)):
 				return ctx.error
 			room.scene_3d = str(world.get_room_value(str(args.room), MDS25DView.ROOM_SCENE_KEY, ""))
+			if not room.scene_3d.is_empty() and ResourceLoader.exists(room.scene_3d):
+				var packed := load(room.scene_3d) as PackedScene
+				var inst := packed.instantiate() if packed else null
+				if inst:
+					var av: Variant = world.get_room_value(str(args.room), MDS25DView.ROOM_ANIM_KEY, {})
+					room.animations = MDS25DSceneAnimations.describe(inst, av if av is Dictionary else {})
+					inst.free()
 			p = world.get_scene_path(str(args.room))
 		else:
 			p = _scene_path(args)
@@ -894,7 +984,7 @@ func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
 			return not MDS25DObject.kind_of(n).is_empty() and not n.get_children().any(func(c: Node) -> bool: return c is MDS25DObject)).map(func(n: Node) -> Dictionary:
 				return {"object": str(root.get_path_to(n)), "kind": MDS25DObject.kind_of(n)})
 		room.props = all.filter(func(n: Node) -> bool: return n is MDS25DProp).map(func(pr: MDS25DProp) -> Dictionary:
-			return {"node": str(root.get_path_to(pr)), "kind": pr.kind, "scene": pr.scene.resource_path if pr.scene else "", "depth": pr.depth, "spin": pr.spin, "turn": pr.turn, "lean": pr.lean, "lean_side": pr.lean_side, "copies": pr.placements().size()})
+			return {"node": str(root.get_path_to(pr)), "kind": pr.kind, "scene": pr.scene.resource_path if pr.scene else "", "depth": pr.depth, "spin": pr.spin, "animations": pr.animations, "animation_speed": pr.animation_speed, "turn": pr.turn, "lean": pr.lean, "lean_side": pr.lean_side, "copies": pr.placements().size()})
 		var path := MDS25DPath.find_in(root)
 		room.depth_path = Array(path.bends).map(func(b: Vector3) -> Dictionary: return {"x": b.x, "angle": b.y, "radius": b.z}) if path else []
 		root.free()

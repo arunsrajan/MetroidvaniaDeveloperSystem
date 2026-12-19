@@ -4283,6 +4283,7 @@ msgstr ""
 
 #: ui/character_animation_dialog.gd
 #: ui/parallax_tester.gd
+#: world_panel.gd
 msgid "Play"
 msgstr ""
 
@@ -8396,11 +8397,11 @@ msgid "Create an area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
+msgid "Generate..."
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate..."
+msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
 msgstr ""
 
 #: world_panel.gd
@@ -8516,11 +8517,11 @@ msgid "Title"
 msgstr ""
 
 #: world_panel.gd
-msgid "smaller line under the title"
+msgid "Subtitle"
 msgstr ""
 
 #: world_panel.gd
-msgid "Subtitle"
+msgid "smaller line under the title"
 msgstr ""
 
 #: world_panel.gd
@@ -8564,15 +8565,15 @@ msgid "Parallax background behind every room of the area (MDSWorldGame adds it a
 msgstr ""
 
 #: world_panel.gd
-msgid "Animated bg"
-msgstr ""
-
-#: world_panel.gd
 msgid "Animated background behind every room of the area, soft and out of focus (MDSWorldGame adds it as each room loads; the Room view shows it): a style like bokeh, aurora, nebula or deep_water, or a .tscn with an MDSAnimatedBackground. It is drawn behind the parallax background: use one without a sky to see both. A room can have its own, or none"
 msgstr ""
 
 #: world_panel.gd
-msgid "Boss room bg"
+msgid "Animated bg"
+msgstr ""
+
+#: world_panel.gd
+msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
 msgstr ""
 
 #: world_panel.gd
@@ -8580,7 +8581,7 @@ msgid "world's boss rooms"
 msgstr ""
 
 #: world_panel.gd
-msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
+msgid "Boss room bg"
 msgstr ""
 
 #: world_panel.gd
@@ -8592,11 +8593,11 @@ msgid "Render pipeline Look of the area's rooms (MDS-SRP: glow, light shafts, he
 msgstr ""
 
 #: world_panel.gd
-msgid "A Look override blended over the area's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. A room can have its own"
+msgid "Look override"
 msgstr ""
 
 #: world_panel.gd
-msgid "Look override"
+msgid "A Look override blended over the area's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. A room can have its own"
 msgstr ""
 
 #: world_panel.gd
@@ -8640,11 +8641,11 @@ msgid "Rooms drawn with the Room tool join this area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Assign selected room"
+msgid "Move the selected room into this area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Move the selected room into this area"
+msgid "Assign selected room"
 msgstr ""
 
 #: world_panel.gd
@@ -8656,11 +8657,11 @@ msgid "Generate a cave in every room of the area (with the Room view's fills), e
 msgstr ""
 
 #: world_panel.gd
-msgid "Select the area with the Area tool, to drag it as one piece (it connects to the areas it touches)"
+msgid "Select on map"
 msgstr ""
 
 #: world_panel.gd
-msgid "Select on map"
+msgid "Select the area with the Area tool, to drag it as one piece (it connects to the areas it touches)"
 msgstr ""
 
 #: world_panel.gd
@@ -8776,11 +8777,27 @@ msgid "MDS 2.5D: a 3D scene (.tscn, .glb, .gltf, .blend, .fbx) shown as this roo
 msgstr ""
 
 #: world_panel.gd
-msgid "auto"
+msgid "3D animations"
+msgstr ""
+
+#: world_panel.gd
+msgid "MDS 2.5D: plays the animations made in the 3D scene (a .glb's clips from Blender: a turning wheel, swaying plants) as the room loads, all at once, looping. Off: they stand still until game code plays them. One clip at a time (play, loop, speed, a flag that plays it): the 2.5D dock's Animations button"
+msgstr ""
+
+#: world_panel.gd
+msgid "3D anim speed"
+msgstr ""
+
+#: world_panel.gd
+msgid "MDS 2.5D: how fast the 3D scene's animations play (1 as made, 0.5 half speed, 0 still). Empty: 1"
 msgstr ""
 
 #: world_panel.gd
 msgid "Camera zoom"
+msgstr ""
+
+#: world_panel.gd
+msgid "auto"
 msgstr ""
 
 #: world_panel.gd
@@ -8792,11 +8809,11 @@ msgid "0 lit, 0.05 to 0.8 dimmed: a subtractive light darkens the room and the p
 msgstr ""
 
 #: world_panel.gd
-msgid "Fit to scene"
+msgid "Resize the room to the scene's terrain"
 msgstr ""
 
 #: world_panel.gd
-msgid "Resize the room to the scene's terrain"
+msgid "Fit to scene"
 msgstr ""
 
 #: world_panel.gd
@@ -8812,19 +8829,19 @@ msgid "Remove this rectangle"
 msgstr ""
 
 #: world_panel.gd
-msgid "Add a transition on a side of the room"
-msgstr ""
-
-#: world_panel.gd
 msgid "Add gate"
 msgstr ""
 
 #: world_panel.gd
-msgid "Add/move map gates to match the scene's gate nodes (left1, right1, MDSGate...)"
+msgid "Add a transition on a side of the room"
 msgstr ""
 
 #: world_panel.gd
 msgid "Import from scene"
+msgstr ""
+
+#: world_panel.gd
+msgid "Add/move map gates to match the scene's gate nodes (left1, right1, MDSGate...)"
 msgstr ""
 
 #: world_panel.gd
@@ -8936,19 +8953,19 @@ msgid "Rooms, rects and gates snap to this. Use your tile size or a multiple of 
 msgstr ""
 
 #: world_panel.gd
-msgid "Default room size"
-msgstr ""
-
-#: world_panel.gd
 msgid "1152x648"
 msgstr ""
 
 #: world_panel.gd
-msgid "Paint cell"
+msgid "Default room size"
 msgstr ""
 
 #: world_panel.gd
 msgid "e.g. 288x162"
+msgstr ""
+
+#: world_panel.gd
+msgid "Paint cell"
 msgstr ""
 
 #: world_panel.gd
@@ -8960,11 +8977,11 @@ msgid "New scene folder"
 msgstr ""
 
 #: world_panel.gd
-msgid "Scene template"
+msgid "optional .tscn used by Create scene"
 msgstr ""
 
 #: world_panel.gd
-msgid "optional .tscn used by Create scene"
+msgid "Scene template"
 msgstr ""
 
 #: world_panel.gd
@@ -9188,11 +9205,11 @@ msgid "Glide, or cut and never glide: zone changes, room slides and blends, foll
 msgstr ""
 
 #: world_panel.gd
-msgid "Auto zoom"
+msgid "Zoom between rooms, like a PhantomCamera2D per room. Per room: each room's own zoom (Inspect tab > Camera zoom). Fit: zoomed so the camera zone the player is in fills the screen (out in big rooms, in in small ones), times Zoom factor, between Min and Max zoom; a room's own zoom still wins."
 msgstr ""
 
 #: world_panel.gd
-msgid "Zoom between rooms, like a PhantomCamera2D per room. Per room: each room's own zoom (Inspect tab > Camera zoom). Fit: zoomed so the camera zone the player is in fills the screen (out in big rooms, in in small ones), times Zoom factor, between Min and Max zoom; a room's own zoom still wins."
+msgid "Auto zoom"
 msgstr ""
 
 #: world_panel.gd

@@ -11,7 +11,9 @@ extends VBoxContainer
 ## ground in cyan, one-way platforms in yellow, outlined and see-through, in front of the model, to
 ## line the model up with the ground the player walks on. [b]Make collision[/b] makes that ground
 ## from the 3D scene instead ([MDS25DMeshCollision]): what crosses the play plane, in the room's
-## scene, undoable.
+## scene, undoable. The 3D scene's own animations play ([b]Animate[/b], [MDS25DSceneAnimations]), as the
+## world says (the room value [constant MDS25DView.ROOM_ANIM_KEY]); [b]Animations[/b] lists its clips
+## to set which play as the room loads, which loop, how fast, and a story flag that plays one.
 
 ## The colors of the collision drawn over a room's own 3D scene: solid ground, one-way platforms.
 const SOLID_COLOR := Color(0.35, 0.95, 1.0)
@@ -38,6 +40,13 @@ var _toon: CheckBox
 var _own: CheckBox
 var _ghost: CheckBox
 var _make: Button
+var _animate: CheckBox
+var _clips_button: Button
+var _clips_popup: PopupPanel
+## The animations of the room's own 3D scene shown now (null when it has none).
+var animations: MDS25DSceneAnimations
+var _still := false
+var _still_content: Node3D
 var _info: Label
 var _timer: Timer
 var _room: Node
@@ -88,6 +97,17 @@ func _init() -> void:
 	_make.visible = false
 	_make.pressed.connect(func() -> void: make_collision(EditorInterface.get_editor_undo_redo() if Engine.is_editor_hint() else null))
 	bar.add_child(_make)
+	_animate = CheckBox.new()
+	_animate.text = "Animate"
+	_animate.button_pressed = true
+	_animate.tooltip_text = "Plays the animations made in the room's 3D scene and its props' scenes (a .glb's clips from Blender), as the game will."
+	bar.add_child(_animate)
+	_clips_button = Button.new()
+	_clips_button.text = "Animations"
+	_clips_button.tooltip_text = "The clips in the room's 3D scene: which play as the room loads, which loop, how fast, and a story flag that plays one (a gate opens when a lever sets it). Saved in the world."
+	_clips_button.visible = false
+	_clips_button.pressed.connect(_show_clips)
+	bar.add_child(_clips_button)
 	var refresh := Button.new()
 	refresh.text = "Rebuild"
 	refresh.pressed.connect(rebuild)
@@ -175,6 +195,104 @@ func scene_of_room() -> String:
 		return ""
 	return str(world.call(&"get_room_value", id, MDS25DView.ROOM_SCENE_KEY, ""))
 
+## The world's id for the room shown ("" when none, or the room is not the world's).
+func room_id() -> String:
+	if not world or not _room or not is_instance_valid(_room) or _room.scene_file_path.is_empty() or not world.has_method(&"find_room_by_scene"):
+		return ""
+	return str(world.call(&"find_room_by_scene", _room.scene_file_path))
+
+## How the room's 3D scene animates, from the world ([constant MDS25DView.ROOM_ANIM_KEY]; {} when unset).
+func animation_settings() -> Dictionary:
+	var id := room_id()
+	if id.is_empty():
+		return {}
+	var v: Variant = world.call(&"get_room_value", id, MDS25DView.ROOM_ANIM_KEY, {})
+	return (v as Dictionary).duplicate(true) if v is Dictionary else {}
+
+## Sets [param key] (play, loop, speed, flag) of clip [param clip] of the room's 3D scene in the
+## world; null takes it out (the default). [param undo]: the editor's EditorUndoRedoManager, or null.
+func set_clip_value(clip: String, key: String, value: Variant) -> void:
+	var id := room_id()
+	if id.is_empty():
+		return
+	var cfg := animation_settings()
+	var clips: Dictionary = cfg.get("clips", {}) if cfg.get("clips") is Dictionary else {}
+	var one: Dictionary = clips.get(clip, {}) if clips.get(clip) is Dictionary else {}
+	if value == null:
+		one.erase(key)
+	else:
+		one[key] = value
+	if one.is_empty():
+		clips.erase(clip)
+	else:
+		clips[clip] = one
+	if clips.is_empty():
+		cfg.erase("clips")
+	else:
+		cfg["clips"] = clips
+	if world.has_method(&"checkpoint"):
+		world.call(&"checkpoint")
+	world.call(&"set_room_value", id, MDS25DView.ROOM_ANIM_KEY, cfg if not cfg.is_empty() else null)
+	request_rebuild()
+
+func _show_clips() -> void:
+	if _clips_popup:
+		_clips_popup.queue_free()
+	_clips_popup = PopupPanel.new()
+	add_child(_clips_popup)
+	var box := VBoxContainer.new()
+	_clips_popup.add_child(box)
+	box.add_child(clips_editor())
+	_clips_popup.popup_centered(Vector2i(560, 0))
+
+## The clip table of the [b]Animations[/b] button: a row for each clip of the room's 3D scene.
+func clips_editor() -> Control:
+	var box := VBoxContainer.new()
+	if not animations:
+		box.add_child(_label("The room's 3D scene has no animations."))
+		return box
+	var head := _label("%s: %d clips. Saved in the world, for the game too." % [room_scene_path.get_file(), animations.clips().size()])
+	box.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	box.add_child(grid)
+	for t in ["Clip", "Plays", "Loops", "Speed", "Flag"]:
+		grid.add_child(_label(t))
+	for c in animations.clips():
+		var s := animations.clip_settings(c)
+		var name_label := _label("%s (%.1f s)" % [c, animations.length(c)])
+		grid.add_child(name_label)
+		var plays := CheckBox.new()
+		plays.button_pressed = s.play
+		plays.disabled = not str(s.flag).is_empty()
+		plays.tooltip_text = "Plays as the room loads. Off: it waits for game code, or for its flag."
+		plays.toggled.connect(func(on: bool) -> void: set_clip_value(c, "play", on))
+		grid.add_child(plays)
+		var loops := CheckBox.new()
+		loops.button_pressed = s.loop
+		loops.tooltip_text = "Plays round and round. Off: once, then holds its last frame."
+		loops.toggled.connect(func(on: bool) -> void: set_clip_value(c, "loop", on))
+		grid.add_child(loops)
+		var sp := SpinBox.new()
+		sp.min_value = 0.0
+		sp.max_value = 8.0
+		sp.step = 0.05
+		sp.value = s.speed
+		sp.tooltip_text = "How fast it plays (1 as made)."
+		sp.value_changed.connect(func(v: float) -> void: set_clip_value(c, "speed", null if is_equal_approx(v, 1.0) else v))
+		grid.add_child(sp)
+		var fl := LineEdit.new()
+		fl.text = s.flag
+		fl.placeholder_text = "none"
+		fl.custom_minimum_size.x = 110
+		fl.tooltip_text = "A story flag (an MDSSwitch's): set, the clip plays forward; cleared, it plays back (a looping clip pauses)."
+		fl.text_submitted.connect(func(t: String) -> void: set_clip_value(c, "flag", null if t.strip_edges().is_empty() else t.strip_edges()))
+		fl.focus_exited.connect(func() -> void:
+			if fl.text.strip_edges() != str(s.flag):
+				set_clip_value(c, "flag", null if fl.text.strip_edges().is_empty() else fl.text.strip_edges()))
+		grid.add_child(fl)
+	return box
+
 ## Sets the preview's projection and tilt (also for tests and the MCP tools).
 func set_view(ortho: bool, tilt := 0.0, angle := 30.0) -> void:
 	_projection.select(1 if ortho else 0)
@@ -229,8 +347,10 @@ func rebuild() -> void:
 		else:
 			note = ", built from collision: its 3D scene %s %s" % [wanted.get_file(), "is not a 3D scene" if ResourceLoader.exists(wanted) else "is missing"]
 	var overlay: MeshInstance3D
+	animations = null
 	if built:
 		_content.add_child(built)
+		animations = MDS25DSceneAnimations.attach(built, animation_settings())
 		if _ghost.button_pressed:
 			overlay = collision_overlay(_room, mapping)
 			if overlay:
@@ -271,9 +391,12 @@ func rebuild() -> void:
 		if _bounds.size == Vector2.ZERO:
 			_bounds = _scene_bounds(built)
 	_make.visible = not room_scene_path.is_empty()
+	_clips_button.visible = animations != null and not animations.clips().is_empty()
 	var what := "%s's own 3D scene" % room_scene_path.get_file() if room_scene_path else "%d pieces of ground" % int(built.get_meta(&"mds25d_pieces", 0))
-	_info.text = "%s, %d props, %d objects, %d lights%s%s" % [what,
-		props.get_child_count() if props else 0, objects, lights, ", a depth path" if mapping.has_bends() else "", note]
+	var clip_count := animations.clips().size() if animations else 0
+	_info.text = "%s, %d props, %d objects, %d lights%s%s%s" % [what,
+		props.get_child_count() if props else 0, objects, lights, ", a depth path" if mapping.has_bends() else "",
+		", %d animations" % clip_count if clip_count > 0 else "", note]
 	_retune()
 
 ## Makes the shown room's 2D collision from its own 3D scene ([method MDS25DMeshCollision.polygons]),
@@ -397,6 +520,13 @@ func _room_bounds(built: Node3D) -> Rect2:
 	return r
 
 func _process(_delta: float) -> void:
+	var still := not is_visible_in_tree() or not _animate.button_pressed
+	if _content and is_instance_valid(_content) and (still != _still or _content != _still_content):
+		_still = still
+		_still_content = _content
+		for a in _content.find_children("*", "", true, false):
+			if a is MDS25DSceneAnimations:
+				(a as MDS25DSceneAnimations).paused = still
 	if is_visible_in_tree() and _follow.button_pressed:
 		_place_camera()
 

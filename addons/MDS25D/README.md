@@ -44,6 +44,26 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   `platform` or `oneway` becomes a one-way platform. Scenery behind or in front of the play plane
   makes no collision, and a mesh that isn't closed (a single face) is left out. Edit the result like
   any collision, and make it again after changing the model.
+- **Animations in the room's 3D scene:** the clips made in a room's own 3D scene (a `.glb` or
+  `.gltf` exported from Blender with its animations: a turning water wheel, swaying vines, a
+  swinging lantern, a gate) play as the room loads, all at once, looping (`MDS25DSceneAnimations`).
+  Blender puts every action in one AnimationPlayer, which plays one clip at a time; each clip gets
+  a player of its own, and leaves out the parts it only holds still (the rest pose Blender writes
+  into every clip for the parts the other clips move). The World panel's **Inspect tab** has
+  **3D animations: Play** and **3D anim speed** for the room; the 2.5D dock plays them too
+  (**Animate**) and its **Animations** button lists the clips, to set one by one whether it plays
+  as the room loads, loops, how fast, and a story **flag** that plays it: set (an `MDSSwitch`, or
+  `MDSGameplay.set_flag()`), it plays forward, a gate opening; cleared, it plays back; a flag
+  already set when the room loads shows the clip at its end. All of it is the room value
+  `scene_3d_animations` (`{"play": true, "speed": 1.0, "clips": {"GateOpen": {"flag": "mill_lever"},
+  "WheelSpin": {"speed": 0.5}}}`), also set with `mds25d_room_animations`. On the view,
+  `room_animations` (off: they wait for game code), `animation_speed` and `animations_paused`
+  cover every room, and the turning props (`MDS25DProp.spin`) with them. From game code:
+  `MDS25DView.find(get_tree()).animations().play("GateOpen")` (the room the player is in, or
+  `animations("Mill_01")`), and `pause()`, `resume()`, `stop()`, `play_backwards()`, `seek()`,
+  `speed`, `set_clip_speed()`, `set_loop()`, the signal `clip_finished`; `play_animation()` and
+  `stop_animation()` on the view are short ways. A prop's own scene plays its clips too
+  (`MDS25DProp.animations`, `animation_speed`; a scatter's copies start at different points).
 - **Room kit:** set `MDS25DRoomStyle.kit` to an `MDS25DRoomKit` and the rooms built from
   collision look built from stone instead of plain blocks: the ground gets sandstone edges around
   carved cave rock (`cave_inside`, `border_width`), the one-way platforms become deep stone slabs
@@ -157,6 +177,7 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
 - `mds25d_settings`: the world's view (on, projection, tilt, angle, ppm).
 - `mds25d_view`: the `MDS25DView` in the game scene (added if it has none): hiding the 2D ground and
   backgrounds, `auto_models`, `enemy_models`, `object_models`, `auto_objects`, `effects_3d`, `draw_distance`,
+  the rooms' animations (`room_animations`, `animation_speed`),
   and the water (`water_3d`, `water_depth_back`, `water_depth_front`, `waterfall_depth`). Water
   itself is placed with MDS's `mds_room_place` (effect `water`, `waterfall`, `hot_waterfall`).
 - `mds25d_light`: the sun, 3D lights from MDS lights, and the Environment.
@@ -168,12 +189,15 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_room_collision`: a room's 2D collision made from its own 3D scene (`source`: auto,
   collision or meshes; `depth`: where the play plane is cut).
+- `mds25d_room_animations`: how the clips in a room's own 3D scene play (`play`, `speed`, and per
+  clip `play`, `loop`, `speed`, `flag`; `null` puts a clip back as it was, `reset` clears them);
+  with nothing set it lists the clips, their lengths and what each does.
 - `mds25d_model`: an `MDS25DModel` on the player, an enemy, a boss or any 2D body, with its
   animations, `animation_fps`, `animation_fps_by_state`, `animation_speed`, `loop_moves`, size, depth, figure colors and glow,
   and attachments. It checks the model, lists its own animations (`model_animations`) and says
   which animation each state plays.
 - `mds25d_object`: an `MDS25DObject` on a gameplay object: a built-in kind or a 3D scene.
-- `mds25d_add_prop` (with `spin` for machines), `mds25d_add_path` (bends: [] removes it), `mds25d_check_model` (the check below)
+- `mds25d_add_prop` (with `spin` for machines, and `animations`, `animation_speed` for a scene's clips), `mds25d_add_path` (bends: [] removes it), `mds25d_check_model` (the check below)
   and `mds25d_match_attack`.
 - `mds25d_get`: reads all of it for a world, its game scene and a room.
 

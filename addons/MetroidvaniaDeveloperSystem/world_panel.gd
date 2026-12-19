@@ -8,6 +8,9 @@ extends Control
 ## The room value naming a room's own 3D scene (MDS 2.5D's [code]MDS25DView.ROOM_SCENE_KEY[/code]).
 const ROOM_SCENE_3D := "scene_3d"
 ## The files a room's Scene 3D field offers.
+## The room value saying how its 3D scene's own animations play (MDS 2.5D, MDS25DView.ROOM_ANIM_KEY):
+## {play, speed, clips: {clip: {play, loop, speed, flag}}}.
+const ROOM_ANIMATIONS_3D := "scene_3d_animations"
 const SCENE_3D_FILTERS: PackedStringArray = ["*.tscn, *.scn ; Scenes", "*.glb, *.gltf ; glTF", "*.blend ; Blender", "*.fbx ; FBX"]
 const DEFAULT_FILTERS: PackedStringArray = ["Save Points", "Bosses", "Collectibles", "Teleporters", "Shops", "Enemies"]
 const DEFAULT_FILTERS_ON: PackedStringArray = ["Save Points", "Bosses"]
@@ -2252,7 +2255,7 @@ func _inspector_sig(id: String) -> String:
 	if not world or not world.has_room(id):
 		return ""
 	var room: Dictionary = world.data.rooms[id]
-	return JSON.stringify([room.get("gates", {}), room.get("rects", []), room.get("scene", ""), room.get("area", ""), world.get_links().size(), world.get_areas().keys(), id == analysis.start_room_id if analysis else false])
+	return JSON.stringify([room.get("gates", {}), room.get("rects", []), room.get("scene", ""), room.get(ROOM_SCENE_3D, ""), room.get("area", ""), world.get_links().size(), world.get_areas().keys(), id == analysis.start_room_id if analysis else false])
 
 ## Whether a room's fields show Scene 3D: with the MDS 2.5D add-on on, or when the room already
 ## names a scene ([param value]), so it can be cleared with the add-on off.
@@ -2262,6 +2265,18 @@ static func shows_scene_3d(value: String, two_and_half_d: Variant = null) -> boo
 	if two_and_half_d != null:
 		return bool(two_and_half_d)
 	return Engine.is_editor_hint() and EditorInterface.is_plugin_enabled("MDS25D")
+
+## Sets [param key] ("play", "speed") of room [param id]'s 3D animation settings
+## ([constant ROOM_ANIMATIONS_3D]), keeping the rest (the clips' own); null takes it out, and
+## settings left empty go.
+static func set_scene_3d_animation_value(world: MDSWorld, id: String, key: String, value: Variant) -> void:
+	var v: Variant = world.get_room_value(id, ROOM_ANIMATIONS_3D, {})
+	var d: Dictionary = (v as Dictionary).duplicate(true) if v is Dictionary else {}
+	if value == null:
+		d.erase(key)
+	else:
+		d[key] = value
+	world.set_room_value(id, ROOM_ANIMATIONS_3D, d if not d.is_empty() else null)
 
 func _rebuild_inspector() -> void:
 	for child in inspector.get_children():
@@ -2436,6 +2451,23 @@ func _rebuild_inspector() -> void:
 			world.checkpoint()
 			world.set_room_value(id, ROOM_SCENE_3D, t.strip_edges()))
 		scene_3d_edit.tooltip_text = "MDS 2.5D: a 3D scene (.tscn, .glb, .gltf, .blend, .fbx) shown as this room in place of the one built from its collision. Its origin is the room's origin; 1 m is the view's pixels per metre. Empty: built from collision"
+		if not str(world.get_room_value(id, ROOM_SCENE_3D, "")).strip_edges().is_empty():
+			var anims: Variant = world.get_room_value(id, ROOM_ANIMATIONS_3D, {})
+			var anim_d: Dictionary = anims if anims is Dictionary else {}
+			grid.add_child(MDSUi.label("3D animations"))
+			var play_check := CheckBox.new()
+			play_check.text = "Play"
+			play_check.button_pressed = bool(anim_d.get("play", true))
+			play_check.tooltip_text = "MDS 2.5D: plays the animations made in the 3D scene (a .glb's clips from Blender: a turning wheel, swaying plants) as the room loads, all at once, looping. Off: they stand still until game code plays them. One clip at a time (play, loop, speed, a flag that plays it): the 2.5D dock's Animations button"
+			play_check.toggled.connect(func(on: bool) -> void:
+				world.checkpoint()
+				set_scene_3d_animation_value(world, id, "play", null if on else false))
+			grid.add_child(play_check)
+			var speed_edit := MDSUi.field_line(grid, "3D anim speed", str(anim_d.get("speed", "")) if anim_d.has("speed") else "", "1")
+			speed_edit.tooltip_text = "MDS 2.5D: how fast the 3D scene's animations play (1 as made, 0.5 half speed, 0 still). Empty: 1"
+			MDSUi.commit_line(speed_edit, func(t: String) -> void:
+				world.checkpoint()
+				set_scene_3d_animation_value(world, id, "speed", null if t.strip_edges().is_empty() else maxf(t.to_float(), 0.0)))
 	var cam_zoom_edit := MDSUi.field_line(grid, "Camera zoom", str(world.get_room_value(id, MDSRoomCamera.ROOM_ZOOM_KEY, "")), "auto")
 	cam_zoom_edit.tooltip_text = "The camera's zoom in this room (1: as set, 2: twice as close, 0.5: twice as far) when World settings > Camera > Auto zoom is Per room or Fit. The camera glides to it as the player comes in. Empty: the world's zoom, or the fitted one"
 	MDSUi.commit_line(cam_zoom_edit, func(t: String) -> void:

@@ -50,6 +50,15 @@ const GROUP := &"mds25d_prop"
 @export var glow := false
 @export var glow_color := Color(1.0, 0.85, 0.5)
 @export_range(0.0, 16.0, 0.1) var glow_energy := 1.5
+@export_group("Animation")
+## Plays the animations made in its [member scene] (clips baked in Blender: leaves in the wind, a
+## flag), all at once, looping ([MDS25DSceneAnimations]); the room's controls (pause, speed) cover
+## them too. Off: they stand still.
+@export var animations := true
+## How fast they play (1 as made).
+@export_range(0.0, 4.0, 0.05, "or_greater") var animation_speed := 1.0
+## Starts each copy of a scatter at a different point of its clips, so a row doesn't sway as one.
+@export var animation_offset := true
 @export_group("Scatter")
 ## How many copies, spread over [member scatter_width] (1: just this one).
 @export_range(1, 64) var scatter := 1:
@@ -107,10 +116,18 @@ func make_3d(ppm: float, copy: Dictionary) -> Node3D:
 			if inst:
 				inst.free()
 			n = MDS25DShapes.prop("crate", height_m, Color.MAGENTA)
-		elif height_m > 0.0:
-			var b := MDS25DShapes.bounds_of(n)
-			if b.size.y > 0.0001:
-				n.scale *= height_m / b.size.y
+		else:
+			if height_m > 0.0:
+				var b := MDS25DShapes.bounds_of(n)
+				if b.size.y > 0.0001:
+					n.scale *= height_m / b.size.y
+			var anims := MDS25DSceneAnimations.attach(n, {"play": animations, "speed": animation_speed}, null, false)
+			if anims and animations and animation_offset and scatter > 1:
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash(int(copy.seed)) + 5
+				for c in anims.clips():
+					anims.seek(c, rng.randf() * anims.length(c))
+					anims.play(c)
 	else:
 		n = MDS25DShapes.prop(kind, maxf(height_m, 0.05), color, int(copy.seed))
 	if glow:

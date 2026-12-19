@@ -18,7 +18,8 @@ extends Node
 ## Pickups, doors, switches, benches and the like get an [MDS25DObject] ([member auto_objects]),
 ## [MDS25DProp]s in a room are shown in 3D, MDS's 2D lights light the 3D too ([member lights_3d]),
 ## hit particles and dust fly in 3D ([member effects_3d]), MDS's water and waterfalls stand in 3D
-## ([member water_3d]), machine props turn ([member MDS25DProp.spin]), and a room's [MDS25DPath]
+## ([member water_3d]), machine props turn ([member MDS25DProp.spin]), the animations made in a room's
+## own 3D scene play ([member room_animations], [method animations]), and a room's [MDS25DPath]
 ## bends its play plane in 3D. [member art_style] gives it all one look (toon bands and an outline).
 ##
 ## With MDS-SRP running ([MDSPipeline]), the 3D world is drawn inside the pipeline's world layer, so
@@ -33,6 +34,9 @@ const SETTING_PROJECTION := "view_25d_projection"
 const SETTING_TILT := "view_25d_tilt"
 ## The room key naming a room's 3D scene.
 const ROOM_SCENE_KEY := "scene_3d"
+## The room key saying how its 3D scene's own animations play ([MDS25DSceneAnimations]):
+## {play, speed, clips: {clip: {play, loop, speed, flag}}}.
+const ROOM_ANIM_KEY := "scene_3d_animations"
 
 ## The game shown. Empty: the parent, else the running [MDSWorldGame].
 @export var game: MDSWorldGame
@@ -101,6 +105,27 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 ## How far a waterfall stands from the play plane (m; - behind). A fall set to BACKGROUND or
 ## FOREGROUND, or with the metadata [code]mds25d_depth[/code], stands where that says.
 @export_range(-30.0, 10.0, 0.05) var waterfall_depth := -0.4
+@export_group("Animations")
+## Plays the animations made in a room's own 3D scene (a .glb's clips from Blender: a turning wheel,
+## swaying plants) as the room loads, as its [constant ROOM_ANIM_KEY] value says, and those in
+## props' scenes. Off: they stand still until game code plays them ([method animations]).
+@export var room_animations := true
+## How fast every room's animations and turning props play (1 as made, 0.5 half speed).
+@export_range(0.0, 4.0, 0.05, "or_greater") var animation_speed := 1.0:
+	set(v):
+		animation_speed = maxf(v, 0.0)
+		for id: String in rooms:
+			var a := animations(id)
+			if a:
+				a.view_speed = animation_speed
+## Holds every room's animations and turning props where they are.
+@export var animations_paused := false:
+	set(v):
+		animations_paused = v
+		for id: String in rooms:
+			var a := animations(id)
+			if a:
+				a.paused = v
 
 ## The 3D root everything 3D hangs under.
 var root3d: Node3D
@@ -305,7 +330,7 @@ func _process(delta: float) -> void:
 		return
 	_follow_pipeline()
 	_time += delta
-	MDS25DShapes.spin_all(get_tree(), delta)
+	MDS25DShapes.spin_all(get_tree(), 0.0 if animations_paused else delta * animation_speed)
 	if lights:
 		lights.prune()
 		lights.sync(self, _time)
@@ -365,6 +390,7 @@ func _show_room(id: String, room: Node2D) -> void:
 	if draw_distance > 0.0:
 		set_draw_distance(built, draw_distance)
 	root3d.add_child(built)
+	_animate(id, built)
 	if hide_2d_ground:
 		_hide_ground(room)
 	if water_3d:
@@ -376,6 +402,48 @@ func _show_room(id: String, room: Node2D) -> void:
 			_give_object(n)
 	if not room.tree_exiting.is_connected(_on_room_gone):
 		room.tree_exiting.connect(_on_room_gone.bind(id, room))
+
+## Gives room [param id]'s 3D [param built] its animations ([MDS25DSceneAnimations]).
+func _animate(id: String, built: Node3D) -> MDS25DSceneAnimations:
+	var cfg := animation_settings(id)
+	if not room_animations:
+		cfg["play"] = false
+		var clips: Dictionary = (cfg.get("clips", {}) as Dictionary).duplicate(true) if cfg.get("clips") is Dictionary else {}
+		for k: Variant in clips:
+			if clips[k] is Dictionary:
+				clips[k].erase("play")
+		cfg["clips"] = clips
+	var a := MDS25DSceneAnimations.attach(built, cfg, MDSGameplay.find(game) if game else null)
+	if a:
+		a.view_speed = animation_speed
+		a.paused = animations_paused
+	return a
+
+## How room [param id]'s 3D scene animates: its [constant ROOM_ANIM_KEY] value ({} when unset).
+func animation_settings(id: String) -> Dictionary:
+	if not game or not game.world:
+		return {}
+	var v: Variant = game.world.get_room_value(id, ROOM_ANIM_KEY, {})
+	return (v as Dictionary).duplicate(true) if v is Dictionary else {}
+
+## The animations of room [param id]'s 3D (empty: the room the player is in), or null when nothing
+## in it moves. [code]animations().play("GateOpen")[/code], [code].pause()[/code], [code].speed = 0.5[/code].
+func animations(id := "") -> MDS25DSceneAnimations:
+	if id.is_empty() and game:
+		id = game.current_room
+	var built: Node3D = rooms.get(id)
+	return MDS25DSceneAnimations.of(built) if built and is_instance_valid(built) else null
+
+## Plays clip [param clip] of room [param id]'s 3D scene (empty: the current room); false when it has none.
+func play_animation(clip: StringName, id := "", from_start := false) -> bool:
+	var a := animations(id)
+	return a.play(clip, from_start) if a else false
+
+## Stops clip [param clip] (empty: all) of room [param id]'s 3D scene (empty: the current room).
+func stop_animation(clip: StringName = &"", id := "") -> void:
+	var a := animations(id)
+	if a:
+		a.stop(clip)
 
 func _on_room_gone(id: String, room: Node2D) -> void:
 	if _room_nodes.get(id) == room:
