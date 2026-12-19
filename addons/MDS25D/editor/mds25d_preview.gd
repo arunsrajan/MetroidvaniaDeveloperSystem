@@ -9,7 +9,9 @@ extends VBoxContainer
 ## World settings, or the mds25d_settings MCP tool). It rebuilds a moment after the room changes.
 ## Over a room's own 3D scene it draws the 2D collision on the play plane ([b]Collision[/b]): solid
 ## ground in cyan, one-way platforms in yellow, outlined and see-through, in front of the model, to
-## line the model up with the ground the player walks on.
+## line the model up with the ground the player walks on. [b]Make collision[/b] makes that ground
+## from the 3D scene instead ([MDS25DMeshCollision]): what crosses the play plane, in the room's
+## scene, undoable.
 
 ## The colors of the collision drawn over a room's own 3D scene: solid ground, one-way platforms.
 const SOLID_COLOR := Color(0.35, 0.95, 1.0)
@@ -35,6 +37,7 @@ var _follow: CheckBox
 var _toon: CheckBox
 var _own: CheckBox
 var _ghost: CheckBox
+var _make: Button
 var _info: Label
 var _timer: Timer
 var _room: Node
@@ -79,6 +82,12 @@ func _init() -> void:
 	_ghost.tooltip_text = "Over the room's own 3D scene: its 2D collision as see-through blocks, to line the two up."
 	_ghost.toggled.connect(func(_on: bool) -> void: request_rebuild())
 	bar.add_child(_ghost)
+	_make = Button.new()
+	_make.text = "Make collision"
+	_make.tooltip_text = "Make the room's 2D collision from its own 3D scene: what crosses the play plane becomes ground (its collision shapes, such as Blender's -col objects, else its meshes; a piece named for a platform is one-way). It replaces collision made this way before, and can be undone."
+	_make.visible = false
+	_make.pressed.connect(func() -> void: make_collision(EditorInterface.get_editor_undo_redo() if Engine.is_editor_hint() else null))
+	bar.add_child(_make)
 	var refresh := Button.new()
 	refresh.text = "Rebuild"
 	refresh.pressed.connect(rebuild)
@@ -261,10 +270,56 @@ func rebuild() -> void:
 		_bounds = _collision_bounds(_room)
 		if _bounds.size == Vector2.ZERO:
 			_bounds = _scene_bounds(built)
+	_make.visible = not room_scene_path.is_empty()
 	var what := "%s's own 3D scene" % room_scene_path.get_file() if room_scene_path else "%d pieces of ground" % int(built.get_meta(&"mds25d_pieces", 0))
 	_info.text = "%s, %d props, %d objects, %d lights%s%s" % [what,
 		props.get_child_count() if props else 0, objects, lights, ", a depth path" if mapping.has_bends() else "", note]
 	_retune()
+
+## Makes the shown room's 2D collision from its own 3D scene ([method MDS25DMeshCollision.polygons]),
+## one body in place of the one made before. With [param undo] (the editor's
+## EditorUndoRedoManager) it is one undoable action. Returns {solids, platforms, open, source},
+## empty when the room has no 3D scene shown.
+func make_collision(undo: Object = null) -> Dictionary:
+	if room_scene_path.is_empty() or not _room or not is_instance_valid(_room) or not _room is Node2D:
+		return {}
+	var scene := load(room_scene_path) as PackedScene
+	var got := MDS25DMeshCollision.polygons(scene, mapping.ppm)
+	var old := MDS25DMeshCollision.body_of(_room)
+	var body: StaticBody2D = null
+	if not got.solids.is_empty() or not got.platforms.is_empty():
+		body = MDS25DMeshCollision.make_body(got.solids, got.platforms)
+	if undo:
+		undo.create_action("Make collision from the room's 3D scene")
+		undo.add_do_method(self, &"_swap_body", _room, body, old)
+		undo.add_undo_method(self, &"_swap_body", _room, old, body)
+		if body:
+			undo.add_do_reference(body)
+		if old:
+			undo.add_undo_reference(old)
+		undo.commit_action()
+	else:
+		_swap_body(_room, body, old)
+		if old:
+			old.queue_free()
+	var out := {"solids": got.solids.size(), "platforms": got.platforms.size(), "open": got.open, "source": got.source}
+	_info.text = ("Made collision from %s: %d solid, %d one-way%s." % [room_scene_path.get_file(), out.solids, out.platforms, ", %d pieces left out (not closed)" % out.open if out.open > 0 else ""]) if body else "Nothing in %s crosses the play plane: no collision made." % room_scene_path.get_file()
+	request_rebuild()
+	return out
+
+## Puts [param show] (a body, or null) in [param room] in place of [param hide].
+func _swap_body(room: Node, show: Node, hide: Node) -> void:
+	if hide and hide.get_parent() == room:
+		room.remove_child(hide)
+	if show and not show.get_parent():
+		room.add_child(show, true)
+		_own_all(show, room)
+	request_rebuild()
+
+static func _own_all(n: Node, owner: Node) -> void:
+	n.owner = owner
+	for c in n.get_children():
+		_own_all(c, owner)
 
 ## What collides in [param room], drawn on the play plane through [param map]: each shape filled
 ## see-through and outlined, solid ground in [constant SOLID_COLOR], one-way platforms in

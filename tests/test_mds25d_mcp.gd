@@ -22,7 +22,7 @@ func _run() -> void:
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -230,6 +230,18 @@ func _object_and_room_tools() -> void:
 	r = await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": HERO})
 	check(r.scene_3d == HERO and str(MDSWorld.load_world(WORLD).get_room_value("R2", MDS25DView.ROOM_SCENE_KEY, "")) == HERO, "a room is given its own 3D scene")
 	await refused("mds25d_room_scene", {"world": WORLD, "room": "R9", "scene_3d": HERO}, "room_not_found")
+	await ok("mds25d_room_scene", {"world": WORLD, "room": "R1", "scene_3d": HERO})
+	var mc: Dictionary = await ok("mds25d_room_collision", {"world": WORLD, "room": "R1"})
+	check(mc.made == true and int(mc.solids) >= 1 and mc.source == "meshes", "collision is made from the room's 3D scene (%s)" % mc)
+	var rs := (load_fresh(str(mc.scene)) as PackedScene).instantiate()
+	check(MDS25DMeshCollision.body_of(rs) != null, "...saved in the room's scene as one body")
+	rs.free()
+	mc = await ok("mds25d_room_collision", {"world": WORLD, "room": "R1", "depth": 15.0})
+	check(mc.made == false and str(mc.get("warnings", [])).contains("crosses the play plane"), "nothing at that depth: nothing made, and told why")
+	rs = (load_fresh(str(mc.scene)) as PackedScene).instantiate()
+	check(MDS25DMeshCollision.body_of(rs) == null, "...and the body made before is gone")
+	rs.free()
+	await ok("mds25d_room_scene", {"world": WORLD, "room": "R1", "scene_3d": ""})
 	await refused("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": WORK + "/g/knight.tscn"}, "not_3d")
 	await ok("mds25d_add_prop", {"world": WORLD, "room": "R1", "pos": {"x": 900, "y": 500}, "kind": "rock"})
 	var g: Dictionary = await ok("mds25d_get", {"world": WORLD, "game": GAME, "room": "R1"})
@@ -239,6 +251,7 @@ func _object_and_room_tools() -> void:
 	check(g.room.scene_3d == HERO, "...with the room's own 3D scene")
 	r = await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": ""})
 	check(r.built_from_collision == true, "\"\" builds the room from its collision again")
+	await refused("mds25d_room_collision", {"world": WORLD, "room": "R2"}, "no_scene_3d")
 
 ## The view in the game scene file (its scene root is freed by [method _free_owner]).
 func _game_view() -> MDS25DView:

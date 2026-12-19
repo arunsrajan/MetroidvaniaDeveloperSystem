@@ -34,6 +34,16 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   button opens a file dialog; a `.tscn`, `.glb`, `.gltf`, `.blend` or `.fbx` dropped from the
   FileSystem dock works too; empty builds the room from collision again), or set the room value
   `scene_3d` in the world file or with `mds25d_room_scene`.
+- **Collision from the 3D scene:** the player still walks on the room's 2D collision. **Make
+  collision** in the 2.5D dock (or `mds25d_room_collision`) makes it from the room's 3D scene: the
+  scene is cut at the play plane, and what crosses it becomes ground, one `StaticBody2D` named
+  `MeshCollision` in the room's scene, in place of the last one made (`MDS25DMeshCollision`). It
+  cuts the scene's collision shapes when it has any (from Blender, objects named with `-col`,
+  `-colonly` or `-convcol`, which Godot imports as collision), else its meshes as drawn; pieces
+  that overlap or touch become one, and a cave carved into rock stays open. A piece whose name holds
+  `platform` or `oneway` becomes a one-way platform. Scenery behind or in front of the play plane
+  makes no collision, and a mesh that isn't closed (a single face) is left out. Edit the result like
+  any collision, and make it again after changing the model.
 - **Room kit:** set `MDS25DRoomStyle.kit` to an `MDS25DRoomKit` and the rooms built from
   collision look built from stone instead of plain blocks: the ground gets sandstone edges around
   carved cave rock (`cave_inside`, `border_width`), the one-way platforms become deep stone slabs
@@ -135,7 +145,8 @@ view, and **Toon** tries the art style. When the room has its own 3D scene (the 
 `scene_3d`), the dock shows that scene, with the room's 2D collision drawn over it on the play plane
 (solid ground in cyan, one-way platforms in yellow) so you can line the model up with where the
 player walks. **Room's 3D scene** switches back to the ground built from collision, and
-**Collision** hides the outline. A missing file, or a scene that isn't 3D, falls back to the built
+**Collision** hides the outline. **Make collision** makes the room's collision from its 3D scene
+(see Collision from the 3D scene above; Ctrl+Z takes it back). A missing file, or a scene that isn't 3D, falls back to the built
 ground with a note. `MDS25DPath`, `MDS25DProp` and `MDS25DObject` have their own
 icons, and paths and props draw where they are in the 2D editor.
 
@@ -155,6 +166,8 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
   `off`), each of its colors, sizes and switches, and your own 3D scenes or textures for its pieces
   (`""` for the built-in one); `use` and `save_as` share a `.tres`.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
+- `mds25d_room_collision`: a room's 2D collision made from its own 3D scene (`source`: auto,
+  collision or meshes; `depth`: where the play plane is cut).
 - `mds25d_model`: an `MDS25DModel` on the player, an enemy, a boss or any 2D body, with its
   animations, `animation_fps`, `animation_fps_by_state`, `animation_speed`, `loop_moves`, size, depth, figure colors and glow,
   and attachments. It checks the model, lists its own animations (`model_animations`) and says
