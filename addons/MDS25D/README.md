@@ -30,7 +30,10 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
 - **Rooms:** each room's 3D is built from what collides in it (`MDS25DRoomBuilder`): solid
   freeform shapes, platforms, tile layers and static bodies become blocks with lighter tops, with a
   wall behind (`MDS25DRoomStyle`). The 2D ground is faded out but still collides. A room can use a
-  hand-made 3D scene instead: the room value `scene_3d` in the world file.
+  hand-made 3D scene instead: pick it in the World panel's **Inspect tab > Scene 3D** (its **...**
+  button opens a file dialog; a `.tscn`, `.glb`, `.gltf`, `.blend` or `.fbx` dropped from the
+  FileSystem dock works too; empty builds the room from collision again), or set the room value
+  `scene_3d` in the world file or with `mds25d_room_scene`.
 - **Room kit:** set `MDS25DRoomStyle.kit` to an `MDS25DRoomKit` and the rooms built from
   collision look built from stone instead of plain blocks: the ground gets sandstone edges around
   carved cave rock (`cave_inside`, `border_width`), the one-way platforms become deep stone slabs

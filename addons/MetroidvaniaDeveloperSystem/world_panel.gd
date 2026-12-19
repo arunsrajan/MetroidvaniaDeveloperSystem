@@ -5,6 +5,10 @@ extends Control
 ## with Hollow Knight-style gates and group them into areas. Data lives in a
 ## [code].mdsworld.json[/code] file ([MDSWorld]); MetSys is not needed.
 
+## The room value naming a room's own 3D scene (MDS 2.5D's [code]MDS25DView.ROOM_SCENE_KEY[/code]).
+const ROOM_SCENE_3D := "scene_3d"
+## The files a room's Scene 3D field offers.
+const SCENE_3D_FILTERS: PackedStringArray = ["*.tscn, *.scn ; Scenes", "*.glb, *.gltf ; glTF", "*.blend ; Blender", "*.fbx ; FBX"]
 const DEFAULT_FILTERS: PackedStringArray = ["Save Points", "Bosses", "Collectibles", "Teleporters", "Shops", "Enemies"]
 const DEFAULT_FILTERS_ON: PackedStringArray = ["Save Points", "Bosses"]
 const EXPORT_DIR := "res://mds_exports"
@@ -2250,6 +2254,15 @@ func _inspector_sig(id: String) -> String:
 	var room: Dictionary = world.data.rooms[id]
 	return JSON.stringify([room.get("gates", {}), room.get("rects", []), room.get("scene", ""), room.get("area", ""), world.get_links().size(), world.get_areas().keys(), id == analysis.start_room_id if analysis else false])
 
+## Whether a room's fields show Scene 3D: with the MDS 2.5D add-on on, or when the room already
+## names a scene ([param value]), so it can be cleared with the add-on off.
+static func shows_scene_3d(value: String, two_and_half_d: Variant = null) -> bool:
+	if not value.strip_edges().is_empty():
+		return true
+	if two_and_half_d != null:
+		return bool(two_and_half_d)
+	return Engine.is_editor_hint() and EditorInterface.is_plugin_enabled("MDS25D")
+
 func _rebuild_inspector() -> void:
 	for child in inspector.get_children():
 		inspector.remove_child(child)
@@ -2418,6 +2431,11 @@ func _rebuild_inspector() -> void:
 		world.set_room_value(id, "background", t.strip_edges())
 		_background_changed(t))
 	background_edit.tooltip_text = "Animated background behind this room, soft and out of focus. Empty: for a boss room the boss rooms background, else the area's, else the world's; none: none here"
+	if shows_scene_3d(str(world.get_room_value(id, ROOM_SCENE_3D, ""))):
+		var scene_3d_edit := MDSUi.file_field(grid, "Scene 3D", str(world.get_room_value(id, ROOM_SCENE_3D, "")), "built from collision", SCENE_3D_FILTERS, "Pick this room's 3D scene", func(t: String) -> void:
+			world.checkpoint()
+			world.set_room_value(id, ROOM_SCENE_3D, t.strip_edges()))
+		scene_3d_edit.tooltip_text = "MDS 2.5D: a 3D scene (.tscn, .glb, .gltf, .blend, .fbx) shown as this room in place of the one built from its collision. Its origin is the room's origin; 1 m is the view's pixels per metre. Empty: built from collision"
 	var cam_zoom_edit := MDSUi.field_line(grid, "Camera zoom", str(world.get_room_value(id, MDSRoomCamera.ROOM_ZOOM_KEY, "")), "auto")
 	cam_zoom_edit.tooltip_text = "The camera's zoom in this room (1: as set, 2: twice as close, 0.5: twice as far) when World settings > Camera > Auto zoom is Per room or Fit. The camera glides to it as the player comes in. Empty: the world's zoom, or the fitted one"
 	MDSUi.commit_line(cam_zoom_edit, func(t: String) -> void:

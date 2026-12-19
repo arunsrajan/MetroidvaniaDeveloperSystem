@@ -32,6 +32,7 @@ const CALLS := {
 	"MDSUi.label": [0], "MDSUi.hint": [0], "MDSUi.button": [0, 1], "MDSUi.menu_button": [0, 1],
 	"MDSUi.title": [0], "MDSUi.field_line": [1, 3], "MDSUi.field_option": [1, 4],
 	"MDSUi.weather_field": [1, 3], "MDSUi.parallax_field": [1, 3], "MDSUi.background_field": [1, 3],
+	"MDSUi.file_field": [1, 3, 5],
 	"MDSSidePanel.field": [1], "set_column_title": [1], "set_item_tooltip": [1],
 	"add_button": [0], "add_cancel_button": [0], "status_message.emit": [0],
 	"MDSL10n.t": [0], "MDSL10n.tf": [0], "MDSL10n.tn": [0, 1], "MDSL10n.tnf": [0, 1],

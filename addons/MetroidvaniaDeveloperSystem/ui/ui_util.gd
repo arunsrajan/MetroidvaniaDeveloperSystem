@@ -176,6 +176,44 @@ static func path_drop(edit: LineEdit) -> void:
 			edit.text = str(d.files[0])
 			edit.text_submitted.emit(edit.text))
 
+## A path field for a file of the project: typed in, dropped from the FileSystem dock, or picked
+## with its button's file dialog, which shows the files [param filters] lets through ("*.tscn" or
+## "*.glb, *.gltf ; 3D models"). [param commit] gets the new text; an empty field clears it.
+static func file_field(grid: GridContainer, text: String, value: String, placeholder: String, filters: PackedStringArray, dialog_title: String, commit: Callable) -> LineEdit:
+	grid.add_child(label(text))
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var edit := LineEdit.new()
+	edit.text = value
+	edit.placeholder_text = placeholder
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(edit)
+	var pick := button("...", dialog_title)
+	pick.pressed.connect(func() -> void:
+		var d := EditorFileDialog.new()
+		d.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
+		d.access = EditorFileDialog.ACCESS_RESOURCES
+		d.title = MDSL10n.t(dialog_title)
+		d.filters = filters
+		if not edit.text.strip_edges().is_empty():
+			d.current_path = edit.text.strip_edges()
+		d.file_selected.connect(func(path: String) -> void: file_picked(edit, path))
+		d.visibility_changed.connect(func() -> void:
+			if not d.visible:
+				d.queue_free())
+		pick.add_child(d)
+		d.popup_file_dialog())
+	row.add_child(pick)
+	grid.add_child(row)
+	path_drop(edit)
+	commit_line(edit, commit)
+	return edit
+
+## Puts [param path] in a [method file_field] and commits it, as its file dialog does.
+static func file_picked(edit: LineEdit, path: String) -> void:
+	edit.text = path
+	edit.text_submitted.emit(path)
+
 ## A weather field ([MDSEnvironment]): typed in ("storm", "rain, fog(ground=1)"), a scene of
 ## effect nodes dropped on it, or picked from its menu of presets and effects. [param commit]
 ## gets the new text.
