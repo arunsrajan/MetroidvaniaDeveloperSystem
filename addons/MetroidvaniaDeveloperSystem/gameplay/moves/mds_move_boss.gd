@@ -48,6 +48,33 @@ func _apply_recipe() -> void:
 	elif not style.is_empty():
 		MDSCombatStyles.setup_boss(self, style)
 
+func state_names() -> PackedStringArray:
+	# _make_states sets fight: keep the one it has.
+	var keep := fight
+	var out := super()
+	fight = keep
+	return out
+
+func _fight_roots() -> Array:
+	var out: Array = phases.duplicate()
+	var last: MDSMove = on_death
+	if out.is_empty():
+		if not recipe.is_empty() or not style.is_empty():
+			# The recipe or style sets a boss up: a stand-in takes it, so this one is left as it is.
+			var stand_in := MDSMoveBoss.new()
+			stand_in.recipe = recipe
+			stand_in.style = style
+			stand_in._apply_recipe()
+			out = stand_in.phases.duplicate()
+			if stand_in.on_death:
+				last = stand_in.on_death
+			stand_in.free()
+		else:
+			out = _make_phases()
+	if last:
+		out.append(last)
+	return out
+
 ## Its phases, when [member MDSBoss.phases] is empty. A subclass builds its fight here.
 func _make_phases() -> Array[MDSBossPhase]:
 	return [MDSMovePhase.of(1.0, MDSMoveWait.of(0.5))]

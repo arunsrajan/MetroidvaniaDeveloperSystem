@@ -131,6 +131,8 @@ const MAP_PREFIX := "animation_map/"
 const BY_NAME := "(by name)"
 ## The Animation map's frames-a-second setting for a state: "animation_map/<state> fps".
 const FPS_SUFFIX := " fps"
+## The Animation map's fight moves: "animation_map/moves/<animation name>" (and " fps").
+const MOVES_PREFIX := "animation_map/moves/"
 
 func _enter_tree() -> void:
 	if not RenderingServer.frame_pre_draw.is_connected(_on_pre_draw):
@@ -506,12 +508,16 @@ func model_animations() -> PackedStringArray:
 	return _names
 
 ## The states the inspector's Animation map lists: the player's ([constant MDSPlayer.STATE_NAMES]),
-## else an enemy's usual ones and those its state machine has, then any other state already mapped.
+## an enemy's or boss's own ([method MDSEnemy.state_names]: Waiting and Fight for an [MDSMoveEnemy],
+## Dormant, Idle and Stagger for an [MDSMoveBoss]...), else an enemy's usual ones and those its state
+## machine has; then any other key already mapped that isn't one of its [method fight_moves].
 func movement_states() -> PackedStringArray:
 	var out := PackedStringArray()
 	var b := get_parent()
 	if b is MDSPlayer:
 		out = MDSPlayer.STATE_NAMES.duplicate()
+	elif b is MDSEnemy:
+		out = (b as MDSEnemy).state_names()
 	else:
 		for st in ENEMY_STATES:
 			out.append(String(st))
@@ -520,9 +526,23 @@ func movement_states() -> PackedStringArray:
 			for st in (m as Object).get(&"states"):
 				if not String(st) in out:
 					out.append(String(st))
+	var moves := fight_moves()
 	for k in animations.keys() + animation_fps_by_state.keys():
-		if not String(k) in out:
+		if not String(k) in out and not String(k) in moves:
 			out.append(String(k))
+	return out
+
+## The animation names the body's fight moves ask for ([method MDSEnemy.fight_animation_names]),
+## listed under [b]Fight moves[/b] in the Animation map; those that are also states left out.
+func fight_moves() -> PackedStringArray:
+	var b := get_parent()
+	if not b is MDSEnemy:
+		return PackedStringArray()
+	var out := PackedStringArray()
+	var states := (b as MDSEnemy).state_names()
+	for n in (b as MDSEnemy).fight_animation_names():
+		if not n in states:
+			out.append(n)
 	return out
 
 func _get_property_list() -> Array[Dictionary]:
@@ -535,31 +555,46 @@ func _get_property_list() -> Array[Dictionary]:
 			choices.append(n)
 	props.append({"name": "Animation map", "type": TYPE_NIL, "usage": PROPERTY_USAGE_GROUP, "hint_string": MAP_PREFIX})
 	var states := movement_states()
-	if not "Attack" in states:
+	# Attacks of an attack controller (the player's): an enemy fighting with states or moves has none.
+	if not get_parent() is MDSEnemy and not "Attack" in states:
 		states.append("Attack")
-	for st in states:
-		# The dropdown only with a model (the built-in figure has no animations to pick); its frames
-		# a second always, the figure following them too.
-		if not names.is_empty():
-			props.append({"name": MAP_PREFIX + st, "type": TYPE_STRING, "hint": PROPERTY_HINT_ENUM,
-				"hint_string": ",".join(choices), "usage": PROPERTY_USAGE_EDITOR})
-		props.append({"name": MAP_PREFIX + st + FPS_SUFFIX, "type": TYPE_INT, "hint": PROPERTY_HINT_RANGE,
-			"hint_string": "0,60,1", "usage": PROPERTY_USAGE_EDITOR})
+	_map_rows(props, MAP_PREFIX, states, names, choices)
+	var moves := fight_moves()
+	if not moves.is_empty():
+		props.append({"name": "Fight moves", "type": TYPE_NIL, "usage": PROPERTY_USAGE_SUBGROUP, "hint_string": MOVES_PREFIX})
+		_map_rows(props, MOVES_PREFIX, moves, names, choices)
 	return props
 
-func _get(property: StringName) -> Variant:
-	var p := String(property)
-	if p.begins_with(MAP_PREFIX) and p.ends_with(FPS_SUFFIX):
-		return int(animation_fps_by_state.get(p.trim_prefix(MAP_PREFIX).trim_suffix(FPS_SUFFIX), 0))
+## One row each in the Animation map: the animation (only with a model: the built-in figure has none
+## to pick) and its frames a second (always, the figure following them too).
+static func _map_rows(props: Array[Dictionary], prefix: String, keys: PackedStringArray, names: PackedStringArray, choices: PackedStringArray) -> void:
+	for st in keys:
+		if not names.is_empty():
+			props.append({"name": prefix + st, "type": TYPE_STRING, "hint": PROPERTY_HINT_ENUM,
+				"hint_string": ",".join(choices), "usage": PROPERTY_USAGE_EDITOR})
+		props.append({"name": prefix + st + FPS_SUFFIX, "type": TYPE_INT, "hint": PROPERTY_HINT_RANGE,
+			"hint_string": "0,60,1", "usage": PROPERTY_USAGE_EDITOR})
+
+## The state or move an Animation map property is for ("" for any other property).
+static func _map_key(p: String) -> String:
+	if p.begins_with(MOVES_PREFIX):
+		return p.trim_prefix(MOVES_PREFIX)
 	if p.begins_with(MAP_PREFIX):
-		return String(animations.get(p.trim_prefix(MAP_PREFIX), BY_NAME))
-	return null
+		return p.trim_prefix(MAP_PREFIX)
+	return ""
+
+func _get(property: StringName) -> Variant:
+	var key := _map_key(String(property))
+	if key.is_empty():
+		return null
+	if key.ends_with(FPS_SUFFIX):
+		return int(animation_fps_by_state.get(key.trim_suffix(FPS_SUFFIX), 0))
+	return String(animations.get(key, BY_NAME))
 
 func _set(property: StringName, value: Variant) -> bool:
-	var p := String(property)
-	if not p.begins_with(MAP_PREFIX):
+	var st := _map_key(String(property))
+	if st.is_empty():
 		return false
-	var st := p.trim_prefix(MAP_PREFIX)
 	if st.ends_with(FPS_SUFFIX):
 		var by := animation_fps_by_state.duplicate()
 		var fps := clampi(int(value), 0, 60)
@@ -618,6 +653,12 @@ func sync(delta := -1.0) -> void:
 	# on only in whole frames of 1/fps seconds.
 	var anim_dt := dt
 	var fps := fps_for(&"Attack" if _attack else state)
+	# A fight move playing on the model steps at its own frames a second, when it has them.
+	var shown := _shown_move()
+	if not _attack and not shown.is_empty() and shown[0] is MDSMove:
+		var own := int(animation_fps_by_state.get(String((shown[0] as MDSMove).animation_name()), 0))
+		if own > 0:
+			fps = own
 	if fps > 0:
 		var step := 1.0 / fps
 		_anim_clock += maxf(dt, 0.0)

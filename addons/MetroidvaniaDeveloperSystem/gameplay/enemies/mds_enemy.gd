@@ -234,6 +234,45 @@ func _build_missing(with_states := true) -> void:
 			if not machine.current:
 				machine.force(machine.initial_state)
 
+## The names of its states: its state machine's, or, before it has one (in the editor), those it
+## will make ([method _make_states], with Hurt and Dead). For tools such as an MDS25DModel's
+## Animation map; nothing of the enemy changes.
+func state_names() -> PackedStringArray:
+	var out := PackedStringArray()
+	var m: Node = machine if machine else get_node_or_null(^"StateMachine")
+	if m and m.get_child_count() > 0:
+		for c in m.get_children():
+			out.append(String(c.name))
+		return out
+	var keep := resume_state
+	var made := _make_states()
+	resume_state = keep
+	for s in made:
+		out.append(String(s.name))
+		s.free()
+	for n in ["Hurt", "Dead"]:
+		if not n in out:
+			out.append(n)
+	return out
+
+## The animation names its fight moves ask for ([method MDSMove.animation_name]: a move's
+## animation, else its kind, "strike"), each once, in the order of its fight. Empty: it fights
+## without moves. For tools such as an MDS25DModel's Animation map.
+func fight_animation_names() -> PackedStringArray:
+	var out := PackedStringArray()
+	for root: Object in _fight_roots():
+		for e: Dictionary in MDSMoveTree.walk(root):
+			var mv := e["res"] as MDSMove
+			if mv:
+				var n := String(mv.animation_name())
+				if not n.is_empty() and not n in out:
+					out.append(n)
+	return out
+
+## What holds its fight's moves, for [method fight_animation_names] (none: it has no moves).
+func _fight_roots() -> Array:
+	return []
+
 ## The states of its kind, the first one the starting state (templates override it).
 func _make_states() -> Array[Node]:
 	var s := Idle.new()

@@ -21,6 +21,13 @@ func _ready() -> void:
 		MDSCombatStyles.setup_enemy(self, style)
 	super()
 
+func _fight_roots() -> Array:
+	if moves:
+		return [moves]
+	if not style.is_empty():
+		return [MDSCombatStyles.enemy_moves(style)]
+	return [_make_moves()]
+
 ## Its moves, when [member moves] is empty.
 func _make_moves() -> MDSMove:
 	return MDSMoveWait.of(0.5)

@@ -58,7 +58,12 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   (Idle, Run, Jump, Fall, WallSlide, Dash... every state of the player's, or an enemy's), so a model
   whose animations are named `Sprint` or `Rig|Breathing` is mapped without typing names. The picks
   go into `MDS25DModel.animations`; `(by name)` leaves a state to be found by name. Movement states
-  loop even when the file's animation doesn't (`loop_moves`).
+  loop even when the file's animation doesn't (`loop_moves`). Under an enemy or a boss the map lists
+  its own states, read in the editor before the game builds them (`MDSEnemy.state_names()`:
+  Waiting and Fight for an `MDSMoveEnemy`, Dormant, Idle and Stagger for an `MDSMoveBoss`, Hurt and
+  Dead), and under **Fight moves** the animation name each of its fight moves asks for (the move's
+  `animation`, else its kind: `strike`, `dash`...; `MDSEnemy.fight_animation_names()`), so each move
+  gets its own animation and fps box.
 - **Animation frames per second:** `MDS25DModel.animation_fps` shows the animation in whole frames:
   0 moves it smoothly every frame drawn, 8 to 12 holds each pose for a moment as hand-drawn
   animation does. `animation_speed` plays it faster or slower (1: as made); attacks and fight moves
