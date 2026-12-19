@@ -188,6 +188,7 @@ func _model_tools() -> void:
 	check(r.check.ok == true and r.check.states.get("attack") == "Slash", "...checked, with the animation each state plays (%s)" % r.check.states)
 	check(str(r.check.warnings).contains("no bone Spine"), "...and told an attachment's bone isn't there")
 	check(r.model_animations == ["Idle", "Slash"], "...listing the model's own animations to map (%s)" % [r.get("model_animations")])
+	check(r.has("states") and r.has("fight_moves"), "...and the body's states and fight moves to map them to")
 	r = await ok("mds25d_model", {"scene": body, "animation_fps": 12, "animation_speed": 1.5, "loop_moves": false})
 	check(int(r.animation_fps) == 12 and is_equal_approx(float(r.animation_speed), 1.5) and r.loop_moves == false, "frames a second, speed and looping are set (%s)" % r)
 	var saved := (load_fresh(body) as PackedScene).instantiate()
