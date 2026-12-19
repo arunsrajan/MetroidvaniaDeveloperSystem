@@ -8396,11 +8396,11 @@ msgid "Create an area"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate..."
+msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
 msgstr ""
 
 #: world_panel.gd
-msgid "Generate an area beside the map: rooms (rectangles and irregular ones) with doors between them. Or drag a box with the Generate tool (N), or paint one with Paint area (M)"
+msgid "Generate..."
 msgstr ""
 
 #: world_panel.gd
@@ -8516,11 +8516,11 @@ msgid "Title"
 msgstr ""
 
 #: world_panel.gd
-msgid "Subtitle"
+msgid "smaller line under the title"
 msgstr ""
 
 #: world_panel.gd
-msgid "smaller line under the title"
+msgid "Subtitle"
 msgstr ""
 
 #: world_panel.gd
@@ -8572,7 +8572,7 @@ msgid "Animated background behind every room of the area, soft and out of focus 
 msgstr ""
 
 #: world_panel.gd
-msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
+msgid "Boss room bg"
 msgstr ""
 
 #: world_panel.gd
@@ -8580,7 +8580,7 @@ msgid "world's boss rooms"
 msgstr ""
 
 #: world_panel.gd
-msgid "Boss room bg"
+msgid "Animated background of the area's boss rooms (type boss or mini_boss, or a boss named in the Inspect tab), instead of the area's: blood_moon, void_pulse, arcane_vortex, infection..., or creatures (bees, spiders, songbirds, bats, owls...), or both (blood_moon, bats). Empty: the world's boss rooms background, else the area's"
 msgstr ""
 
 #: world_panel.gd
@@ -8592,11 +8592,11 @@ msgid "Render pipeline Look of the area's rooms (MDS-SRP: glow, light shafts, he
 msgstr ""
 
 #: world_panel.gd
-msgid "Look override"
+msgid "A Look override blended over the area's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. A room can have its own"
 msgstr ""
 
 #: world_panel.gd
-msgid "A Look override blended over the area's Look (MDS-SRP): withered, restored, nightfall, golden_hour, or an MDSLookOverride .tres. A room can have its own"
+msgid "Look override"
 msgstr ""
 
 #: world_panel.gd
@@ -8757,6 +8757,22 @@ msgstr ""
 
 #: world_panel.gd
 msgid "Animated background behind this room, soft and out of focus. Empty: for a boss room the boss rooms background, else the area's, else the world's; none: none here"
+msgstr ""
+
+#: world_panel.gd
+msgid "Pick this room's 3D scene"
+msgstr ""
+
+#: world_panel.gd
+msgid "built from collision"
+msgstr ""
+
+#: world_panel.gd
+msgid "Scene 3D"
+msgstr ""
+
+#: world_panel.gd
+msgid "MDS 2.5D: a 3D scene (.tscn, .glb, .gltf, .blend, .fbx) shown as this room in place of the one built from its collision. Its origin is the room's origin; 1 m is the view's pixels per metre. Empty: built from collision"
 msgstr ""
 
 #: world_panel.gd
@@ -8952,11 +8968,11 @@ msgid "optional .tscn used by Create scene"
 msgstr ""
 
 #: world_panel.gd
-msgid "Play scene"
+msgid "auto: game scene hosting the room"
 msgstr ""
 
 #: world_panel.gd
-msgid "auto: game scene hosting the room"
+msgid "Play scene"
 msgstr ""
 
 #: world_panel.gd
@@ -9016,11 +9032,11 @@ msgid "Save distance warning"
 msgstr ""
 
 #: world_panel.gd
-msgid "Main, Dream"
+msgid "Layer names"
 msgstr ""
 
 #: world_panel.gd
-msgid "Layer names"
+msgid "Main, Dream"
 msgstr ""
 
 #: world_panel.gd
@@ -9080,11 +9096,11 @@ msgid "Render pipeline Look (MDS-SRP: glow, light shafts, heat haze, color grade
 msgstr ""
 
 #: world_panel.gd
-msgid "Render quality"
+msgid "The Look's"
 msgstr ""
 
 #: world_panel.gd
-msgid "The Look's"
+msgid "Render quality"
 msgstr ""
 
 #: world_panel.gd
