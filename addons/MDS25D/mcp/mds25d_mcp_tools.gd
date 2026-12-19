@@ -81,6 +81,8 @@ func _register() -> void:
 			"depth": S.number("m", -10.0, 10.0), "hide_2d": S.boolean(), "on_unsaved": _unsaved_schema()}), ["node"], _object)
 	_add("mds25d_room_scene", "Gives a room its own 3D scene, shown in place of the room built from its collision (scene_3d; \"\" to build it from collision again). The scene's origin is the room's origin; 1 m is the view's ppm px.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "scene_3d": S.text(SCENE_3D_HELP + ", or \"\"")}, ["room", "scene_3d"], _room_scene)
+	_add("mds25d_room_collision", "Makes a room's 2D collision from its own 3D scene (scene_3d, a model made in Blender or any 3D scene): what crosses the play plane becomes ground, one StaticBody2D named MeshCollision in the room's scene, in place of the last one made. source: auto (the scene's collision shapes, such as Blender's -col objects, else its meshes), collision or meshes. A shape or mesh named for a platform (platform, oneway) is one-way. depth: where the plane is cut, m.", AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "source": S.choice(Array(MDS25DMeshCollision.SOURCES)), "depth": S.number("m", -20.0, 20.0), "on_unsaved": _unsaved_schema()}, ["room"], _room_collision)
 	_add("mds25d_get", "Reads a game's 2.5D setup: the world's settings, the game scene's view (lights, art style, room style, models), and for a room its 3D scene, the 3D models, object looks, props and depth path in it.", READ,
 		{"world": _world_schema(), "game": S.text(GAME_HELP), "room": S.text("A room, for what is 3D in it"), "scene": S.text("Or a scene file")}, [], _get_all)
 
@@ -817,6 +819,31 @@ func _room_scene(args: Dictionary, _report: Callable) -> Dictionary:
 	world.set_room_value(str(args.room), MDS25DView.ROOM_SCENE_KEY, path)
 	var bad := ctx.save_world(world)
 	return bad if not bad.is_empty() else {"world": world.path, "room": args.room, "scene_3d": path, "built_from_collision": path.is_empty()}
+
+func _room_collision(args: Dictionary, _report: Callable) -> Dictionary:
+	var world := ctx.read_world(args)
+	if not world or not ctx.has_room(world, str(args.room)):
+		return ctx.error
+	var path := str(world.get_room_value(str(args.room), MDS25DView.ROOM_SCENE_KEY, ""))
+	if path.is_empty():
+		return ctx.fail("no_scene_3d", "Room %s has no 3D scene of its own." % args.room, "mds25d_room_scene gives it one.")
+	var scene := _scene_3d(path)
+	if not scene:
+		return ctx.error
+	var ppm := float(world.get_setting(MDS25DView.SETTING_PPM, MDS25DSpace.DEFAULT_PPM))
+	var opened := _edit_scene(args)
+	if opened.is_empty():
+		return ctx.error
+	if not opened.root is Node2D:
+		return _drop_scene(opened, ctx.fail("not_2d", "%s is not a 2D room scene." % opened.path))
+	var got := MDS25DMeshCollision.bake(opened.root, scene, ppm if ppm > 0.0 else MDS25DSpace.DEFAULT_PPM, float(args.get("depth", 0.0)), str(args.get("source", "auto")))
+	var out := {"scene": opened.path, "scene_3d": path, "source": got.source, "solids": got.solids, "platforms": got.platforms, "open": got.open, "made": got.body != null}
+	if got.body == null:
+		out.warnings = ["Nothing in %s crosses the play plane at depth %s m: no collision was made." % [path.get_file(), args.get("depth", 0.0)]]
+	elif got.open > 0:
+		out.warnings = ["%d pieces aren't closed meshes (a single face, a floor with no thickness) and were left out." % got.open]
+	var bad := _save_scene(opened)
+	return bad if not bad.is_empty() else out
 
 # --- Reading it all --------------------------------------------------------------------------------
 

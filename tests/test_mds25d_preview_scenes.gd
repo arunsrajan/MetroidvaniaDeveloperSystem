@@ -3,7 +3,8 @@ extends "res://tests/test_case.gd"
 ## - the scene in place of the ground built from collision, and the box to switch back;
 ## - the 2D collision drawn over it on the play plane, solid and one-way in their own colors;
 ## - a note when the file is missing or isn't a 3D scene;
-## - MDS25DView.room_scene, shared with the running game.
+## - MDS25DView.room_scene, shared with the running game;
+## - Make collision: the room's collision made from its 3D scene, undoable.
 
 const DIR := TMP + "/mds25d_preview_scenes"
 const ROOM := DIR + "/hall.tscn"
@@ -16,6 +17,31 @@ class FakeWorld:
 	func get_setting(_k: String, d: Variant = null) -> Variant: return d
 	func find_room_by_scene(p: String) -> String: return "Hall" if p == ROOM else ""
 	func get_room_value(_id: String, k: String, d: Variant = "") -> Variant: return scene if k == MDS25DView.ROOM_SCENE_KEY else d
+
+## Stands in for the editor's EditorUndoRedoManager: does and undoes what it was given.
+class FakeUndo:
+	var name := ""
+	var does: Array = []
+	var undoes: Array = []
+	var refs: Array = []
+	func create_action(n: String) -> void:
+		name = n
+		does.clear()
+		undoes.clear()
+	func add_do_method(o: Object, m: StringName, ...args: Array) -> void:
+		does.append([o, m, args])
+	func add_undo_method(o: Object, m: StringName, ...args: Array) -> void:
+		undoes.append([o, m, args])
+	func add_do_reference(o: Object) -> void:
+		refs.append(o)
+	func add_undo_reference(o: Object) -> void:
+		refs.append(o)
+	func commit_action() -> void:
+		for d: Array in does:
+			(d[0] as Object).callv(d[1], d[2])
+	func undo() -> void:
+		for d: Array in undoes:
+			(d[0] as Object).callv(d[1], d[2])
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
@@ -109,6 +135,23 @@ func _preview() -> void:
 	check(pv._content.get_node_or_null(^"Collision") is MeshInstance3D, "...with the collision drawn over it")
 	check(pv._info.text.begins_with("hall_model.tscn's own 3D scene"), "...and says so (%s)" % pv._info.text)
 	check(pv._bounds.size.is_equal_approx(Vector2(1900, 1080)), "...framed on the room's collision (%s)" % pv._bounds)
+	check(pv._make.visible, "Make collision is offered for a room with its own 3D scene")
+	var bodies := room.get_child_count()
+	var made := pv.make_collision()
+	var body := MDS25DMeshCollision.body_of(room)
+	check(made.solids == 1 and body != null and body.owner == room, "it makes the room's collision from the model, saved with the room (%s)" % made)
+	check(room.get_child_count() == bodies + 1, "...one body added")
+	check(pv._info.text.begins_with("Made collision from hall_model.tscn"), "...and says so (%s)" % pv._info.text)
+	var undo := FakeUndo.new()
+	pv.make_collision(undo)
+	var again := MDS25DMeshCollision.body_of(room)
+	check(undo.name != "" and again != null and again != body and room.get_child_count() == bodies + 1, "made again in the editor: one undoable action, in place of the last")
+	undo.undo()
+	check(MDS25DMeshCollision.body_of(room) == body and room.get_child_count() == bodies + 1, "...and undoing it puts the one before back")
+	for c in room.get_children():
+		if c is StaticBody2D and c.has_meta(MDS25DMeshCollision.META):
+			room.remove_child(c)
+			c.free()
 	pv.set_room_scene_shown(true, false)
 	check(pv._content.get_node_or_null(^"RoomScene") != null and pv._content.get_node_or_null(^"Collision") == null, "the collision can be switched off")
 	pv.set_room_scene_shown(false)
@@ -129,6 +172,7 @@ func _preview() -> void:
 	world.scene = ""
 	pv.rebuild()
 	check(pv._content.get_node_or_null(^"RoomScene") == null and pv._content.get_node_or_null(^"Collision") == null, "with no scene set, the ground is built from collision as before")
+	check(not pv._make.visible and pv.make_collision().is_empty(), "with no 3D scene there's nothing to make collision from")
 	pv.read_world(null)
 	pv.rebuild()
 	check(pv.scene_of_room() == "", "with no world, no scene")
