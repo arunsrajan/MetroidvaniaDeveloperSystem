@@ -125,6 +125,9 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Fixed
 
+- Hazards send the player back to the last safe ground in rooms made of tiles. Standing on a `TileMapLayer` never counted as safe, so every hit sent the player to the room's entrance (`MDSPlayer`). `test_gameplay_combat` checks it.
+- The player's hurtbox goes with its body's height: crouching and sliding now duck what passes overhead. It stayed as tall as standing (`MDSPlayer.set_body_height`). `test_gameplay_abilities` checks it.
+- The edge of a one-way platform is no longer a wall to the player. Jumping up past a thin platform while pressing toward it started a wall run on its edge and cut the jump short (`MDSPlayer.touching_wall`). `test_pop_moves` checks it.
 - MDS 2.5D: `mds25d_add_prop` takes a `.glb`, `.gltf`, `.fbx` or `.blend` scene for `scene_3d`, as its description says. It took only `.tscn` before.
 - **MDS 2.5D: a model's animations named loosely now play.** The model check took `run_loop`, `idle` or `Armature|Idle` for the states, but the game only played names that matched exactly or were mapped, so such a model stood still. `MDS25DModel.find_animation` now finds them the way the check does (`MDS25DModelCheck.anim_for`), for states, attacks and fight moves.
 - Player scenes saved before a state existed now get it working: states the player adds to an older scene's state machine (such as **WallRun** and **Swing**) used to be left out of the machine, so they never started; `MDSStateMachine` now takes in states added after it is ready. An older scene's input buffer also gets the built-in actions it lacks (`MDSInputBuffer.BUILT_IN`), so `fly`, `shadow`, `time` and `throw` presses are no longer ignored there (the gameplay demo's player never flew before).

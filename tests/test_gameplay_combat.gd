@@ -195,6 +195,31 @@ func _environment() -> void:
 	await physics_frames(30)
 	var safe := player.safe_position
 	check(safe != Vector2.INF and safe.distance_to(player.global_position) < 2.0, "standing on terrain makes safe ground")
+	# A room's tiles are terrain too (a TileMapLayer is no CollisionObject2D).
+	var tiles := TileMapLayer.new()
+	var ts := TileSet.new()
+	ts.tile_size = Vector2i(64, 64)
+	ts.add_physics_layer()
+	ts.set_physics_layer_collision_layer(0, MDSGameplaySetup.bit("world"))
+	var src := TileSetAtlasSource.new()
+	src.texture = ImageTexture.create_from_image(Image.create_empty(64, 64, false, Image.FORMAT_RGBA8))
+	src.texture_region_size = Vector2i(64, 64)
+	ts.add_source(src, 0)
+	src.create_tile(Vector2i.ZERO)
+	var td := src.get_tile_data(Vector2i.ZERO, 0)
+	td.add_collision_polygon(0)
+	td.set_collision_polygon_points(0, 0, PackedVector2Array([Vector2(-32, -32), Vector2(32, -32), Vector2(32, 32), Vector2(-32, 32)]))
+	tiles.tile_set = ts
+	tiles.position = Vector2(-640, 128)
+	for x in 3:
+		tiles.set_cell(Vector2i(x, 0), 0, Vector2i.ZERO)
+	level.add_child(tiles)
+	player.global_position = Vector2(-550, 60)
+	await physics_frames(40)
+	check(player.is_on_floor() and player.global_position.y < 128.0 and player.safe_position.distance_to(player.global_position) < 2.0, "...and so does standing on a room's tiles (%s, safe %s)" % [player.global_position, player.safe_position])
+	tiles.queue_free()
+	player.global_position = safe
+	await physics_frames(30)
 	var lava := MDSLava.new()
 	lava.damage = 1.0
 	lava.size = Vector2(300, 200)
