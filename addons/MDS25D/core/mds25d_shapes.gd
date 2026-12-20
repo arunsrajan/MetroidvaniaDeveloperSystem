@@ -16,6 +16,8 @@ const SPIN_PART := "Spin"
 ## Parts that turn by themselves ([method set_spin], [method spin_all]).
 const SPIN_GROUP := &"mds25d_spin"
 const SPIN_META := &"mds25d_spin"
+## On a turning part: how fast it turns now, times its spin (0 stopped; [MDS25DSceneAnimations] sets it).
+const SPIN_SCALE_META := &"mds25d_spin_scale"
 
 ## A plain material.
 static func mat(color: Color, roughness := 0.8, emission := Color(0, 0, 0, 0), energy := 1.5) -> StandardMaterial3D:
@@ -234,7 +236,7 @@ static func spin_all(tree: SceneTree, delta: float) -> void:
 	for n in tree.get_nodes_in_group(SPIN_GROUP):
 		var n3 := n as Node3D
 		if n3:
-			n3.rotate_object_local(Vector3.BACK, float(n3.get_meta(SPIN_META, 0.0)) * delta)
+			n3.rotate_object_local(Vector3.BACK, float(n3.get_meta(SPIN_META, 0.0)) * float(n3.get_meta(SPIN_SCALE_META, 1.0)) * delta)
 
 ## Every [MeshInstance3D] under [param node].
 static func meshes_of(node: Node) -> Array[MeshInstance3D]:

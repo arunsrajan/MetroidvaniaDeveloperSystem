@@ -16,13 +16,14 @@ func _run() -> void:
 	await _view_tools()
 	await _model_tools()
 	await _object_and_room_tools()
+	await _room_animation_tools()
 	end_server()
 	MDSMcpProtocol.unregister_group(TOOLS)
 
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_room_animations", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -252,6 +253,31 @@ func _object_and_room_tools() -> void:
 	r = await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": ""})
 	check(r.built_from_collision == true, "\"\" builds the room from its collision again")
 	await refused("mds25d_room_collision", {"world": WORLD, "room": "R2"}, "no_scene_3d")
+
+func _room_animation_tools() -> void:
+	var mill := WORK + "/g/mill_room.tscn"
+	preload("res://tests/anim_scene_fixture.gd").save(mill)
+	await refused("mds25d_room_animations", {"world": WORLD, "room": "R2"}, "no_scene_3d")
+	await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": mill})
+	var r: Dictionary = await ok("mds25d_room_animations", {"world": WORLD, "room": "R2"})
+	check(r.clips.size() == 3 and r.clips.all(func(c: Dictionary) -> bool: return c.play and c.loop) and r.settings.is_empty(), "reading lists the room's clips, all playing and looping by default (%s)" % [r.clips])
+	r = await ok("mds25d_room_animations", {"world": WORLD, "room": "R2", "speed": 0.5, "clips": {"GateOpen": {"flag": "lever"}, "WheelSpin": {"speed": 2, "loop": false}, "Nope": {"play": false}}})
+	var gate: Dictionary = r.clips.filter(func(c: Dictionary) -> bool: return c.name == "GateOpen")[0]
+	check(gate.flag == "lever" and not gate.play and not gate.loop, "a clip is set to follow a story flag (%s)" % gate)
+	check(str(r.get("warnings", [])).contains("Nope"), "a clip the scene doesn't have is warned about")
+	var saved: Dictionary = MDSWorld.load_world(WORLD).get_room_value("R2", MDS25DView.ROOM_ANIM_KEY, {})
+	check(is_equal_approx(float(saved.get("speed", 0.0)), 0.5) and saved.clips.WheelSpin.speed == 2.0 and saved.clips.WheelSpin.loop == false, "...saved in the world (%s)" % saved)
+	r = await ok("mds25d_room_animations", {"world": WORLD, "room": "R2", "play": false, "clips": {"WheelSpin": null}})
+	check(r.settings.get("play") == false and not r.settings.clips.has("WheelSpin"), "play: false, and null puts a clip back as it was (%s)" % r.settings)
+	var g: Dictionary = await ok("mds25d_get", {"world": WORLD, "room": "R2"})
+	check(g.room.get("animations", []).size() == 3, "mds25d_get reads the room's animations")
+	r = await ok("mds25d_room_animations", {"world": WORLD, "room": "R2", "reset": true})
+	check(r.settings.is_empty() and MDSWorld.load_world(WORLD).get_room_value("R2", MDS25DView.ROOM_ANIM_KEY, null) == null, "reset clears them")
+	await refused("mds25d_room_animations", {"world": WORLD, "room": "R2", "clips": {"GateOpen": 3}}, "bad_arguments")
+	var v: Dictionary = await ok("mds25d_view", {"game": GAME, "room_animations": false, "animation_speed": 0.75})
+	check(v.room_animations == false and is_equal_approx(float(v.animation_speed), 0.75), "the view's room animations and their speed are set (%s)" % v)
+	await ok("mds25d_view", {"game": GAME, "room_animations": true, "animation_speed": 1.0})
+	await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": ""})
 
 ## The view in the game scene file (its scene root is freed by [method _free_owner]).
 func _game_view() -> MDS25DView:
