@@ -64,6 +64,16 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   `speed`, `set_clip_speed()`, `set_loop()`, the signal `clip_finished`; `play_animation()` and
   `stop_animation()` on the view are short ways. A prop's own scene plays its clips too
   (`MDS25DProp.animations`, `animation_speed`; a scatter's copies start at different points).
+- **Platforms and hazards moved by a clip:** put an `MDS25DClipBodies` in a room, and under it an
+  `MDSPlatform`, an `MDSHazard` or any 2D node named as a part of the room's own 3D scene
+  (`Mover1`, `Saw1`): each goes where its part goes in the clip named `clip` (`Traps`), every physics
+  frame, and the 3D is held to the same clock, so moving platforms, saws, swinging blades and
+  crushers animated in Blender are ridden and hurt just where they are seen, whatever speed the
+  room's other animations play at. A part's origin is the middle of its body, and its place is keyed
+  in the clip itself. Hazards named in `pop_up` (`Spikes*`) stay where they are placed and hurt only
+  while their part is within `pop_reach` px of there. `speed` plays them all faster or slower, and
+  `place_of(node, seconds)` tells where one will be. Give the clip only these parts and the scenery
+  another. Place it with `mds_node_add`.
 - **Room kit:** set `MDS25DRoomStyle.kit` to an `MDS25DRoomKit` and the rooms built from
   collision look built from stone instead of plain blocks: the ground gets sandstone edges around
   carved cave rock (`cave_inside`, `border_width`), the one-way platforms become deep stone slabs

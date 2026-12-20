@@ -194,6 +194,19 @@ func _wall_run_up() -> void:
 			break
 	await physics_frames(2)
 	check(not run.up_used, "landing gives the run back")
+	# The edge of a platform jumped through is no wall, so a jump past it isn't cut short.
+	var thin := MDSPlatform.new()
+	thin.size = Vector2(128, 16)
+	thin.position = Vector2(620, 300)
+	room.add_child(thin)
+	var beside := Vector2(620 - 64 - player.body_size.x * 0.5 - 2, 300)
+	await _put(beside, false, Vector2(0, -60))
+	check(not player.touching_wall(1), "a one-way platform's edge is no wall")
+	thin.one_way = false
+	await _put(beside, false, Vector2(0, -60))
+	check(player.touching_wall(1), "...a solid one's is")
+	thin.queue_free()
+	await physics_frames(2)
 
 func _wall_run_over_top() -> void:
 	# The short block's right side: its top is at 420.

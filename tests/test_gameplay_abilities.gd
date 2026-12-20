@@ -326,12 +326,17 @@ func _slide() -> void:
 		await _put(Vector2(500, 540), true)
 		Input.action_press(&"move_down")
 		player.buffer.press("dash")
+	var hurt := player.hurtbox.get_node(^"Shape") as CollisionShape2D
+	var tall: float = hurt.shape.size.y
+	var foot: float = hurt.position.y + tall * 0.5
 	if await _gate("slide", &"Slide", setup):
 		await physics_frames(2)
+		check(is_equal_approx(hurt.shape.size.y, tall * 0.5) and hurt.position.y - hurt.shape.size.y * 0.5 >= 0.0, "...and so is its hurtbox, so it slides under a blade (%.0f of %.0f)" % [hurt.shape.size.y, tall])
 		check(is_equal_approx(player.get_body_height(), 0.5) and absf(player.velocity.x) > player.config.max_run_speed, "the slide is half as tall and fast")
 	_release_all()
 	await physics_frames(40)
 	check(is_equal_approx(player.get_body_height(), 1.0), "standing again after it")
+	check(is_equal_approx(hurt.shape.size.y, tall) and is_equal_approx(hurt.position.y + hurt.shape.size.y * 0.5, foot), "...hurtbox and all")
 	_forget("slide")
 
 func _ledge_grab() -> void:

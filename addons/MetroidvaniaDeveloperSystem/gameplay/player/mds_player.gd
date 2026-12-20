@@ -517,11 +517,16 @@ func try_drop_through() -> bool:
 		machine.transition_to(&"Fall")
 	return dropped
 
-## Whether the player touches a wall on side [param dir] (-1 left, 1 right).
+## Whether the player touches a wall on side [param dir] (-1 left, 1 right). The edge of a one-way
+## platform is no wall: the player jumps up past it.
 func touching_wall(dir: int) -> bool:
 	var r := wall_check_left if dir < 0 else wall_check_right
 	r.force_raycast_update()
-	return r.is_colliding() or (is_on_wall() and signf(get_wall_normal().x) == -dir)
+	return (r.is_colliding() and not _is_one_way(r)) or (is_on_wall() and signf(get_wall_normal().x) == -dir)
+
+static func _is_one_way(r: RayCast2D) -> bool:
+	var body := r.get_collider() as CollisionObject2D
+	return body != null and body.is_shape_owner_one_way_collision_enabled(body.shape_find_owner(r.get_collider_shape()))
 
 ## Which side a wall is touched on (-1, 1; 0 none).
 func wall_side() -> int:
@@ -532,7 +537,7 @@ func wall_side() -> int:
 	return 0
 
 ## The body's height as a share of standing (crouch and slide halve it), keeping the feet where
-## they are.
+## they are. The hurtbox goes with it, so what passes overhead misses.
 func set_body_height(share: float) -> void:
 	share = clampf(share, 0.2, 1.0)
 	if is_equal_approx(share, _height) or not _rect:
@@ -540,6 +545,21 @@ func set_body_height(share: float) -> void:
 	_height = share
 	_rect.size = Vector2(body_size.x, body_size.y * share)
 	_shape.position = Vector2(0, body_size.y * (1.0 - share) * 0.5)
+	_fit_hurtbox()
+
+func _fit_hurtbox() -> void:
+	if not is_instance_valid(hurtbox):
+		return
+	for c in hurtbox.get_children():
+		var cs := c as CollisionShape2D
+		if not cs or not cs.shape is RectangleShape2D:
+			continue
+		if not cs.has_meta(&"standing"):
+			cs.set_meta(&"standing", Rect2(cs.position, (cs.shape as RectangleShape2D).size))
+			cs.shape = cs.shape.duplicate() # its own copy
+		var full: Rect2 = cs.get_meta(&"standing") # its middle and size
+		(cs.shape as RectangleShape2D).size = Vector2(full.size.x, full.size.y * _height)
+		cs.position = Vector2(full.position.x, body_size.y * 0.5 - (body_size.y * 0.5 - full.position.y) * _height)
 
 func get_body_height() -> float:
 	return _height
@@ -632,7 +652,13 @@ func _track_safe_ground(delta: float) -> void:
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		var col := c.get_collider()
-		if c.get_normal().y < -0.6 and col is CollisionObject2D and ((col as CollisionObject2D).collision_layer & MDSGameplaySetup.bit("world")) and not col is AnimatableBody2D:
+		var layer := 0
+		if col is CollisionObject2D and not col is AnimatableBody2D:
+			layer = (col as CollisionObject2D).collision_layer
+		elif col is TileMapLayer and (col as TileMapLayer).has_body_rid(c.get_collider_rid()):
+			# A body of its tiles, if they still have it: changing them remakes their bodies.
+			layer = PhysicsServer2D.body_get_collision_layer(c.get_collider_rid())
+		if c.get_normal().y < -0.6 and (layer & MDSGameplaySetup.bit("world")):
 			on_terrain = true
 	if not on_terrain:
 		_safe_timer = 0.0
