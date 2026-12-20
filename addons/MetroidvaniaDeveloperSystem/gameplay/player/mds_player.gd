@@ -652,8 +652,13 @@ func _track_safe_ground(delta: float) -> void:
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		var col := c.get_collider()
-		# The body's own layer, as a TileMapLayer is ground too but no CollisionObject2D.
-		if c.get_normal().y < -0.6 and not col is AnimatableBody2D and (PhysicsServer2D.body_get_collision_layer(c.get_collider_rid()) & MDSGameplaySetup.bit("world")):
+		var layer := 0
+		if col is CollisionObject2D and not col is AnimatableBody2D:
+			layer = (col as CollisionObject2D).collision_layer
+		elif col is TileMapLayer and (col as TileMapLayer).has_body_rid(c.get_collider_rid()):
+			# A body of its tiles, if they still have it: changing them remakes their bodies.
+			layer = PhysicsServer2D.body_get_collision_layer(c.get_collider_rid())
+		if c.get_normal().y < -0.6 and (layer & MDSGameplaySetup.bit("world")):
 			on_terrain = true
 	if not on_terrain:
 		_safe_timer = 0.0

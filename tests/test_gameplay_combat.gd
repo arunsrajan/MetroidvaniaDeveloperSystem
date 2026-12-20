@@ -8,6 +8,13 @@ extends "res://tests/test_case.gd"
 var level: Node2D
 var player: MDSPlayer
 
+## Keeps the errors the engine reports.
+class Errors:
+	extends Logger
+	var seen: Array[String] = []
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		seen.append(code + " " + rationale)
+
 func _run() -> void:
 	MDSGameplaySetup.ensure_runtime_actions()
 	_formula()
@@ -217,7 +224,16 @@ func _environment() -> void:
 	player.global_position = Vector2(-550, 60)
 	await physics_frames(40)
 	check(player.is_on_floor() and player.global_position.y < 128.0 and player.safe_position.distance_to(player.global_position) < 2.0, "...and so does standing on a room's tiles (%s, safe %s)" % [player.global_position, player.safe_position])
-	tiles.queue_free()
+	# The ground just stood on can be gone by the next step: its tiles cleared, its room freed.
+	var errors := Errors.new()
+	OS.add_logger(errors)
+	tiles.clear()
+	tiles.update_internals()
+	player._track_safe_ground(0.1)
+	tiles.free()
+	player._track_safe_ground(0.1)
+	OS.remove_logger(errors)
+	check(errors.seen.is_empty(), "ground that is gone is no error (%s)" % [errors.seen])
 	player.global_position = safe
 	await physics_frames(30)
 	var lava := MDSLava.new()
