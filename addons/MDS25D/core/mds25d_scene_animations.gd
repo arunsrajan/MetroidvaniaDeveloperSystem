@@ -103,6 +103,9 @@ var _kit: Object
 var _spin_parts: Array = []
 ## clip made of an object ([code]parts[/code]) -> {part, clip: the clip it was taken out of}
 var _part_of: Dictionary = {}
+## The scene's clips as made, before any object was taken out: clip name -> its Animation.
+var _made: Dictionary = {}
+var _made_order: PackedStringArray = []
 ## clip name -> {loop: AudioStreamPlayer3D or null, hit: AudioStreamPlayer3D or null, times: Array, was: bool, follows: bool}
 var _sounds: Dictionary = {}
 
@@ -187,6 +190,49 @@ func parts_of(clip: StringName) -> PackedStringArray:
 		return PackedStringArray()
 	var p: AnimationPlayer = _clips[c].player
 	return parts_in(p.get_animation(_clips[c].anim))
+
+## The scene's clips as made, before [code]parts[/code] took any object out of them.
+func made_clips() -> PackedStringArray:
+	return _made_order.duplicate()
+
+## Every object clip [param clip] moves as made (whether or not [code]parts[/code] took it out),
+## each with the object above it that the clip moves too ([code]under[/code], "" for none: the
+## object goes with that one once that one has settings of its own): [{name, under}].
+func made_parts(clip: String) -> Array:
+	var anim: Animation = _made.get(clip)
+	var out: Array = []
+	if not anim:
+		return out
+	var names := parts_in(anim)
+	for part in names:
+		var under := ""
+		for t in anim.get_track_count():
+			var path := _track_names(anim, t)
+			var i := path.find(part)
+			for j in range(i - 1, -1, -1):
+				if names.has(path[j]):
+					under = path[j]
+					break
+			if not under.is_empty():
+				break
+		out.append({"name": part, "under": under})
+	return out
+
+## The settings object [param part] of clip [param clip] has: its own ([code]parts[/code]), else
+## its clip's ([method clip_settings]), as {play, loop, speed, reverse, offset, flag, own}.
+func part_settings(part: String, clip: String) -> Dictionary:
+	var made := _clip_config(clip).duplicate()
+	var own: Variant = _named(_parts_config(), part)
+	if own is Dictionary:
+		made.merge(own, true)
+	var flag := str(made.get("flag", "")).strip_edges()
+	return {"play": bool(made.get("play", config.get("play", true))) and flag.is_empty(),
+		"loop": bool(made.get("loop", flag.is_empty())),
+		"speed": absf(float(made.get("speed", 1.0))),
+		"reverse": bool(made.get("reverse", false)),
+		"offset": float(made.get("offset", 0.0)),
+		"flag": flag,
+		"own": own is Dictionary}
 
 ## Takes the objects [param pcfg] names out of the clips in [param found] (they get
 ## [code]exclude[/code]): a clip of its own for each, [{name, animation, source, anim, part, of_clip}].
@@ -299,6 +345,9 @@ func setup(scene: Node3D, p_config: Dictionary, kit: Object = null) -> void:
 		for t in anim.get_track_count():
 			if _moves(anim, t):
 				moving[_track_key(anim, t)] = true
+	for e: Dictionary in found:
+		_made[e.name] = e.animation
+		_made_order.append(e.name)
 	var extra := _split_parts(found, _parts_config())
 	for e: Dictionary in extra:
 		_part_of[e.name] = {"part": e.part, "clip": e.of_clip}

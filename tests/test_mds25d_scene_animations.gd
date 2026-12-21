@@ -210,6 +210,11 @@ func _objects_on_their_own() -> void:
 	var reading := _clock_room()
 	var described := MDS25DSceneAnimations.describe(reading, cfg)
 	var names: Array = described.map(func(d: Dictionary) -> String: return d.name)
+	check(Array(a.made_clips()) == ["Clocks"], "made_clips() lists the clips as made")
+	var made := a.made_parts("Clocks")
+	var hand := made.filter(func(p: Dictionary) -> bool: return p.name == "Hand")
+	check(made.size() == 4 and hand.size() == 1 and hand[0].under == "Clock2", "made_parts() lists every object a clip moves, with the one each sits under (%s)" % [made])
+	check(a.part_settings("Clock2", "Clocks").own and is_equal_approx(a.part_settings("Clock2", "Clocks").speed, 0.5) and not a.part_settings("Clock1", "Clocks").own, "part_settings(): an object's own, else its clip's")
 	check(names == ["Clocks", "Clock2", "Clock3"] and described[0].parts == PackedStringArray(["Clock1"]) and described[1].part_of == "Clocks" and described[1].reverse, "describe() lists the objects' clips and what each clip moves (%s)" % [described])
 	reading.free()
 	await get_tree().process_frame
@@ -406,12 +411,78 @@ func _preview() -> void:
 	dock.rebuild()
 	var table := dock.clips_editor()
 	var grid := table.find_children("*", "GridContainer", true, false).pop_front() as GridContainer
-	check(grid and grid.get_child_count() == 5 * 4, "the Animations table has a row for each clip")
+	var rows := 1
+	for c in dock.animations.made_clips():
+		rows += 1 + dock.animations.made_parts(c).size()
+	var cols := MDS25DPreview.TABLE_COLUMNS.size()
+	var titles: Array = []
+	for i in range(0, grid.get_child_count() if grid else 0, cols):
+		titles.append((grid.get_child(i) as Label).text.strip_edges())
+	check(grid and grid.get_child_count() == cols * rows and rows > 1 + dock.animations.made_clips().size(), "the Animations table has a row for each clip and each object it moves (%s)" % [titles])
+	check(titles.has("Wheel") and titles.has("Gate"), "...the wheel and the gate among them")
 	check(dock.animations and not dock.animations.is_playing("GateOpen"), "...and the dock plays as they say")
 	dock.set_clip_value("WheelSpin", "speed", null)
 	dock.set_clip_value("GateOpen", "flag", null)
 	check(world.get_room_value("Garden_01", MDS25DView.ROOM_ANIM_KEY, null) == null, "settings put back leave nothing in the world")
 	table.free()
+	# One object on its own, from the table: saved in the world file, and played so.
+	dock.set_part_value("Wheel", "speed", 2.0)
+	dock.set_part_value("Wheel", "reverse", true)
+	dock.set_part_value("Wheel", "offset", 0.5)
+	var on_disk := MDSWorld.load_world(Fixture.WORLD).get_room_value("Garden_01", MDS25DView.ROOM_ANIM_KEY, {}) as Dictionary
+	check(on_disk.get("parts", {}).get("Wheel", {}) == {"speed": 2.0, "reverse": true, "offset": 0.5}, "an object's settings are saved in the world file at once (%s)" % on_disk)
+	dock.rebuild()
+	var ws := dock.animations.part_settings("Wheel", "WheelSpin")
+	check(dock.animations.has_clip("Wheel") and ws.own and is_equal_approx(ws.speed, 2.0) and ws.reverse, "...and it plays on its own, as set (%s)" % ws)
+	var in_game := MDS25DSceneAnimations.attach(Anim.make(), on_disk)
+	check(Array(in_game.clips()).has("Wheel") and is_equal_approx(in_game.clip_settings("Wheel").speed, 2.0), "the game plays it as the world file says")
+	in_game.root.free()
+	table = dock.clips_editor()
+	grid = table.find_children("*", "GridContainer", true, false).pop_front() as GridContainer
+	var reset_on := false
+	for i in range(0, grid.get_child_count(), cols):
+		if (grid.get_child(i) as Label).text.strip_edges() == "Wheel":
+			reset_on = not (grid.get_child(i + cols - 1) as Button).disabled
+	check(reset_on, "its row's reset button is on")
+	table.free()
+	dock.reset_part("Wheel")
+	check(MDSWorld.load_world(Fixture.WORLD).get_room_value("Garden_01", MDS25DView.ROOM_ANIM_KEY, null) == null, "reset puts it back with its clip, in the file too")
+	# A clip an MDS25DClipBodies plays: its platforms and hazards are set on that node.
+	var traps := MDS25DClipBodies.new()
+	traps.name = "Traps"
+	traps.clip = "GateOpen"
+	room.add_child(traps)
+	var gate_body := MDSPlatform.new()
+	gate_body.name = "Gate"
+	traps.add_child(gate_body)
+	var lone := MDSPlatform.new()
+	lone.name = "Lift9"
+	traps.add_child(lone)
+	var edits: Array = []
+	dock.edit_property = func(node: Object, property: String, value: Variant) -> void:
+		edits.append(property)
+		node.set(property, value)
+	table = dock.clips_editor()
+	grid = table.find_children("*", "GridContainer", true, false).pop_front() as GridContainer
+	titles.clear()
+	for i in range(0, grid.get_child_count(), cols):
+		titles.append((grid.get_child(i) as Label).text.strip_edges())
+	check(titles.has("Gate (platform)") and not titles.has("Gate") and titles.any(func(t: String) -> bool: return t.begins_with("GateOpen") and "MDS25DClipBodies" in t), "a clip an MDS25DClipBodies plays lists its platforms and hazards (%s)" % [titles])
+	check(titles.any(func(t: String) -> bool: return t.begins_with("Lift9: no part")), "...and says which of them the clip doesn't move")
+	table.free()
+	dock.set_body_part(traps, "Gate", "speed", 0.5)
+	dock.set_body_part(traps, "Gate", "reverse", true)
+	dock.set_body_part(traps, "Gate", "flag", "lift_lever")
+	dock.set_body_part(traps, "Gate", "flag_inverted", true)
+	check(traps.parts == {"Gate": {"speed": 0.5, "reverse": true, "flag": "lift_lever", "flag_inverted": true}} and edits.size() == 4, "its settings go on the MDS25DClipBodies node, through the editor (%s)" % traps.parts)
+	check(world.get_room_value("Garden_01", MDS25DView.ROOM_ANIM_KEY, null) == null, "...not in the world")
+	dock.set_body_part(traps, "Gate", "paused", true)
+	check(traps.part_settings("Gate").paused, "Plays off pauses it")
+	dock.set_body_part(traps, "Gate", "speed", 1.0)
+	check(not traps.parts.Gate.has("speed"), "a default takes the setting out")
+	dock.reset_body_part(traps, "Gate")
+	check(traps.parts.is_empty(), "reset takes them all out")
+	dock.edit_property = Callable()
 	room.queue_free()
 	dock.queue_free()
 	await get_tree().process_frame
