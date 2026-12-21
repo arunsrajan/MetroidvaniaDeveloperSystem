@@ -292,17 +292,28 @@ func _refresh_clips() -> void:
 
 ## The headings of the [b]Animations[/b] table.
 const TABLE_COLUMNS: PackedStringArray = ["Clip / object", "Plays", "Loops", "Speed", "Reverse", "Offset (s)", "Flag", ""]
+## Every setting a row can have.
+const ROW_KEYS: PackedStringArray = ["play", "loop", "speed", "reverse", "offset", "flag"]
+
+## Called with (node, property, value) to change a node of the room scene open in the editor (the
+## editor plugin sets it: one undo step, and the scene is marked unsaved). Empty: set at once.
+var edit_property := Callable()
 
 ## The [b]Animations[/b] table: a row for each clip of the room's 3D scene, and under it a row for
 ## each object it moves (a gear, an hourglass), each with its own settings. Saved in the world, so
 ## the game plays them so. A clip that an [MDS25DClipBodies] in the room plays (its platforms and
-## hazards) has no object rows: its parts are set on that node.
+## hazards) lists the objects that have a 2D node under it; their settings go on that node
+## ([member MDS25DClipBodies.parts]), so 2D and 3D move alike, and are saved with the room's scene.
 func clips_editor() -> Control:
 	var box := VBoxContainer.new()
 	if not animations:
 		box.add_child(_label("The room's 3D scene has no animations."))
 		return box
-	var head := _label("%s: %d clips. Saved in the world, for the game too. An object set here plays on its own; ↺ puts it back with its clip." % [room_scene_path.get_file(), animations.made_clips().size()])
+	var bodies := _clip_bodies()
+	var text := "%s: %d clips. Saved in the world, for the game too. An object set here plays on its own; ↺ puts it back with its clip." % [room_scene_path.get_file(), animations.made_clips().size()]
+	if not bodies.is_empty():
+		text += " Platforms and hazards go on their MDS25DClipBodies node, in the room's scene: save the scene to keep them."
+	var head := _label(text)
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.custom_minimum_size.x = 700
 	box.add_child(head)
@@ -314,21 +325,26 @@ func clips_editor() -> Control:
 	scroll.add_child(grid)
 	for t in TABLE_COLUMNS:
 		grid.add_child(_label(t))
-	var bodies := _clip_bodies()
 	var cfg := animation_settings()
 	var own_clips: Dictionary = cfg.get("clips", {}) if cfg.get("clips") is Dictionary else {}
 	for c in animations.made_clips():
-		var by: Node = bodies.get(c)
+		var by := bodies.get(c) as MDS25DClipBodies
 		var title := "%s (%.1f s)" % [c, animations.length(c) if animations.has_clip(c) else 0.0]
 		if by:
-			title += ": moved by %s (MDS25DClipBodies), set its parts there" % by.name
+			_add_row(grid, title + ": played by %s (MDS25DClipBodies)" % by.name,
+				{"play": true, "loop": true, "speed": by.speed, "reverse": false, "offset": 0.0, "flag": ""},
+				not is_equal_approx(by.speed, 1.0),
+				func(_key: String, v: Variant) -> void: _edit(by, "speed", 1.0 if v == null else float(v)),
+				func() -> void:
+					_edit(by, "speed", 1.0)
+					_refresh_clips(), ["speed"])
+			_add_body_rows(grid, by, c)
+			continue
 		_add_row(grid, title, animations.clip_settings(c), own_clips.has(c),
 			func(key: String, v: Variant) -> void: set_clip_value(c, key, v),
 			func() -> void:
 				reset_clip(c)
-				_refresh_clips(), "")
-		if by:
-			continue
+				_refresh_clips(), ROW_KEYS)
 		var parts := animations.made_parts(c)
 		var under := {}
 		for p: Dictionary in parts:
@@ -348,29 +364,95 @@ func clips_editor() -> Control:
 				func(key: String, v: Variant) -> void: set_part_value(part, key, v),
 				func() -> void:
 					reset_part(part)
-					_refresh_clips(), held)
+					_refresh_clips(), ROW_KEYS if held.is_empty() else PackedStringArray(), held)
 	return box
 
+## The rows of the platforms and hazards [param by] moves in clip [param c]: each object of the
+## clip with a 2D node of that name under it, then (greyed) each 2D node under it the clip has no
+## part for: it stays where it is.
+func _add_body_rows(grid: GridContainer, by: MDS25DClipBodies, c: String) -> void:
+	var moved := {}
+	for p: Dictionary in animations.made_parts(c):
+		moved[p.name] = true
+	for n in by.get_children():
+		if n is Node2D and not moved.has(String(n.name)):
+			_add_row(grid, "    %s: no part %s in the clip, stays still" % [n.name, n.name],
+				{"play": false, "loop": false, "speed": 1.0, "reverse": false, "offset": 0.0, "flag": "", "flag_inverted": false},
+				false, func(_k: String, _v: Variant) -> void: pass, func() -> void: pass, PackedStringArray(), "-")
+	for p: Dictionary in animations.made_parts(c):
+		var part: String = p.name
+		var body := by.get_node_or_null(NodePath(part))
+		if not body:
+			continue
+		var s := by.part_settings(part)
+		var kind := "hazard" if body is MDSHazard else "platform" if body is MDSPlatform else body.get_class()
+		_add_row(grid, "    %s (%s)" % [part, kind],
+			{"play": not bool(s.paused), "loop": true, "speed": float(s.speed), "reverse": bool(s.reverse),
+				"offset": float(s.offset), "flag": str(s.flag), "flag_inverted": bool(s.flag_inverted)},
+			MDS25DClipBodies._named(by.parts, part) is Dictionary,
+			func(key: String, v: Variant) -> void:
+				if key == "play":
+					set_body_part(by, part, "paused", null if v == null else not bool(v))
+				else:
+					set_body_part(by, part, key, v),
+			func() -> void:
+				reset_body_part(by, part)
+				_refresh_clips(), ["play", "speed", "reverse", "offset", "flag", "flag_inverted"])
+
+## Sets [param key] (one of [constant MDS25DClipBodies.PART_KEYS]) of the platform or hazard
+## [param part] that [param bodies] moves, on that node of the room's scene (one undo step in the
+## editor); null, or the default, takes it out.
+func set_body_part(bodies: MDS25DClipBodies, part: String, key: String, value: Variant) -> void:
+	var all := bodies.parts.duplicate(true)
+	var one: Dictionary = all.get(part, {}) if all.get(part) is Dictionary else {}
+	if key.is_empty():
+		one = {}
+	elif value == null or (MDS25DClipBodies.PART_KEYS.has(key) and value == MDS25DClipBodies.PART_KEYS[key]):
+		one.erase(key)
+	else:
+		one[key] = value
+	if one.is_empty():
+		all.erase(part)
+	else:
+		all[part] = one
+	_edit(bodies, "parts", all)
+
+## Takes every setting of the platform or hazard [param part] out of [param bodies].
+func reset_body_part(bodies: MDS25DClipBodies, part: String) -> void:
+	set_body_part(bodies, part, "", null)
+
+## Changes [param property] of [param node] (see [member edit_property]).
+func _edit(node: Object, property: String, value: Variant) -> void:
+	if edit_property.is_valid():
+		edit_property.call(node, property, value)
+	else:
+		node.set(property, value)
+
 ## One row of the table: [param s] its settings, [param own] whether they are its own (↺ shown),
-## [param set_value] called with (key, value), [param held]: the object it moves with ("": none),
-## which leaves the row read-only.
-func _add_row(grid: GridContainer, title: String, s: Dictionary, own: bool, set_value: Callable, reset: Callable, held: String) -> void:
+## [param set_value] called with (key, value), [param keys] the settings that can be changed
+## (the others are shown greyed), [param held]: the object it moves with ("": none; "-": nothing
+## moves it). With a
+## [code]flag_inverted[/code] key, the Flag cell has a "not" box too.
+func _add_row(grid: GridContainer, title: String, s: Dictionary, own: bool, set_value: Callable, reset: Callable, keys: PackedStringArray, held := "") -> void:
 	var name_label := _label(title)
-	if not held.is_empty():
+	if held == "-":
+		name_label.tooltip_text = "The clip doesn't move it: give the 3D scene a part of this name in this clip, or take the node out."
+		name_label.modulate = Color(1, 1, 1, 0.55)
+	elif not held.is_empty():
 		name_label.tooltip_text = "Moves with %s, which has settings of its own." % held
 		name_label.modulate = Color(1, 1, 1, 0.55)
 	grid.add_child(name_label)
-	var off := not held.is_empty()
+	var body_row := s.has("flag_inverted")
 	var plays := CheckBox.new()
 	plays.button_pressed = s.play
-	plays.disabled = off or not str(s.flag).is_empty()
-	plays.tooltip_text = "Plays as the room loads. Off: it waits for game code, or for its flag."
+	plays.disabled = not keys.has("play") or (not body_row and not str(s.flag).is_empty())
+	plays.tooltip_text = "Moves. Off: paused where it is, in 2D and 3D." if body_row else "Plays as the room loads. Off: it waits for game code, or for its flag."
 	plays.toggled.connect(func(on: bool) -> void: set_value.call("play", on))
 	grid.add_child(plays)
 	var loops := CheckBox.new()
 	loops.button_pressed = s.loop
-	loops.disabled = off
-	loops.tooltip_text = "Plays round and round. Off: once, then holds its last frame."
+	loops.disabled = not keys.has("loop")
+	loops.tooltip_text = "Platforms and hazards go round with their clip." if body_row else "Plays round and round. Off: once, then holds its last frame."
 	loops.toggled.connect(func(on: bool) -> void: set_value.call("loop", on))
 	grid.add_child(loops)
 	var sp := SpinBox.new()
@@ -378,14 +460,14 @@ func _add_row(grid: GridContainer, title: String, s: Dictionary, own: bool, set_
 	sp.max_value = 8.0
 	sp.step = 0.05
 	sp.value = s.speed
-	sp.editable = not off
+	sp.editable = keys.has("speed")
 	sp.tooltip_text = "How fast it plays (1 as made)."
 	sp.value_changed.connect(func(v: float) -> void: set_value.call("speed", v))
 	grid.add_child(sp)
 	var rev := CheckBox.new()
 	rev.button_pressed = s.reverse
-	rev.disabled = off
-	rev.tooltip_text = "Plays backwards: a gear turning the other way."
+	rev.disabled = not keys.has("reverse")
+	rev.tooltip_text = "Plays backwards: a gear turning the other way, a platform going the other way round its path."
 	rev.toggled.connect(func(on: bool) -> void: set_value.call("reverse", on))
 	grid.add_child(rev)
 	var at := SpinBox.new()
@@ -393,21 +475,31 @@ func _add_row(grid: GridContainer, title: String, s: Dictionary, own: bool, set_
 	at.max_value = 600.0
 	at.step = 0.05
 	at.value = s.offset
-	at.editable = not off
+	at.editable = keys.has("offset")
 	at.tooltip_text = "Starts this many seconds in, so objects alike aren't in step."
 	at.value_changed.connect(func(v: float) -> void: set_value.call("offset", v))
 	grid.add_child(at)
+	var flag_cell := HBoxContainer.new()
 	var fl := LineEdit.new()
 	fl.text = s.flag
 	fl.placeholder_text = "none"
 	fl.custom_minimum_size.x = 110
-	fl.editable = not off
-	fl.tooltip_text = "A story flag (an MDSSwitch's): set, it plays forward; cleared, it plays back (a looping one pauses)."
+	fl.editable = keys.has("flag")
+	fl.tooltip_text = "A story flag: it moves only while the flag is set (a lift a lever starts)." if body_row else "A story flag (an MDSSwitch's): set, it plays forward; cleared, it plays back (a looping one pauses)."
 	fl.text_submitted.connect(func(t: String) -> void: set_value.call("flag", null if t.strip_edges().is_empty() else t.strip_edges()))
 	fl.focus_exited.connect(func() -> void:
 		if fl.text.strip_edges() != str(s.flag):
 			set_value.call("flag", null if fl.text.strip_edges().is_empty() else fl.text.strip_edges()))
-	grid.add_child(fl)
+	flag_cell.add_child(fl)
+	if body_row:
+		var inv := CheckBox.new()
+		inv.text = "not"
+		inv.button_pressed = s.flag_inverted
+		inv.disabled = not keys.has("flag_inverted")
+		inv.tooltip_text = "The other way: it moves only while the flag is not set."
+		inv.toggled.connect(func(on: bool) -> void: set_value.call("flag_inverted", on))
+		flag_cell.add_child(inv)
+	grid.add_child(flag_cell)
 	var back := Button.new()
 	back.text = "↺"
 	back.flat = true

@@ -447,6 +447,42 @@ func _preview() -> void:
 	table.free()
 	dock.reset_part("Wheel")
 	check(MDSWorld.load_world(Fixture.WORLD).get_room_value("Garden_01", MDS25DView.ROOM_ANIM_KEY, null) == null, "reset puts it back with its clip, in the file too")
+	# A clip an MDS25DClipBodies plays: its platforms and hazards are set on that node.
+	var traps := MDS25DClipBodies.new()
+	traps.name = "Traps"
+	traps.clip = "GateOpen"
+	room.add_child(traps)
+	var gate_body := MDSPlatform.new()
+	gate_body.name = "Gate"
+	traps.add_child(gate_body)
+	var lone := MDSPlatform.new()
+	lone.name = "Lift9"
+	traps.add_child(lone)
+	var edits: Array = []
+	dock.edit_property = func(node: Object, property: String, value: Variant) -> void:
+		edits.append(property)
+		node.set(property, value)
+	table = dock.clips_editor()
+	grid = table.find_children("*", "GridContainer", true, false).pop_front() as GridContainer
+	titles.clear()
+	for i in range(0, grid.get_child_count(), cols):
+		titles.append((grid.get_child(i) as Label).text.strip_edges())
+	check(titles.has("Gate (platform)") and not titles.has("Gate") and titles.any(func(t: String) -> bool: return t.begins_with("GateOpen") and "MDS25DClipBodies" in t), "a clip an MDS25DClipBodies plays lists its platforms and hazards (%s)" % [titles])
+	check(titles.any(func(t: String) -> bool: return t.begins_with("Lift9: no part")), "...and says which of them the clip doesn't move")
+	table.free()
+	dock.set_body_part(traps, "Gate", "speed", 0.5)
+	dock.set_body_part(traps, "Gate", "reverse", true)
+	dock.set_body_part(traps, "Gate", "flag", "lift_lever")
+	dock.set_body_part(traps, "Gate", "flag_inverted", true)
+	check(traps.parts == {"Gate": {"speed": 0.5, "reverse": true, "flag": "lift_lever", "flag_inverted": true}} and edits.size() == 4, "its settings go on the MDS25DClipBodies node, through the editor (%s)" % traps.parts)
+	check(world.get_room_value("Garden_01", MDS25DView.ROOM_ANIM_KEY, null) == null, "...not in the world")
+	dock.set_body_part(traps, "Gate", "paused", true)
+	check(traps.part_settings("Gate").paused, "Plays off pauses it")
+	dock.set_body_part(traps, "Gate", "speed", 1.0)
+	check(not traps.parts.Gate.has("speed"), "a default takes the setting out")
+	dock.reset_body_part(traps, "Gate")
+	check(traps.parts.is_empty(), "reset takes them all out")
+	dock.edit_property = Callable()
 	room.queue_free()
 	dock.queue_free()
 	await get_tree().process_frame

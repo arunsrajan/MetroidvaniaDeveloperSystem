@@ -47,6 +47,13 @@ func _on_scene_changed(root: Node) -> void:
 	# (its map and its undo see them) and it saves them, so neither writes over the other.
 	var panel := _panel()
 	preview.save_world = Callable()
+	# A platform's or hazard's settings from the dock: one undo step, and the scene is marked unsaved.
+	preview.edit_property = func(node: Object, property: String, value: Variant) -> void:
+		var ur := get_undo_redo()
+		ur.create_action("MDS 2.5D: %s of %s" % [property, node.get(&"name")], UndoRedo.MERGE_ENDS, node)
+		ur.add_do_property(node, property, value)
+		ur.add_undo_property(node, property, node.get(property))
+		ur.commit_action()
 	if world and panel and panel.world and panel.world_path == world.path:
 		world = panel.world
 		preview.save_world = func(_w: Object) -> void: panel.mcp_save_world()
