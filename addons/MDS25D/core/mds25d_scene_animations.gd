@@ -27,6 +27,19 @@ extends Node
 ## cleared, it plays back (a looping clip pauses). A flag already set when the scene loads shows the
 ## clip at its end.
 ##
+## [b]Each object on its own:[/b] one clip often moves many things (Blender bakes every object into
+## the clip it was animated in: three clockworks, two hourglasses). [code]"parts"[/code] gives an
+## object, by its node name ([code]*[/code] for any ending), settings of its own, any of a clip's:
+## it is taken out of its clip into a clip of its own, named as the object, which plays, loops,
+## speeds, follows a flag and sounds as it says, else as its clip:
+## [codeblock]
+## {"parts": {"Clock2": {"speed": 0.5, "reverse": true},       # runs backwards at half speed
+##            "Hourglass*": {"offset": 1.2, "sound": "res://sfx/sand.ogg"},
+##            "Clock3": {"flag": "clock_fixed"}}}               # still until the flag is set
+## [/codeblock]
+## [code]reverse[/code] plays a clip (or an object) backwards; [code]offset[/code] starts it that
+## many seconds in, so objects alike aren't in step. [method parts_of] lists what a clip moves.
+##
 ## A clip can make [b]sound[/b] (positional, from the part it moves, in 3D): [code]sound[/code] is
 ## a sound file ([code]res://...[/code]) or a built-in one by name ([constant BUILT_IN_SOUNDS]:
 ## [code]saw[/code], [code]laser[/code], [code]flame[/code]...). It plays over and over while a
@@ -51,6 +64,8 @@ const GROUP := &"mds25d_scene_animations"
 const BUILT_IN_SOUNDS := {"spikes": MDSHazard.Look.SPIKES, "thorns": MDSHazard.Look.THORNS, "saw": MDSHazard.Look.SAW,
 	"laser": MDSHazard.Look.LASER, "flame": MDSHazard.Look.FLAME, "crusher": MDSHazard.Look.CRUSHER,
 	"electric": MDSHazard.Look.ELECTRIC}
+## The settings a clip, or an object of one ([code]parts[/code]), can have besides its sound.
+const CLIP_KEYS := ["play", "loop", "speed", "reverse", "offset", "flag"]
 ## The settings of a clip's sound, with their defaults.
 const SOUND_KEYS := {"sound": "", "hit_sound": "", "hit_times": [], "sound_volume_db": -6.0, "sound_range": 30.0,
 	"sound_at": "", "sound_follows_speed": true}
@@ -86,6 +101,8 @@ var _clips: Dictionary = {}
 var _order: PackedStringArray = []
 var _kit: Object
 var _spin_parts: Array = []
+## clip made of an object ([code]parts[/code]) -> {part, clip: the clip it was taken out of}
+var _part_of: Dictionary = {}
 ## clip name -> {loop: AudioStreamPlayer3D or null, hit: AudioStreamPlayer3D or null, times: Array, was: bool, follows: bool}
 var _sounds: Dictionary = {}
 
@@ -122,16 +139,150 @@ static func describe(scene: Node, p_config: Dictionary = {}) -> Array:
 	var reader := MDS25DSceneAnimations.new()
 	reader.config = p_config if p_config else {}
 	var out: Array = []
-	for e: Dictionary in _sources(scene):
+	var found := _sources(scene)
+	var extra := _split_parts(found, reader._parts_config())
+	for e: Dictionary in extra:
+		reader._part_of[e.name] = {"part": e.part, "clip": e.of_clip}
+	for e: Dictionary in found + extra:
 		var st := reader.clip_settings(e.name)
 		var anim: Animation = e.animation
 		var one := {"name": e.name, "length": snappedf(anim.length, 0.01), "play": st.play, "loop": st.loop, "speed": st.speed, "flag": st.flag}
+		if st.reverse:
+			one.reverse = true
+		if st.offset != 0.0:
+			one.offset = st.offset
+		if e.has("part"):
+			one.part_of = e.of_clip
+		else:
+			var left := PackedStringArray()
+			for part in parts_in(anim):
+				if not _taken_with(anim, part, e.get("exclude", PackedStringArray())):
+					left.append(part)
+			one.parts = left
 		var mine := reader._config_for(e.name)
 		for key: String in ["sound", "hit_sound", "hit_times"]:
 			if mine.has(key):
 				one[key] = mine[key]
 		out.append(one)
 	reader.free()
+	return out
+
+## The objects [param anim] moves, by node name (with the parents of each in its path).
+static func parts_in(anim: Animation) -> PackedStringArray:
+	var out := PackedStringArray()
+	for t in anim.get_track_count():
+		if not _moves(anim, t):
+			continue
+		var path := NodePath(String(anim.track_get_path(t)).get_slice(":", 0))
+		for i in path.get_name_count():
+			var nm := String(path.get_name(i))
+			if not nm in out and nm != ".":
+				out.append(nm)
+	return out
+
+## The objects clip [param clip] moves (the parts [code]parts[/code] can name).
+func parts_of(clip: StringName) -> PackedStringArray:
+	var c := _name_of(clip)
+	if c.is_empty():
+		return PackedStringArray()
+	var p: AnimationPlayer = _clips[c].player
+	return parts_in(p.get_animation(_clips[c].anim))
+
+## Takes the objects [param pcfg] names out of the clips in [param found] (they get
+## [code]exclude[/code]): a clip of its own for each, [{name, animation, source, anim, part, of_clip}].
+static func _split_parts(found: Array, pcfg: Dictionary) -> Array:
+	var extra: Array = []
+	if pcfg.is_empty():
+		return extra
+	var clip_names := {}
+	for e: Dictionary in found:
+		clip_names[String(e.name)] = true
+	var owners := {} # part -> how many clips move it
+	var per_clip := {} # clip index -> parts to take
+	for i in found.size():
+		var anim: Animation = found[i].animation
+		var taken := PackedStringArray()
+		for part in parts_in(anim):
+			if _named(pcfg, part) != null:
+				taken.append(part)
+		# A part under another taken part goes with it.
+		var kept := PackedStringArray()
+		for part in taken:
+			var under := false
+			for other in taken:
+				if other != part and _is_under(anim, part, other):
+					under = true
+			if not under:
+				kept.append(part)
+				owners[part] = int(owners.get(part, 0)) + 1
+		per_clip[i] = kept
+	for i in found.size():
+		var e: Dictionary = found[i]
+		var anim: Animation = e.animation
+		var kept: PackedStringArray = per_clip[i]
+		if kept.is_empty():
+			continue
+		e.exclude = kept
+		for part in kept:
+			var sub := Animation.new()
+			sub.length = anim.length
+			sub.loop_mode = anim.loop_mode
+			for t in anim.get_track_count():
+				if _track_names(anim, t).has(part):
+					anim.copy_track(t, sub)
+			var nm := part if int(owners.get(part, 0)) == 1 and not clip_names.has(part) else "%s:%s" % [e.name, part]
+			extra.append({"name": nm, "animation": sub, "source": e.source, "anim": e.anim, "part": part, "of_clip": e.name})
+	return extra
+
+## Whether every moving track of [param part] in [param anim] goes with one of [param taken].
+static func _taken_with(anim: Animation, part: String, taken: PackedStringArray) -> bool:
+	if taken.is_empty():
+		return false
+	for t in anim.get_track_count():
+		var names := _track_names(anim, t)
+		if not names.has(part) or not _moves(anim, t):
+			continue
+		var gone := false
+		for other in taken:
+			if names.has(other):
+				gone = true
+		if not gone:
+			return false
+	return true
+
+## The node names in track [param t]'s path.
+static func _track_names(anim: Animation, t: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var path := NodePath(String(anim.track_get_path(t)).get_slice(":", 0))
+	for i in path.get_name_count():
+		out.append(String(path.get_name(i)))
+	return out
+
+## Whether [param part] sits under [param other] in a track's path of [param anim].
+static func _is_under(anim: Animation, part: String, other: String) -> bool:
+	for t in anim.get_track_count():
+		var names := _track_names(anim, t)
+		var a := names.find(other)
+		var b := names.find(part)
+		if a >= 0 and b > a:
+			return true
+	return false
+
+static func _named(d: Dictionary, part_name: String) -> Variant:
+	if d.has(part_name):
+		return d[part_name]
+	for k: Variant in d:
+		if part_name.match(str(k)):
+			return d[k]
+	return null
+
+func _parts_config() -> Dictionary:
+	var v: Variant = config.get("parts", {})
+	var out := {}
+	if v is Dictionary:
+		for k: Variant in v:
+			if v[k] is Dictionary:
+				out[str(k)] = v[k]
 	return out
 
 ## Reads [param scene]'s clips and sets them up ([method attach] does this).
@@ -148,7 +299,10 @@ func setup(scene: Node3D, p_config: Dictionary, kit: Object = null) -> void:
 		for t in anim.get_track_count():
 			if _moves(anim, t):
 				moving[_track_key(anim, t)] = true
-	for e: Dictionary in found:
+	var extra := _split_parts(found, _parts_config())
+	for e: Dictionary in extra:
+		_part_of[e.name] = {"part": e.part, "clip": e.of_clip}
+	for e: Dictionary in found + extra:
 		_add_clip(e, moving)
 	for c in _order:
 		_add_sound(c)
@@ -274,7 +428,7 @@ func _sound(c: String, p: AnimationPlayer, moving: bool, before: float) -> void:
 	var main: AudioStreamPlayer3D = e.loop
 	if main:
 		if e.follows:
-			main.pitch_scale = clampf(p.speed_scale * speed * view_speed, 0.5, 2.0)
+			main.pitch_scale = clampf(absf(p.speed_scale) * speed * view_speed, 0.5, 2.0)
 		if _clips[c].loop:
 			if want and not main.playing:
 				main.play()
@@ -291,7 +445,7 @@ func _sound(c: String, p: AnimationPlayer, moving: bool, before: float) -> void:
 		for t: float in e.times:
 			if _passed(before, now, t, length, back):
 				if e.follows:
-					hit.pitch_scale = clampf(p.speed_scale * speed * view_speed, 0.5, 2.0)
+					hit.pitch_scale = clampf(absf(p.speed_scale) * speed * view_speed, 0.5, 2.0)
 				hit.play()
 				break
 
@@ -315,14 +469,17 @@ func clips() -> PackedStringArray:
 func has_clip(clip: StringName) -> bool:
 	return not _name_of(clip).is_empty()
 
-## What [param clip] does, from [member config]: {play, loop, speed, flag}.
+## What [param clip] does, from [member config]: {play, loop, speed, reverse, offset, flag}. A clip
+## made of an object ([code]parts[/code]) has its clip's settings, but for what its own say.
 func clip_settings(clip: StringName) -> Dictionary:
 	var c := _name_of(clip)
 	var mine := _config_for(c if not c.is_empty() else String(clip))
 	var flag := str(mine.get("flag", "")).strip_edges()
 	return {"play": bool(mine.get("play", config.get("play", true))) and flag.is_empty(),
 		"loop": bool(mine.get("loop", flag.is_empty())),
-		"speed": float(mine.get("speed", 1.0)),
+		"speed": absf(float(mine.get("speed", 1.0))),
+		"reverse": bool(mine.get("reverse", false)),
+		"offset": float(mine.get("offset", 0.0)),
 		"flag": flag}
 
 ## Plays [param clip] (from where it is; [param from_start]: from its start). Empty: every clip
@@ -340,7 +497,11 @@ func play(clip: StringName = &"", from_start := false) -> bool:
 	var p: AnimationPlayer = e.player
 	if from_start or p.assigned_animation != e.anim or _at_end(p, e):
 		p.play(e.anim)
-		p.seek(0.0, true)
+		var length := p.get_animation(e.anim).length
+		var start := fposmod(float(e.get("offset", 0.0)), length) if length > 0.0 else 0.0
+		if bool(e.get("reverse", false)):
+			start = length - start if start > 0.0 or not e.loop else 0.0
+		p.seek(start, true)
 	else:
 		p.play(e.anim)
 	return true
@@ -395,7 +556,14 @@ func is_playing(clip: StringName = &"") -> bool:
 ## How fast [param clip] plays (1 as made), times [member speed].
 func set_clip_speed(clip: StringName, value: float) -> void:
 	for c in _pick(clip):
-		(_clips[c].player as AnimationPlayer).speed_scale = value
+		(_clips[c].player as AnimationPlayer).speed_scale = absf(value) * (-1.0 if bool(_clips[c].get("reverse", false)) else 1.0)
+
+## Plays [param clip] backwards ([param on]) or forwards from now on, at the speed it has.
+func set_reverse(clip: StringName, on: bool) -> void:
+	for c in _pick(clip):
+		var p: AnimationPlayer = _clips[c].player
+		_clips[c].reverse = on
+		p.speed_scale = absf(p.speed_scale) * (-1.0 if on else 1.0)
 
 func set_loop(clip: StringName, on: bool) -> void:
 	for c in _pick(clip):
@@ -430,7 +598,7 @@ func info() -> Array:
 		var p: AnimationPlayer = e.player
 		var s := clip_settings(c)
 		out.append({"name": c, "length": snappedf(p.get_animation(e.anim).length, 0.01), "loop": e.loop,
-			"playing": p.is_playing() and not paused, "speed": p.speed_scale, "flag": s.flag, "play": s.play})
+			"playing": p.is_playing() and not paused, "speed": absf(p.speed_scale), "reverse": p.speed_scale < 0.0, "flag": s.flag, "play": s.play})
 	return out
 
 # --- Inside ----------------------------------------------------------------------------------------
@@ -466,6 +634,16 @@ static func _sources(scene: Node) -> Array:
 func _add_clip(e: Dictionary, moving: Dictionary) -> void:
 	var src: AnimationPlayer = e.source
 	var anim := (e.animation as Animation).duplicate(true) as Animation
+	# Objects that have a clip of their own ("parts") are taken out of it.
+	var excluded: PackedStringArray = e.get("exclude", PackedStringArray())
+	if not excluded.is_empty():
+		for t in range(anim.get_track_count() - 1, -1, -1):
+			for part in excluded:
+				if _track_names(anim, t).has(part):
+					anim.remove_track(t)
+					break
+		if anim.get_track_count() == 0:
+			return
 	# The parts this clip moves; what it only holds still elsewhere is left out of it.
 	var moved := {}
 	for t in anim.get_track_count():
@@ -489,7 +667,7 @@ func _add_clip(e: Dictionary, moving: Dictionary) -> void:
 	p.set_meta(&"mds25d_clip", e.name)
 	p.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	p.add_animation_library(&"", lib)
-	p.speed_scale = float(s.speed)
+	p.speed_scale = float(s.speed) * (-1.0 if s.reverse else 1.0)
 	# Beside the scene's own player, so the tracks' paths read the same.
 	var parent := src.get_parent() if src.get_parent() else root
 	parent.add_child(p)
@@ -502,7 +680,7 @@ func _add_clip(e: Dictionary, moving: Dictionary) -> void:
 	if src.is_playing():
 		src.stop()
 	src.active = false
-	_clips[e.name] = {"player": p, "anim": &"clip", "loop": loop}
+	_clips[e.name] = {"player": p, "anim": &"clip", "loop": loop, "reverse": bool(s.reverse), "offset": float(s.offset)}
 	_order.append(e.name)
 
 static func _node_of(anim: Animation, t: int) -> String:
@@ -545,6 +723,18 @@ func _name_of(clip: StringName) -> String:
 	return ""
 
 func _config_for(c: String) -> Dictionary:
+	if _part_of.has(c):
+		var made: Dictionary = _clip_config(String(_part_of[c].clip)).duplicate()
+		# Its clip's sound stays with the clip.
+		for key: String in SOUND_KEYS:
+			made.erase(key)
+		var own: Variant = _named(_parts_config(), String(_part_of[c].part))
+		if own is Dictionary:
+			made.merge(own, true)
+		return made
+	return _clip_config(c)
+
+func _clip_config(c: String) -> Dictionary:
 	var all: Variant = config.get("clips", {})
 	if not all is Dictionary:
 		return {}
@@ -565,6 +755,8 @@ func _pick(clip: StringName) -> PackedStringArray:
 func _at_end(p: AnimationPlayer, e: Dictionary) -> bool:
 	if e.loop or p.assigned_animation != e.anim:
 		return false
+	if bool(e.get("reverse", false)):
+		return p.current_animation_position <= 0.0001
 	return p.current_animation_position >= p.get_animation(e.anim).length - 0.0001
 
 func _show_end(c: String) -> void:

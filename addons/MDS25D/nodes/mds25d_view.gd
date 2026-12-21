@@ -42,6 +42,8 @@ const ROOM_ANIM_KEY := "scene_3d_animations"
 ## The value (on a room, its area, or the world's settings) naming a room's 3D background preset
 ## ("none", "auto", or one of [constant MDS25DBackground.PRESETS]).
 const ROOM_BACKGROUND_KEY := "background_3d"
+## The color of an enemy's built-in 3D body when it gives none ([MDS25DCreature]).
+const ENEMY_COLOR := Color("#b8403a")
 
 ## The game shown. Empty: the parent, else the running [MDSWorldGame].
 @export var game: MDSWorldGame
@@ -132,6 +134,8 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 ## room's own 3D scene is loaded in the background and put in the 3D world unseen, so its shaders
 ## and textures are ready on the graphics card; going through the gate then shows the room at once,
 ## with no stop. (The game loads their 2D scenes ahead too: [member MDSWorldGame.preload_gate_rooms].)
+## The built-in 3D bodies of their enemies ([MDS25DCreature]) are made ahead as well, one room a
+## frame once the room change is over, and enemies alike share them.
 @export var preload_rooms := true
 ## How long a room change takes (s), out and back in together: the fade to black and back, or a
 ## slide or blend of the camera. 0: the game's own ([member MDSRoomCamera.transition_time]).
@@ -184,6 +188,8 @@ var _open_style: MDS25DRoomStyle ## room_style without its back wall, for rooms 
 var _open_style_of: MDS25DRoomStyle
 var _warm: Dictionary = {} ## room id -> {path, node}: a gate room's 3D scene, ready and unseen
 var _warming: Dictionary = {} ## room id -> MDSBackgroundLoad of its 3D scene
+var _enemy_rooms: Array = [] ## room ids whose enemies' 3D bodies are still to make ahead
+var _enemies_seen: Dictionary = {} ## room scene path -> true once its enemies' bodies are made
 
 ## The view of [param tree], or null.
 static func find(tree: SceneTree) -> MDS25DView:
@@ -372,6 +378,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	if not _warming.is_empty():
 		_pump_warm()
+	if not _enemy_rooms.is_empty() and game and not game.changing_room:
+		_warm_enemies_of(_enemy_rooms.pop_front())
 	_tick_backgrounds(delta)
 	MDS25DShapes.spin_all(get_tree(), 0.0 if animations_paused else delta * animation_speed)
 	if lights:
@@ -397,6 +405,9 @@ func _on_room_loaded(id: String) -> void:
 		var next: Array = game.get_gate_rooms(id) if game.has_method(&"get_gate_rooms") else []
 		warm_rooms(next)
 		_warm_backgrounds(next)
+		for other: String in next:
+			if not _enemy_rooms.has(other):
+				_enemy_rooms.append(other)
 
 ## The new room is in place, before the camera moves over and the screen fades back in: its 3D is
 ## built now, so the change shows it (a slide sees both rooms).
@@ -483,6 +494,43 @@ func _pump_warm() -> void:
 		root3d.add_child(n3)
 		_warm[id] = {"path": l.path, "node": n3, "time": l.file_time}
 		return # one a frame
+
+## Makes the built-in 3D bodies of room [param id]'s enemies ahead ([method MDS25DCreature.warm]),
+## from its 2D scene once that is loaded (the game loads it ahead). Returns how many were made.
+func _warm_enemies_of(id: String) -> int:
+	if not game or not game.world or not (auto_models.has("enemy") or auto_models.has("boss")):
+		return 0
+	var path := game.world.get_scene_path(id)
+	if path.is_empty() or _enemies_seen.has(path):
+		return 0
+	if not ResourceLoader.has_cached(path):
+		# Not loaded yet: another go later, while it is still a room next door.
+		if game.has_method(&"get_gate_rooms") and (game.get_gate_rooms() as Array).has(id) and _enemy_rooms.size() < 16:
+			_enemy_rooms.append(id)
+		return 0
+	_enemies_seen[path] = true
+	var scene := load(path) as PackedScene
+	var room := scene.instantiate() if scene else null
+	if not room:
+		return 0
+	var made := 0
+	var all: Array = [room] + room.find_children("*", "", true, false)
+	for n: Node in all:
+		if not (n is MDSEnemy or n.is_in_group(&"enemy") or n is MDSBoss):
+			continue
+		if enemy_model_for(n) or _has_own_model(n):
+			continue
+		var spec := MDS25DModel.creature_spec(n, 0.0, pixels_per_metre, ENEMY_COLOR)
+		if MDS25DCreature.warm(spec.kind, spec.size, spec.color, root3d):
+			made += 1
+	room.free()
+	return made
+
+static func _has_own_model(n: Node) -> bool:
+	for c in n.get_children():
+		if c is MDS25DModel and ((c as MDS25DModel).model or (c as MDS25DModel).height > 0.0 or (c as MDS25DModel).color != ENEMY_COLOR):
+			return true
+	return false
 
 func _drop_warm(id: String) -> void:
 	var w: Dictionary = _warm.get(id, {})
@@ -910,7 +958,7 @@ func _give_model(n: Node2D) -> void:
 	var m := MDS25DModel.new()
 	m.name = "Model25D"
 	if n.is_in_group(&"enemy") or n.is_in_group(&"boss"):
-		m.color = Color("#b8403a")
+		m.color = ENEMY_COLOR
 		m.limb_color = Color("#5a1f1c")
 	n.add_child(m)
 
@@ -974,6 +1022,7 @@ func _exit_tree() -> void:
 	for l: MDSBackgroundLoad in _warming.values():
 		l.finish()
 	_warming.clear()
+	MDS25DCreature.clear_made()
 	show_2d_ground()
 	if lights:
 		lights.clear()

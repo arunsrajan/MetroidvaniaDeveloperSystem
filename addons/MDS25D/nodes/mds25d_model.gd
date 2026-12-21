@@ -198,14 +198,10 @@ func rebuild() -> void:
 		_apply_playback()
 	elif _body is MDSEnemy or _body.is_in_group(&"enemy"):
 		_creature = MDS25DCreature.new()
-		_creature.kind = MDS25DCreature.kind_for(_body)
-		var bs: Variant = _body.get(&"body_size")
-		var px: Vector2 = bs if bs is Vector2 else Vector2(get_height(), get_height())
-		_creature.size = Vector2(px.x, get_height()) / _ppm()
-		if _creature.kind in ["knight", "boss"]:
-			_creature.size.y = get_height() / _ppm()
-		var bc: Variant = _body.get(&"body_color")
-		_creature.color = bc if bc is Color else color
+		var spec := creature_spec(_body, height, _ppm(), color)
+		_creature.kind = spec.kind
+		_creature.size = spec.size
+		_creature.color = spec.color
 		_creature.build()
 		instance = _creature
 	else:
@@ -418,9 +414,21 @@ func attack_animation(a: MDSAttackData) -> String:
 
 ## The model's height in px: [member height], else the body's collision shape.
 func get_height() -> float:
-	if height > 0.0:
-		return height
-	var b := get_body()
+	return height_of(get_body(), height)
+
+## The built-in creature an enemy [param body] gets ([MDS25DCreature]): {kind, size (m), color}.
+## [param p_height] is the model's [member height] (0: the body's), [param fallback] its color.
+static func creature_spec(body: Node, p_height: float, ppm: float, fallback: Color) -> Dictionary:
+	var h := height_of(body, p_height)
+	var bs: Variant = body.get(&"body_size")
+	var px: Vector2 = bs if bs is Vector2 else Vector2(h, h)
+	var bc: Variant = body.get(&"body_color")
+	return {"kind": MDS25DCreature.kind_for(body), "size": Vector2(px.x, h) / ppm, "color": bc if bc is Color else fallback}
+
+## The height in px of a model of [param b]: [param p_height] when set, else the body's size or collision shape.
+static func height_of(b: Node, p_height := 0.0) -> float:
+	if p_height > 0.0:
+		return p_height
 	if b:
 		if b.get(&"body_size") is Vector2:
 			return (b.get(&"body_size") as Vector2).y

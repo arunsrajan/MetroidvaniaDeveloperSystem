@@ -74,6 +74,15 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   clip sounds higher) tune it, and nothing plays while a room made ahead of time is hidden:
   `{"clips": {"Hammer": {"sound": "res://sfx/creak.ogg", "hit_sound": "crusher", "hit_times": [0.4]}}}`.
   This works for any model Godot imports: .glb, .gltf, .fbx, .blend.
+  **Each object on its own:** a clip often moves many things at once, because Blender bakes every
+  object into the clip it was animated in (three clockworks, two hourglasses). `"parts"` gives an
+  object, by its node name (`*` for any ending), settings of its own, any a clip can have: it is
+  taken out of its clip into a clip of its own, named as the object, that plays, loops, speeds,
+  follows a flag and sounds as it says, else as its clip. `"reverse"` plays a clip or an object
+  backwards and `"offset"` starts it that many seconds in:
+  `{"parts": {"Clock2": {"speed": 0.5, "reverse": true}, "Hourglass*": {"offset": 1.2}, "Clock3": {"flag": "clock_fixed"}}}`.
+  `mds25d_room_animations` lists what each clip moves (`parts`) and sets them; from game code,
+  `animations().play("Clock2")`, `set_clip_speed("Clock2", 2.0)`, `set_reverse("Clock2", false)`.
 - **Platforms and hazards moved by a clip:** put an `MDS25DClipBodies` in a room, and under it an
   `MDSPlatform`, an `MDSHazard` or any 2D node named as a part of the room's own 3D scene
   (`Mover1`, `Saw1`): each goes where its part goes in the clip named `clip` (`Traps`), every physics
@@ -86,9 +95,14 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   while it is off, their part is held in, in 3D too, and they don't hurt. Every other hazard under
   it follows its switch too: off, its part (and the parts under it, a saw's blade) stops where it
   is, in 3D as well, and goes on from there when it comes back on; a laser, fire jet or electric
-  fence (by its `look`) also goes dark. Each hazard sounds as `MDSHazard` says. `speeds` gives
-  single parts a speed of their own, by name (`{"Saw1": 2.0, "Crusher*": 0.5}`), times `speed`,
-  in 2D and 3D alike, so one saw can run faster than another in the same room. `speed` plays them all faster or slower, and
+  fence (by its `look`) also goes dark. Each hazard sounds as `MDSHazard` says. `parts` gives
+  single parts, platforms and hazards alike, settings of their own by name (`*` for any ending):
+  `speed`, `reverse` (a platform going the other way round its path), `offset` (seconds into the
+  clip it starts at, so two alike aren't in step), `flag` (it moves only while that story flag is
+  set: a lift a lever starts; `flag_inverted`) and `paused`:
+  `{"Mover1": {"speed": 0.5, "reverse": true}, "Lift*": {"flag": "lift_lever"}}`. They go as set in
+  2D and 3D alike; from game code, `set_part("Mover1", {"paused": true})` and `part_settings()`.
+  `speeds` is the short way to give only speeds (`{"Saw1": 2.0}`). `speed` plays them all faster or slower, and
   `place_of(node, seconds)` tells where one will be. Give the clip only these parts and the scenery
   another. Place it with `mds_node_add`.
 - **Hazards:** MDS's `MDSHazard`s are 3D (`MDS25DHazards`, an `MDS25DObject` of kind `hazard`) and
@@ -123,6 +137,10 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   player gets there, and the room shows at once. The view builds a room's 3D as soon as it is in
   place (`MDSWorldGame.room_placed`), before the camera moves over and the screen fades back in.
   `transition_time` (0.2 s, out and in together; 0 leaves the game's own) makes the change quicker.
+  Enemies' built-in 3D bodies (`MDS25DCreature`) are made once and copied: enemies alike share
+  their meshes and materials, and the bodies of the next rooms' enemies are made ahead, one room a
+  frame after the change, so going through a door needs no new shaders. (Before, every crossing
+  built them again, which made new shaders compile and held the screen black a moment.)
 - **Room kit:** set `MDS25DRoomStyle.kit` to an `MDS25DRoomKit` and the rooms built from
   collision look built from stone instead of plain blocks: the ground gets sandstone edges around
   carved cave rock (`cave_inside`, `border_width`), the one-way platforms become deep stone slabs

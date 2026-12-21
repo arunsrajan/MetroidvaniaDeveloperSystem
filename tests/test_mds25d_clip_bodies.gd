@@ -13,7 +13,25 @@ func _run() -> void:
 	check(MDS25DClipBodies.read_clip(SCENE, "Traps") != null and MDS25DClipBodies.read_clip(SCENE, "Nope") == null and MDS25DClipBodies.read_clip("", "Traps") == null, "read_clip() finds a clip in a 3D scene by name")
 	check(MDSMcpValues.can_make("MDS25DClipBodies", "node"), "the MCP tools can make one")
 	_pop_up_sounds()
+	_part_settings()
 	await _in_game()
+
+## Each part's own settings, by name: parts beats speeds, a name of its own beats a wildcard.
+func _part_settings() -> void:
+	var b := MDS25DClipBodies.new()
+	b.speed = 2.0
+	b.speeds = {"Saw*": 3.0}
+	b.parts = {"Saw1": {"reverse": true, "offset": 1.5}, "Lift*": {"flag": "lever", "speed": 0.5}, "Lift9": {"paused": true}}
+	var saw := Node2D.new()
+	saw.name = "Saw1"
+	check(b.part_settings("Saw1").reverse == true and is_equal_approx(float(b.part_settings("Saw1").speed), 3.0) and is_equal_approx(float(b.part_settings("Saw1").offset), 1.5), "a part's settings come from parts and speeds (%s)" % b.part_settings("Saw1"))
+	check(is_equal_approx(b.speed_of(saw), -6.0), "...its speed is the clip's times its own, below 0 in reverse")
+	check(b.part_settings("Lift2").flag == "lever" and b.part_settings("Lift9").paused == true and b.part_settings("Lift9").flag == "", "a name of its own wins over one with a *")
+	check(b.part_settings("Other") == MDS25DClipBodies.PART_KEYS, "a part named nowhere keeps the defaults")
+	b.set_part("Saw1", {"paused": true})
+	check(b.part_settings("Saw1").paused == true and b.part_settings("Saw1").reverse == true, "set_part() changes some settings and keeps the rest")
+	saw.free()
+	b.free()
 
 ## A pop-up hazard hurts only while out and on, and sounds as it comes out and goes in.
 func _pop_up_sounds() -> void:
@@ -147,6 +165,7 @@ func _in_game() -> void:
 	check(spikes.hitbox.active and not bodies.is_held_in(spikes) and spikes.playing_sound() == spikes.sound_for("on"), "switched on again while the clip has them out, they come out and hurt (%.2f s)" % bodies.time)
 	check(spike_part and absf(spike_part.position.y - -8.0) < 0.05, "...and their part follows the clip again (%s)" % [spike_part.position if spike_part else null])
 	await _others_switched(view, bodies)
+	await _platform_settings(game, view, bodies)
 	for i in 120:
 		if game.streamed.has("Garden_02"):
 			break
@@ -197,6 +216,46 @@ func _others_switched(view: MDS25DView, bodies: MDS25DClipBodies) -> void:
 	check(saw.hitbox.active and saw.position.distance_to(at) > 1.0 and absf(fposmod(bodies.time - bodies.time_of(saw), 4.0) - fposmod(off_for, 4.0)) < 0.05, "switched on, it goes on from where it stopped (%.2f s behind the clip)" % fposmod(bodies.time - bodies.time_of(saw), 4.0))
 	check(absf(saw_part.position.x * PPM - (saw.position.x + bodies.position.x)) < 2.0 or absf((saw_part.global_position.x - room3d.global_position.x) * PPM - saw.position.x) < 4.0, "...and its 3D part is where its 2D body is")
 	check(laser_part.visible and laser.hitbox.active, "a laser switched on shows again")
+
+## A platform reversed, paused, or moving only while a story flag is set; in 3D too.
+func _platform_settings(game: MDSWorldGame, view: MDS25DView, bodies: MDS25DClipBodies) -> void:
+	var mover := bodies.get_node("Mover1") as MDSPlatform
+	var part := view.rooms["Garden_01"].find_child("Mover1", true, false) as Node3D
+	bodies.set_part("Mover1", {"reverse": true})
+	await get_tree().physics_frame
+	var was := bodies.time_of(mover)
+	for i in 6:
+		await get_tree().physics_frame
+	var now := bodies.time_of(mover)
+	check(fposmod(was - now, 4.0) > 0.03 and fposmod(was - now, 4.0) < 1.0, "a platform set to reverse goes back through the clip (%.2f -> %.2f s)" % [was, now])
+	await get_tree().process_frame
+	var want := bodies._clip.position_track_interpolate(bodies._tracks[mover], bodies.time_of(mover))
+	check(absf(part.position.x - want.x) < 0.15 and mover.position.distance_to(bodies.place_of(mover)) < 3.0, "...in 2D and 3D alike (%.2f, %.2f)" % [part.position.x, want.x])
+	bodies.set_part("Mover1", {"paused": true})
+	await get_tree().physics_frame
+	was = bodies.time_of(mover)
+	var at := mover.position
+	for i in 6:
+		await get_tree().physics_frame
+	check(is_equal_approx(bodies.time_of(mover), was) and mover.position.distance_to(at) < 0.01, "paused, it stays where it is (%.3f %.3f %s %s)" % [was, bodies.time_of(mover), at, mover.position])
+	var kit := MDSGameplay.find(game)
+	if not kit:
+		kit = MDSGameplay.new()
+		kit.name = "Gameplay"
+		game.add_child(kit)
+		kit = MDSGameplay.find(game)
+	bodies.set_part("Mover1", {"paused": false, "flag": "lift_lever"})
+	if kit:
+		kit.set_flag("lift_lever", false)
+	for i in 6:
+		await get_tree().physics_frame
+	check(is_equal_approx(bodies.time_of(mover), was), "with a flag, it waits while the flag is clear")
+	if kit:
+		kit.set_flag("lift_lever", true)
+	for i in 6:
+		await get_tree().physics_frame
+	check(kit != null and not is_equal_approx(bodies.time_of(mover), was), "...and moves once the flag is set (a lever starts a lift) (%s %.3f %.3f)" % [kit, was, bodies.time_of(mover)])
+	bodies.set_part("Mover1", {"flag": "", "reverse": false})
 
 func _until(bodies: MDS25DClipBodies, seconds: float) -> void:
 	for i in 600:
