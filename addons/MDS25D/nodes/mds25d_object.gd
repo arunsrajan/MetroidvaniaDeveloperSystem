@@ -13,7 +13,7 @@ extends Node
 
 ## Kinds, and the classes that are each.
 const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch",
-	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow"]
+	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard"]
 
 ## A 3D scene to show. Empty: the built-in shape of [member kind] (or [member MDS25DView.object_models]).
 @export var scene: PackedScene:
@@ -22,7 +22,7 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 		if is_inside_tree() and not Engine.is_editor_hint():
 			rebuild()
 ## The built-in shape. auto: picked from the object's class ([method kind_of]).
-@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow") var kind := "auto"
+@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard") var kind := "auto"
 ## How far in front of (+) or behind (-) the play plane it stands (m).
 @export_range(-10.0, 10.0, 0.05) var depth := 0.0
 ## Hides the object's 2D drawing while the 3D shows.
@@ -76,7 +76,18 @@ static func kind_of(n: Node) -> String:
 		return "blade"
 	if n is MDSPlayerShadow:
 		return "shadow"
+	if n is MDSHazard and (n as MDSHazard).look != MDSHazard.Look.NONE and not _moved_by_clip(n):
+		return "hazard"
 	return ""
+
+## Whether [param n] is moved by an [MDS25DClipBodies] (its look is a part of the room's 3D scene).
+static func _moved_by_clip(n: Node) -> bool:
+	var p := n.get_parent()
+	while p:
+		if p is MDS25DClipBodies:
+			return true
+		p = p.get_parent()
+	return false
 
 func _enter_tree() -> void:
 	if not RenderingServer.frame_pre_draw.is_connected(_on_pre_draw):
@@ -159,6 +170,16 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 	var col: Variant = n.get(&"color")
 	var c: Color = col if col is Color else Color(0.9, 0.8, 0.5)
 	match p_kind:
+		"hazard":
+			if n is MDSHazard:
+				return MDS25DHazards.make(n as MDSHazard, ppm)
+			# Not a hazard: spikes of its size.
+			var stand_in := MDSHazard.new()
+			stand_in.size = size_of(n)
+			var made := MDS25DHazards.make(stand_in, ppm)
+			stand_in.free()
+			root.free()
+			return made
 		"ability":
 			var g: Variant = n.get(&"glow_color")
 			var gc: Color = g if g is Color else Color(1.0, 0.85, 0.45)
@@ -323,7 +344,7 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 ## Where the shape stands in the 2D world: the object's feet for things on the ground, its middle
 ## for things that float or are centred (pickups, bars, barriers, breakables).
 static func anchor_of(p_kind: String, n: Node2D, ppm: float) -> Vector2:
-	if p_kind in ["ability", "health", "coin", "gem", "bars", "breakable", "swing", "run_wall", "blade"]:
+	if p_kind in ["ability", "health", "coin", "gem", "bars", "breakable", "swing", "run_wall", "blade", "hazard"]:
 		return n.global_position
 	if p_kind == "shadow":
 		# Its feet.
@@ -368,6 +389,8 @@ func sync(delta := -1.0) -> void:
 
 func _show_state(ppm: float, dt: float) -> void:
 	match _kind:
+		"hazard":
+			MDS25DHazards.show_state(moving.get_parent() as Node3D, _object as MDSHazard, _time, dt, ppm)
 		"bars":
 			# Down (shut) to up (open): the arena door's own look, 0 open .. 1 shut.
 			var d: Variant = _object.get(&"_down")

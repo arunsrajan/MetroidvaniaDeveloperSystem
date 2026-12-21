@@ -25,6 +25,7 @@ var boss_active := false
 var _players: Array[AudioStreamPlayer] = []
 var _active := 0
 var _tweens: Array = [null, null]
+var _preloads: Dictionary = {} ## music paths of next-door areas asked for in the background
 
 func _ready() -> void:
 	for i in 2:
@@ -47,7 +48,9 @@ func _connect() -> void:
 	if game:
 		if not game.area_changed.is_connected(_on_area_changed):
 			game.area_changed.connect(_on_area_changed)
-			game.room_loaded.connect(func(_r: String) -> void: follow_area())
+			game.room_loaded.connect(func(_r: String) -> void:
+				follow_area()
+				preload_next_areas())
 		follow_area()
 
 func _on_area_changed(_from: String, _to: String) -> void:
@@ -62,7 +65,27 @@ func _area(area: String) -> Dictionary:
 
 func _stream(path: Variant) -> AudioStream:
 	var p := str(path) if path != null else ""
+	if _preloads.has(p):
+		_preloads.erase(p)
+		var s := ResourceLoader.load_threaded_get(p) as AudioStream
+		if s:
+			return s
 	return load(p) as AudioStream if not p.is_empty() and ResourceLoader.exists(p) else null
+
+## Loads the music of the areas the current room's gates lead into in the background, so changing
+## area doesn't wait for it to load.
+func preload_next_areas() -> void:
+	if not game or not game.world or not game.has_method(&"get_gate_rooms"):
+		return
+	for room: String in game.get_gate_rooms():
+		var area := game.world.get_room_area(room)
+		if area == game.current_area:
+			continue
+		var p := str(_area(area).get("music", ""))
+		if p.is_empty() or _preloads.has(p) or not ResourceLoader.exists(p) or ResourceLoader.has_cached(p):
+			continue
+		if ResourceLoader.load_threaded_request(p) == OK:
+			_preloads[p] = true
 
 ## Plays the current area's music (unless a boss's is on).
 func follow_area() -> void:

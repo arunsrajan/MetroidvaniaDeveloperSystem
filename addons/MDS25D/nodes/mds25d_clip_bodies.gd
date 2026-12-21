@@ -15,7 +15,19 @@ extends Node2D
 ##
 ## Pop-up hazards ([member pop_up], by name) stay where they are placed, which is where their part is
 ## when it is out, and hurt only while it is within [member pop_reach] of there. So the player
-## standing on them while they are in never counts as on safe ground.
+## standing on them while they are in never counts as on safe ground. They make their sounds as they
+## come out and go in ([method MDSHazard.set_out]), and they follow the hazard's switch
+## ([member MDSHazard.control]: TIMED, FLAG, MANUAL): while it is off, the part is held in, out of
+## the way, in 3D too, and doesn't hurt.
+##
+## Every other [MDSHazard] under it follows its switch too: while it is off its part (and the parts
+## under it) stops where it is, in 3D as well, and goes on from there when it comes back on, so a
+## saw stops on its rail and a crusher hangs still. A laser, fire jet or electric fence (by its
+## [member MDSHazard.look]) also goes dark: its part is hidden while it is off. A hazard always on
+## keeps the clip's time. Hazards sound as [MDSHazard] says (each look's built-in sounds, or yours).
+##
+## Each part can have a speed of its own ([member speeds], by name: one saw faster than another);
+## it is times [member speed], and the part goes at it in 2D and 3D alike.
 ##
 ## It goes on while the player is in a room next door ([member MDSWorldGame.stream_rooms]). Nothing
 ## moves in the editor.
@@ -26,6 +38,9 @@ const GROUP := &"mds25d_clip_bodies"
 @export var clip := "Traps"
 ## How fast it plays (1 as made), platforms and hazards alike.
 @export_range(0.0, 4.0, 0.05, "or_greater") var speed := 1.0
+## Speeds of single parts, by name ([code]*[/code] for any ending), times [member speed]:
+## [code]{"Saw1": 2.0, "Crusher*": 0.5}[/code]. A name of its own wins over one with a [code]*[/code].
+@export var speeds: Dictionary = {}
 ## Names of the [MDSHazard]s that pop up ([code]*[/code] for any ending).
 @export var pop_up: PackedStringArray = ["Spikes*"]
 ## How close (px) a pop-up hazard's part must be to its place to hurt.
@@ -38,6 +53,12 @@ var time := 0.0
 var _clip: Animation
 var _tracks := {} ## 2D node -> its part's position track
 var _popping := {} ## MDSHazard -> true
+var _in_place := {} ## pop-up MDSHazard -> its part's position (3D, local) when furthest in
+var _parts := {} ## MDSHazard -> its part in the 3D scene shown
+var _own := {} ## hazard or part with a speed of its own -> its own seconds into the clip (a hazard stands still while off)
+var _part_tracks := {} ## node with its own seconds -> [[track, path under its part]] (position, rotation, scale)
+## Hazard looks whose part is hidden while they are off.
+const DARK_WHEN_OFF := [MDSHazard.Look.LASER, MDSHazard.Look.FLAME, MDSHazard.Look.ELECTRIC]
 var _view: MDS25DView
 var _ppm := MDS25DSpace.DEFAULT_PPM
 
@@ -71,11 +92,19 @@ func _ready() -> void:
 			_tracks[n] = t
 			if n is MDSHazard and _pops_up(n.name):
 				_popping[n] = true
+				_in_place[n] = _furthest_in(n, t)
+			if n is MDSHazard or not is_equal_approx(_named_speed(String(n.name)), 1.0):
+				_own[n] = time
+	for n: Node2D in _own:
+		_part_tracks[n] = _tracks_of(String(n.name))
 	_move()
 
 func _physics_process(delta: float) -> void:
 	if _clip:
 		time = fposmod(time + delta * speed, _clip.length)
+		for n: Node in _own:
+			if is_instance_valid(n) and not _still(n):
+				_own[n] = fposmod(_own[n] + delta * speed_of(n), _clip.length)
 		_move()
 
 func _process(_delta: float) -> void:
@@ -89,12 +118,106 @@ func _process(_delta: float) -> void:
 	if shown.is_playing(clip):
 		shown.pause(clip)
 	shown.seek(clip, time)
+	_show_hazards(shown)
+
+## Shows each part with seconds of its own at them, a pop-up hazard held in while off, a laser,
+## fire jet or electric fence hidden while off.
+func _show_hazards(shown: MDS25DSceneAnimations) -> void:
+	for n: Node in _part_tracks:
+		if not is_instance_valid(n):
+			continue
+		var part := _part_of(n, shown)
+		if not part:
+			continue
+		var h := n as MDSHazard
+		if _popping.has(n) and not h.is_on():
+			part.position = _in_place[n]
+		elif not is_equal_approx(_own[n], time):
+			_pose(part, _part_tracks[n], _own[n])
+		if h and h.look in DARK_WHEN_OFF:
+			part.visible = h.is_out()
+
+## How fast [param n]'s part goes: [member speed] times its own ([member speeds]).
+func speed_of(n: Node) -> float:
+	return speed * _named_speed(String(n.name))
+
+func _named_speed(part_name: String) -> float:
+	if speeds.has(part_name):
+		return maxf(float(speeds[part_name]), 0.0)
+	for k: Variant in speeds:
+		if part_name.match(str(k)):
+			return maxf(float(speeds[k]), 0.0)
+	return 1.0
+
+## Whether [param n] stands still now: a hazard switched off.
+func _still(n: Node) -> bool:
+	return n is MDSHazard and not (n as MDSHazard).is_on()
+
+## The part of [param h] in the 3D scene shown, or null.
+func _part_of(h: Node, shown: MDS25DSceneAnimations) -> Node3D:
+	var found: Variant = _parts.get(h)
+	if not is_instance_valid(found) or not shown.root or not shown.root.is_ancestor_of(found):
+		found = shown.root.find_child(String(h.name), true, false) as Node3D if shown.root else null
+		_parts[h] = found
+	return found as Node3D
+
+## Puts [param part] and the parts under it as the clip has them at [param at] seconds.
+func _pose(part: Node3D, tracks: Array, at: float) -> void:
+	for pair: Array in tracks:
+		var n := part if String(pair[1]).is_empty() else part.get_node_or_null(NodePath(pair[1])) as Node3D
+		if not n:
+			continue
+		var t: int = pair[0]
+		match _clip.track_get_type(t):
+			Animation.TYPE_POSITION_3D:
+				n.position = _clip.position_track_interpolate(t, at)
+			Animation.TYPE_ROTATION_3D:
+				n.quaternion = _clip.rotation_track_interpolate(t, at)
+			Animation.TYPE_SCALE_3D:
+				n.scale = _clip.scale_track_interpolate(t, at)
+
+## The clip's position, rotation and scale tracks of the part named [param part_name] and the parts
+## under it: [[track, path under the part]].
+func _tracks_of(part_name: String) -> Array:
+	var out: Array = []
+	for t in _clip.get_track_count():
+		if not _clip.track_get_type(t) in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:
+			continue
+		var path := _clip.track_get_path(t)
+		for i in path.get_name_count():
+			if String(path.get_name(i)) == part_name:
+				var rest := PackedStringArray()
+				for k in range(i + 1, path.get_name_count()):
+					rest.append(String(path.get_name(k)))
+				out.append([t, "/".join(rest)])
+				break
+	return out
+
+## Seconds into the clip [param n]'s part is at: its own (a hazard, or a part with its own speed), else the clip's.
+func time_of(n: Node2D) -> float:
+	return _own.get(n, time)
+
+## Whether [param n] (a pop-up hazard) is held in now because it is switched off.
+func is_held_in(n: MDSHazard) -> bool:
+	return _popping.has(n) and not n.is_on()
+
+## The position (3D, local) along track [param t] of [param n]'s part furthest from where it is out.
+func _furthest_in(n: Node2D, t: int) -> Vector3:
+	var best := _clip.position_track_interpolate(t, 0.0)
+	var far := -1.0
+	for i in 65:
+		var at := _clip.position_track_interpolate(t, _clip.length * i / 64.0)
+		var d := (Vector2(at.x, -at.y) * _ppm - position).distance_to(n.position)
+		if d > far:
+			far = d
+			best = at
+	return best
 
 ## Where (px, in the room) the part of [param n] is [param ahead] seconds from now.
 func place_of(n: Node2D, ahead := 0.0) -> Vector2:
 	if not _clip or not _tracks.has(n):
 		return n.position
-	var at := _clip.position_track_interpolate(_tracks[n], fposmod(time + ahead * speed, _clip.length))
+	var at := _clip.position_track_interpolate(_tracks[n], fposmod(time_of(n) + (0.0 if _still(n) else ahead * speed_of(n)), _clip.length))
 	return Vector2(at.x, -at.y) * _ppm - position
 
 func _move() -> void:
@@ -104,8 +227,8 @@ func _move() -> void:
 		var to := place_of(n)
 		if not _popping.has(n):
 			n.position = to
-		elif (n as MDSHazard).hitbox:
-			(n as MDSHazard).hitbox.active = to.distance_to(n.position) <= pop_reach
+		else:
+			(n as MDSHazard).set_out(to.distance_to(n.position) <= pop_reach)
 
 func _pops_up(n: String) -> bool:
 	for p in pop_up:

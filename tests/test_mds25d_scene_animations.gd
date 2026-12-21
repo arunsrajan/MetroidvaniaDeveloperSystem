@@ -2,7 +2,7 @@ extends "res://tests/test_case.gd"
 ## MDS 2.5D's scene animations ([MDS25DSceneAnimations]): the clips made in a room's own 3D scene
 ## (a .glb from Blender: one AnimationPlayer, a clip for each moving part) play as the room loads,
 ## all at once; what plays, loops, how fast and a story flag that plays a clip come from the room
-## value [constant MDS25DView.ROOM_ANIM_KEY]; game code plays, pauses, stops and speeds them; props'
+## value [constant MDS25DView.ROOM_ANIM_KEY], and so do each clip's sounds; game code plays, pauses, stops and speeds them; props'
 ## scenes play theirs; the view, the 2.5D preview dock and the World panel's fields.
 
 const Fixture := preload("res://tests/game_fixture.gd")
@@ -26,6 +26,7 @@ func _run() -> void:
 	await _settings()
 	await _controls()
 	await _flags()
+	await _sounds()
 	_names_and_reading()
 	await _props()
 	await _view_in_game()
@@ -96,6 +97,45 @@ func _settings() -> void:
 	a._process(0.25)
 	check(absf((made[0].get_node("Gate") as Node3D).position.y - Anim.GATE_RISE * 0.75) < 0.05, "the view's speed multiplies it (half times two: a quarter more in 0.25 s)")
 	made[0].queue_free()
+	await get_tree().process_frame
+
+func _sounds() -> void:
+	var made := _scene({"clips": {"WheelSpin": {"sound": "saw", "hit_sound": "crusher", "hit_times": [0.5], "sound_volume_db": -3.0, "sound_range": 20.0},
+		"GateOpen": {"loop": false, "play": false, "sound": "spikes", "sound_at": "Vine"}, "VineSway": {"sound": "res://tests/tmp/no_such.ogg"}}})
+	var root: Node3D = made[0]
+	var a: MDS25DSceneAnimations = made[1]
+	var hum := a.clip_sound("WheelSpin")
+	var thud := a.clip_hit_sound("WheelSpin")
+	check(hum and thud and hum.stream == MDSHazardSounds.get_sound(MDSHazard.Look.SAW, "loop") and thud.stream == MDSHazardSounds.get_sound(MDSHazard.Look.CRUSHER, "hit"), "a clip's sound and hit sound, built-in ones by name")
+	check(hum and hum.get_parent() == root.get_node("Wheel") and is_equal_approx(hum.volume_db, -3.0) and is_equal_approx(hum.max_distance, 20.0), "...come from the part the clip moves, as loud and as far as set")
+	check(a.clip_sound("VineSway") == null and a.clip_sound("Nope") == null, "a sound file that isn't there makes none")
+	check(MDS25DSceneAnimations.sound_stream("res://tests/tmp/no_such.ogg") == null and MDS25DSceneAnimations.sound_stream("LASER") == MDSHazardSounds.get_sound(MDSHazard.Look.LASER, "loop"), "sound_stream() reads a built-in name (any case) or a file")
+	a._process(0.1)
+	check(hum.playing and not thud.playing, "a looping clip's sound plays while it plays")
+	a._process(0.5)
+	check(thud.playing, "...and its hit sound when it gets to a hit time (0.5 s)")
+	a.pause()
+	a._process(0.1)
+	check(not hum.playing, "paused, it is quiet")
+	a.resume()
+	a._process(0.1)
+	check(hum.playing, "...and sounds again as it plays on")
+	root.visible = false
+	a._process(0.1)
+	check(not hum.playing, "nothing sounds while the scene is hidden (a room made ahead)")
+	root.visible = true
+	var clang := a.clip_sound("GateOpen")
+	check(clang and clang.get_parent() == root.get_node("Vine") and clang.stream == MDSHazardSounds.get_sound(MDSHazard.Look.SPIKES, "on"), "sound_at puts a clip's sound on another part; a clip that doesn't loop gets the one-off sound")
+	a._process(0.05)
+	check(not clang.playing, "...quiet until the clip plays")
+	a.play("GateOpen")
+	a._process(0.05)
+	check(clang.playing, "...it sounds once as the clip starts")
+	a.set_clip_speed("WheelSpin", 2.0)
+	a._process(0.05)
+	check(is_equal_approx(hum.pitch_scale, 2.0), "a faster clip sounds higher")
+	check(MDS25DSceneAnimations._passed(1.9, 0.1, 0.0, 2.0) and MDS25DSceneAnimations._passed(0.4, 0.6, 0.5, 2.0) and not MDS25DSceneAnimations._passed(0.6, 0.9, 0.5, 2.0) and MDS25DSceneAnimations._passed(0.6, 0.4, 0.5, 2.0, true), "hit times are found across the loop's end and playing backwards")
+	root.queue_free()
 	await get_tree().process_frame
 
 func _controls() -> void:

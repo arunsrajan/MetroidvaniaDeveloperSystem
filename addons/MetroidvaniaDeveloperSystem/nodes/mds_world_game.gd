@@ -61,6 +61,10 @@ signal map_pin_removed(id: String)
 ## Emitted with [member stream_rooms] when a room around the current one has loaded, in place
 ## (it is in [member streamed]).
 signal room_streamed(room_id: String)
+## Emitted in a room change once the new room is in the tree and the player is placed in it,
+## before the camera moves over and the screen fades back in ([signal room_loaded] comes after).
+## What draws a room (MDS 2.5D's 3D) is built here, so a slide or a fade shows it as it comes.
+signal room_placed(room_id: String)
 ## The map of [param area] was found ([method map_area]: an [MDSMapPickup], an [MDSMapStation],
 ## an [MDSMapEffect] bought in a shop): its rooms show on the map before they are visited.
 signal area_mapped(area: String)
@@ -99,6 +103,9 @@ static var instance: MDSWorldGame
 ## How far (px) past the current room's rectangles [member stream_rooms] keeps rooms loaded. At
 ## least half the view, so the camera never shows a room before it has loaded.
 @export var stream_margin := 640.0
+## The rooms the current room's gates lead to are loaded in the background as soon as it is
+## entered, so going through a gate finds the next room loaded and changes at once, with no wait.
+@export var preload_gate_rooms := true
 ## Fade to black between rooms (seconds, 0 = instant). With a room camera, its
 ## transition settings are used instead.
 @export var fade_time := 0.2
@@ -260,6 +267,7 @@ var _scene_look: MDSPipelineAsset ## the Look of a pipeline found in the game sc
 var _stream_wanted: Array[String] = []
 var _stream_requested: Dictionary = {} ## scene paths asked for in the background
 var _stream_failed: Dictionary = {}
+var _preloads: Dictionary = {} ## scene path of a gate room -> its MDSBackgroundLoad
 var _neighbours: Dictionary = {} ## room id -> get_stream_neighbours()
 var _camera_bounds: Dictionary = {} ## room id -> get_camera_bounds() with stream_rooms
 var _exploration_timer: Timer
@@ -270,6 +278,10 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if instance == self:
 		instance = null
+	# Rooms being loaded ahead are waited for and let go.
+	for l: MDSBackgroundLoad in _preloads.values():
+		l.finish()
+	_preloads.clear()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and world:
@@ -477,6 +489,7 @@ func load_room(room: String, entry_gate := "", world_position := Vector2.INF, tr
 		if land_beside_holes and entry and entry.get_side() == "bot" and entry.mode == MDSGate.Mode.TOUCH and not entry.link:
 			await _land_beside_hole(entry, player_mode)
 	_warn_missing_gate_nodes(id, path)
+	room_placed.emit(id)
 	if room_camera:
 		await room_camera.enter_room(id, style, previous_center)
 	elif camera:
@@ -532,6 +545,7 @@ func _arrived(previous: String, id: String) -> void:
 	check_objectives()
 	_show_objective_on_map()
 	_restream()
+	_preload_gate_rooms()
 	# Last: awaiting room_loaded means everything above has happened.
 	room_loaded.emit(id)
 
@@ -625,8 +639,64 @@ func _pump_stream() -> void:
 				_stream_failed[id] = true
 				push_warning("MDSWorldGame: room '%s' can't be loaded around the player (%s)." % [id, path])
 
+## The rooms the gates of room [param id] (empty: the current one) lead to, each once.
+func get_gate_rooms(id := "") -> Array[String]:
+	id = current_room if id.is_empty() else id
+	var out: Array[String] = []
+	if not world or not world.has_room(id):
+		return out
+	for g: String in world.get_gates(id):
+		var to := str(world.get_transition(id, g).get("room", ""))
+		if not to.is_empty() and to != id and not out.has(to):
+			out.append(to)
+	for link in world.get_links():
+		for ends: Array in [["a", "b"], ["b", "a"]]:
+			if str(link.get(ends[0], "")) == id:
+				var to := str(link.get(ends[1], ""))
+				if world.has_room(to) and to != id and not out.has(to):
+					out.append(to)
+	return out
+
+## With [member preload_gate_rooms]: asks for the scenes of the rooms the current room's gates
+## lead to in the background; those asked for before and no longer next door are let go.
+func _preload_gate_rooms() -> void:
+	var wanted := {}
+	if preload_gate_rooms:
+		for to in get_gate_rooms():
+			var path := world.get_scene_path(to)
+			if path.is_empty() or not ResourceLoader.exists(path):
+				continue
+			wanted[path] = true
+			if not _preloads.has(path) and not _stream_requested.has(path):
+				var l := MDSBackgroundLoad.start(path)
+				if l:
+					_preloads[path] = l
+	for path: String in _preloads.keys():
+		if wanted.has(path):
+			continue
+		var l: MDSBackgroundLoad = _preloads[path]
+		if l.is_done():
+			# Let go once done (waiting now would stop the game).
+			l.finish()
+			_preloads.erase(path)
+
+## Whether room [param id]'s scene has loaded in the background ([member preload_gate_rooms],
+## [member stream_rooms]).
+func is_room_preloaded(id: String) -> bool:
+	var path := world.get_scene_path(id) if world else ""
+	if _preloads.has(path):
+		return (_preloads[path] as MDSBackgroundLoad).is_done()
+	return _stream_requested.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED
+
 ## The scene of a room: the one loaded in the background when it was asked for, else loaded now.
 func _room_scene(path: String) -> PackedScene:
+	if _preloads.has(path):
+		# Loaded ahead (unless the file was saved again since: an editor tool, a test).
+		var l: MDSBackgroundLoad = _preloads[path]
+		_preloads.erase(path)
+		var pre := l.take() as PackedScene
+		if pre:
+			return pre
 	if _stream_requested.has(path):
 		_stream_requested.erase(path)
 		var scene := ResourceLoader.load_threaded_get(path) as PackedScene
@@ -716,6 +786,7 @@ func _enter_streamed(id: String) -> void:
 	current_room = id
 	_attach_room(room_node, id)
 	_warn_missing_gate_nodes(id, world.get_scene_path(id))
+	room_placed.emit(id)
 	if room_camera:
 		await room_camera.enter_room(id, MDSRoomCamera.Transition.BLEND, previous_center)
 	elif camera:

@@ -44,7 +44,7 @@ Every MDS object you use to make a game, from the ones every game needs to the o
 | 22 | `MDSSlotUpgrade` | Progression | A notch for equipment: one more slot (`MDSGameplay.equip_slots`) for charms |
 | 23 | `MDSCurrencyPickup` | Progression | Currency (Hollow Knight's geo): `amount` of it, pulled to the player who comes near, never persistent |
 | 24 | `MDSCheckpoint` | Progression | A checkpoint in a room of hazards: touched, it is where spikes and pits (`MDSHazard` RESPAWN, lava) send the player back to, in this room, instead of... |
-| 25 | `MDSHazard` | Progression | Spikes, thorns or a pit: an area of `size` (centred on the node) with an `MDSHitbox` of the HAZARD team |
+| 25 | `MDSHazard` | Progression | Spikes, thorns or a pit, a saw, a laser, a fire jet, a crusher or an electric fence: an area of `size` with an `MDSHitbox` of the HAZARD team, on always, on a timer, by a story flag or from game code, with sound |
 | 26 | `MDSClimbable` | Progression | A ladder or vines: with the `climb` ability, up or down while in it climbs |
 | 27 | `MDSSwimZone` | Progression | Water the player is in: with the `swim` ability it swims freely, without it it sinks slowly and moves slower |
 | 28 | `MDSGrapplePoint` | Progression | A ring the player's grapple hooks (`grapple` ability): the nearest one in reach and in sight when grapple is pressed pulls the player to it |
@@ -925,11 +925,13 @@ A checkpoint in a room of hazards: touched, it is where spikes and pits (`MDSHaz
 
 **Is a:** `MDSHazard` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/combat/mds_hazard.gd`
 
-Spikes, thorns or a pit: an area of `size` (centred on the node) with an `MDSHitbox` of the HAZARD team. DAMAGE hurts the player and knocks it back; RESPAWN hurts it, then puts it back on the last safe ground (or the `MDSCheckpoint` touched in the room), as Hollow Knight's spikes do. While the player touches it no ground counts as safe. The player's down attack in the air bounces off it (pogo). Nothing is saved: benches stay the only save points.
+Spikes, thorns or a pit, a saw, a laser, a fire jet, a crusher or an electric fence: an area of `size` (centred on the node) with an `MDSHitbox` of the HAZARD team. DAMAGE hurts the player and knocks it back; RESPAWN hurts it, then puts it back on the last safe ground (or the `MDSCheckpoint` touched in the room), as Hollow Knight's spikes do. While the player touches it no ground counts as safe. The player's down attack in the air bounces off it (pogo). Nothing is saved: benches stay the only save points.
+
+`control` turns it on and off: TIMED by a cycle (`on_time`, `off_time`, `time_offset`, with a warning `warn_time` before it comes on), FLAG while a story flag is set (an `MDSSwitch`'s; `flag_inverted` for the other way round), MANUAL from game code (`turn_on()`, `turn_off()`, `toggle()`). Off, it doesn't hurt. `travel` moves it there and back while it is on (`travel_time`, `travel_wait`; `travel_style` CRUSH slams out fast and rises slowly). It makes sound as it warns, comes on, runs and goes off: built-in sounds for each look (`MDSHazardSounds`) or your own (`sound_on`, `sound_loop`, `sound_warn`, `sound_off`, `sound_hit`). Signals `turned_on`, `turned_off`, `warned` and `slammed` tell, and MDS 2.5D shows each look in 3D. Pop-up spikes animated in a room's 3D scene (under an `MDS25DClipBodies`) follow `control` too: off, their part stays in and they don't hurt; they sound as they come out and go in (`set_out()`, `is_out()`).
 
 **Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSHazard`. Also on the Room view's **Effects > Gameplay Objects** menu.
 
-**Use it in your game:** Spikes, thorns or a pit: an area of `size`. RESPAWN mode hurts and sends the player back to safe ground (Hollow Knight's spikes); DAMAGE only hurts. A down attack bounces off it (pogo).
+**Use it in your game:** Spikes, thorns or a pit: an area of `size`. RESPAWN mode hurts and sends the player back to safe ground (Hollow Knight's spikes); DAMAGE only hurts. A down attack bounces off it (pogo). For a trap that comes and goes, set `control` to TIMED (fire jets in a row, each with its own `time_offset`), FLAG (lasers a lever turns off) or MANUAL (game code), and `travel` for a saw on a rail or a crusher.
 
 **Inspector properties**:
 
@@ -939,7 +941,11 @@ Spikes, thorns or a pit: an area of `size` (centred on the node) with an `MDSHit
 | `damage` | int | `1` | Health lost per touch. |
 | `knockback` |  | `Vector2(240, -340)` | _(not documented)_ |
 | `size` |  | `Vector2(128, 32)` | The hazard's area (px, centred). |
-| `look` | Look | `Look.SPIKES` | SPIKES, THORNS, PIT or NONE (your own art). |
+| `look` | Look | `Look.SPIKES` | SPIKES, THORNS, PIT, NONE (your own art), SAW, LASER, FLAME (a fire jet), CRUSHER or ELECTRIC (a fence). |
+| `control` | Switching | `Switching.ALWAYS` | ALWAYS, TIMED (`on_time`, `off_time`, `time_offset`), FLAG (`flag`, `flag_inverted`) or MANUAL (`start_on`; `turn_on()`, `turn_off()`, `toggle()`). |
+| `warn_time` | float | `0.4` | Seconds of warning before it comes on (a timed one, or `turn_on(true)`). |
+| `travel` | Vector2 | `Vector2(0, 0)` | How far it moves there and back while on (px); `travel_time`, `travel_wait`, `travel_style` (SMOOTH or CRUSH). |
+| `sound` | bool | `true` | Sounds as it warns, comes on, runs and goes off; the look's built-in ones unless `sound_on`, `sound_loop`, `sound_warn`, `sound_off` or `sound_hit` are set. `sound_volume_db`, `sound_range`, `sound_bus`. |
 | `color` |  | `Color(0.78, 0.78, 0.82)` | _(not documented)_ |
 | `damage_type` | String | `"physical"` | The hit's damage type (resistances scale it). |
 | `status` | MDSStatusEffect |  | A status it puts on the player as it hurts it: a swamp that poisons, embers that burn. |
