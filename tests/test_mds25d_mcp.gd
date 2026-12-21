@@ -17,13 +17,14 @@ func _run() -> void:
 	await _model_tools()
 	await _object_and_room_tools()
 	await _room_animation_tools()
+	await _hazard_and_background_tools()
 	end_server()
 	MDSMcpProtocol.unregister_group(TOOLS)
 
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_room_animations", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_room_animations", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -278,6 +279,38 @@ func _room_animation_tools() -> void:
 	check(v.room_animations == false and is_equal_approx(float(v.animation_speed), 0.75), "the view's room animations and their speed are set (%s)" % v)
 	await ok("mds25d_view", {"game": GAME, "room_animations": true, "animation_speed": 1.0})
 	await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": ""})
+
+func _hazard_and_background_tools() -> void:
+	var scene := WORK + "/g/hazards.tscn"
+	await ok("mds_scene_create", {"path": scene, "class": "Node2D"})
+	var r: Dictionary = await ok("mds25d_add_hazard", {"scene": scene, "pos": {"x": 400, "y": 560}, "look": "flame", "size": {"x": 40, "y": 160},
+		"control": "timed", "on_time": 1.5, "off_time": 2.0, "warn_time": 0.5, "time_offset": 0.75, "mode": "damage", "damage": 2, "sound_volume_db": -8})
+	check(r.look == "flame" and r.control == "timed", "a fire jet is added, timed (%s)" % r)
+	var root := (load_fresh(scene) as PackedScene).instantiate()
+	var jet := root.get_node_or_null(NodePath(str(r.node))) as MDSHazard
+	check(jet and jet.look == MDSHazard.Look.FLAME and jet.control == MDSHazard.Switching.TIMED and is_equal_approx(jet.off_time, 2.0)
+		and is_equal_approx(jet.time_offset, 0.75) and jet.mode == MDSHazard.Mode.DAMAGE and jet.damage == 2 and jet.size == Vector2(40, 160), "...as asked, in the scene")
+	root.free()
+	r = await ok("mds25d_add_hazard", {"scene": scene, "pos": {"x": 700, "y": 300}, "look": "crusher", "travel": {"x": 0, "y": 200}, "travel_style": "crush", "control": "flag", "flag": "press_on", "name": "Press"})
+	root = (load_fresh(scene) as PackedScene).instantiate()
+	var press := root.get_node_or_null(^"Press") as MDSHazard
+	check(press and press.travel == Vector2(0, 200) and press.travel_style == MDSHazard.Travel.CRUSH and press.flag == "press_on", "a crusher on a flag, slamming down 200 px")
+	root.free()
+	var g: Dictionary = await ok("mds25d_get", {"scene": scene})
+	check(g.room.get("hazards", []).size() == 2, "mds25d_get lists a room's hazards (%s)" % [g.room.get("hazards")])
+	var b: Dictionary = await ok("mds25d_background", {"world": WORLD, "room": "R1", "preset": "storm"})
+	check(b.room_preset == "storm" and b.shown == "storm", "a room's 3D background preset is set (%s)" % b)
+	check(str(MDSWorld.load_world(WORLD).get_room_value("R1", MDS25DView.ROOM_BACKGROUND_KEY, "")) == "storm", "...in the world file")
+	b = await ok("mds25d_background", {"world": WORLD, "area": "A", "preset": "forest"})
+	check(b.area_preset == "forest", "an area's, for all its rooms")
+	b = await ok("mds25d_background", {"world": WORLD, "room": "R2"})
+	check(b.shown == "forest", "a room with none of its own shows its area's (%s)" % b)
+	b = await ok("mds25d_background", {"world": WORLD, "preset": "none"})
+	check(b.world_preset == "none", "and the world's")
+	await refused("mds25d_background", {"world": WORLD, "area": "Nope", "preset": "forest"}, "area_not_found")
+	var v: Dictionary = await ok("mds25d_view", {"game": GAME, "background_3d": true, "background_preset": "embers", "background_depth": 60, "transition_time": 0.15, "preload_rooms": false})
+	check(v.background_preset == "embers" and is_equal_approx(float(v.background_depth), 60.0) and is_equal_approx(float(v.transition_time), 0.15) and v.preload_rooms == false, "the view's background and room change settings are set (%s)" % v)
+	await ok("mds25d_view", {"game": GAME, "background_preset": "auto", "background_depth": 40, "transition_time": 0.2, "preload_rooms": true})
 
 ## The view in the game scene file (its scene root is freed by [method _free_owner]).
 func _game_view() -> MDS25DView:

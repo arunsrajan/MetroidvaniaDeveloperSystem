@@ -19,8 +19,10 @@ extends Node
 ## [MDS25DProp]s in a room are shown in 3D, MDS's 2D lights light the 3D too ([member lights_3d]),
 ## hit particles and dust fly in 3D ([member effects_3d]), MDS's water and waterfalls stand in 3D
 ## ([member water_3d]), machine props turn ([member MDS25DProp.spin]), the animations made in a room's
-## own 3D scene play ([member room_animations], [method animations]), and a room's [MDS25DPath]
-## bends its play plane in 3D. [member art_style] gives it all one look (toon bands and an outline).
+## own 3D scene play ([member room_animations], [method animations]), hazards show in 3D, an
+## animated 3D background stands behind each room ([member background_3d]), the rooms next door are
+## readied ahead so a room change doesn't stop ([member preload_rooms], [member transition_time]),
+## and a room's [MDS25DPath] bends its play plane in 3D. [member art_style] gives it all one look (toon bands and an outline).
 ##
 ## With MDS-SRP running ([MDSPipeline]), the 3D world is drawn inside the pipeline's world layer, so
 ## the Look's glow, fog, light shafts and colour grading cover the 3D rooms too.
@@ -37,6 +39,9 @@ const ROOM_SCENE_KEY := "scene_3d"
 ## The room key saying how its 3D scene's own animations play ([MDS25DSceneAnimations]):
 ## {play, speed, clips: {clip: {play, loop, speed, flag}}}.
 const ROOM_ANIM_KEY := "scene_3d_animations"
+## The value (on a room, its area, or the world's settings) naming a room's 3D background preset
+## ("none", "auto", or one of [constant MDS25DBackground.PRESETS]).
+const ROOM_BACKGROUND_KEY := "background_3d"
 
 ## The game shown. Empty: the parent, else the running [MDSWorldGame].
 @export var game: MDSWorldGame
@@ -58,7 +63,7 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 ## Hide the room's flat ground (it still collides).
 @export var hide_2d_ground := true
 ## Hide the 2D backgrounds (parallax, animated backgrounds, backdrops): they would be drawn over the
-## 3D world. They come back as layers in depth in a later version of MDS 2.5D.
+## 3D world. The room's animated background comes back in 3D as the far sky of [member background_3d].
 @export var hide_2d_backgrounds := true
 ## Bodies in these groups get an [MDS25DModel] (the built-in figure) if they have none.
 @export var auto_models: PackedStringArray = ["player", "enemy", "boss"]
@@ -105,6 +110,32 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 ## How far a waterfall stands from the play plane (m; - behind). A fall set to BACKGROUND or
 ## FOREGROUND, or with the metadata [code]mds25d_depth[/code], stands where that says.
 @export_range(-30.0, 10.0, 0.05) var waterfall_depth := -0.4
+@export_group("Background")
+## An animated 3D background behind every room ([MDS25DBackground]): the room's own animated
+## background (its [code]background[/code], as MDS draws it in 2D) as a far sky, silhouette layers
+## in the haze between (hills, trees, kelp, spires, crystals, pines, mushrooms, ruins) that sway and
+## glow, light shafts, and particles in the air (leaves, bubbles, embers, snow, rain, spores).
+@export var background_3d := true
+## The preset: auto picks it from the room's 2D background ([method MDS25DBackground.preset_for_style];
+## a room without one has none, and keeps its plain back wall).
+## A room, its area or the world can set their own with the value [constant ROOM_BACKGROUND_KEY].
+@export_enum("auto", "none", "hills", "forest", "water", "embers", "crystals", "snow", "storm", "spores", "ruins", "sky") var background_preset := "auto"
+## Shows the room's 2D animated background as the far sky (off: a plain gradient sky).
+@export var background_sky := true
+## A room with a 3D background has no plain back wall ([member MDS25DRoomStyle.back_wall]), so the
+## background shows behind it.
+@export var background_replaces_wall := true
+## How far behind the play plane the sky is (m).
+@export_range(5.0, 300.0, 1.0) var background_depth := 40.0
+@export_group("Room changes")
+## Readies the 3D of the rooms the current room's gates lead to while the player is still here: a
+## room's own 3D scene is loaded in the background and put in the 3D world unseen, so its shaders
+## and textures are ready on the graphics card; going through the gate then shows the room at once,
+## with no stop. (The game loads their 2D scenes ahead too: [member MDSWorldGame.preload_gate_rooms].)
+@export var preload_rooms := true
+## How long a room change takes (s), out and back in together: the fade to black and back, or a
+## slide or blend of the camera. 0: the game's own ([member MDSRoomCamera.transition_time]).
+@export_range(0.0, 2.0, 0.01) var transition_time := 0.2
 @export_group("Animations")
 ## Plays the animations made in a room's own 3D scene (a .glb's clips from Blender: a turning wheel,
 ## swaying plants) as the room loads, as its [constant ROOM_ANIM_KEY] value says, and those in
@@ -147,6 +178,12 @@ var _hidden: Array = [] ## [CanvasItem, what it was]
 var _sun: DirectionalLight3D
 var _env: WorldEnvironment
 var _room_nodes: Dictionary = {} ## room id -> the 2D room node it was built from
+var _backgrounds: Dictionary = {} ## room id -> MDS25DBackground
+var _warm_bg: Dictionary = {} ## room id -> its MDS25DBackground made ahead, unseen
+var _open_style: MDS25DRoomStyle ## room_style without its back wall, for rooms with a 3D background
+var _open_style_of: MDS25DRoomStyle
+var _warm: Dictionary = {} ## room id -> {path, node}: a gate room's 3D scene, ready and unseen
+var _warming: Dictionary = {} ## room id -> MDSBackgroundLoad of its 3D scene
 
 ## The view of [param tree], or null.
 static func find(tree: SceneTree) -> MDS25DView:
@@ -175,6 +212,9 @@ func _ready() -> void:
 			game.depth_25d = 2
 		game.room_loaded.connect(_on_room_loaded)
 		game.room_streamed.connect(_on_room_streamed)
+		if game.has_signal(&"room_placed"):
+			game.room_placed.connect(_on_room_placed)
+		_apply_transition_time()
 	root3d = Node3D.new()
 	root3d.name = "World3D"
 	add_child(root3d)
@@ -330,6 +370,9 @@ func _process(delta: float) -> void:
 		return
 	_follow_pipeline()
 	_time += delta
+	if not _warming.is_empty():
+		_pump_warm()
+	_tick_backgrounds(delta)
 	MDS25DShapes.spin_all(get_tree(), 0.0 if animations_paused else delta * animation_speed)
 	if lights:
 		lights.prune()
@@ -344,6 +387,25 @@ func _process(delta: float) -> void:
 # --- Rooms --------------------------------------------------------------------------------------
 
 func _on_room_loaded(id: String) -> void:
+	_place_current(id)
+	# Rooms no longer loaded (left behind, unstreamed) go.
+	for other: String in rooms.keys():
+		var n: Node = _room_nodes.get(other)
+		if other != id and (not is_instance_valid(n) or not n.is_inside_tree()):
+			remove_room(other)
+	if preload_rooms:
+		var next: Array = game.get_gate_rooms(id) if game.has_method(&"get_gate_rooms") else []
+		warm_rooms(next)
+		_warm_backgrounds(next)
+
+## The new room is in place, before the camera moves over and the screen fades back in: its 3D is
+## built now, so the change shows it (a slide sees both rooms).
+func _on_room_placed(id: String) -> void:
+	_apply_transition_time()
+	_place_current(id)
+
+## Shows the current room [param id] in 3D (once a room change has put it in place).
+func _place_current(id: String) -> void:
 	if not _settings_read and game.world:
 		# The game reads its world after its children are ready.
 		_settings_read = true
@@ -361,11 +423,91 @@ func _on_room_loaded(id: String) -> void:
 				remove_room(other)
 		remove_room(id)
 	_show_room(id, game.room_node)
-	# Rooms no longer loaded (left behind, unstreamed) go.
-	for other: String in rooms.keys():
-		var n: Node = _room_nodes.get(other)
-		if other != id and (not is_instance_valid(n) or not n.is_inside_tree()):
-			remove_room(other)
+
+## Makes room changes take [member transition_time].
+func _apply_transition_time() -> void:
+	if transition_time <= 0.0 or not game:
+		return
+	game.fade_time = transition_time * 0.5
+	if game.room_camera:
+		game.room_camera.transition_time = transition_time
+
+# --- Rooms readied ahead (preload_rooms) ---------------------------------------------------------
+
+## Readies the 3D scenes of rooms [param ids] unseen ([member preload_rooms]); those readied before
+## and not named go.
+func warm_rooms(ids: Array) -> void:
+	for id: String in _warm.keys():
+		if not ids.has(id):
+			_drop_warm(id)
+	for id: String in _warming.keys():
+		if not ids.has(id) and (_warming[id] as MDSBackgroundLoad).is_done():
+			(_warming[id] as MDSBackgroundLoad).finish()
+			_warming.erase(id)
+	for id: String in ids:
+		if rooms.has(id) or _warm.has(id) or _warming.has(id):
+			continue
+		var path := scene_path_of(id)
+		if path.is_empty() or not ResourceLoader.exists(path):
+			continue
+		var l := MDSBackgroundLoad.start(path)
+		if l:
+			_warming[id] = l
+	if not _warming.is_empty():
+		_pump_warm()
+
+## The 3D scene room [param id] names ([constant ROOM_SCENE_KEY]), or "".
+func scene_path_of(id: String) -> String:
+	return str(game.world.get_room_value(id, ROOM_SCENE_KEY, "")) if game and game.world else ""
+
+## Whether room [param id]'s 3D scene is loaded and ready unseen.
+func is_room_warm(id: String) -> bool:
+	return _warm.has(id)
+
+func _pump_warm() -> void:
+	for id: String in _warming.keys():
+		var l: MDSBackgroundLoad = _warming[id]
+		if not l.is_done():
+			continue
+		_warming.erase(id)
+		var scene := l.take() as PackedScene
+		var inst := scene.instantiate() if scene else null
+		if not inst is Node3D:
+			if inst:
+				inst.free()
+			continue
+		var n3 := inst as Node3D
+		n3.name = "Warm3D_%s" % id
+		# In the 3D world but not drawn: Godot readies its shaders and textures now.
+		n3.visible = false
+		root3d.add_child(n3)
+		_warm[id] = {"path": l.path, "node": n3, "time": l.file_time}
+		return # one a frame
+
+func _drop_warm(id: String) -> void:
+	var w: Dictionary = _warm.get(id, {})
+	_warm.erase(id)
+	var n: Node = w.get("node")
+	if is_instance_valid(n):
+		n.queue_free()
+
+## Room [param id]'s 3D scene readied ahead, taken out of the ready ones (null when none for [param path]).
+func _take_warm(id: String, path: String) -> Node3D:
+	var w: Dictionary = _warm.get(id, {})
+	if w.is_empty():
+		return null
+	_warm.erase(id)
+	var n := w.get("node") as Node3D
+	if not is_instance_valid(n):
+		return null
+	if str(w.get("path", "")) != path or FileAccess.get_modified_time(path) != int(w.get("time", -1)):
+		# Another scene now, or the file saved again since: built afresh.
+		n.queue_free()
+		return null
+	if n.get_parent():
+		n.get_parent().remove_child(n)
+	n.visible = true
+	return n
 
 func _on_room_streamed(id: String) -> void:
 	_show_room(id, game.streamed.get(id))
@@ -387,6 +529,8 @@ func _show_room(id: String, room: Node2D) -> void:
 		art_style.apply(built, true)
 	if water_3d:
 		_add_water(room, built)
+	if background_3d:
+		_add_background(id, built)
 	if draw_distance > 0.0:
 		set_draw_distance(built, draw_distance)
 	root3d.add_child(built)
@@ -455,13 +599,26 @@ func build_room(id: String, room: Node2D) -> Node3D:
 	if game and game.world:
 		path = str(game.world.get_room_value(id, ROOM_SCENE_KEY, ""))
 	if not path.is_empty() and ResourceLoader.exists(path):
-		var n3 := room_scene(path, room, mapping)
+		var n3 := _take_warm(id, path)
+		if n3:
+			var at := room.global_position if room.is_inside_tree() else room.position
+			n3.position = mapping.to_world(at)
+			n3.basis = mapping.basis_at(at.x)
+		else:
+			n3 = room_scene(path, room, mapping)
 		if n3:
 			n3.name = "Room3D_%s" % id
 			return n3
 		push_warning("MDS25DView: %s of room %s is not a 3D scene; the room is built from its collision." % [path, id])
 	var bounds := game.world.get_room_bounds(id) if game and game.world else Rect2()
-	var built := MDS25DRoomBuilder.build(room, room_style, pixels_per_metre, bounds, mapping)
+	var style := room_style
+	if background_3d and background_replaces_wall and style and style.back_wall and background_preset_of(id) != "none":
+		if not _open_style or _open_style_of != style:
+			_open_style = style.duplicate() as MDS25DRoomStyle
+			_open_style.back_wall = false
+			_open_style_of = style
+		style = _open_style
+	var built := MDS25DRoomBuilder.build(room, style, pixels_per_metre, bounds, mapping)
 	built.name = "Room3D_%s" % id
 	return built
 
@@ -532,7 +689,139 @@ func _hide_water(room: Node) -> void:
 		_hidden.append([ci, ci.modulate, true])
 		ci.modulate = Color(1, 1, 1, 0)
 
+# --- Backgrounds ---------------------------------------------------------------------------------
+
+## The 3D background preset of room [param id]: its own [constant ROOM_BACKGROUND_KEY], else its
+## area's, else the world's, else [member background_preset]; "auto" is picked from the room's 2D
+## background. "none": no background.
+func background_preset_of(id: String) -> String:
+	var v := ""
+	if game and game.world:
+		v = str(game.world.get_room_value(id, ROOM_BACKGROUND_KEY, ""))
+		if v.is_empty():
+			var area := game.world.get_room_area(id)
+			if not area.is_empty():
+				v = str((game.world.get_areas().get(area, {}) as Dictionary).get(ROOM_BACKGROUND_KEY, ""))
+		if v.is_empty():
+			v = str(game.world.get_setting(ROOM_BACKGROUND_KEY, ""))
+	if v.is_empty():
+		v = background_preset
+	if v == "auto":
+		# From the room's 2D animated background; a room with none keeps its plain back wall.
+		var bg := _background_value(id)
+		v = "none" if bg.is_empty() or MDSEnvironment.is_none(bg) else MDS25DBackground.preset_for_style(bg)
+	return v
+
+func _background_value(id: String) -> String:
+	if game and game.has_method(&"get_background_value") and game.world:
+		return game.get_background_value(id)
+	return ""
+
+## The 3D background of room [param id] (empty: the current room), or null.
+func background(id := "") -> MDS25DBackground:
+	if id.is_empty() and game:
+		id = game.current_room
+	var b: Variant = _backgrounds.get(id)
+	return b if b and is_instance_valid(b) else null
+
+## Room [param id]'s 3D background, made now (not yet in the 3D world); null when it has none.
+func make_background(id: String) -> MDS25DBackground:
+	var spec := _background_spec(id)
+	if spec.is_empty():
+		return null
+	var bg := MDS25DBackground.make(spec.rect, spec)
+	bg.set_meta(&"mds25d_spec", str(spec))
+	return bg
+
+## What room [param id]'s background is made from ({} when it has none).
+func _background_spec(id: String) -> Dictionary:
+	var preset := background_preset_of(id)
+	if preset == "none" or not MDS25DBackground.PRESETS.has(preset):
+		return {}
+	var bounds := game.world.get_room_bounds(id) if game and game.world else Rect2()
+	if bounds.size == Vector2.ZERO:
+		return {}
+	var a := mapping.to_world(bounds.position)
+	var b := mapping.to_world(bounds.end)
+	var rect := Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), Vector2(absf(b.x - a.x), absf(b.y - a.y)))
+	var tint := Color(0, 0, 0, 0)
+	var area := game.world.get_room_area(id) if game and game.world else ""
+	if not area.is_empty() and game.world.has_method(&"get_area_color"):
+		tint = game.world.get_area_color(area)
+	var spec := {"preset": preset, "sky": _background_value(id) if background_sky else "", "sky_depth": background_depth, "rect": rect}
+	if tint.a > 0.0 and tint != Color.WHITE:
+		spec["tint"] = tint
+	return spec
+
+## Shows room [param id]'s 3D background (the one readied ahead when it is still right); null when
+## it has none. It stands in the 3D world on its own and goes with the room ([method remove_room]).
+func _add_background(id: String, _built: Node3D) -> MDS25DBackground:
+	var bg: MDS25DBackground = _warm_bg.get(id)
+	_warm_bg.erase(id)
+	var spec := _background_spec(id)
+	if bg and is_instance_valid(bg) and (spec.is_empty() or str(bg.get_meta(&"mds25d_spec", "")) != str(spec)):
+		bg.queue_free()
+		bg = null
+	if spec.is_empty():
+		return null
+	if not bg or not is_instance_valid(bg):
+		bg = MDS25DBackground.make(spec.rect, spec)
+		bg.set_meta(&"mds25d_spec", str(spec))
+		root3d.add_child(bg)
+	bg.name = "Background3D_%s" % id
+	bg.visible = true
+	bg.process_mode = Node.PROCESS_MODE_INHERIT
+	bg.speed = animation_speed
+	bg.paused = animations_paused
+	_backgrounds[id] = bg
+	return bg
+
+## Makes the backgrounds of rooms [param ids] ahead, unseen (with [member preload_rooms]), so
+## showing one costs nothing; those made before and not named go.
+func _warm_backgrounds(ids: Array) -> void:
+	for id: String in _warm_bg.keys():
+		if not ids.has(id):
+			var old: Node = _warm_bg[id]
+			_warm_bg.erase(id)
+			if is_instance_valid(old):
+				old.queue_free()
+	if not background_3d:
+		return
+	for id: String in ids:
+		if _backgrounds.has(id) or _warm_bg.has(id):
+			continue
+		var bg := make_background(id)
+		if not bg:
+			continue
+		bg.name = "WarmBackground_%s" % id
+		bg.visible = false
+		# Still: its particles don't run, and its sky is drawn once (so its shader is ready).
+		bg.process_mode = Node.PROCESS_MODE_DISABLED
+		root3d.add_child(bg)
+		bg.draw_sky_once()
+		_warm_bg[id] = bg
+
+func _tick_backgrounds(delta: float) -> void:
+	if _backgrounds.is_empty():
+		return
+	var current := game.current_room if game else ""
+	for id: String in _backgrounds.keys():
+		var bg: MDS25DBackground = _backgrounds[id]
+		if not is_instance_valid(bg):
+			_backgrounds.erase(id)
+			continue
+		bg.speed = animation_speed
+		bg.paused = animations_paused
+		# One sky at a time: the room the player is in.
+		if bg.sky():
+			bg.sky().visible = id == current or _backgrounds.size() == 1
+		bg.tick(delta, camera)
+
 func remove_room(id: String) -> void:
+	var bg: Node = _backgrounds.get(id)
+	if bg and is_instance_valid(bg):
+		bg.queue_free()
+	_backgrounds.erase(id)
 	var n: Node3D = rooms.get(id)
 	if n and is_instance_valid(n):
 		n.queue_free()
@@ -682,6 +971,9 @@ func _exit_tree() -> void:
 		return
 	if get_viewport():
 		get_viewport().disable_3d = false
+	for l: MDSBackgroundLoad in _warming.values():
+		l.finish()
+	_warming.clear()
 	show_2d_ground()
 	if lights:
 		lights.clear()

@@ -39,7 +39,13 @@ func _register() -> void:
 			"effects_3d": S.boolean(), "draw_distance": S.number("m, 0: everything", 0.0, 1000.0), "water_3d": S.boolean(),
 			"water_depth_back": S.number("", -1.0, 30.0), "water_depth_front": S.number("", -1.0, 10.0), "waterfall_depth": S.number("", -30.0, 10.0),
 			"room_animations": S.boolean("Plays the animations made in rooms' own 3D scenes and props' scenes as rooms load (mds25d_room_animations sets them per room)"),
-			"animation_speed": S.number("Every room's animations and turning props: 1 as made", 0.0, 8.0)}), [], _view)
+			"animation_speed": S.number("Every room's animations, turning props and 3D backgrounds: 1 as made", 0.0, 8.0),
+			"animations_paused": S.boolean("Holds every room's animations, props and backgrounds still"),
+			"background_3d": S.boolean("An animated 3D background behind every room: the room's 2D animated background as a far sky, swaying silhouette layers, light shafts and particles"),
+			"background_preset": S.choice(["auto"] + BACKGROUND_PRESETS + ["none"]), "background_sky": S.boolean("The room's 2D animated background as the far sky"),
+			"background_depth": S.number("How far behind the play plane the sky is, m", 5.0, 300.0), "background_replaces_wall": S.boolean("Rooms with a 3D background have no plain back wall"),
+			"preload_rooms": S.boolean("Readies the 3D of the rooms the current room's gates lead to, so going through shows them at once"),
+			"transition_time": S.number("How long a room change takes, s (0: the game's own)", 0.0, 2.0)}), [], _view)
 	_add("mds25d_light", "Sets how the 2.5D view lights the 3D world: a sun with shadows (sun, sun_color, sun_energy, sun_down and sun_side in degrees), 3D lights made from MDS's 2D lights (lights_3d, light_depth m in front of the play plane, light_energy_scale), and the world's look (environment: res://... Environment .tres, \"\" for the plain one).", AUTHOR,
 		game.merged({"sun": S.boolean(), "sun_color": S.text("#rrggbb"), "sun_energy": S.number("", 0.0, 8.0), "sun_down": S.number("Degrees down from level", -90.0, 90.0),
 			"sun_side": S.number("Degrees from behind the camera toward the right", -180.0, 180.0), "lights_3d": S.boolean(), "light_depth": S.number("", 0.0, 10.0),
@@ -89,8 +95,21 @@ func _register() -> void:
 	_add("mds25d_room_animations", "Reads or sets how the animations made in a room's own 3D scene play (clips baked in Blender in a .glb: a turning wheel, swaying vines, a gate). By default every clip plays as the room loads, all at once, looping. play: false keeps them still until game code plays them (MDS25DView.play_animation). speed: all of them (1 as made). clips: {clip: {play, loop, speed, flag} or null to put one back as it was}: flag is a story flag (an MDSSwitch's) that plays the clip forward when set and back when cleared (a looping one pauses). reset: true clears every setting first. Leave all out to read: the clips, their lengths and what each does.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "play": S.boolean(), "speed": S.number("", 0.0, 8.0),
 			"clips": S.any_object("{clip: {play: bool, loop: bool, speed: number, flag: text} or null}"), "reset": S.boolean()}, ["room"], _room_animations)
+	_add("mds25d_background", "Reads or sets the animated 3D background preset behind a room, an area or the whole world (the value background_3d): auto (picked from the room's 2D animated background: deep water gets kelp and bubbles, a forest canopy trees and falling leaves...; a room without one has none), none, or a preset: hills, forest, water, embers, crystals, snow, storm (rain and lightning), spores, ruins, sky. Give room, area, or neither for the world; preset \"\" clears it. The view's own switches (background_3d, background_sky, background_depth...) are in mds25d_view.", AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "area": S.text(), "preset": S.choice(["", "auto", "none"] + BACKGROUND_PRESETS)}, [], _background)
+	_add("mds25d_add_hazard", "Adds a hazard (MDSHazard) to a room, shown in 3D by MDS 2.5D, with sound: look spikes, thorns, pit, saw, laser, flame (a fire jet), crusher, electric (a fence), or none; size px (centred on pos); mode damage or respawn; damage. control: always, timed (on_time and off_time s, time_offset s so a row fires one by one, warn_time s of warning before it comes on), flag (on while the story flag flag is set, an MDSSwitch's; flag_inverted: on while it is not) or manual (game code: turn_on, turn_off, toggle; start_on). travel [x, y] px moves it there and back while on (travel_time s one way, travel_wait s at the ends, travel_style smooth or crush: slams out fast, rises slowly). sound: false for silence (else the look's built-in sounds), sound_volume_db, sound_range px.", AUTHOR,
+		where.merged({"pos": S.point(), "look": S.choice(HAZARD_LOOKS), "size": S.point(), "mode": S.choice(["damage", "respawn"]), "damage": S.integer("", 0, 999),
+			"control": S.choice(HAZARD_CONTROLS), "on_time": S.number("", 0.05, 600.0), "off_time": S.number("", 0.0, 600.0), "warn_time": S.number("", 0.0, 10.0),
+			"time_offset": S.number(), "flag": S.text(), "flag_inverted": S.boolean(), "start_on": S.boolean(),
+			"travel": S.point(), "travel_time": S.number("", 0.05, 600.0), "travel_wait": S.number("", 0.0, 600.0), "travel_style": S.choice(["smooth", "crush"]),
+			"color": S.text("#rrggbb"), "sound": S.boolean(), "sound_volume_db": S.number("", -40.0, 12.0), "sound_range": S.number("", 64.0, 8000.0),
+			"parent": S.text(), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["pos"], _add_hazard)
 	_add("mds25d_get", "Reads a game's 2.5D setup: the world's settings, the game scene's view (lights, art style, room style, models), and for a room its 3D scene, the 3D models, object looks, props and depth path in it.", READ,
 		{"world": _world_schema(), "game": S.text(GAME_HELP), "room": S.text("A room, for what is 3D in it"), "scene": S.text("Or a scene file")}, [], _get_all)
+
+const BACKGROUND_PRESETS := ["hills", "forest", "water", "embers", "crystals", "snow", "storm", "spores", "ruins", "sky"]
+const HAZARD_LOOKS := ["spikes", "thorns", "pit", "none", "saw", "laser", "flame", "crusher", "electric"]
+const HAZARD_CONTROLS := ["always", "timed", "flag", "manual"]
 
 const SETTINGS := {"on": "view_25d", "projection": "view_25d_projection", "tilt": "view_25d_tilt", "angle": "view_25d_angle", "ppm": "view_25d_ppm"}
 
@@ -314,6 +333,8 @@ func _set_all(obj: Object, args: Dictionary, keys: Dictionary) -> Dictionary:
 				obj.set(prop, float(args[k]))
 			"int":
 				obj.set(prop, int(args[k]))
+			"text":
+				obj.set(prop, str(args[k]))
 			"color":
 				if not Color.html_is_valid(str(args[k])):
 					return ctx.fail("bad_arguments", "%s: %s is not a color." % [k, args[k]])
@@ -362,7 +383,10 @@ static func _paths(d: Dictionary) -> Dictionary:
 const VIEW_KEYS := {"hide_2d_ground": ["hide_2d_ground", "bool"], "hide_2d_backgrounds": ["hide_2d_backgrounds", "bool"],
 	"auto_objects": ["auto_objects", "bool"], "effects_3d": ["effects_3d", "bool"], "draw_distance": ["draw_distance", "float"],
 	"water_3d": ["water_3d", "bool"], "water_depth_back": ["water_depth_back", "float"], "water_depth_front": ["water_depth_front", "float"],
-	"waterfall_depth": ["waterfall_depth", "float"], "room_animations": ["room_animations", "bool"], "animation_speed": ["animation_speed", "float"]}
+	"waterfall_depth": ["waterfall_depth", "float"], "room_animations": ["room_animations", "bool"], "animation_speed": ["animation_speed", "float"],
+	"animations_paused": ["animations_paused", "bool"], "background_3d": ["background_3d", "bool"], "background_preset": ["background_preset", "text"],
+	"background_sky": ["background_sky", "bool"], "background_depth": ["background_depth", "float"], "background_replaces_wall": ["background_replaces_wall", "bool"],
+	"preload_rooms": ["preload_rooms", "bool"], "transition_time": ["transition_time", "float"]}
 const LIGHT_KEYS := {"sun": ["sun", "bool"], "sun_color": ["sun_color", "color"], "sun_energy": ["sun_energy", "float"],
 	"lights_3d": ["lights_3d", "bool"], "light_depth": ["light_depth", "float"], "light_energy_scale": ["light_energy_scale", "float"]}
 const ART_KEYS := {"bands": ["bands", "int"], "shade": ["shade", "float"], "rim": ["rim", "float"], "outline": ["outline", "bool"],
@@ -828,6 +852,90 @@ func _room_scene(args: Dictionary, _report: Callable) -> Dictionary:
 	var bad := ctx.save_world(world)
 	return bad if not bad.is_empty() else {"world": world.path, "room": args.room, "scene_3d": path, "built_from_collision": path.is_empty()}
 
+func _background(args: Dictionary, _report: Callable) -> Dictionary:
+	var changing := args.has("preset")
+	var world := ctx.edit_world(args) if changing else ctx.read_world(args)
+	if not world:
+		return ctx.error
+	var room := str(args.get("room", ""))
+	var area := str(args.get("area", ""))
+	if not room.is_empty() and not ctx.has_room(world, room):
+		return ctx.error
+	if not area.is_empty() and not world.get_areas().has(area):
+		return ctx.fail("area_not_found", "The world has no area %s." % area, "mds_world_get lists the areas.")
+	var key := MDS25DView.ROOM_BACKGROUND_KEY
+	if changing:
+		var v := str(args.preset)
+		if not room.is_empty():
+			world.set_room_value(room, key, v)
+		elif not area.is_empty():
+			world.set_area_value(area, key, v)
+		else:
+			world.set_setting(key, v)
+		var bad := ctx.save_world(world)
+		if not bad.is_empty():
+			return bad
+	var out := {"world": world.path, "world_preset": str(world.get_setting(key, ""))}
+	if not area.is_empty():
+		out.area = area
+		out.area_preset = str((world.get_areas().get(area, {}) as Dictionary).get(key, ""))
+	if not room.is_empty():
+		out.room = room
+		out.room_preset = str(world.get_room_value(room, key, ""))
+		var bg := MDSEnvironment.background_for_room(world, room)
+		out.background_2d = bg
+		var v2 := out.room_preset as String
+		if v2.is_empty():
+			var a2 := world.get_room_area(room)
+			v2 = str((world.get_areas().get(a2, {}) as Dictionary).get(key, "")) if not a2.is_empty() else ""
+		if v2.is_empty():
+			v2 = out.world_preset
+		if v2.is_empty() or v2 == "auto":
+			v2 = "none" if bg.is_empty() or MDSEnvironment.is_none(bg) else MDS25DBackground.preset_for_style(bg)
+		out.shown = v2
+	return out
+
+func _add_hazard(args: Dictionary, _report: Callable) -> Dictionary:
+	var opened := _edit_scene(args)
+	if opened.is_empty():
+		return ctx.error
+	var root: Node = opened.root
+	var parent := root.get_node_or_null(NodePath(str(args.get("parent", "."))))
+	if not parent:
+		return _drop_scene(opened, ctx.fail("node_not_found", "The scene has no node %s." % args.get("parent"), "mds_scene_tree lists them."))
+	var h := MDSHazard.new()
+	h.name = str(args.get("name", "Hazard"))
+	h.position = _vec2(args.pos)
+	if args.has("look"):
+		h.look = HAZARD_LOOKS.find(str(args.look)) as MDSHazard.Look
+	if args.has("size"):
+		h.size = _vec2(args.size)
+	if args.has("mode"):
+		h.mode = MDSHazard.Mode.DAMAGE if str(args.mode) == "damage" else MDSHazard.Mode.RESPAWN
+	if args.has("control"):
+		h.control = HAZARD_CONTROLS.find(str(args.control)) as MDSHazard.Switching
+	if args.has("travel"):
+		h.travel = _vec2(args.travel)
+	if args.has("travel_style"):
+		h.travel_style = MDSHazard.Travel.CRUSH if str(args.travel_style) == "crush" else MDSHazard.Travel.SMOOTH
+	for k in ["on_time", "off_time", "warn_time", "time_offset", "travel_time", "travel_wait", "sound_volume_db", "sound_range"]:
+		if args.has(k):
+			h.set(k, float(args[k]))
+	for k in ["flag_inverted", "start_on", "sound"]:
+		if args.has(k):
+			h.set(k, bool(args[k]))
+	if args.has("damage"):
+		h.damage = int(args.damage)
+	if args.has("flag"):
+		h.flag = str(args.flag)
+	if args.has("color"):
+		h.color = S.color(args.color, h.color)
+	parent.add_child(h, true)
+	h.owner = root
+	var out := {"scene": opened.path, "node": str(root.get_path_to(h)), "look": HAZARD_LOOKS[h.look], "control": HAZARD_CONTROLS[h.control]}
+	var bad := _save_scene(opened)
+	return bad if not bad.is_empty() else out
+
 func _room_collision(args: Dictionary, _report: Callable) -> Dictionary:
 	var world := ctx.read_world(args)
 	if not world or not ctx.has_room(world, str(args.room)):
@@ -963,6 +1071,7 @@ func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
 					var av: Variant = world.get_room_value(str(args.room), MDS25DView.ROOM_ANIM_KEY, {})
 					room.animations = MDS25DSceneAnimations.describe(inst, av if av is Dictionary else {})
 					inst.free()
+			room.background_3d = str(world.get_room_value(str(args.room), MDS25DView.ROOM_BACKGROUND_KEY, ""))
 			p = world.get_scene_path(str(args.room))
 		else:
 			p = _scene_path(args)
@@ -983,6 +1092,9 @@ func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
 		room.objects_by_themselves = all.filter(func(n: Node) -> bool:
 			return not MDS25DObject.kind_of(n).is_empty() and not n.get_children().any(func(c: Node) -> bool: return c is MDS25DObject)).map(func(n: Node) -> Dictionary:
 				return {"object": str(root.get_path_to(n)), "kind": MDS25DObject.kind_of(n)})
+		room.hazards = all.filter(func(n: Node) -> bool: return n is MDSHazard).map(func(h: MDSHazard) -> Dictionary:
+			return {"node": str(root.get_path_to(h)), "look": HAZARD_LOOKS[h.look], "control": HAZARD_CONTROLS[h.control], "size": [h.size.x, h.size.y],
+				"travel": [h.travel.x, h.travel.y], "flag": h.flag, "on_time": h.on_time, "off_time": h.off_time, "sound": h.sound})
 		room.props = all.filter(func(n: Node) -> bool: return n is MDS25DProp).map(func(pr: MDS25DProp) -> Dictionary:
 			return {"node": str(root.get_path_to(pr)), "kind": pr.kind, "scene": pr.scene.resource_path if pr.scene else "", "depth": pr.depth, "spin": pr.spin, "animations": pr.animations, "animation_speed": pr.animation_speed, "turn": pr.turn, "lean": pr.lean, "lean_side": pr.lean_side, "copies": pr.placements().size()})
 		var path := MDS25DPath.find_in(root)

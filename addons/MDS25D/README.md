@@ -74,6 +74,38 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   while their part is within `pop_reach` px of there. `speed` plays them all faster or slower, and
   `place_of(node, seconds)` tells where one will be. Give the clip only these parts and the scenery
   another. Place it with `mds_node_add`.
+- **Hazards:** MDS's `MDSHazard`s are 3D (`MDS25DHazards`, an `MDS25DObject` of kind `hazard`) and
+  show their state: steel spikes or briar thorns sink into the floor while off, rattle half out as
+  they warn and shoot up when on; a pit is a dark hole; a saw blade spins, running along its rail
+  when it travels; a laser glows between two emitters, flickering as it warns; a fire jet burns
+  with flames, a pilot light and firelight; a crusher is a spiked block on its rod; an electric
+  fence crackles between two posts. The hazard itself does the rest, in 2D too: `control` turns it
+  on and off on a timer (`on_time`, `off_time`, `time_offset`, warning `warn_time` first), with a
+  story flag (`flag`, an `MDSSwitch`'s) or from game code (`turn_on()`, `turn_off()`,
+  `toggle()`), `travel` moves it there and back (`travel_style` CRUSH slams it), and it makes
+  sound where it is: built-in sounds for each look (`MDSHazardSounds`) or your own (`sound_on`,
+  `sound_loop`, `sound_warn`, `sound_off`, `sound_hit`). A hazard under an `MDS25DClipBodies` is
+  drawn by the room's own 3D scene instead. Place one with `mds25d_add_hazard`.
+- **Animated 3D backgrounds:** behind every room (`background_3d`, `MDS25DBackground`) the room's
+  own animated background (its `background`, as MDS draws it in 2D) hangs as a far sky
+  (`background_sky`, `background_depth`), silhouette layers stand in the haze between it and the
+  room (hills, mountains, tree lines, kelp, rock spires, crystals, pines, mushrooms, ruins), swaying
+  or glowing, light shafts slant down and particles drift: leaves, bubbles, embers, snow, rain with
+  lightning, spores, sparkles or dust. `background_preset` picks them (`auto`: from the room's 2D
+  background, deep water gets kelp and bubbles, a forest canopy trees and leaves; a room without a
+  2D background keeps its plain back wall), and a room, its
+  area or the world can pick their own with the value `background_3d` (`none`, `hills`, `forest`,
+  `water`, `embers`, `crystals`, `snow`, `storm`, `spores`, `ruins`, `sky`; `mds25d_background`
+  sets it). A room with a background has no plain back wall (`background_replaces_wall`).
+  `animation_speed` and `animations_paused` hold them with the rooms' animations;
+  `MDS25DView.background()` gives a room's.
+- **Room changes:** a change of room doesn't stop the game. The game loads the rooms the current
+  room's gates lead to in the background as soon as it is entered (`MDSWorldGame.preload_gate_rooms`),
+  and the view readies their 3D unseen (`preload_rooms`): a room's own 3D scene is loaded on a
+  background thread and put in the 3D world hidden, so its shaders and textures are ready before the
+  player gets there, and the room shows at once. The view builds a room's 3D as soon as it is in
+  place (`MDSWorldGame.room_placed`), before the camera moves over and the screen fades back in.
+  `transition_time` (0.2 s, out and in together; 0 leaves the game's own) makes the change quicker.
 - **Room kit:** set `MDS25DRoomStyle.kit` to an `MDS25DRoomKit` and the rooms built from
   collision look built from stone instead of plain blocks: the ground gets sandstone edges around
   carved cave rock (`cave_inside`, `border_width`), the one-way platforms become deep stone slabs
@@ -187,7 +219,9 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
 - `mds25d_settings`: the world's view (on, projection, tilt, angle, ppm).
 - `mds25d_view`: the `MDS25DView` in the game scene (added if it has none): hiding the 2D ground and
   backgrounds, `auto_models`, `enemy_models`, `object_models`, `auto_objects`, `effects_3d`, `draw_distance`,
-  the rooms' animations (`room_animations`, `animation_speed`),
+  the rooms' animations (`room_animations`, `animation_speed`, `animations_paused`), the 3D
+  backgrounds (`background_3d`, `background_preset`, `background_sky`, `background_depth`,
+  `background_replaces_wall`), room changes (`preload_rooms`, `transition_time`),
   and the water (`water_3d`, `water_depth_back`, `water_depth_front`, `waterfall_depth`). Water
   itself is placed with MDS's `mds_room_place` (effect `water`, `waterfall`, `hot_waterfall`).
 - `mds25d_light`: the sun, 3D lights from MDS lights, and the Environment.
@@ -199,6 +233,10 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_room_collision`: a room's 2D collision made from its own 3D scene (`source`: auto,
   collision or meshes; `depth`: where the play plane is cut).
+- `mds25d_background`: the animated 3D background preset of a room, an area or the world
+  (`auto`, `none`, or a preset), and what a room shows.
+- `mds25d_add_hazard`: a hazard in a room: its look, size, control (always, timed, flag, manual)
+  and timing, travel, and sound.
 - `mds25d_room_animations`: how the clips in a room's own 3D scene play (`play`, `speed`, and per
   clip `play`, `loop`, `speed`, `flag`; `null` puts a clip back as it was, `reset` clears them);
   with nothing set it lists the clips, their lengths and what each does.
