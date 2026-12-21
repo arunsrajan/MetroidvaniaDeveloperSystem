@@ -64,6 +64,16 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   `speed`, `set_clip_speed()`, `set_loop()`, the signal `clip_finished`; `play_animation()` and
   `stop_animation()` on the view are short ways. A prop's own scene plays its clips too
   (`MDS25DProp.animations`, `animation_speed`; a scatter's copies start at different points).
+  **Sound:** each clip can make its own sound in the same room value, heard in 3D from the part it
+  moves: `"sound"` is a sound file (`res://...`) or a built-in one (`spikes`, `thorns`, `saw`,
+  `laser`, `flame`, `crusher`, `electric`). It plays over and over while a looping clip plays (a
+  water wheel creaking) and stops when it stops or is paused; a clip that doesn't loop plays it
+  once each time it starts, forward or back (a gate opening and closing). `"hit_sound"` plays at
+  `"hit_times"` (seconds into the clip): a hammer landing. `"sound_volume_db"` (-6),
+  `"sound_range"` (m, 30), `"sound_at"` (another part) and `"sound_follows_speed"` (true: a faster
+  clip sounds higher) tune it, and nothing plays while a room made ahead of time is hidden:
+  `{"clips": {"Hammer": {"sound": "res://sfx/creak.ogg", "hit_sound": "crusher", "hit_times": [0.4]}}}`.
+  This works for any model Godot imports: .glb, .gltf, .fbx, .blend.
 - **Platforms and hazards moved by a clip:** put an `MDS25DClipBodies` in a room, and under it an
   `MDSPlatform`, an `MDSHazard` or any 2D node named as a part of the room's own 3D scene
   (`Mover1`, `Saw1`): each goes where its part goes in the clip named `clip` (`Traps`), every physics
@@ -71,7 +81,14 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   crushers animated in Blender are ridden and hurt just where they are seen, whatever speed the
   room's other animations play at. A part's origin is the middle of its body, and its place is keyed
   in the clip itself. Hazards named in `pop_up` (`Spikes*`) stay where they are placed and hurt only
-  while their part is within `pop_reach` px of there. `speed` plays them all faster or slower, and
+  while their part is within `pop_reach` px of there. They make their "on" sound as they come out
+  and their "off" sound as they go in, and they follow the hazard's `control` (TIMED, FLAG, MANUAL):
+  while it is off, their part is held in, in 3D too, and they don't hurt. Every other hazard under
+  it follows its switch too: off, its part (and the parts under it, a saw's blade) stops where it
+  is, in 3D as well, and goes on from there when it comes back on; a laser, fire jet or electric
+  fence (by its `look`) also goes dark. Each hazard sounds as `MDSHazard` says. `speeds` gives
+  single parts a speed of their own, by name (`{"Saw1": 2.0, "Crusher*": 0.5}`), times `speed`,
+  in 2D and 3D alike, so one saw can run faster than another in the same room. `speed` plays them all faster or slower, and
   `place_of(node, seconds)` tells where one will be. Give the clip only these parts and the scenery
   another. Place it with `mds_node_add`.
 - **Hazards:** MDS's `MDSHazard`s are 3D (`MDS25DHazards`, an `MDS25DObject` of kind `hazard`) and
@@ -238,7 +255,9 @@ With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.
 - `mds25d_add_hazard`: a hazard in a room: its look, size, control (always, timed, flag, manual)
   and timing, travel, and sound.
 - `mds25d_room_animations`: how the clips in a room's own 3D scene play (`play`, `speed`, and per
-  clip `play`, `loop`, `speed`, `flag`; `null` puts a clip back as it was, `reset` clears them);
+  clip `play`, `loop`, `speed`, `flag`, and its `sound`, `hit_sound`, `hit_times`,
+  `sound_volume_db`, `sound_range`, `sound_at`, `sound_follows_speed`; `null` puts a clip back as
+  it was, `reset` clears them);
   with nothing set it lists the clips, their lengths and what each does.
 - `mds25d_model`: an `MDS25DModel` on the player, an enemy, a boss or any 2D body, with its
   animations, `animation_fps`, `animation_fps_by_state`, `animation_speed`, `loop_moves`, size, depth, figure colors and glow,

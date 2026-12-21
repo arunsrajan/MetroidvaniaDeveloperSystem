@@ -92,9 +92,9 @@ func _register() -> void:
 		{"world": _world_schema(), "room": S.text(), "scene_3d": S.text(SCENE_3D_HELP + ", or \"\"")}, ["room", "scene_3d"], _room_scene)
 	_add("mds25d_room_collision", "Makes a room's 2D collision from its own 3D scene (scene_3d, a model made in Blender or any 3D scene): what crosses the play plane becomes ground, one StaticBody2D named MeshCollision in the room's scene, in place of the last one made. source: auto (the scene's collision shapes, such as Blender's -col objects, else its meshes), collision or meshes. A shape or mesh named for a platform (platform, oneway) is one-way. depth: where the plane is cut, m.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "source": S.choice(Array(MDS25DMeshCollision.SOURCES)), "depth": S.number("m", -20.0, 20.0), "on_unsaved": _unsaved_schema()}, ["room"], _room_collision)
-	_add("mds25d_room_animations", "Reads or sets how the animations made in a room's own 3D scene play (clips baked in Blender in a .glb: a turning wheel, swaying vines, a gate). By default every clip plays as the room loads, all at once, looping. play: false keeps them still until game code plays them (MDS25DView.play_animation). speed: all of them (1 as made). clips: {clip: {play, loop, speed, flag} or null to put one back as it was}: flag is a story flag (an MDSSwitch's) that plays the clip forward when set and back when cleared (a looping one pauses). reset: true clears every setting first. Leave all out to read: the clips, their lengths and what each does.", AUTHOR,
+	_add("mds25d_room_animations", "Reads or sets how the animations made in a room's own 3D scene play (clips baked in Blender in a .glb: a turning wheel, swaying vines, a gate). By default every clip plays as the room loads, all at once, looping. play: false keeps them still until game code plays them (MDS25DView.play_animation). speed: all of them (1 as made). clips: {clip: {play, loop, speed, flag, sound, hit_sound, hit_times, sound_volume_db, sound_range, sound_at, sound_follows_speed} or null to put one back as it was}: flag is a story flag (an MDSSwitch's) that plays the clip forward when set and back when cleared (a looping one pauses). sound is a sound file (res://...) or a built-in one (spikes, thorns, saw, laser, flame, crusher, electric), heard from the part the clip moves (sound_at: another part): over and over while a looping clip plays, once as a clip that doesn't loop starts; hit_sound plays at hit_times (seconds into the clip): a hammer landing. sound_range: m it is heard to (30); sound_follows_speed: a faster clip sounds higher (true); \"\" clears a sound. Hazards moved by a clip (MDS25DClipBodies) sound and switch as MDSHazard says. reset: true clears every setting first. Leave all out to read: the clips, their lengths and what each does.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "play": S.boolean(), "speed": S.number("", 0.0, 8.0),
-			"clips": S.any_object("{clip: {play: bool, loop: bool, speed: number, flag: text} or null}"), "reset": S.boolean()}, ["room"], _room_animations)
+			"clips": S.any_object("{clip: {play: bool, loop: bool, speed: number, flag: text, sound: text, hit_sound: text, hit_times: [number], sound_volume_db: number, sound_range: number, sound_at: text, sound_follows_speed: bool} or null}"), "reset": S.boolean()}, ["room"], _room_animations)
 	_add("mds25d_background", "Reads or sets the animated 3D background preset behind a room, an area or the whole world (the value background_3d): auto (picked from the room's 2D animated background: deep water gets kelp and bubbles, a forest canopy trees and falling leaves...; a room without one has none), none, or a preset: hills, forest, water, embers, crystals, snow, storm (rain and lightning), spores, ruins, sky. Give room, area, or neither for the world; preset \"\" clears it. The view's own switches (background_3d, background_sky, background_depth...) are in mds25d_view.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "area": S.text(), "preset": S.choice(["", "auto", "none"] + BACKGROUND_PRESETS)}, [], _background)
 	_add("mds25d_add_hazard", "Adds a hazard (MDSHazard) to a room, shown in 3D by MDS 2.5D, with sound: look spikes, thorns, pit, saw, laser, flame (a fire jet), crusher, electric (a fence), or none; size px (centred on pos); mode damage or respawn; damage. control: always, timed (on_time and off_time s, time_offset s so a row fires one by one, warn_time s of warning before it comes on), flag (on while the story flag flag is set, an MDSSwitch's; flag_inverted: on while it is not) or manual (game code: turn_on, turn_off, toggle; start_on). travel [x, y] px moves it there and back while on (travel_time s one way, travel_wait s at the ends, travel_style smooth or crush: slams out fast, rises slowly). sound: false for silence (else the look's built-in sounds), sound_volume_db, sound_range px.", AUTHOR,
@@ -1015,6 +1015,35 @@ func _room_animations(args: Dictionary, _report: Callable) -> Dictionary:
 					one.erase("flag")
 				else:
 					one.flag = str(given.flag).strip_edges()
+			for key: String in ["sound", "hit_sound", "sound_at"]:
+				if not given.has(key):
+					continue
+				var sv := str(given[key]).strip_edges()
+				if sv.is_empty():
+					one.erase(key)
+				elif key != "sound_at" and not MDS25DSceneAnimations.sound_stream(sv):
+					inst.free()
+					return ctx.fail("bad_arguments", "clips.%s.%s \"%s\" is no sound file or built-in sound." % [clip, key, sv], "A res:// path to a sound, or one of %s." % ", ".join(MDS25DSceneAnimations.BUILT_IN_SOUNDS.keys()))
+				else:
+					one[key] = sv
+			if given.has("hit_times"):
+				if not given.hit_times is Array:
+					inst.free()
+					return ctx.fail("bad_arguments", "clips.%s.hit_times is a list of seconds into the clip." % clip)
+				var times: Array = (given.hit_times as Array).map(func(t: Variant) -> float: return maxf(float(t), 0.0))
+				if times.is_empty():
+					one.erase("hit_times")
+				else:
+					one.hit_times = times
+			if given.has("sound_volume_db"):
+				one.sound_volume_db = clampf(float(given.sound_volume_db), -60.0, 12.0)
+			if given.has("sound_range"):
+				one.sound_range = maxf(float(given.sound_range), 1.0)
+			if given.has("sound_follows_speed"):
+				if bool(given.sound_follows_speed):
+					one.erase("sound_follows_speed")
+				else:
+					one.sound_follows_speed = false
 			if one.is_empty():
 				clips.erase(clip)
 			else:

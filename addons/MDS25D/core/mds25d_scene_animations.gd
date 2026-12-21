@@ -17,7 +17,8 @@ extends Node
 ##  "speed": 1.0,          # every clip, and the turning machine props under it
 ##  "clips": {"WheelSpin": {"speed": 0.5},
 ##            "GateOpen": {"flag": "mill_lever"},       # opens when the flag is set, closes when cleared
-##            "Lightning": {"play": false, "loop": false}}}  # waits for game code: play("Lightning")
+##            "Lightning": {"play": false, "loop": false},   # waits for game code: play("Lightning")
+##            "Hammer": {"sound": "res://sfx/creak.ogg", "hit_sound": "crusher", "hit_times": [0.4]}}}
 ## [/codeblock]
 ## A clip [b]plays[/b] as the scene loads unless [code]play[/code] says not (the scene's
 ## [code]play[/code], else true). It [b]loops[/b] unless [code]loop[/code] says not (a clip with a
@@ -25,6 +26,17 @@ extends Node
 ## ([method MDSGameplay.set_flag], an [MDSSwitch]): set, it plays forward (a looping clip plays);
 ## cleared, it plays back (a looping clip pauses). A flag already set when the scene loads shows the
 ## clip at its end.
+##
+## A clip can make [b]sound[/b] (positional, from the part it moves, in 3D): [code]sound[/code] is
+## a sound file ([code]res://...[/code]) or a built-in one by name ([constant BUILT_IN_SOUNDS]:
+## [code]saw[/code], [code]laser[/code], [code]flame[/code]...). It plays over and over while a
+## looping clip plays and stops when the clip stops or is paused; a clip that doesn't loop plays it
+## once each time it starts, forward or back (a gate opening and closing).
+## [code]hit_sound[/code] plays at the clip's [code]hit_times[/code] (seconds into it) each time it
+## gets there: a hammer landing, a wheel's paddle splashing. [code]sound_volume_db[/code] (-6),
+## [code]sound_range[/code] (metres it is heard to, 30), [code]sound_at[/code] (the part it comes
+## from; the first part the clip moves) and [code]sound_follows_speed[/code] (true: faster clips
+## sound higher) tune it. Nothing plays while the scene is hidden (a room made ahead of time).
 ##
 ## From game code: [code]MDS25DView.find(get_tree()).animations().play("GateOpen")[/code], or
 ## [method pause], [method resume], [method stop], [member speed], [method set_clip_speed],
@@ -35,6 +47,13 @@ signal clip_finished(clip: StringName)
 
 const NODE_NAME := &"SceneAnimations"
 const GROUP := &"mds25d_scene_animations"
+## The built-in sounds a clip's [code]sound[/code] or [code]hit_sound[/code] can name ([MDSHazardSounds]).
+const BUILT_IN_SOUNDS := {"spikes": MDSHazard.Look.SPIKES, "thorns": MDSHazard.Look.THORNS, "saw": MDSHazard.Look.SAW,
+	"laser": MDSHazard.Look.LASER, "flame": MDSHazard.Look.FLAME, "crusher": MDSHazard.Look.CRUSHER,
+	"electric": MDSHazard.Look.ELECTRIC}
+## The settings of a clip's sound, with their defaults.
+const SOUND_KEYS := {"sound": "", "hit_sound": "", "hit_times": [], "sound_volume_db": -6.0, "sound_range": 30.0,
+	"sound_at": "", "sound_follows_speed": true}
 
 ## The scene whose animations these are.
 var root: Node3D
@@ -67,6 +86,8 @@ var _clips: Dictionary = {}
 var _order: PackedStringArray = []
 var _kit: Object
 var _spin_parts: Array = []
+## clip name -> {loop: AudioStreamPlayer3D or null, hit: AudioStreamPlayer3D or null, times: Array, was: bool, follows: bool}
+var _sounds: Dictionary = {}
 
 ## Gives [param scene] a [MDS25DSceneAnimations] (a child named [constant NODE_NAME]) set by
 ## [param p_config] and plays what it says. Flags are read from [param kit] (an [MDSGameplay], or
@@ -104,7 +125,12 @@ static func describe(scene: Node, p_config: Dictionary = {}) -> Array:
 	for e: Dictionary in _sources(scene):
 		var st := reader.clip_settings(e.name)
 		var anim: Animation = e.animation
-		out.append({"name": e.name, "length": snappedf(anim.length, 0.01), "play": st.play, "loop": st.loop, "speed": st.speed, "flag": st.flag})
+		var one := {"name": e.name, "length": snappedf(anim.length, 0.01), "play": st.play, "loop": st.loop, "speed": st.speed, "flag": st.flag}
+		var mine := reader._config_for(e.name)
+		for key: String in ["sound", "hit_sound", "hit_times"]:
+			if mine.has(key):
+				one[key] = mine[key]
+		out.append(one)
 	reader.free()
 	return out
 
@@ -124,6 +150,8 @@ func setup(scene: Node3D, p_config: Dictionary, kit: Object = null) -> void:
 				moving[_track_key(anim, t)] = true
 	for e: Dictionary in found:
 		_add_clip(e, moving)
+	for c in _order:
+		_add_sound(c)
 	if owns_spin:
 		for n in scene.find_children("*", "Node3D", true, false):
 			if n.is_in_group(MDS25DShapes.SPIN_GROUP):
@@ -149,15 +177,136 @@ func _exit_tree() -> void:
 		_kit.disconnect(&"flag_changed", _on_flag_changed)
 
 func _process(delta: float) -> void:
-	if paused:
-		return
-	var step := delta * speed * view_speed
-	if step <= 0.0:
-		return
+	var step := 0.0 if paused else delta * speed * view_speed
 	for c in _order:
 		var p: AnimationPlayer = _clips[c].player
-		if is_instance_valid(p) and p.is_playing():
+		if not is_instance_valid(p):
+			continue
+		var before := p.current_animation_position if p.is_playing() else 0.0
+		if step > 0.0 and p.is_playing():
 			p.advance(step)
+		if _sounds.has(c):
+			_sound(c, p, step > 0.0 and p.is_playing(), before)
+
+## The sound player of [param clip] that plays while it plays (or once as it starts), or null.
+func clip_sound(clip: StringName) -> AudioStreamPlayer3D:
+	var c := _name_of(clip)
+	return _sounds[c].loop if _sounds.has(c) else null
+
+## The sound player of [param clip]'s [code]hit_sound[/code], or null.
+func clip_hit_sound(clip: StringName) -> AudioStreamPlayer3D:
+	var c := _name_of(clip)
+	return _sounds[c].hit if _sounds.has(c) else null
+
+## The stream [param value] names: a built-in sound's name ([constant BUILT_IN_SOUNDS]; its
+## [param part], else another it has) or a sound file's path; null for none.
+static func sound_stream(value: Variant, part := "loop") -> AudioStream:
+	if value is AudioStream:
+		return value
+	var v := str(value).strip_edges()
+	if v.is_empty():
+		return null
+	if BUILT_IN_SOUNDS.has(v.to_lower()):
+		var look: int = BUILT_IN_SOUNDS[v.to_lower()]
+		for pt in [part, "loop", "on", "hit"]:
+			var st := MDSHazardSounds.get_sound(look, pt)
+			if st:
+				return st
+		return null
+	return load(v) as AudioStream if ResourceLoader.exists(v) else null
+
+func _add_sound(c: String) -> void:
+	var cfg := _config_for(c)
+	var loop_clip: bool = _clips[c].loop
+	var main := sound_stream(cfg.get("sound", ""), "loop" if loop_clip else "on")
+	var hit := sound_stream(cfg.get("hit_sound", ""), "hit")
+	if not main and not hit:
+		for key in ["sound", "hit_sound"]:
+			if not str(cfg.get(key, "")).is_empty():
+				push_warning("MDS25DSceneAnimations: clip %s's %s \"%s\" is no sound file or built-in sound (%s)." % [c, key, cfg[key], ", ".join(BUILT_IN_SOUNDS.keys())])
+		return
+	var at := _sound_part(c, str(cfg.get("sound_at", "")))
+	var e := {"loop": null, "hit": null, "times": [], "was": false, "follows": bool(cfg.get("sound_follows_speed", true))}
+	for pair: Array in [["loop", main, "Sound_"], ["hit", hit, "HitSound_"]]:
+		if not pair[1]:
+			continue
+		var sp := AudioStreamPlayer3D.new()
+		sp.name = (pair[2] + c).validate_node_name()
+		sp.stream = pair[1]
+		sp.volume_db = float(cfg.get("sound_volume_db", -6.0))
+		sp.max_distance = maxf(float(cfg.get("sound_range", 30.0)), 1.0)
+		sp.unit_size = sp.max_distance * 0.4
+		sp.bus = MDSSfx.bus_or_master(&"SFX")
+		at.add_child(sp, false, Node.INTERNAL_MODE_BACK)
+		e[pair[0]] = sp
+	var times: Variant = cfg.get("hit_times", [])
+	if times is Array or times is PackedFloat32Array or times is PackedFloat64Array:
+		for t: Variant in times:
+			e.times.append(float(t))
+	# A sound file that doesn't loop by itself starts again while its clip still plays.
+	if e.loop and loop_clip:
+		(e.loop as AudioStreamPlayer3D).finished.connect(func() -> void:
+			if _sounds[c].was and is_instance_valid(e.loop):
+				(e.loop as AudioStreamPlayer3D).play())
+	_sounds[c] = e
+
+## The node clip [param c]'s sound comes from: [param named], else the first part the clip moves, else the scene.
+func _sound_part(c: String, named: String) -> Node3D:
+	if not named.is_empty() and root:
+		var n := root.find_child(named, true, false) as Node3D
+		if n:
+			return n
+		push_warning("MDS25DSceneAnimations: clip %s's sound_at names no part %s; it comes from the scene." % [c, named])
+	var p: AnimationPlayer = _clips[c].player
+	var base := p.get_node_or_null(p.root_node)
+	var anim := p.get_animation(_clips[c].anim)
+	if base:
+		for t in anim.get_track_count():
+			if _moves(anim, t):
+				var n := base.get_node_or_null(NodePath(String(anim.track_get_path(t)).get_slice(":", 0))) as Node3D
+				if n:
+					return n
+	return root
+
+func _sound(c: String, p: AnimationPlayer, moving: bool, before: float) -> void:
+	var e: Dictionary = _sounds[c]
+	var want := moving and root and is_instance_valid(root) and root.is_visible_in_tree()
+	var main: AudioStreamPlayer3D = e.loop
+	if main:
+		if e.follows:
+			main.pitch_scale = clampf(p.speed_scale * speed * view_speed, 0.5, 2.0)
+		if _clips[c].loop:
+			if want and not main.playing:
+				main.play()
+			elif not want and main.playing:
+				main.stop()
+		elif want and not e.was:
+			main.play()
+	e.was = want
+	var hit: AudioStreamPlayer3D = e.hit
+	if hit and want and not (e.times as Array).is_empty():
+		var now := p.current_animation_position
+		var length := p.get_animation(_clips[c].anim).length
+		var back := p.get_playing_speed() < 0.0
+		for t: float in e.times:
+			if _passed(before, now, t, length, back):
+				if e.follows:
+					hit.pitch_scale = clampf(p.speed_scale * speed * view_speed, 0.5, 2.0)
+				hit.play()
+				break
+
+## Whether going from [param a] to [param b] (seconds, looping at [param length]) passed time [param t].
+static func _passed(a: float, b: float, t: float, length: float, back := false) -> bool:
+	if back:
+		var tmp := a
+		a = b
+		b = tmp
+		if b == a:
+			return false
+		return (a <= t and t < b) if a < b else (t >= a or t < b)
+	if b == a:
+		return false
+	return (a < t and t <= b) if b > a else (t > a or t <= b)
 
 ## The clips, in the order the scene lists them.
 func clips() -> PackedStringArray:

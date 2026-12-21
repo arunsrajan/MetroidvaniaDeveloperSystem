@@ -21,6 +21,8 @@ extends Area2D
 ## slamming down and rising slowly). It makes sounds as it warns, comes on, runs and goes off
 ## ([member sound]; built-in ones for each look, [MDSHazardSounds], or your own streams), and tells
 ## ([signal turned_on], [signal turned_off], [signal warned]), so its look (MDS 2.5D's 3D) follows.
+## Pop-up spikes animated in a room's 3D scene ([code]MDS25DClipBodies[/code], [method set_out])
+## follow the switch too: off, they stay in.
 
 ## It came on (it hurts from now).
 signal turned_on
@@ -105,6 +107,9 @@ var hitbox: MDSHitbox
 ## Seconds since it started, on the game's clock (it stops while the game is paused).
 var clock := 0.0
 var _on := true
+## For a pop-up hazard moved by a clip of MDS 2.5D's 3D scene ([method set_out]): whether its part is out.
+var clip_out := true
+var _pops := false
 var _warning := false
 var _manual_on := true
 var _manual_warn_left := -1.0
@@ -215,16 +220,22 @@ func _update(delta: float) -> void:
 			_manual_warn_left = -1.0
 	var want := _wanted_on()
 	if want != _on:
+		var was_out := is_out()
 		_on = want
 		_set_warning(false)
 		_set_hurting(_on)
+		if _pops:
+			# A pop-up part sounds as it comes out and goes in, not as it is switched.
+			_sound_out(was_out)
 		if _on:
-			_play(sound_on, "on")
+			if not _pops:
+				_play(sound_on, "on")
 			_play_loop()
 			turned_on.emit()
 		else:
 			_stop_loop()
-			_play(sound_off, "off")
+			if not _pops:
+				_play(sound_off, "off")
 			turned_off.emit()
 		queue_redraw()
 	elif not _on:
@@ -296,7 +307,31 @@ func _set_warning(w: bool) -> void:
 
 func _set_hurting(on: bool) -> void:
 	if hitbox:
-		hitbox.active = on
+		hitbox.active = on and (clip_out or not _pops)
+
+## Called every physics frame by an [code]MDS25DClipBodies[/code] for a pop-up hazard (pop-up
+## spikes animated in the room's 3D scene): whether its part is out now. It hurts only while it is
+## out and on; switched off, its part is held in. It makes its "on" sound as it comes out and its
+## "off" sound as it goes back in.
+func set_out(value: bool) -> void:
+	var was_out := is_out()
+	_pops = true
+	clip_out = value
+	_set_hurting(_on)
+	_sound_out(was_out)
+
+## Whether it is out: on, and, for a pop-up hazard ([method set_out]), its part is out.
+func is_out() -> bool:
+	return _on and (clip_out or not _pops)
+
+## Whether a clip of MDS 2.5D's 3D scene pops it up and down ([method set_out]).
+func pops_up() -> bool:
+	return _pops
+
+func _sound_out(was_out: bool) -> void:
+	var now := is_out()
+	if now != was_out:
+		_play(sound_on if now else sound_off, "on" if now else "off")
 
 # --- Sound ------------------------------------------------------------------------------------------
 
