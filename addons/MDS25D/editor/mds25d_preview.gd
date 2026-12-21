@@ -13,7 +13,9 @@ extends VBoxContainer
 ## from the 3D scene instead ([MDS25DMeshCollision]): what crosses the play plane, in the room's
 ## scene, undoable. The 3D scene's own animations play ([b]Animate[/b], [MDS25DSceneAnimations]), as the
 ## world says (the room value [constant MDS25DView.ROOM_ANIM_KEY]); [b]Animations[/b] lists its clips
-## to set which play as the room loads, which loop, how fast, and a story flag that plays one.
+## to set which play as the room loads, which loop, how fast, backwards or not, from when, and a story
+## flag that plays one, and under each clip every object it moves (a gear, an hourglass) on its own.
+## What is set is saved in the world file at once, so the game plays it so too.
 
 ## The colors of the collision drawn over a room's own 3D scene: solid ground, one-way platforms.
 const SOLID_COLOR := Color(0.35, 0.95, 1.0)
@@ -104,7 +106,7 @@ func _init() -> void:
 	bar.add_child(_animate)
 	_clips_button = Button.new()
 	_clips_button.text = "Animations"
-	_clips_button.tooltip_text = "The clips in the room's 3D scene: which play as the room loads, which loop, how fast, and a story flag that plays one (a gate opens when a lever sets it). Saved in the world."
+	_clips_button.tooltip_text = "The clips in the room's 3D scene, and every object each moves (a gear, an hourglass): which play as the room loads, which loop, how fast, backwards, from when, and a story flag that plays one (a gate opens when a lever sets it). Saved in the world file, for the game too."
 	_clips_button.visible = false
 	_clips_button.pressed.connect(_show_clips)
 	bar.add_child(_clips_button)
@@ -209,31 +211,65 @@ func animation_settings() -> Dictionary:
 	var v: Variant = world.call(&"get_room_value", id, MDS25DView.ROOM_ANIM_KEY, {})
 	return (v as Dictionary).duplicate(true) if v is Dictionary else {}
 
-## Sets [param key] (play, loop, speed, flag) of clip [param clip] of the room's 3D scene in the
-## world; null takes it out (the default). [param undo]: the editor's EditorUndoRedoManager, or null.
+## Sets [param key] (play, loop, speed, reverse, offset, flag) of clip [param clip] of the room's 3D
+## scene in the world, and saves the world; null takes it out (the default).
 func set_clip_value(clip: String, key: String, value: Variant) -> void:
+	_set_value("clips", clip, key, value)
+
+## Sets [param key] of object [param part] of the room's 3D scene (a gear, an hourglass: anything
+## a clip moves) in the world, and saves the world: the object gets a clip of its own that plays as
+## its settings say, in the game too ([code]parts[/code] of [constant MDS25DView.ROOM_ANIM_KEY]).
+## null takes the setting out.
+func set_part_value(part: String, key: String, value: Variant) -> void:
+	_set_value("parts", part, key, value)
+
+## Takes every setting of object [param part] out: it goes with its clip again.
+func reset_part(part: String) -> void:
+	_set_value("parts", part, "", null)
+
+## Takes every setting of clip [param clip] out.
+func reset_clip(clip: String) -> void:
+	_set_value("clips", clip, "", null)
+
+## Called with the world after the dock changed it (the editor plugin sets it when the World panel
+## has that world open: the panel saves its own copy). Empty: the dock writes the world's file.
+var save_world := Callable()
+
+func _set_value(section: String, item: String, key: String, value: Variant) -> void:
 	var id := room_id()
 	if id.is_empty():
 		return
 	var cfg := animation_settings()
-	var clips: Dictionary = cfg.get("clips", {}) if cfg.get("clips") is Dictionary else {}
-	var one: Dictionary = clips.get(clip, {}) if clips.get(clip) is Dictionary else {}
-	if value == null:
+	var all: Dictionary = cfg.get(section, {}) if cfg.get(section) is Dictionary else {}
+	var one: Dictionary = all.get(item, {}) if all.get(item) is Dictionary else {}
+	if key.is_empty():
+		one = {}
+	elif value == null:
 		one.erase(key)
 	else:
 		one[key] = value
 	if one.is_empty():
-		clips.erase(clip)
+		all.erase(item)
 	else:
-		clips[clip] = one
-	if clips.is_empty():
-		cfg.erase("clips")
+		all[item] = one
+	if all.is_empty():
+		cfg.erase(section)
 	else:
-		cfg["clips"] = clips
+		cfg[section] = all
 	if world.has_method(&"checkpoint"):
 		world.call(&"checkpoint")
 	world.call(&"set_room_value", id, MDS25DView.ROOM_ANIM_KEY, cfg if not cfg.is_empty() else null)
+	_save()
 	request_rebuild()
+
+## Writes the world (see [member save_world]).
+func _save() -> void:
+	if save_world.is_valid():
+		save_world.call(world)
+	elif world is MDSWorld and not (world as MDSWorld).path.is_empty():
+		var err := MDSMcpHost.write_world_file(world as MDSWorld)
+		if err != OK:
+			push_warning("MDS 2.5D: could not save %s (%s)." % [(world as MDSWorld).path, error_string(err)])
 
 func _show_clips() -> void:
 	if _clips_popup:
@@ -243,55 +279,151 @@ func _show_clips() -> void:
 	var box := VBoxContainer.new()
 	_clips_popup.add_child(box)
 	box.add_child(clips_editor())
-	_clips_popup.popup_centered(Vector2i(560, 0))
+	_clips_popup.popup_centered(Vector2i(760, 0))
 
-## The clip table of the [b]Animations[/b] button: a row for each clip of the room's 3D scene.
+## The table again, after a reset (its rows read the world as it is now).
+func _refresh_clips() -> void:
+	rebuild()
+	if _clips_popup and is_instance_valid(_clips_popup) and _clips_popup.visible:
+		var box := _clips_popup.get_child(0)
+		for c in box.get_children():
+			c.queue_free()
+		box.add_child(clips_editor())
+
+## The headings of the [b]Animations[/b] table.
+const TABLE_COLUMNS: PackedStringArray = ["Clip / object", "Plays", "Loops", "Speed", "Reverse", "Offset (s)", "Flag", ""]
+
+## The [b]Animations[/b] table: a row for each clip of the room's 3D scene, and under it a row for
+## each object it moves (a gear, an hourglass), each with its own settings. Saved in the world, so
+## the game plays them so. A clip that an [MDS25DClipBodies] in the room plays (its platforms and
+## hazards) has no object rows: its parts are set on that node.
 func clips_editor() -> Control:
 	var box := VBoxContainer.new()
 	if not animations:
 		box.add_child(_label("The room's 3D scene has no animations."))
 		return box
-	var head := _label("%s: %d clips. Saved in the world, for the game too." % [room_scene_path.get_file(), animations.clips().size()])
+	var head := _label("%s: %d clips. Saved in the world, for the game too. An object set here plays on its own; ↺ puts it back with its clip." % [room_scene_path.get_file(), animations.made_clips().size()])
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.custom_minimum_size.x = 700
 	box.add_child(head)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(720, 380)
+	box.add_child(scroll)
 	var grid := GridContainer.new()
-	grid.columns = 5
-	box.add_child(grid)
-	for t in ["Clip", "Plays", "Loops", "Speed", "Flag"]:
+	grid.columns = TABLE_COLUMNS.size()
+	scroll.add_child(grid)
+	for t in TABLE_COLUMNS:
 		grid.add_child(_label(t))
-	for c in animations.clips():
-		var s := animations.clip_settings(c)
-		var name_label := _label("%s (%.1f s)" % [c, animations.length(c)])
-		grid.add_child(name_label)
-		var plays := CheckBox.new()
-		plays.button_pressed = s.play
-		plays.disabled = not str(s.flag).is_empty()
-		plays.tooltip_text = "Plays as the room loads. Off: it waits for game code, or for its flag."
-		plays.toggled.connect(func(on: bool) -> void: set_clip_value(c, "play", on))
-		grid.add_child(plays)
-		var loops := CheckBox.new()
-		loops.button_pressed = s.loop
-		loops.tooltip_text = "Plays round and round. Off: once, then holds its last frame."
-		loops.toggled.connect(func(on: bool) -> void: set_clip_value(c, "loop", on))
-		grid.add_child(loops)
-		var sp := SpinBox.new()
-		sp.min_value = 0.0
-		sp.max_value = 8.0
-		sp.step = 0.05
-		sp.value = s.speed
-		sp.tooltip_text = "How fast it plays (1 as made)."
-		sp.value_changed.connect(func(v: float) -> void: set_clip_value(c, "speed", null if is_equal_approx(v, 1.0) else v))
-		grid.add_child(sp)
-		var fl := LineEdit.new()
-		fl.text = s.flag
-		fl.placeholder_text = "none"
-		fl.custom_minimum_size.x = 110
-		fl.tooltip_text = "A story flag (an MDSSwitch's): set, the clip plays forward; cleared, it plays back (a looping clip pauses)."
-		fl.text_submitted.connect(func(t: String) -> void: set_clip_value(c, "flag", null if t.strip_edges().is_empty() else t.strip_edges()))
-		fl.focus_exited.connect(func() -> void:
-			if fl.text.strip_edges() != str(s.flag):
-				set_clip_value(c, "flag", null if fl.text.strip_edges().is_empty() else fl.text.strip_edges()))
-		grid.add_child(fl)
+	var bodies := _clip_bodies()
+	var cfg := animation_settings()
+	var own_clips: Dictionary = cfg.get("clips", {}) if cfg.get("clips") is Dictionary else {}
+	for c in animations.made_clips():
+		var by: Node = bodies.get(c)
+		var title := "%s (%.1f s)" % [c, animations.length(c) if animations.has_clip(c) else 0.0]
+		if by:
+			title += ": moved by %s (MDS25DClipBodies), set its parts there" % by.name
+		_add_row(grid, title, animations.clip_settings(c), own_clips.has(c),
+			func(key: String, v: Variant) -> void: set_clip_value(c, key, v),
+			func() -> void:
+				reset_clip(c)
+				_refresh_clips(), "")
+		if by:
+			continue
+		var parts := animations.made_parts(c)
+		var under := {}
+		for p: Dictionary in parts:
+			under[p.name] = str(p.under)
+		for p: Dictionary in parts:
+			var part: String = p.name
+			var depth := 1
+			var held := ""
+			var above: String = under[part]
+			while not above.is_empty():
+				depth += 1
+				if held.is_empty() and animations.part_settings(above, c).own:
+					held = above
+				above = under.get(above, "")
+			var s := animations.part_settings(part, c)
+			_add_row(grid, "    ".repeat(depth) + part, s, bool(s.own),
+				func(key: String, v: Variant) -> void: set_part_value(part, key, v),
+				func() -> void:
+					reset_part(part)
+					_refresh_clips(), held)
 	return box
+
+## One row of the table: [param s] its settings, [param own] whether they are its own (↺ shown),
+## [param set_value] called with (key, value), [param held]: the object it moves with ("": none),
+## which leaves the row read-only.
+func _add_row(grid: GridContainer, title: String, s: Dictionary, own: bool, set_value: Callable, reset: Callable, held: String) -> void:
+	var name_label := _label(title)
+	if not held.is_empty():
+		name_label.tooltip_text = "Moves with %s, which has settings of its own." % held
+		name_label.modulate = Color(1, 1, 1, 0.55)
+	grid.add_child(name_label)
+	var off := not held.is_empty()
+	var plays := CheckBox.new()
+	plays.button_pressed = s.play
+	plays.disabled = off or not str(s.flag).is_empty()
+	plays.tooltip_text = "Plays as the room loads. Off: it waits for game code, or for its flag."
+	plays.toggled.connect(func(on: bool) -> void: set_value.call("play", on))
+	grid.add_child(plays)
+	var loops := CheckBox.new()
+	loops.button_pressed = s.loop
+	loops.disabled = off
+	loops.tooltip_text = "Plays round and round. Off: once, then holds its last frame."
+	loops.toggled.connect(func(on: bool) -> void: set_value.call("loop", on))
+	grid.add_child(loops)
+	var sp := SpinBox.new()
+	sp.min_value = 0.0
+	sp.max_value = 8.0
+	sp.step = 0.05
+	sp.value = s.speed
+	sp.editable = not off
+	sp.tooltip_text = "How fast it plays (1 as made)."
+	sp.value_changed.connect(func(v: float) -> void: set_value.call("speed", v))
+	grid.add_child(sp)
+	var rev := CheckBox.new()
+	rev.button_pressed = s.reverse
+	rev.disabled = off
+	rev.tooltip_text = "Plays backwards: a gear turning the other way."
+	rev.toggled.connect(func(on: bool) -> void: set_value.call("reverse", on))
+	grid.add_child(rev)
+	var at := SpinBox.new()
+	at.min_value = 0.0
+	at.max_value = 600.0
+	at.step = 0.05
+	at.value = s.offset
+	at.editable = not off
+	at.tooltip_text = "Starts this many seconds in, so objects alike aren't in step."
+	at.value_changed.connect(func(v: float) -> void: set_value.call("offset", v))
+	grid.add_child(at)
+	var fl := LineEdit.new()
+	fl.text = s.flag
+	fl.placeholder_text = "none"
+	fl.custom_minimum_size.x = 110
+	fl.editable = not off
+	fl.tooltip_text = "A story flag (an MDSSwitch's): set, it plays forward; cleared, it plays back (a looping one pauses)."
+	fl.text_submitted.connect(func(t: String) -> void: set_value.call("flag", null if t.strip_edges().is_empty() else t.strip_edges()))
+	fl.focus_exited.connect(func() -> void:
+		if fl.text.strip_edges() != str(s.flag):
+			set_value.call("flag", null if fl.text.strip_edges().is_empty() else fl.text.strip_edges()))
+	grid.add_child(fl)
+	var back := Button.new()
+	back.text = "↺"
+	back.flat = true
+	back.disabled = not own
+	back.tooltip_text = "Takes its own settings out."
+	back.pressed.connect(reset)
+	grid.add_child(back)
+
+## The clips that [MDS25DClipBodies] in the room shown play: clip name -> the node.
+func _clip_bodies() -> Dictionary:
+	var out := {}
+	if _room and is_instance_valid(_room):
+		for n in _room.find_children("*", "", true, false):
+			if n is MDS25DClipBodies:
+				out[(n as MDS25DClipBodies).clip] = n
+	return out
 
 ## Sets the preview's projection and tilt (also for tests and the MCP tools).
 func set_view(ortho: bool, tilt := 0.0, angle := 30.0) -> void:

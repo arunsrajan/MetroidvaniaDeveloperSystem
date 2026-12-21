@@ -42,12 +42,33 @@ func _exit_tree() -> void:
 func _on_scene_changed(root: Node) -> void:
 	if not preview:
 		return
-	preview.read_world(_world_of(root))
+	var world := _world_of(root)
+	# The World panel's own copy when it has this world open: the dock's changes are the panel's
+	# (its map and its undo see them) and it saves them, so neither writes over the other.
+	var panel := _panel()
+	preview.save_world = Callable()
+	if world and panel and panel.world and panel.world_path == world.path:
+		world = panel.world
+		preview.save_world = func(_w: Object) -> void: panel.mcp_save_world()
+	preview.read_world(world)
 	preview.show_room(root)
 
 func _on_edited() -> void:
 	if preview and preview.is_visible_in_tree():
 		preview.show_room(EditorInterface.get_edited_scene_root())
+
+static var _panel_found: MDSWorldPanel
+
+## MDS's World panel, or null.
+static func _panel() -> MDSWorldPanel:
+	if is_instance_valid(_panel_found):
+		return _panel_found
+	_panel_found = null
+	for n in EditorInterface.get_base_control().find_children("*", "Control", true, false):
+		if n is MDSWorldPanel:
+			_panel_found = n
+			break
+	return _panel_found
 
 ## The world whose room [param root] is, or null.
 static func _world_of(root: Node) -> MDSWorld:
