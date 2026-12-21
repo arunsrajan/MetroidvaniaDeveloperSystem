@@ -172,6 +172,7 @@ func _in_game() -> void:
 		await get_tree().process_frame
 	var next: Node = game.streamed.get("Garden_02")
 	check(next != null, "the room next door is loaded")
+	check((game._stream_held.get("Garden_02", {}) as Dictionary).get(SCENE) is PackedScene, "...after its 3D scene, which MDS 2.5D names for it, loaded in the background")
 	if next:
 		next.process_mode = Node.PROCESS_MODE_DISABLED
 		var there := next.get_node("Traps") as MDS25DClipBodies

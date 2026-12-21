@@ -267,10 +267,13 @@ var _scene_look: MDSPipelineAsset ## the Look of a pipeline found in the game sc
 var _stream_wanted: Array[String] = []
 var _stream_requested: Dictionary = {} ## scene paths asked for in the background
 var _stream_failed: Dictionary = {}
+var _stream_files: Array[Callable] = [] ## add_stream_files()
+var _stream_held: Dictionary = {} ## room id -> {path: its MDSBackgroundLoad while loading, then the file (or null)}
 var _preloads: Dictionary = {} ## scene path of a gate room -> its MDSBackgroundLoad
 var _neighbours: Dictionary = {} ## room id -> get_stream_neighbours()
 var _camera_bounds: Dictionary = {} ## room id -> get_camera_bounds() with stream_rooms
 var _exploration_timer: Timer
+var _exploration_due := false ## _save_exploration_next_frame() is waiting
 
 func _enter_tree() -> void:
 	instance = self
@@ -282,6 +285,8 @@ func _exit_tree() -> void:
 	for l: MDSBackgroundLoad in _preloads.values():
 		l.finish()
 	_preloads.clear()
+	for id: String in _stream_held.keys():
+		_let_go_stream_files(id)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and world:
@@ -520,13 +525,18 @@ func _own_gate(gate: MDSGate, id: String) -> void:
 	if gate.room_id.is_empty():
 		gate.room_id = id
 
-## The room the player is in from now on: the map, the explored file, the signals.
-func _arrived(previous: String, id: String) -> void:
+## The room the player is in from now on: the map, the explored file, the signals. A room walked
+## into ([param walked_in]) writes the explored file a frame later, so that frame does no more than
+## it must.
+func _arrived(previous: String, id: String, walked_in := false) -> void:
 	if map_view:
 		map_view.mark_visited(id)
 	completion_changed.emit()
 	# Every room entered: the room the player is in is kept too (the editor's map shows it).
-	_save_exploration()
+	if walked_in:
+		_save_exploration_next_frame()
+	else:
+		_save_exploration()
 	_cooldown_until = Time.get_ticks_msec() + int(gate_cooldown * 1000.0)
 	_arrived_frame = Engine.get_physics_frames()
 	changing_room = false
@@ -602,6 +612,8 @@ func clear_streamed() -> void:
 	for id in streamed.keys():
 		_unstream(id)
 	_stream_wanted.clear()
+	for id: String in _stream_held.keys():
+		_let_go_stream_files(id)
 
 ## Which rooms should be around now: those no longer near go, the others are asked for.
 func _restream() -> void:
@@ -613,14 +625,61 @@ func _restream() -> void:
 	for id in streamed.keys():
 		if not _stream_wanted.has(id):
 			_unstream(id)
+	for id: String in _stream_held.keys():
+		if not _stream_wanted.has(id) and not streamed.has(id) and id != current_room:
+			_let_go_stream_files(id)
 	_pump_stream()
 
+## Names files that a room needs loaded before [member stream_rooms] puts it in, beside its scene:
+## [param files] takes a room id and returns their paths (MDS 2.5D names the room's 3D scene). They
+## are loaded in the background with the room's scene, the room waits for them, and they stay loaded
+## while it is around, so putting it in, or walking into it, reads no file and the game never stops.
+func add_stream_files(files: Callable) -> void:
+	if not _stream_files.has(files):
+		_stream_files.append(files)
+
+## Whether the files [method add_stream_files] names for room [param id] have loaded; asks for them
+## in the background the first time.
+func _stream_files_ready(id: String) -> bool:
+	if not _stream_held.has(id):
+		var asked := {}
+		for files: Callable in _stream_files:
+			if not files.is_valid():
+				continue
+			for path: String in files.call(id):
+				if asked.has(path) or path.is_empty() or not ResourceLoader.exists(path):
+					continue
+				if ResourceLoader.has_cached(path):
+					asked[path] = ResourceLoader.get_cached_ref(path)
+				else:
+					asked[path] = MDSBackgroundLoad.start(path)
+		_stream_held[id] = asked
+	var all_in := true
+	var held: Dictionary = _stream_held[id]
+	for path: String in held:
+		var l: Variant = held[path]
+		if l is MDSBackgroundLoad:
+			if (l as MDSBackgroundLoad).is_done():
+				var r := (l as MDSBackgroundLoad).take()
+				# Saved again since it began (an editor tool, a test): loaded afresh, now.
+				held[path] = r if r else (load(path) if ResourceLoader.exists(path) else null)
+			else:
+				all_in = false
+	return all_in
+
+func _let_go_stream_files(id: String) -> void:
+	for l: Variant in (_stream_held.get(id, {}) as Dictionary).values():
+		if l is MDSBackgroundLoad:
+			(l as MDSBackgroundLoad).finish()
+	_stream_held.erase(id)
+
 ## Asks for the rooms around the current one in the background, and puts in one that has loaded
-## (one a frame, so no frame does it all).
+## with the files [method add_stream_files] names for it (one a frame, so no frame does it all).
 func _pump_stream() -> void:
 	for id in _stream_wanted:
 		if streamed.has(id) or id == current_room or _stream_failed.has(id):
 			continue
+		var files_ready := _stream_files_ready(id)
 		var path := world.get_scene_path(id)
 		if not _stream_requested.has(path):
 			if ResourceLoader.load_threaded_request(path) != OK:
@@ -632,6 +691,8 @@ func _pump_stream() -> void:
 			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				continue
 			ResourceLoader.THREAD_LOAD_LOADED:
+				if not files_ready:
+					continue
 				_stream_in(id, path, _room_scene(path))
 				return
 			_:
@@ -742,6 +803,7 @@ func _unstream(id: String) -> void:
 	_record_followers(room, id, "", "")
 	_exit = exit
 	room.queue_free()
+	_let_go_stream_files(id)
 
 ## The current room [param room] stays loaded around the next one: its gates lead nowhere now,
 ## and what only the current room has (weather, backgrounds, darkness) goes.
@@ -788,10 +850,11 @@ func _enter_streamed(id: String) -> void:
 	_warn_missing_gate_nodes(id, world.get_scene_path(id))
 	room_placed.emit(id)
 	if room_camera:
-		await room_camera.enter_room(id, MDSRoomCamera.Transition.BLEND, previous_center)
+		# The camera glides over on its own: the player isn't held for it, not even a frame.
+		room_camera.enter_room(id, MDSRoomCamera.Transition.BLEND, previous_center)
 	elif camera:
 		apply_camera_limits(camera)
-	_arrived(previous, id)
+	_arrived(previous, id, true)
 
 ## Room scenes are plain scenes: players placed in them for testing are removed, and a
 ## game script on their root is reported (it would try to run a second game).
@@ -1780,6 +1843,7 @@ func _load_exploration() -> void:
 		_show_map_pins()
 
 func _save_exploration() -> void:
+	_exploration_due = false
 	if exploration_file.is_empty():
 		return
 	var data := {"world": world_file, "visited": visited_rooms.keys(), "save_points": save_points.duplicate(true), "pins": map_pins.duplicate(true), "mapped_areas": mapped_areas.keys(), "deaths": room_deaths.duplicate(), "seconds": {}}
@@ -1791,6 +1855,15 @@ func _save_exploration() -> void:
 		var at := player.global_position - world.get_origin(current_room)
 		data.last = {"room": current_room, "position": [at.x, at.y]}
 	_write_json(exploration_file, data)
+
+## [method _save_exploration] on the next frame (once, however often it is asked for before then).
+func _save_exploration_next_frame() -> void:
+	if _exploration_due or not is_inside_tree():
+		return
+	_exploration_due = true
+	await get_tree().process_frame
+	if _exploration_due and is_inside_tree():
+		_save_exploration()
 
 ## One more death in [param room] (empty: the room the player is in), kept in the exploration
 ## file at once. [method MDSGameplay.on_player_died] calls it.
