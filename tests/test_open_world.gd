@@ -3,7 +3,9 @@ extends "res://tests/test_case.gd"
 ## room it is in, so the camera looks across them and walking on into one makes it the current
 ## room in place, nothing reloaded, the player never moved (a gate at the shared side is walked
 ## through, not taken). Rooms far behind are freed; a node in a room loaded around the player
-## knows its own room's object id, and with 2.5D on each has its depth.
+## knows its own room's object id, and with 2.5D on each has its depth. Walking into one never
+## holds the player, not even a frame. Files an add-on names for a room (add_stream_files, as MDS
+## 2.5D names its 3D scene) are loaded before the room is put in, and kept while it is around.
 ##
 ## Room_A, Room_B and Room_C lie in a row, 1152 px wide each, a floor along their bottoms;
 ## right1 of Room_A leads to left1 of Room_B. Room_Far is far away. Room_B has a Gem.
@@ -53,6 +55,10 @@ func _run() -> void:
 	game.room_camera = rc
 	var loads: Array[String] = []
 	game.room_loaded.connect(func(id: String) -> void: loads.append(id))
+	var asked: Array[String] = []
+	game.add_stream_files(func(id: String) -> PackedStringArray:
+		asked.append(id)
+		return PackedStringArray([_extra(id)]))
 	add_child(game)
 	await _until_loaded()
 	await _until_streamed()
@@ -60,6 +66,8 @@ func _run() -> void:
 	var b: Node2D = game.streamed.get("Room_B")
 	check(b and b.is_inside_tree() and b.position.is_equal_approx(world.get_origin("Room_B")), "in place on the map")
 	check(b and b.get_node_or_null(^"Depth25D") is MDSDepth25D, "with its 2.5D")
+	check(asked.has("Room_B") and ResourceLoader.has_cached(_extra("Room_B")), "the file named for it loaded with it, and is kept while it is around")
+	check(not ResourceLoader.has_cached(_extra("Room_Far")), "none for a room not around")
 	var gem := b.get_node_or_null(^"Gem") if b else null
 	check(gem and str(gem.get_meta(&"id", "")) == "Room_B/Gem", "a node in it has its own room's object id (%s)" % [gem.get_meta(&"id", "") if gem else ""])
 	var a_and_b := world.get_room_bounds("Room_A").merge(world.get_room_bounds("Room_B"))
@@ -74,8 +82,10 @@ func _run() -> void:
 	var jumped := false
 	var changes: Array = []
 	game.room_changed.connect(func(from: String, to: String) -> void: changes.append([from, to]))
+	var held := 0
 	for i in 120:
 		await get_tree().physics_frame
+		held += int(game.changing_room)
 		if player.global_position.x < last_x - 1.0 or player.global_position.x > last_x + 40.0:
 			jumped = true
 		last_x = player.global_position.x
@@ -86,6 +96,7 @@ func _run() -> void:
 	check(game.current_room == "Room_B" and changes == [["Room_A", "Room_B"]], "walked on into Room_B (%s)" % [changes])
 	check(game.room_node == b, "the room loaded beside it, not loaded again")
 	check(not jumped, "the player walked on, never moved by the gate")
+	check(held == 0, "and never held, not even a frame (%d)" % held)
 	check(game.streamed.get("Room_A") == a and is_instance_valid(a), "Room_A stays loaded, beside it now")
 	await _until_streamed()
 	check(game.streamed.has("Room_C") and not game.streamed.has("Room_Far"), "and Room_C comes in (%s)" % [game.streamed.keys()])
@@ -108,10 +119,15 @@ func _run() -> void:
 	game.load_room("Room_A", "", Vector2(300, 560))
 	await _until_loaded()
 	check(game.streamed.is_empty() and game.get_camera_bounds() == world.get_room_bounds("Room_A"), "without stream_rooms, only the room the player is in")
+	check(game._stream_held.is_empty(), "and the files named for rooms are let go (%s)" % [game._stream_held.keys()])
 	# The fade back in ends first.
 	await get_tree().create_timer(0.5).timeout
 	game.queue_free()
 	await get_tree().process_frame
+
+## The file named for room [param id] (add_stream_files).
+func _extra(id: String) -> String:
+	return "%s/extra_%s.tres" % [DIR, id.to_lower()]
 
 func _limits(cam: Camera2D) -> Rect2:
 	return Rect2(cam.limit_left, cam.limit_top, cam.limit_right - cam.limit_left, cam.limit_bottom - cam.limit_top)
@@ -155,6 +171,9 @@ func _world() -> MDSWorld:
 			root.add_child(gem)
 		var path := "%s/%s.tscn" % [DIR, id.to_lower()]
 		save_scene(root, path)
+		var extra := Gradient.new()
+		extra.add_point(0.5, Color.RED)
+		ResourceSaver.save(extra, _extra(id))
 		root.free()
 		w.set_room_scene(id, path)
 	w.save()

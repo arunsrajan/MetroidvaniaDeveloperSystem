@@ -218,6 +218,9 @@ func _ready() -> void:
 			game.depth_25d = 2
 		game.room_loaded.connect(_on_room_loaded)
 		game.room_streamed.connect(_on_room_streamed)
+		if game.has_method(&"add_stream_files"):
+			# A room's 3D scene loads in the background before the room is put in around the player.
+			game.add_stream_files(_stream_files_of)
 		if game.has_signal(&"room_placed"):
 			game.room_placed.connect(_on_room_placed)
 		_apply_transition_time()
@@ -466,6 +469,11 @@ func warm_rooms(ids: Array) -> void:
 			_warming[id] = l
 	if not _warming.is_empty():
 		_pump_warm()
+
+## The files room [param id] needs loaded before it is put in around the player: its 3D scene.
+func _stream_files_of(id: String) -> PackedStringArray:
+	var path := scene_path_of(id)
+	return PackedStringArray([path]) if not path.is_empty() else PackedStringArray()
 
 ## The 3D scene room [param id] names ([constant ROOM_SCENE_KEY]), or "".
 func scene_path_of(id: String) -> String:
