@@ -27,6 +27,7 @@ func _run() -> void:
 	await _controls()
 	await _flags()
 	await _sounds()
+	await _objects_on_their_own()
 	_names_and_reading()
 	await _props()
 	await _view_in_game()
@@ -136,6 +137,81 @@ func _sounds() -> void:
 	check(is_equal_approx(hum.pitch_scale, 2.0), "a faster clip sounds higher")
 	check(MDS25DSceneAnimations._passed(1.9, 0.1, 0.0, 2.0) and MDS25DSceneAnimations._passed(0.4, 0.6, 0.5, 2.0) and not MDS25DSceneAnimations._passed(0.6, 0.9, 0.5, 2.0) and MDS25DSceneAnimations._passed(0.6, 0.4, 0.5, 2.0, true), "hit times are found across the loop's end and playing backwards")
 	root.queue_free()
+	await get_tree().process_frame
+
+## A clip that turns three clocks at once (one with a hand under it), as Blender bakes it.
+static func _clock_room() -> Node3D:
+	var root := Node3D.new()
+	root.name = "ClockRoom"
+	var anim := Animation.new()
+	anim.length = 2.0
+	anim.loop_mode = Animation.LOOP_LINEAR
+	for nm in ["Clock1", "Clock2", "Clock3"]:
+		var c := Node3D.new()
+		c.name = nm
+		root.add_child(c)
+		var mi := MeshInstance3D.new()
+		mi.name = "Face"
+		mi.mesh = BoxMesh.new()
+		c.add_child(mi)
+		var t := anim.add_track(Animation.TYPE_ROTATION_3D)
+		anim.track_set_path(t, NodePath(nm))
+		for k in 3:
+			anim.rotation_track_insert_key(t, k, Quaternion(Vector3.FORWARD, k * PI * 0.5))
+	var hand := Node3D.new()
+	hand.name = "Hand"
+	root.get_node("Clock2").add_child(hand)
+	var h := anim.add_track(Animation.TYPE_POSITION_3D)
+	anim.track_set_path(h, NodePath("Clock2/Hand"))
+	anim.position_track_insert_key(h, 0.0, Vector3.ZERO)
+	anim.position_track_insert_key(h, 2.0, Vector3(0, 1, 0))
+	var ap := AnimationPlayer.new()
+	ap.name = "AnimationPlayer"
+	root.add_child(ap)
+	var lib := AnimationLibrary.new()
+	lib.add_animation(&"Clocks", anim)
+	ap.add_animation_library(&"", lib)
+	return root
+
+## Each object of a clip on its own ("parts"): its own speed, direction, start, flag and sound.
+func _objects_on_their_own() -> void:
+	var flags := Flags.new()
+	var root := _clock_room()
+	var cfg := {"clips": {"Clocks": {"speed": 1.0, "sound": "saw"}},
+		"parts": {"Clock2": {"speed": 0.5, "reverse": true}, "Clock3": {"flag": "clock_fixed", "sound": "laser"}, "Nope*": {"speed": 3.0}}}
+	var a := MDS25DSceneAnimations.attach(root, cfg, flags)
+	add_child(root)
+	check(Array(a.clips()) == ["Clocks", "Clock2", "Clock3"], "objects named in parts get clips of their own (%s)" % a.clips())
+	check(Array(a.parts_of("Clocks")) == ["Clock1"] and Array(a.parts_of("Clock2")) == ["Clock2", "Hand"], "...taken out of their clip, with what sits under them (%s, %s)" % [a.parts_of("Clocks"), a.parts_of("Clock2")])
+	var s2 := a.clip_settings("Clock2")
+	check(s2.reverse and is_equal_approx(float(s2.speed), 0.5) and s2.play and s2.loop, "an object's own settings, else its clip's (%s)" % s2)
+	check(not a.clip_settings("Clock3").play and a.clip_settings("Clock3").flag == "clock_fixed", "an object can wait for a flag while its clip plays")
+	check(a.clip_sound("Clocks") != null and a.clip_sound("Clock2") == null and a.clip_sound("Clock3") != null, "the clip keeps its sound; an object makes its own only when given one")
+	a._process(0.5)
+	var c1 := root.get_node("Clock1") as Node3D
+	var c2 := root.get_node("Clock2") as Node3D
+	var c3 := root.get_node("Clock3") as Node3D
+	check(absf(c1.quaternion.get_angle() - PI * 0.25) < 0.05, "the clip turns the clock left in it (%.2f)" % c1.quaternion.get_angle())
+	check(absf(c2.quaternion.get_angle() - PI * 0.875) < 0.08 or absf(c2.quaternion.get_angle() - PI * 0.875) > TAU - 0.08 or absf(TAU - c2.quaternion.get_angle() - PI * 0.875) < 0.08, "a reversed object at half speed turns back from the end (%.2f)" % c2.quaternion.get_angle())
+	check(c3.quaternion.get_angle() < 0.01, "an object waiting for its flag stays still")
+	flags.set_flag("clock_fixed", true)
+	a._process(0.5)
+	check(c3.quaternion.get_angle() > 0.1, "...and turns once the flag is set")
+	a.set_reverse("Clock2", false)
+	check(not a.info().filter(func(i: Dictionary) -> bool: return i.name == "Clock2")[0].reverse, "set_reverse() turns it round")
+	a.set_clip_speed("Clock2", 2.0)
+	check(is_equal_approx(a.info().filter(func(i: Dictionary) -> bool: return i.name == "Clock2")[0].speed, 2.0), "set_clip_speed() keeps its direction")
+	root.queue_free()
+	var off := _clock_room()
+	var b := MDS25DSceneAnimations.attach(off, {"parts": {"Clock*": {"offset": 0.5}}})
+	add_child(off)
+	check(Array(b.clips()) == ["Clock1", "Clock2", "Clock3"] and absf(b.position("Clock1") - 0.5) < 0.01, "an offset starts an object that far into its clip; a wildcard names many (%s)" % b.clips())
+	off.queue_free()
+	var reading := _clock_room()
+	var described := MDS25DSceneAnimations.describe(reading, cfg)
+	var names: Array = described.map(func(d: Dictionary) -> String: return d.name)
+	check(names == ["Clocks", "Clock2", "Clock3"] and described[0].parts == PackedStringArray(["Clock1"]) and described[1].part_of == "Clocks" and described[1].reverse, "describe() lists the objects' clips and what each clip moves (%s)" % [described])
+	reading.free()
 	await get_tree().process_frame
 
 func _controls() -> void:

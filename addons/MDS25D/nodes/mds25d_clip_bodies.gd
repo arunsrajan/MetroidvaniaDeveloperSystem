@@ -26,8 +26,13 @@ extends Node2D
 ## [member MDSHazard.look]) also goes dark: its part is hidden while it is off. A hazard always on
 ## keeps the clip's time. Hazards sound as [MDSHazard] says (each look's built-in sounds, or yours).
 ##
-## Each part can have a speed of its own ([member speeds], by name: one saw faster than another);
-## it is times [member speed], and the part goes at it in 2D and 3D alike.
+## Each part, platform or hazard, can have settings of its own ([member parts], by name): its
+## [code]speed[/code] (one saw faster than another), [code]reverse[/code] (a platform going the
+## other way round its path), [code]offset[/code] (seconds into the clip it starts at, so two alike
+## aren't in step), [code]flag[/code] (it moves only while that story flag is set: a lift a lever
+## starts; [code]flag_inverted[/code] for the other way) and [code]paused[/code]. It goes as they
+## say in 2D and 3D alike. [member speeds] is the short way to give only speeds. From game code:
+## [method set_part], [method part_settings].
 ##
 ## It goes on while the player is in a room next door ([member MDSWorldGame.stream_rooms]). Nothing
 ## moves in the editor.
@@ -41,6 +46,13 @@ const GROUP := &"mds25d_clip_bodies"
 ## Speeds of single parts, by name ([code]*[/code] for any ending), times [member speed]:
 ## [code]{"Saw1": 2.0, "Crusher*": 0.5}[/code]. A name of its own wins over one with a [code]*[/code].
 @export var speeds: Dictionary = {}
+## Settings of single parts, by name ([code]*[/code] for any ending; a name of its own wins):
+## [code]{"Mover1": {"speed": 0.5, "reverse": true, "offset": 1.5}, "Lift*": {"flag": "lift_lever"}}[/code].
+## Keys: [constant PART_KEYS].
+@export var parts: Dictionary = {}
+
+## The settings a part can have, with their defaults.
+const PART_KEYS := {"speed": 1.0, "reverse": false, "offset": 0.0, "flag": "", "flag_inverted": false, "paused": false}
 ## Names of the [MDSHazard]s that pop up ([code]*[/code] for any ending).
 @export var pop_up: PackedStringArray = ["Spikes*"]
 ## How close (px) a pop-up hazard's part must be to its place to hurt.
@@ -61,6 +73,7 @@ var _part_tracks := {} ## node with its own seconds -> [[track, path under its p
 const DARK_WHEN_OFF := [MDSHazard.Look.LASER, MDSHazard.Look.FLAME, MDSHazard.Look.ELECTRIC]
 var _view: MDS25DView
 var _ppm := MDS25DSpace.DEFAULT_PPM
+var _kit: MDSGameplay
 
 func _enter_tree() -> void:
 	add_to_group(GROUP)
@@ -93,8 +106,8 @@ func _ready() -> void:
 			if n is MDSHazard and _pops_up(n.name):
 				_popping[n] = true
 				_in_place[n] = _furthest_in(n, t)
-			if n is MDSHazard or not is_equal_approx(_named_speed(String(n.name)), 1.0):
-				_own[n] = time
+			if n is MDSHazard or _has_own(String(n.name)):
+				_own[n] = fposmod(time + float(part_settings(String(n.name)).offset), _clip.length)
 	for n: Node2D in _own:
 		_part_tracks[n] = _tracks_of(String(n.name))
 	_move()
@@ -138,20 +151,66 @@ func _show_hazards(shown: MDS25DSceneAnimations) -> void:
 			part.visible = h.is_out()
 
 ## How fast [param n]'s part goes: [member speed] times its own ([member speeds]).
+## How fast [param n]'s part goes through the clip, in seconds a second: [member speed] times its
+## own; below 0 when it goes in [code]reverse[/code].
 func speed_of(n: Node) -> float:
-	return speed * _named_speed(String(n.name))
+	var st := part_settings(String(n.name))
+	return speed * maxf(float(st.speed), 0.0) * (-1.0 if st.reverse else 1.0)
 
-func _named_speed(part_name: String) -> float:
-	if speeds.has(part_name):
-		return maxf(float(speeds[part_name]), 0.0)
-	for k: Variant in speeds:
+## The settings of the part named [param part_name]: [constant PART_KEYS], from [member parts] and
+## [member speeds].
+func part_settings(part_name: String) -> Dictionary:
+	var out := PART_KEYS.duplicate()
+	var own: Variant = _named(speeds, part_name)
+	if own != null:
+		out.speed = float(own)
+	var more: Variant = _named(parts, part_name)
+	if more is Dictionary:
+		for k: String in PART_KEYS:
+			if (more as Dictionary).has(k):
+				out[k] = more[k]
+	return out
+
+## Changes the settings of the part named [param part_name] (some of [constant PART_KEYS]), now and
+## from now on: [code]set_part("Mover1", {"reverse": true})[/code], [code]{"paused": true}[/code].
+func set_part(part_name: String, settings: Dictionary) -> void:
+	var had: Dictionary = (parts.get(part_name, {}) as Dictionary).duplicate() if parts.get(part_name) is Dictionary else {}
+	had.merge(settings, true)
+	parts[part_name] = had
+	if not _clip:
+		return
+	for n: Node2D in _tracks:
+		if is_instance_valid(n) and String(n.name) == part_name and not _own.has(n):
+			_own[n] = time
+			_part_tracks[n] = _tracks_of(part_name)
+
+static func _named(d: Dictionary, part_name: String) -> Variant:
+	if d.has(part_name):
+		return d[part_name]
+	for k: Variant in d:
 		if part_name.match(str(k)):
-			return maxf(float(speeds[k]), 0.0)
-	return 1.0
+			return d[k]
+	return null
 
-## Whether [param n] stands still now: a hazard switched off.
+func _has_own(part_name: String) -> bool:
+	return part_settings(part_name) != PART_KEYS
+
+## Whether [param n] stands still now: a hazard switched off, a part paused or waiting for its flag.
 func _still(n: Node) -> bool:
-	return n is MDSHazard and not (n as MDSHazard).is_on()
+	if n is MDSHazard and not (n as MDSHazard).is_on():
+		return true
+	if not _own.has(n):
+		return false
+	var st := part_settings(String(n.name))
+	if st.paused:
+		return true
+	var flag := str(st.flag).strip_edges()
+	if not flag.is_empty():
+		if not _kit or not is_instance_valid(_kit):
+			_kit = MDSGameplay.find_from(self)
+		var on := MDSGameplay.truthy(_kit.get_flag(flag)) if _kit else false
+		return on == bool(st.flag_inverted)
+	return false
 
 ## The part of [param h] in the 3D scene shown, or null.
 func _part_of(h: Node, shown: MDS25DSceneAnimations) -> Node3D:

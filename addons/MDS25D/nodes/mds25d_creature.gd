@@ -6,6 +6,10 @@ extends Node3D
 ## enemy's own color and size, moving with its state (walking legs, flapping wings, a turning
 ## barrel, a crawling worm, a knight's swing). So every enemy of a game is 3D before it has a
 ## model. It faces +z in its own space and stands on y = 0.
+##
+## Creatures of the same kind, size and color share their meshes and materials: the first is made,
+## the others copy it ([method warm] makes one ahead). A new creature then needs no new shaders,
+## so a room full of enemies shows at once, as the player goes through a door.
 
 const KINDS := ["crawler", "bat", "turret", "beetle", "worm", "knight", "boss"]
 
@@ -19,6 +23,11 @@ var parts: Dictionary = {}
 var state: StringName = &""
 var cycle := 0.0
 var _built := false
+
+## kind|size|color -> a creature's body as made, kept to copy ([method build]).
+static var _made: Dictionary = {}
+## Where the bodies kept to copy wait, unseen (made by [method warm]).
+static var _shelf: Node3D
 
 ## The kind for an enemy node: boss, else its look.
 static func kind_for(enemy: Node) -> String:
@@ -36,6 +45,93 @@ func build() -> void:
 	if _built:
 		return
 	_built = true
+	var key := key_of(kind, size, color)
+	var kept: Variant = _made.get(key)
+	if is_instance_valid(kept) and kind not in ["knight", "boss"]:
+		var copy := (kept as Node3D).duplicate() as Node3D
+		copy.visible = true
+		add_child(copy)
+		_find_parts(copy)
+		return
+	_make()
+	if kind not in ["knight", "boss"]:
+		_keep(key, (parts.root as Node3D).duplicate() as Node3D)
+
+## The key creatures that share their meshes and materials have in common.
+static func key_of(p_kind: String, p_size: Vector2, p_color: Color) -> String:
+	return "%s|%.3f,%.3f|%s" % [p_kind, p_size.x, p_size.y, p_color.to_html()]
+
+## Makes the body of a creature of [param p_kind], [param p_size] and [param p_color] ahead, unseen
+## under [param under] (the 3D world), so the first one shown needs nothing new. True when it was
+## made now.
+static func warm(p_kind: String, p_size: Vector2, p_color: Color, under: Node3D) -> bool:
+	if p_kind in ["knight", "boss"] or is_instance_valid(_made.get(key_of(p_kind, p_size, p_color))):
+		return false
+	var c := MDS25DCreature.new()
+	c.kind = p_kind
+	c.size = p_size
+	c.color = p_color
+	c.build()
+	c.free()
+	if under and (not is_instance_valid(_shelf) or not _shelf.is_inside_tree()):
+		_shelf = Node3D.new()
+		_shelf.name = "CreatureShelf"
+		under.add_child(_shelf)
+	var kept: Node3D = _made.get(key_of(p_kind, p_size, p_color))
+	if kept and is_instance_valid(_shelf) and not kept.get_parent():
+		_shelf.add_child(kept)
+	return true
+
+## Whether a creature of [param p_kind], [param p_size] and [param p_color] is made, to copy.
+static func is_warm(p_kind: String, p_size: Vector2, p_color: Color) -> bool:
+	return is_instance_valid(_made.get(key_of(p_kind, p_size, p_color)))
+
+## Forgets the bodies kept to copy.
+static func clear_made() -> void:
+	for n: Variant in _made.values():
+		_drop(n)
+	_made.clear()
+
+static func _drop(n: Variant) -> void:
+	if not is_instance_valid(n):
+		return
+	if (n as Node).is_inside_tree():
+		(n as Node).queue_free()
+	else:
+		(n as Node).free()
+
+static func _keep(key: String, body: Node3D) -> void:
+	_drop(_made.get(key))
+	body.visible = false
+	_made[key] = body
+	if is_instance_valid(_shelf) and _shelf.is_inside_tree():
+		_shelf.add_child(body)
+
+## Finds the parts that move in a copied body (by their names).
+func _find_parts(root: Node3D) -> void:
+	parts.root = root
+	match kind:
+		"crawler", "beetle":
+			var legs: Array = []
+			for i in 6:
+				var l := root.get_node_or_null("Leg%d" % i)
+				if l:
+					legs.append(l)
+			parts.legs = legs
+		"bat":
+			parts["wing-1"] = root.get_node("Wing-1")
+			parts["wing1"] = root.get_node("Wing1")
+		"turret":
+			parts.head = root.get_node("Head")
+		"worm":
+			var segs: Array = []
+			for i in 6:
+				var g := root.get_node_or_null("Seg%d" % i)
+				if g:
+					segs.append(g)
+			parts.segments = segs
+
+func _make() -> void:
 	var S := MDS25DShapes
 	var w := size.x
 	var h := size.y
@@ -61,6 +157,7 @@ func build() -> void:
 			for i in 3:
 				for side in [-1.0, 1.0]:
 					var pivot := Node3D.new()
+					pivot.name = "Leg%d" % legs.size()
 					pivot.position = Vector3(lerpf(-w * 0.3, w * 0.3, i * 0.5), h * 0.35, side * w * 0.25)
 					root.add_child(pivot)
 					pivot.add_child(S.mesh(S.cylinder(h * 0.03, h * 0.025, h * 0.45, 5), dark, Vector3(0, -h * 0.15, side * h * 0.12), Vector3(side * 0.6, 0, 0)))
@@ -72,6 +169,7 @@ func build() -> void:
 			root.add_child(S.mesh(S.sphere(h * 0.05), eye, Vector3(h * 0.27, h * 0.58, -h * 0.1)))
 			for side in [-1.0, 1.0]:
 				var pivot := Node3D.new()
+				pivot.name = "Wing%d" % int(side)
 				pivot.position = Vector3(0, h * 0.55, side * h * 0.2)
 				root.add_child(pivot)
 				var wing := S.mesh(S.box(Vector3(w * 0.5, 0.02, w * 0.75)), dark, Vector3(0, 0, side * w * 0.38))
@@ -82,6 +180,7 @@ func build() -> void:
 		"turret":
 			root.add_child(S.mesh(S.cylinder(w * 0.45, w * 0.5, h * 0.4, 12), dark, Vector3(0, h * 0.2, 0)))
 			var head := Node3D.new()
+			head.name = "Head"
 			head.position.y = h * 0.55
 			root.add_child(head)
 			head.add_child(S.mesh(S.sphere(w * 0.32, 12, 6), body))
@@ -94,6 +193,7 @@ func build() -> void:
 			for i in n:
 				var r := h * lerpf(0.42, 0.25, float(i) / n)
 				var seg := S.mesh(S.sphere(r, 10, 5), body if i % 2 == 0 else S.mat(color.lightened(0.1), 0.6), Vector3(lerpf(w * 0.4, -w * 0.5, float(i) / (n - 1)), r, 0))
+				seg.name = "Seg%d" % i
 				root.add_child(seg)
 				segs.append(seg)
 			root.add_child(S.mesh(S.sphere(h * 0.06), eye, Vector3(w * 0.4 + h * 0.3, h * 0.55, h * 0.12)))

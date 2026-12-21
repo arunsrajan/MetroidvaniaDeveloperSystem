@@ -23,6 +23,7 @@ func _run() -> void:
 	await _swing_hang()
 	await _fight_moves()
 	_creatures()
+	_shared_creatures()
 	_attack_timing()
 	_attachments()
 	_art_style()
@@ -472,6 +473,62 @@ func _creatures() -> void:
 	check(bc.find_child("Sword", true, false) != null, "the boss holds a sword")
 	bc.free()
 	boss.free()
+
+## Creatures alike share their meshes and materials, so a room of enemies needs no new shaders.
+func _shared_creatures() -> void:
+	MDS25DCreature.clear_made()
+	var made: Array = []
+	for k in ["crawler", "bat", "turret", "worm"]:
+		var pair: Array = []
+		for i in 2:
+			var c := MDS25DCreature.new()
+			c.kind = k
+			c.size = Vector2(0.8, 0.6)
+			c.color = Color(0.5, 0.2, 0.2)
+			c.build()
+			pair.append(c)
+		var a: Array = MDS25DShapes.meshes_of(pair[0])
+		var b: Array = MDS25DShapes.meshes_of(pair[1])
+		var same := a.size() == b.size() and a.size() > 0
+		for i in mini(a.size(), b.size()):
+			var ma := a[i] as MeshInstance3D
+			var mb := b[i] as MeshInstance3D
+			same = same and ma.mesh == mb.mesh and ma.material_override == mb.material_override and ma != mb
+		check(same, "a second %s shares the first's meshes and materials (%d parts)" % [k, a.size()])
+		(pair[1] as MDS25DCreature).pose(&"Run", Vector2(100, 0), 0.1)
+		var moved := true
+		match k:
+			"crawler": moved = (pair[1].parts.legs as Array).size() == 6 and absf((pair[1].parts.legs[0] as Node3D).rotation.y) > 0.0
+			"bat": moved = pair[1].parts.has("wing1") and absf((pair[1].parts["wing1"] as Node3D).rotation.x) > 0.0
+			"turret": moved = pair[1].parts.head is Node3D
+			"worm": moved = (pair[1].parts.segments as Array).size() == 6
+		check(moved, "...and its moving parts are found and move (%s)" % k)
+		made.append_array(pair)
+	var other := MDS25DCreature.new()
+	other.kind = "crawler"
+	other.size = Vector2(0.8, 0.6)
+	other.color = Color(0.2, 0.5, 0.2)
+	other.build()
+	var first := MDS25DShapes.meshes_of(made[0])[0] as MeshInstance3D
+	check((MDS25DShapes.meshes_of(other)[0] as MeshInstance3D).material_override != first.material_override, "one of another color has its own")
+	made.append(other)
+	var holder := Node3D.new()
+	add_child(holder)
+	check(not MDS25DCreature.is_warm("beetle", Vector2(1, 0.5), Color.RED) and MDS25DCreature.warm("beetle", Vector2(1, 0.5), Color.RED, holder) and MDS25DCreature.is_warm("beetle", Vector2(1, 0.5), Color.RED), "warm() makes a creature ahead")
+	var shelf := holder.get_node_or_null("CreatureShelf") as Node3D
+	check(shelf and shelf.get_child_count() >= 1 and not (shelf.get_child(0) as Node3D).visible, "...kept unseen in the 3D world (so its shaders are ready)")
+	check(not MDS25DCreature.warm("beetle", Vector2(1, 0.5), Color.RED, holder), "...once")
+	check(not MDS25DCreature.warm("knight", Vector2(1, 2), Color.RED, holder), "knights and bosses are made each time (their figure isn't copied)")
+	var e := MDSEnemy.new()
+	e.look = 1
+	var spec := MDS25DModel.creature_spec(e, 0.0, 64.0, MDS25DView.ENEMY_COLOR)
+	check(spec.kind == "bat" and spec.color == (e.body_color if e.get(&"body_color") is Color else MDS25DView.ENEMY_COLOR), "creature_spec() gives an enemy's kind, size and color as its model would (%s)" % spec)
+	e.free()
+	for c: Node in made:
+		c.free()
+	MDS25DCreature.clear_made()
+	check(not MDS25DCreature.is_warm("beetle", Vector2(1, 0.5), Color.RED), "clear_made() forgets them")
+	holder.queue_free()
 
 func _attack_timing() -> void:
 	var anim := Animation.new()
