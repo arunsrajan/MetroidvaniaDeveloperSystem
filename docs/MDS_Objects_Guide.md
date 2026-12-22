@@ -104,7 +104,7 @@ Every MDS object you use to make a game, from the ones every game needs to the o
 | 77 | `MDSDialogueData` | NPCs, dialogue, shops and equipment | A conversation: its lines in order (`MDSDialogueLine`), shown by `MDSDialogueBox`. |
 | 78 | `MDSDialogueLine` | NPCs, dialogue, shops and equipment | One line of a conversation (`MDSDialogueData`) |
 | 79 | `MDSCutscene` | NPCs, dialogue, shops and equipment | A cutscene: its steps in order (`MDSCutsceneStep`), played by `MDSCutscenePlayer`; skippable, keeping what it leaves behind |
-| 80 | `MDSCutsceneStep` | NPCs, dialogue, shops and equipment | One step of a cutscene: lock the player, move the camera, walk or move an actor, a dialogue, a wait, a flag, a branch, an animation, a sound, music, a fade |
+| 80 | `MDSCutsceneStep` | NPCs, dialogue, shops and equipment | One step of a cutscene: lock the player, move the camera, walk or move an actor, a dialogue, a wait, a flag, a branch, an animation, a sound, music, a fade, a video |
 | 81 | `MDSCutscenePlayer` | NPCs, dialogue, shops and equipment | Plays an `MDSCutscene`: steps one after another or side by side, skippable, always giving the player and the camera back |
 | 82 | `MDSCutsceneTrigger` | NPCs, dialogue, shops and equipment | Starts a cutscene when the player walks in or presses interact, once by default (kept in the save) |
 | 83 | `MDSQuestData` | NPCs, dialogue, shops and equipment | A quest: a title, a description and steps done one after another, with rewards when the last is done |
@@ -2318,6 +2318,7 @@ One step of a cutscene (`MDSCutscene`). `kind` says what it does, and the inspec
 - DIALOGUE: plays `dialogue` in the dialogue box, `speaker` talking.
 - WAIT, SET_FLAG (`!flag` clears it), BRANCH (jumps to the step labelled `goto` while `condition` is met).
 - ANIMATION: plays `animation` on `target` (an AnimationPlayer in it, an AnimatedSprite2D, or anything with `play_animation`). SOUND: sound event `sound_event` at `target`. MUSIC: changes to `music` (empty: back to the area's). FADE: fades the screen to `fade_alpha` of `fade_color` over `seconds`.
+- VIDEO: plays `video`, an Ogg Theora film (`.ogv`, the format Godot plays; convert an .mp4 first), over the whole screen, with black bars where its shape differs. With `pause_game` (on) the game, its sounds and its music hold still meanwhile. A skip cuts it short. So a film plays from anything that starts a cutscene: an `MDSCutsceneTrigger` the player touches or uses in a room, a room starting (`autoplay`), or code.
 
 Node fields are paths from the room; an empty `target` is the player. With `wait` off the next step starts at once while this one goes on, so moves, camera, fades and dialogue can run side by side.
 
@@ -2345,6 +2346,9 @@ Node fields are paths from the room; an empty `target` is the player. With `wait
 | `sound_event` | StringName |  | SOUND: the sound bank's event. |
 | `music` | AudioStream |  | MUSIC: the new music (empty: the area's). |
 | `fade_color / fade_alpha` | Color / float | `Color.BLACK` / `1.0` | FADE: to what. |
+| `video` | VideoStream |  | VIDEO: the film, an `.ogv` file. |
+| `video_volume_db` | float (range) | `0.0` | VIDEO: how loud its sound is. |
+| `pause_game` | bool | `true` | VIDEO: holds the game still while it plays. |
 
 ### 81. `MDSCutscenePlayer`
 

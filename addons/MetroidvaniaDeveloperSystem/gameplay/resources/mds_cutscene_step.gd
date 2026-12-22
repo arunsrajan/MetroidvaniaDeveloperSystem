@@ -25,6 +25,7 @@ enum Kind {
 	SOUND, ## Plays sound event [member sound_event] at [member target].
 	MUSIC, ## Changes the music to [member music] (empty: back to the area's).
 	FADE, ## Fades the screen to [member fade_alpha] of [member fade_color] over [member seconds].
+	VIDEO, ## Plays [member video] over the whole screen, [member pause_game] holding the game still.
 }
 
 @export var kind: Kind = Kind.WAIT:
@@ -56,6 +57,12 @@ enum Kind {
 @export var music: AudioStream
 @export var fade_color := Color.BLACK
 @export_range(0.0, 1.0) var fade_alpha := 1.0
+## The film: an Ogg Theora file (.ogv), the format Godot plays. It keeps its shape, with black bars.
+@export var video: VideoStream
+## How loud the video's own sound is (dB).
+@export_range(-60.0, 12.0, 0.5) var video_volume_db := 0.0
+## Holds the game, its sounds and its music still while the video plays.
+@export var pause_game := true
 
 const _FIELDS := {
 	Kind.LOCK_PLAYER: [],
@@ -72,6 +79,7 @@ const _FIELDS := {
 	Kind.SOUND: ["target", "sound_event"],
 	Kind.MUSIC: ["music"],
 	Kind.FADE: ["fade_color", "fade_alpha", "seconds"],
+	Kind.VIDEO: ["video", "video_volume_db", "pause_game"],
 }
 const _ALWAYS := ["kind", "label", "wait"]
 
@@ -119,4 +127,5 @@ func describe() -> String:
 		Kind.SOUND: return "Sound %s" % sound_event
 		Kind.MUSIC: return "Music %s" % (music.resource_path.get_file() if music else "(area)")
 		Kind.FADE: return "Fade to %s" % fade_alpha
+		Kind.VIDEO: return "Video %s" % (video.resource_path.get_file() if video else "(none)")
 	return ""

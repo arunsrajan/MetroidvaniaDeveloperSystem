@@ -24,6 +24,7 @@ func _run() -> void:
 	await _plays()
 	await _skips()
 	await _parallel()
+	await _videos()
 	await _trigger()
 	await _preview()
 	game.queue_free()
@@ -180,6 +181,55 @@ func _skips() -> void:
 	cp._fade_rect.color.a = 0.0
 	guide.free()
 	cp.free()
+
+## A VIDEO step: over the whole screen with the game held still, to its end or a skip.
+func _videos() -> void:
+	var none := MDSCutscene.new()
+	none.steps = [MDSCutsceneStep.make(K.VIDEO)]
+	check(none.problems().size() == 1 and "no video" in none.problems()[0], "problems names a video step with no video")
+	var film: VideoStream = load("res://tests/cutscene_clip.ogv")
+	check(film != null, "an .ogv file loads as a video")
+	var room := game.room_node
+	var cp := MDSCutscenePlayer.new()
+	room.add_child(cp)
+	var c := MDSCutscene.new()
+	c.steps = [MDSCutsceneStep.make(K.VIDEO, {"video": film}), MDSCutsceneStep.make(K.SET_FLAG, {"flag": "saw_film"})]
+	check("cutscene_clip.ogv" in c.steps[0].describe(), "describe names the video")
+	var ended := []
+	cp.finished.connect(func(_c: MDSCutscene, skipped: bool) -> void: ended.append(skipped))
+	cp.play(c)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var layer := cp.get_node_or_null(^"CutsceneVideo") as CanvasLayer
+	check(layer != null and layer.layer > 90, "the video shows over the game and the fade")
+	check(get_tree().paused and not MDSGameplay.truthy(kit.get_flag("saw_film")), "the game holds still, and the next step waits")
+	var waited := 0
+	while cp.playing and waited < 2000:
+		await get_tree().process_frame
+		waited += 1
+	check(ended == [false] and MDSGameplay.truthy(kit.get_flag("saw_film")), "the video plays to its end, then the next step")
+	check(not get_tree().paused and cp.get_node_or_null(^"CutsceneVideo") == null, "the game goes on, the video gone")
+	check(cp.process_mode == Node.PROCESS_MODE_INHERIT, "and its process mode is as it was")
+	kit.set_flag("saw_film", false)
+	ended.clear()
+	cp.play(c)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _press(&"pause")
+	await get_tree().process_frame
+	check(ended == [true] and not get_tree().paused and MDSGameplay.truthy(kit.get_flag("saw_film")), "pause skips the video, and the steps after it are done")
+	c.steps[0].pause_game = false
+	cp.play(c)
+	await get_tree().process_frame
+	check(cp.playing and not get_tree().paused, "with pause_game off the game goes on behind it")
+	cp.skip()
+	await physics_frames(3)
+	c.steps[0].pause_game = true
+	cp.play(c)
+	await get_tree().process_frame
+	cp.free()
+	check(not get_tree().paused, "a room gone during a video doesn't leave the game paused")
+	await get_tree().process_frame
 
 func _trigger() -> void:
 	var p := game.player as MDSPlayer

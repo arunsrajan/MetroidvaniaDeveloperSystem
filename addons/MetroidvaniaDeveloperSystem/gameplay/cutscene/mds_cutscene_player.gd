@@ -12,6 +12,9 @@ extends Node
 ## cutscene leaves them, then the camera and the player are given back. Lines of a skipped
 ## conversation set their flags when their condition is met, choices aside. The player is always
 ## unlocked at the end, and the camera released, whatever the steps did.
+##
+## A VIDEO step shows a film over the whole screen, above the fade, and holds the game still
+## meanwhile; a skip cuts it short.
 
 signal started(cutscene: MDSCutscene)
 signal finished(cutscene: MDSCutscene, skipped: bool)
@@ -27,6 +30,8 @@ var step_index := -1
 var _running := 0
 var _fade_rect: ColorRect
 var _lock_reason: StringName
+## The video playing now (null: none).
+var _video: VideoStreamPlayer
 
 ## The room it plays in: node paths in steps start there.
 func get_room() -> Node:
@@ -164,6 +169,8 @@ func _run(s: MDSCutsceneStep) -> void:
 			await _wait(s.seconds)
 		MDSCutsceneStep.Kind.FADE:
 			await _fade(s)
+		MDSCutsceneStep.Kind.VIDEO:
+			await _play_video(s)
 		_:
 			_apply(s)
 	_running -= 1
@@ -293,6 +300,53 @@ func _fade(s: MDSCutsceneStep) -> void:
 		t += get_process_delta_time()
 		r.color = start.lerp(goal, clampf(t / s.seconds, 0.0, 1.0))
 	r.color = goal
+
+## Plays the video of [param s] to its end (or a skip) on a layer over everything.
+func _play_video(s: MDSCutsceneStep) -> void:
+	if s.video == null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 91
+	layer.name = "CutsceneVideo"
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var back := ColorRect.new()
+	back.color = Color.BLACK
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(back)
+	var frame := AspectRatioContainer.new()
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.ratio = 16.0 / 9.0
+	layer.add_child(frame)
+	var film := VideoStreamPlayer.new()
+	film.stream = s.video
+	film.expand = true
+	film.volume_db = s.video_volume_db
+	frame.add_child(film)
+	add_child(layer)
+	_video = film
+	# Paused, the game holds still; this node goes on, to hear a skip.
+	var tree := get_tree()
+	var holds := s.pause_game and not tree.paused
+	var mode := process_mode
+	if holds:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		tree.paused = true
+		# A room that goes away during the video doesn't leave the game paused.
+		layer.tree_exiting.connect(func() -> void: tree.paused = false)
+	film.play()
+	while film.is_playing() and not skipping:
+		var picture := film.get_video_texture()
+		if picture and picture.get_height() > 0:
+			frame.ratio = float(picture.get_width()) / picture.get_height()
+		await tree.process_frame
+		if not is_instance_valid(film) or not is_inside_tree():
+			return
+	film.stop()
+	_video = null
+	if holds:
+		process_mode = mode
+	remove_child(layer)
+	layer.queue_free()
 
 func _wait(seconds: float) -> void:
 	var t := 0.0
