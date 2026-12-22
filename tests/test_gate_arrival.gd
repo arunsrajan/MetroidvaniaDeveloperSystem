@@ -8,6 +8,8 @@ extends "res://tests/test_case.gd"
 ##   straight back into Depths_01 (MDSWorldGame.land_beside_holes, ledge_beside());
 ## - a gate gone into while gates are still ignored (just arrived) is taken after, if the player
 ##   is still in it or went through it: before, the player fell out of the room for good;
+## - with stream_rooms too, where Peak_01 is loaded already: before, only a jump high enough to
+##   clear the floor above led there;
 ## - a room with nothing beside the hole keeps the player over it.
 
 const DIR := TMP + "/gate_arrival"
@@ -47,6 +49,7 @@ func _run() -> void:
 	check(game.current_room == "Depths_01", "the game starts in Depths_01")
 	await _up(world)
 	await _down(world)
+	await _streamed(world)
 	await _late_gate(world)
 	_no_ledge(world)
 	game.queue_free()
@@ -108,11 +111,25 @@ func _past_cooldown() -> void:
 	OS.delay_msec(int(game.gate_cooldown * 1000.0) + 50)
 	await _frames(4)
 
-func _up(world: MDSWorld) -> void:
+## With the room above loaded already (stream_rooms), a jump that only just reaches the gate.
+func _streamed(world: MDSWorld) -> void:
+	game.stream_rooms = true
+	game.load_room("Depths_01", "", world.get_origin("Depths_01") + Vector2(300, 500))
+	await _until_loaded()
+	for i in 600:
+		if game.streamed.has("Peak_01"):
+			break
+		await _frames(1)
+	check(game.current_room == "Depths_01" and game.streamed.has("Peak_01"), "Peak_01 is loaded above Depths_01")
+	await _up(world, 80.0, 380.0)
+	await _down(world)
+	game.stream_rooms = false
+
+func _up(world: MDSWorld, below := 120.0, speed := 900.0) -> void:
 	await _past_cooldown()
 	# Under top1, jumping up into it.
-	player.global_position = world.get_origin("Depths_01") + Vector2(576, 120)
-	player.velocity = Vector2(0, -900)
+	player.global_position = world.get_origin("Depths_01") + Vector2(576, below)
+	player.velocity = Vector2(0, -speed)
 	for i in 60:
 		await _frames(1)
 		if game.current_room == "Peak_01":

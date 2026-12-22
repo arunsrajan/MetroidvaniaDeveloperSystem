@@ -64,6 +64,13 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   `speed`, `set_clip_speed()`, `set_loop()`, the signal `clip_finished`; `play_animation()` and
   `stop_animation()` on the view are short ways. A prop's own scene plays its clips too
   (`MDS25DProp.animations`, `animation_speed`; a scatter's copies start at different points).
+  **Flags in more detail:** `"level>=2"` or `"level=1"` compares a flag that counts, `"!arch_mended"`
+  is one not set, and commas ask for several: `"bell_rung, !arch_mended"` plays an arch's fall when
+  the bell is rung, and plays it back when the arch is mended. **Dials:** with `"steps"` a clip
+  doesn't play but stands where its flag's number says, and goes there when it changes:
+  `{"Hand": {"flag": "hour", "steps": 12, "loop": true}}` is a clock hand an `MDSSwitch` in Mode
+  CYCLE turns, going the short way round; without `"loop"` 0 is the clip's start and `"steps"` its
+  end (a gauge, a sluice). `"start"` is the number before the flag is first set.
   **Sound:** each clip can make its own sound in the same room value, heard in 3D from the part it
   moves: `"sound"` is a sound file (`res://...`) or a built-in one (`spikes`, `thorns`, `saw`,
   `laser`, `flame`, `crusher`, `electric`). It plays over and over while a looping clip plays (a
@@ -197,9 +204,12 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   breakable walls, NPCs and lore tablets get a 3D look (`MDS25DObject`, `auto_objects`) that
   follows the 2D object and shows its state: a door slides open, a switch is thrown, a checkpoint
   lights up. `object_models` (kind -> scene) or an `MDS25DObject` you add yourself sets your own.
+  Its `part` names a part of the room's own 3D scene to be the object (it moves with a platform,
+  stretches with rising ground), and kind `none` gives it no look.
 - **Acrobatics:** swing bars and ropes (`MDSSwingPoint`) are 3D poles and ropes, and a held rope
   sways with the player, who tilts with the swing around their hands. Run walls (`MDSRunWall`) are
-  worn stone panels on the back wall. The returning blade (`MDSReturningWeapon`) is a spinning
+  worn stone panels on the back wall. Rising ground (`MDSRisingGround`) is a block of its colour that
+  rises and sinks with it. The returning blade (`MDSReturningWeapon`) is a spinning
   three-bladed disc, and the time shadow (`MDSPlayerShadow`) a see-through figure in the pose the
   player had. The built-in figure has poses for wall running and swinging.
 - **Props:** an `MDS25DProp` in a room puts 3D scenery in front of or behind the play plane: a

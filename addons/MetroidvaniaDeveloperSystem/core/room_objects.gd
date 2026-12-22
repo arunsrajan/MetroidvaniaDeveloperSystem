@@ -231,7 +231,7 @@ const GAMEPLAY_OBJECTS := {
 	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
 	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
 	"moving_platform": "MDSMovingPlatform", "crumbling_platform": "MDSCrumblingPlatform", "timed_platform": "MDSTimedPlatform", "falling_platform": "MDSFallingPlatform",
-	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover",
+	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover", "puzzle": "MDSPuzzle", "rising_ground": "MDSRisingGround", "sequence": "MDSSequence", "sequence_hint": "MDSSequenceHint", "time_loop": "MDSTimeLoop",
 	"cutscene_trigger": "MDSCutsceneTrigger",
 }
 
@@ -347,6 +347,26 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 			node = MDSSecretCover.new()
 			node.name = "SecretCover"
 			node.position = Vector2(at.x, floor_y - 64)
+		"puzzle":
+			node = MDSPuzzle.new()
+			node.name = "Puzzle"
+			node.position = Vector2(at.x, floor_y)
+		"rising_ground":
+			node = MDSRisingGround.new()
+			node.name = "RisingGround"
+			node.position = Vector2(at.x, floor_y)
+		"sequence":
+			node = MDSSequence.new()
+			node.name = "Sequence"
+			node.position = Vector2(at.x, floor_y)
+		"sequence_hint":
+			node = MDSSequenceHint.new()
+			node.name = "SequenceHint"
+			node.position = Vector2(at.x, floor_y - 24)
+		"time_loop":
+			node = MDSTimeLoop.new()
+			node.name = "TimeLoop"
+			node.position = Vector2(at.x, floor_y - 48)
 		"cutscene_trigger":
 			node = MDSCutsceneTrigger.new()
 			node.name = "CutsceneTrigger"

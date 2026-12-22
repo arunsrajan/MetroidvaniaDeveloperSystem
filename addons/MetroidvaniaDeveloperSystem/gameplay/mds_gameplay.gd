@@ -270,7 +270,7 @@ func describe_requirement(requirement: String) -> String:
 			var n: String = d.get_display_name() if d else str(req[0]).capitalize()
 			return n if int(req[1]) <= 1 else "%d %s" % [req[1], n]
 		"flag":
-			return str(c[1]).capitalize()
+			return str(c[1]).replace(">=", " ").replace("=", " ").capitalize()
 		"boss":
 			return MDSGameText.tf("defeating %s", c[1])
 		"object":
@@ -393,10 +393,23 @@ func is_condition_met(kind: String, value: String) -> bool:
 			var req := MDSAnnotations.parse_item_requirement(value)
 			return get_item_count(req[0]) >= int(req[1])
 		"flag":
-			return truthy(get_flag(value))
+			return _is_flag_met(value)
 		"quest":
 			return is_quest_done(value)
 	return false
+
+## A flag on its own: whether it is set. [code]level=2[/code]: whether it is 2; [code]level>=2[/code]:
+## 2 or more (a flag an [MDSSwitch] with Mode CYCLE counts).
+func _is_flag_met(value: String) -> bool:
+	var at := value.find("=")
+	if at < 0:
+		return truthy(get_flag(value))
+	var least := at > 0 and value[at - 1] == ">"
+	var have: Variant = get_flag(value.substr(0, at - 1 if least else at), null)
+	var want := value.substr(at + 1).strip_edges()
+	if have is int or have is float:
+		return float(have) >= want.to_float() if least else is_equal_approx(float(have), want.to_float())
+	return not least and have != null and str(have) == want
 
 ## Whether every condition in [param conditions] is met (in the running game; empty: true).
 func are_met(conditions: PackedStringArray) -> bool:

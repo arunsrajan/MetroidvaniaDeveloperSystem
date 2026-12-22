@@ -53,6 +53,8 @@ func _room_values() -> void:
 	check(w.get_room_value("R1", "type") == "save" and w.get_room_value("R1", "status") == "blockout", "status and type set")
 	check(w.get_room_value("R1", "grants") == ["dash"], "a room can grant an ability")
 	check(w.get_room_value("R1", "boss") == "Moss" and w.get_room_value("R1", "notes") == "Start", "and has its notes")
+	await ok("mds_room_update", {"world": WORLD, "id": "R1", "values": {"camera_zoom": 0.8}})
+	check(is_equal_approx(float(_world().get_room_value("R1", "camera_zoom", 0.0)), 0.8), "a room's own camera zoom is set")
 	await refused("mds_room_update", {"world": WORLD, "id": "R1", "values": {"nothing": 1}}, "bad_arguments")
 	await refused("mds_room_update", {"world": WORLD, "id": "R1", "values": {"status": "nope"}}, "bad_arguments")
 	await refused("mds_room_update", {"world": WORLD, "id": "R1", "values": {"backdrop": "C:/outside.tres"}}, "path_not_allowed")

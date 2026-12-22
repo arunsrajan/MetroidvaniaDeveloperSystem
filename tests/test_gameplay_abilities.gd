@@ -349,6 +349,19 @@ func _ledge_grab() -> void:
 		Input.action_press(&"move_up")
 		await physics_frames(30)
 		check(player.global_position.y < room.global_position.y + 400.0 and player.global_position.x > room.global_position.x + 700.0, "and up onto it (%s)" % (player.global_position - room.global_position))
+	_release_all()
+	# A ceiling too low to stand under: no edge to climb.
+	_block(Rect2(700, 400 - player.body_size.y * 0.8 - 40, 100, 40))
+	await physics_frames(2)
+	await _put(Vector2(700 - player.body_size.x * 0.5 - 2, 420))
+	Input.action_press(&"move_right")
+	var caught := false
+	for i in 30:
+		await physics_frames(1)
+		caught = caught or player.machine.is_in(&"LedgeGrab")
+	check(not caught, "no hanging on a ledge with no room to stand on it")
+	room.get_child(-1).free()
+	_release_all()
 	_forget("ledge_grab")
 	await physics_frames(20)
 

@@ -25,7 +25,15 @@ extends Node
 ## flag: unless it says so). A clip with a [b]flag[/b] follows that story flag
 ## ([method MDSGameplay.set_flag], an [MDSSwitch]): set, it plays forward (a looping clip plays);
 ## cleared, it plays back (a looping clip pauses). A flag already set when the scene loads shows the
-## clip at its end.
+## clip at its end. A flag that counts can be compared: [code]"flag": "water_level>=2"[/code],
+## [code]"water_level=1"[/code]. [code]![/code] before one means not set, and commas ask for several at
+## once: [code]"flag": "bell_rung, !arch_mended"[/code].
+##
+## A clip with [b]steps[/b] is a dial: it doesn't play, it [i]stands[/i] where its flag's number says,
+## and goes there (at its speed, forward or back) when the number changes. [code]{"flag": "hour",
+## "steps": 12, "loop": true}[/code] is a clock hand, a twelfth of its clip for each hour, going the
+## short way round; without [code]loop[/code] 0 is the clip's start and [code]steps[/code] its end (a
+## gauge, a lift with floors). [code]start[/code] is the number before the flag is first set (0).
 ##
 ## [b]Each object on its own:[/b] one clip often moves many things (Blender bakes every object into
 ## the clip it was animated in: three clockworks, two hourglasses). [code]"parts"[/code] gives an
@@ -65,7 +73,7 @@ const BUILT_IN_SOUNDS := {"spikes": MDSHazard.Look.SPIKES, "thorns": MDSHazard.L
 	"laser": MDSHazard.Look.LASER, "flame": MDSHazard.Look.FLAME, "crusher": MDSHazard.Look.CRUSHER,
 	"electric": MDSHazard.Look.ELECTRIC}
 ## The settings a clip, or an object of one ([code]parts[/code]), can have besides its sound.
-const CLIP_KEYS := ["play", "loop", "speed", "reverse", "offset", "flag"]
+const CLIP_KEYS := ["play", "loop", "speed", "reverse", "offset", "flag", "steps", "start"]
 ## The settings of a clip's sound, with their defaults.
 const SOUND_KEYS := {"sound": "", "hit_sound": "", "hit_times": [], "sound_volume_db": -6.0, "sound_range": 30.0,
 	"sound_at": "", "sound_follows_speed": true}
@@ -100,6 +108,8 @@ var owns_spin := true
 var _clips: Dictionary = {}
 var _order: PackedStringArray = []
 var _kit: Object
+var _was_on: Dictionary = {} ## clip whose flag is compared (level>=2) -> whether it was met
+var _dials := {} ## clip with steps -> where in it it belongs (s)
 var _spin_parts: Array = []
 ## clip made of an object ([code]parts[/code]) -> {part, clip: the clip it was taken out of}
 var _part_of: Dictionary = {}
@@ -154,6 +164,9 @@ static func describe(scene: Node, p_config: Dictionary = {}) -> Array:
 			one.reverse = true
 		if st.offset != 0.0:
 			one.offset = st.offset
+		if st.steps > 0:
+			one.steps = st.steps
+			one.start = st.start
 		if e.has("part"):
 			one.part_of = e.of_clip
 		else:
@@ -219,7 +232,7 @@ func made_parts(clip: String) -> Array:
 	return out
 
 ## The settings object [param part] of clip [param clip] has: its own ([code]parts[/code]), else
-## its clip's ([method clip_settings]), as {play, loop, speed, reverse, offset, flag, own}.
+## its clip's ([method clip_settings]), as {play, loop, speed, reverse, offset, flag, steps, start, own}.
 func part_settings(part: String, clip: String) -> Dictionary:
 	var made := _clip_config(clip).duplicate()
 	var own: Variant = _named(_parts_config(), part)
@@ -232,6 +245,8 @@ func part_settings(part: String, clip: String) -> Dictionary:
 		"reverse": bool(made.get("reverse", false)),
 		"offset": float(made.get("offset", 0.0)),
 		"flag": flag,
+		"steps": maxi(0, int(made.get("steps", 0))),
+		"start": int(made.get("start", 0)),
 		"own": own is Dictionary}
 
 ## Takes the objects [param pcfg] names out of the clips in [param found] (they get
@@ -366,8 +381,12 @@ func setup(scene: Node3D, p_config: Dictionary, kit: Object = null) -> void:
 		_kit.connect(&"flag_changed", _on_flag_changed)
 	for c in _order:
 		var s := clip_settings(c)
-		if not str(s.flag).is_empty():
-			if _flag_on(str(s.flag)):
+		if is_dial(c):
+			_dials[c] = _dial_place(c)
+			seek(c, _dials[c])
+		elif not str(s.flag).is_empty():
+			_was_on[c] = _flag_on(str(s.flag))
+			if _was_on[c]:
 				_show_end(c)
 		elif s.play:
 			play(c)
@@ -385,11 +404,14 @@ func _process(delta: float) -> void:
 		var p: AnimationPlayer = _clips[c].player
 		if not is_instance_valid(p):
 			continue
-		var before := p.current_animation_position if p.is_playing() else 0.0
-		if step > 0.0 and p.is_playing():
+		var before := p.current_animation_position if p.is_playing() or _dials.has(c) else 0.0
+		var moving := step > 0.0 and p.is_playing()
+		if _dials.has(c):
+			moving = step > 0.0 and _turn_dial(c, step * absf(p.speed_scale))
+		elif moving:
 			p.advance(step)
 		if _sounds.has(c):
-			_sound(c, p, step > 0.0 and p.is_playing(), before)
+			_sound(c, p, moving and (p.is_playing() or _dials.has(c)), before)
 
 ## The sound player of [param clip] that plays while it plays (or once as it starts), or null.
 func clip_sound(clip: StringName) -> AudioStreamPlayer3D:
@@ -518,7 +540,7 @@ func clips() -> PackedStringArray:
 func has_clip(clip: StringName) -> bool:
 	return not _name_of(clip).is_empty()
 
-## What [param clip] does, from [member config]: {play, loop, speed, reverse, offset, flag}. A clip
+## What [param clip] does, from [member config]: {play, loop, speed, reverse, offset, flag, steps, start}. A clip
 ## made of an object ([code]parts[/code]) has its clip's settings, but for what its own say.
 func clip_settings(clip: StringName) -> Dictionary:
 	var c := _name_of(clip)
@@ -529,7 +551,9 @@ func clip_settings(clip: StringName) -> Dictionary:
 		"speed": absf(float(mine.get("speed", 1.0))),
 		"reverse": bool(mine.get("reverse", false)),
 		"offset": float(mine.get("offset", 0.0)),
-		"flag": flag}
+		"flag": flag,
+		"steps": maxi(0, int(mine.get("steps", 0))),
+		"start": int(mine.get("start", 0))}
 
 ## Plays [param clip] (from where it is; [param from_start]: from its start). Empty: every clip
 ## set to play ([method clip_settings]). False when there is no such clip.
@@ -598,6 +622,8 @@ func resume(clip: StringName = &"") -> void:
 
 func is_playing(clip: StringName = &"") -> bool:
 	for c in _pick(clip):
+		if _dials.has(c) and not is_equal_approx(position(c), _dials[c]):
+			return not paused
 		if (_clips[c].player as AnimationPlayer).is_playing():
 			return not paused
 	return false
@@ -824,17 +850,80 @@ func _has_flags() -> bool:
 			return true
 	return false
 
+## Whether [param clip] stands where its flag's number says ([code]steps[/code]).
+func is_dial(clip: StringName) -> bool:
+	var s := clip_settings(clip)
+	return s.steps > 0 and not str(s.flag).is_empty()
+
+## Where in its clip dial [param c] belongs now (s).
+func _dial_place(c: String) -> float:
+	var s := clip_settings(c)
+	var n: Variant = s.start
+	if _kit and is_instance_valid(_kit) and _kit.has_method(&"get_flag"):
+		n = _kit.call(&"get_flag", str(s.flag), s.start)
+	var share := (float(n) if n is float or n is int or n is bool else 0.0) / float(s.steps)
+	share = fposmod(share, 1.0) if s.loop else clampf(share, 0.0, 1.0)
+	if s.reverse:
+		share = fposmod(1.0 - share, 1.0) if s.loop else 1.0 - share
+	return share * length(c)
+
+## Moves dial [param c] up to [param by] seconds of its clip nearer its place. False: it is there.
+func _turn_dial(c: String, by: float) -> bool:
+	var at := position(c)
+	var all := length(c)
+	var way: float = _dials[c] - at
+	if _clips[c].loop and all > 0.0:
+		way = fposmod(way + all * 0.5, all) - all * 0.5
+		# Half way round either way: on, as a clock goes.
+		if is_equal_approx(absf(way), all * 0.5):
+			way = absf(way)
+	if absf(way) < 0.0001:
+		return false
+	at += clampf(way, -by, by)
+	seek(c, fposmod(at, all) if _clips[c].loop and all > 0.0 else at)
+	return true
+
+## The conditions in [param flag]: "a, !b, c>=2" is three.
+static func _terms(flag: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for t in flag.split(",", false):
+		if not t.strip_edges().is_empty():
+			out.append(t.strip_edges())
+	return out
+
+## The flag a condition is about: "!Water Level>=2" is about water_level.
+static func _flag_of(term: String) -> String:
+	return MDSGameplay.normalize_id(term.trim_prefix("!").get_slice("=", 0).trim_suffix(">").strip_edges())
+
 func _flag_on(flag: String) -> bool:
 	if not _kit or not is_instance_valid(_kit) or not _kit.has_method(&"get_flag"):
 		return false
+	if flag.contains(",") or flag.contains("!"):
+		for t in _terms(flag):
+			if _flag_on(t.trim_prefix("!").strip_edges()) == t.begins_with("!"):
+				return false
+		return true
+	if flag.contains("="):
+		return _kit.has_method(&"is_condition_met") and _kit.call(&"is_condition_met", "flag", flag)
 	return MDSGameplay.truthy(_kit.call(&"get_flag", flag))
 
 func _on_flag_changed(f: String, v: Variant) -> void:
 	for c in _order:
 		var flag := str(clip_settings(c).flag)
-		if flag.is_empty() or MDSGameplay.normalize_id(flag) != f:
+		var compared := flag.contains("=") or flag.contains(",") or flag.contains("!")
+		var about := false
+		for t in _terms(flag):
+			about = about or _flag_of(t) == f
+		if not about:
 			continue
-		var on := MDSGameplay.truthy(v)
+		if _dials.has(c):
+			_dials[c] = _dial_place(c)
+			continue
+		var on := _flag_on(flag) if compared else MDSGameplay.truthy(v)
+		if compared:
+			if bool(_was_on.get(c, false)) == on:
+				continue
+			_was_on[c] = on
 		if _clips[c].loop:
 			if on:
 				play(c)

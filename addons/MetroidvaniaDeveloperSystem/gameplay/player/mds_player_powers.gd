@@ -12,13 +12,17 @@ extends Node2D
 ##   [member slow_cooldown] seconds pass before it can again. Pressing it again ends it early.
 ##   Enemies, shots, platforms and hazards slow down; the player moves, jumps and attacks at full
 ##   speed. A hit-stop during it comes back to the slowed speed, not to full speed.
+## - [code]rewind[/code] (Y, gamepad right stick press), with the [code]rewind[/code] ability: undoes
+##   the last thing that happened to the nearest [MDSRewindable] in reach.
 ##
-## Both count time as the player feels it (real time), not slowed time.
+## The first two count time as the player feels it (real time), not slowed time.
 
 signal shadow_placed(at: Vector2)
 signal shadow_returned(from: Vector2, to: Vector2)
 signal slow_time_started
 signal slow_time_ended
+## [param object] began going back ([MDSRewindable]).
+signal rewound(object: Node2D)
 
 ## Seconds a shadow lasts (0: until it is used, the room changes or the player dies).
 @export var shadow_time := 0.0
@@ -93,6 +97,18 @@ func _physics_process(_delta: float) -> void:
 			end_slow_time()
 		else:
 			start_slow_time()
+	if p.pressed("rewind") and p.has_ability("rewind"):
+		p.buffer.consume("rewind")
+		rewind_nearest()
+
+## Rewinds the nearest [MDSRewindable] in reach. Returns it, or null with none.
+func rewind_nearest() -> MDSRewindable:
+	var p := _player()
+	var object := MDSRewindable.nearest(get_tree(), p.global_position) if p else null
+	if not object or not object.rewind():
+		return null
+	rewound.emit(object)
+	return object
 
 func _watch_rooms(p: MDSPlayer) -> void:
 	if p.game == _game:

@@ -291,9 +291,9 @@ func _refresh_clips() -> void:
 		box.add_child(clips_editor())
 
 ## The headings of the [b]Animations[/b] table.
-const TABLE_COLUMNS: PackedStringArray = ["Clip / object", "Plays", "Loops", "Speed", "Reverse", "Offset (s)", "Flag", ""]
+const TABLE_COLUMNS: PackedStringArray = ["Clip / object", "Plays", "Loops", "Speed", "Reverse", "Offset (s)", "Flag", "Steps", ""]
 ## Every setting a row can have.
-const ROW_KEYS: PackedStringArray = ["play", "loop", "speed", "reverse", "offset", "flag"]
+const ROW_KEYS: PackedStringArray = ["play", "loop", "speed", "reverse", "offset", "flag", "steps"]
 
 ## Called with (node, property, value) to change a node of the room scene open in the editor (the
 ## editor plugin sets it: one undo step, and the scene is marked unsaved). Empty: set at once.
@@ -485,7 +485,7 @@ func _add_row(grid: GridContainer, title: String, s: Dictionary, own: bool, set_
 	fl.placeholder_text = "none"
 	fl.custom_minimum_size.x = 110
 	fl.editable = keys.has("flag")
-	fl.tooltip_text = "A story flag: it moves only while the flag is set (a lift a lever starts)." if body_row else "A story flag (an MDSSwitch's): set, it plays forward; cleared, it plays back (a looping one pauses)."
+	fl.tooltip_text = "A story flag: it moves only while the flag is set (a lift a lever starts)." if body_row else "A story flag (an MDSSwitch's): set, it plays forward; cleared, it plays back (a looping one pauses). level>=2 compares it, !flag is not set, and commas ask for several."
 	fl.text_submitted.connect(func(t: String) -> void: set_value.call("flag", null if t.strip_edges().is_empty() else t.strip_edges()))
 	fl.focus_exited.connect(func() -> void:
 		if fl.text.strip_edges() != str(s.flag):
@@ -500,6 +500,15 @@ func _add_row(grid: GridContainer, title: String, s: Dictionary, own: bool, set_
 		inv.toggled.connect(func(on: bool) -> void: set_value.call("flag_inverted", on))
 		flag_cell.add_child(inv)
 	grid.add_child(flag_cell)
+	var dial := SpinBox.new()
+	dial.min_value = 0
+	dial.max_value = 360
+	dial.step = 1
+	dial.value = int(s.get("steps", 0))
+	dial.editable = keys.has("steps")
+	dial.tooltip_text = "A dial: it stands where its flag's number says, the whole clip being this many steps (12: a clock hand; looping, it goes round). 0: it plays."
+	dial.value_changed.connect(func(v: float) -> void: set_value.call("steps", null if v < 1.0 else int(v)))
+	grid.add_child(dial)
 	var back := Button.new()
 	back.text = "↺"
 	back.flat = true

@@ -611,7 +611,7 @@ func is_stream_ready() -> bool:
 func clear_streamed() -> void:
 	for id in streamed.keys():
 		_unstream(id)
-	_stream_wanted.clear()
+	_stream_wanted = [] # not clear(): it is the list _neighbours keeps
 	for id: String in _stream_held.keys():
 		_let_go_stream_files(id)
 
@@ -1456,14 +1456,29 @@ func _on_gate_entered(t: Dictionary) -> void:
 			transition_blocked.emit(t, missing)
 			return
 	var from := MDSGate.find_gate(room_node, t.get("from_gate", "")) if room_node else null
+	var style := -1
 	if stream_rooms and streamed.has(str(t.get("room", ""))) and not t.get("link", false) and from and from.mode == MDSGate.Mode.TOUCH:
-		# The room beyond is loaded beside this one: the player walks on into it.
-		return
+		# The room beyond is loaded beside this one: the player walks on into it. Going up through
+		# the ceiling it is carried, as without stream_rooms: a jump rarely clears the floor above.
+		if from.get_side() != "top" or up_exit_speed <= 0.0 or not player or not "velocity" in player or player.velocity.y >= 0.0:
+			return
+		if room_camera:
+			style = MDSRoomCamera.Transition.BLEND
 	_exit = {"gate": t.get("from_gate", ""), "pos": from.global_position if from else (player.global_position if player else Vector2.ZERO)}
 	var cinematic: PackedScene = t.get("transition_scene")
 	if cinematic:
 		await play_cinematic(cinematic, t)
-	load_room(t.room, t.gate)
+	if Engine.is_in_physics_frame():
+		# Walked into: the physics server is telling who touches what, and refuses the areas and
+		# shapes of a room put in now. Right after.
+		_go_through.call_deferred(t, current_room, style)
+	else:
+		load_room(t.room, t.gate, Vector2.INF, style)
+
+## Through the gate of transition [param t], unless room [param from_room] has been left meanwhile.
+func _go_through(t: Dictionary, from_room: String, style := -1) -> void:
+	if not changing_room and current_room == from_room:
+		load_room(t.room, t.gate, Vector2.INF, style)
 
 ## Whether an open [MDSGateBarrier] in the current room asked for [param requirement]: a key
 ## its door used up ([member MDSGateBarrier.consume_items]) still lets the player through the

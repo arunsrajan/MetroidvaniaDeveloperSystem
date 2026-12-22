@@ -28,6 +28,12 @@ extends AnimatableBody2D
 		color = v
 		queue_redraw()
 
+## It is there only while all of these are met ([code]flag:hands_set[/code], an ability, an item):
+## steps that come with a solved puzzle, a bridge that is up at high water (empty: always). It waits
+## while the player is where it comes. Conditions are looked at again whenever a flag, an item or an
+## ability changes.
+@export var solid_when: PackedStringArray = []
+
 ## Whether it can be stood on now (a crumbled or vanished platform can't).
 var solid := true
 ## Drawn this far off its place (px): a shake before it breaks or falls.
@@ -43,6 +49,32 @@ func _ready() -> void:
 		return
 	collision_layer = MDSGameplaySetup.bit("world")
 	collision_mask = 0
+	if not solid_when.is_empty():
+		var kit := MDSGameplay.find_from(self)
+		if kit:
+			kit.flag_changed.connect(func(_f: String, _v: Variant) -> void: _check_solid())
+			kit.item_changed.connect(func(_id: String, _n: int) -> void: _check_solid())
+			if kit.get_game():
+				kit.get_game().ability_gained.connect(func(_a: String) -> void: _check_solid())
+			set_solid(kit.are_met(solid_when))
+
+## Comes and goes with [member solid_when].
+func _check_solid() -> void:
+	if not is_inside_tree():
+		return
+	var kit := MDSGameplay.find_from(self)
+	var on := kit != null and kit.are_met(solid_when)
+	if on and not solid and _player_in_way():
+		get_tree().create_timer(0.1, false).timeout.connect(_check_solid)
+		return
+	set_solid(on)
+
+func _player_in_way() -> bool:
+	var r := Rect2(global_position - size * 0.5, size).grow(-1.0)
+	for p in get_tree().get_nodes_in_group(&"player"):
+		if p is Node2D and MDSRisingGround.body_rect(p as Node2D).intersects(r):
+			return true
+	return false
 
 ## Its collision covers [member size] (made when missing, never saved with the scene).
 func _fit_shape() -> void:

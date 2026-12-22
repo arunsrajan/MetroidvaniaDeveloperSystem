@@ -50,6 +50,12 @@ Every MDS object you use to make a game, from the ones every game needs to the o
 | 28 | `MDSGrapplePoint` | Progression | A ring the player's grapple hooks (`grapple` ability): the nearest one in reach and in sight when grapple is pressed pulls the player to it |
 | 28b | `MDSSwingPoint` | Progression | A bar or rope the player catches in the air and swings on (`swing` ability), letting go with jump |
 | 28c | `MDSRunWall` | Progression | A stretch of back wall over a pit to run along (`wall_run` ability) |
+| 28d | `MDSPuzzle` | Progression | A puzzle that is solved for good and saves the game once its conditions are met |
+| 28e | `MDSRisingGround` | Progression | Ground (sand, mud, a floor) that rises and sinks between set heights with a story flag |
+| 28f | `MDSRewindable` | Progression | An object the player can put back as it was (`rewind` ability) |
+| 28g | `MDSSequence` | Progression | Switches to use in the right order (a tune on bells or pipes, tiles, levers) |
+| 28h | `MDSSequenceHint` | Progression | Plays the order of a sequence, or a part of it, to the player |
+| 28i | `MDSTimeLoop` | Progression | Someone or something stuck in the same few seconds until the player rewinds them at the right moment |
 | 29 | `MDSMovingPlatform` | Progression | A platform that moves along a route of points (or a Path2D), back and forth or round, from the start, on touch or once a condition is met; the player rides it |
 | 30 | `MDSCrumblingPlatform` | Progression | Shakes when stood on, breaks, and comes back after a while |
 | 31 | `MDSSpring` | Progression | A spring pad that launches the player to a set height, the arc its MDSMovementConfig gives |
@@ -798,28 +804,33 @@ A cover over a hidden place: the foreground in front of it fades away as the pla
 
 **Is a:** `MDSSwitch` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_switch.gd`
 
-A lever, a pressure plate or a crystal to strike: it sets the story flag `flag` (`MDSGameplay.set_flag`), so barriers and gates that require `flag:<name>` open, objectives complete and dialogue changes. `trigger`: hit it with an attack (HIT), interact at it (INTERACT) or step on it (STEP). `mode`: ONE_SHOT stays on (kept by the flag, also after a save and load), TOGGLE flips it on and off, TIMED turns it off again after `time` seconds.
+A lever, a pressure plate or a crystal to strike: it sets the story flag `flag` (`MDSGameplay.set_flag`), so barriers and gates that require `flag:<name>` open, objectives complete and dialogue changes. `trigger`: hit it with an attack (HIT), interact at it (INTERACT) or step on it (STEP). `mode`: ONE_SHOT stays on (kept by the flag, also after a save and load), TOGGLE flips it on and off, TIMED turns it off again after `time` seconds, CYCLE counts the flag round `steps` values (0, 1, 2, then 0 again), such as the level of an `MDSRisingGround`; `flag:<name>=2` is met at the third.
 
 It writes `mds_grants = ["flag:<name>"]` metadata, so the analysis treats it as granting the flag.
 
 **Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSSwitch`. Also on the Room view's **Effects > Gameplay Objects** menu.
 
-**Use it in your game:** A lever, plate or crystal that sets story flag `flag`. `trigger`: HIT (strike it), INTERACT (press Up) or STEP; `mode`: ONE_SHOT, TOGGLE or TIMED. Barriers and gates with `flag:<name>` open when it flips.
+**Use it in your game:** A lever, plate or crystal that sets story flag `flag`. `trigger`: HIT (strike it), INTERACT (press Up) or STEP; `mode`: ONE_SHOT, TOGGLE, TIMED or CYCLE. Barriers and gates with `flag:<name>` open when it flips.
 
 **Inspector properties**:
 
 | Property | Type | Default | What it does |
 |---|---|---|---|
 | `flag` | String | `""` | The story flag it sets (`flag:<name>` opens barriers). |
-| `mode` | Mode | `Mode.ONE_SHOT` | ONE_SHOT (stays on), TOGGLE or TIMED. |
+| `mode` | Mode | `Mode.ONE_SHOT` | ONE_SHOT (stays on), TOGGLE, TIMED, CYCLE, or SET (sets the flag to `value`). |
+| `value` | int | `1` | SET: the value it sets the flag to. Several switches with one flag are each a setting. |
+| `locked_text` | String | `""` | Told to the player while `requires` isn't met (empty: what is missing). |
 | `time` | float | `5.0` | Seconds a TIMED switch stays on. |
+| `steps` | int | `3` | How many values the flag goes round (CYCLE). |
+| `start_step` | int | `0` | The flag's value before it is first turned (CYCLE). |
+| `requires` | PackedStringArray | `[]` | Conditions it needs to work: `item:crank`, `flag:power`, an ability. |
 | `trigger` | Trigger | `Trigger.HIT` | HIT (strike it), INTERACT (press Up) or STEP (stand on it). |
 | `prompt` | String | `"Pull"` | Shown over it while the player can interact (INTERACT). |
 | `size` |  | `Vector2(40, 48)` | _(not documented)_ |
 | `on_color` |  | `Color(0.5, 1.0, 0.6)` | _(not documented)_ |
 | `off_color` |  | `Color(0.85, 0.5, 0.35)` | _(not documented)_ |
 
-**Signals** (Node dock > Signals, to connect): `switched(on: bool)`
+**Signals** (Node dock > Signals, to connect): `switched(on: bool)`, `turned(value: int)`
 
 ### 19. `MDSShortcutDoor`
 
@@ -1034,11 +1045,167 @@ A stretch of back wall to run along, over a pit. With the `wall_run` ability, ju
 | `enabled` | bool | `true` | Off, it can't be run along. |
 | `color` | Color | | How it is drawn. |
 
+### 28d. `MDSPuzzle`
+
+**Is a:** `MDSPuzzle` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_puzzle.gd`
+
+A puzzle, and the autosave when it is solved. Once every condition of `solved_when` is met it is solved for good, and with `save_when_solved` the game saves: dying, or loading the save, brings the player back to this node with the puzzle done. A bench rested on later takes over. `is_solved()`, `solve()`.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSPuzzle`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Stand one on safe ground in each puzzle room, where the player should come back to (not where rising ground or a falling object could shut them in), with the puzzle's switch flags in `solved_when`. Put the flags of the puzzle's own steps in `reset_flags`, so it starts afresh after dying. Give a long puzzle one for each step.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `solved_when` | PackedStringArray | `[]` | All of these solve it: `flag:lever_1`, `flag:level=2`, `item:gear>=3`, an ability, `boss:<name>`. |
+| `flag` | String | `""` | A story flag set when it is solved, for barriers, quests and dialogue. |
+| `save_when_solved` | bool | `true` | Saves the game when it is solved, and brings the player back here after dying. |
+| `reset_flags` | PackedStringArray | `[]` | Story flags cleared as the room is entered while it isn't solved. |
+| `saved_text` | String | `"Progress saved"` | Shown when the game saved (empty: nothing). |
+
+**Signals** (Node dock > Signals, to connect): `solved()`
+
+### 28e. `MDSRisingGround`
+
+**Is a:** `MDSRisingGround` → `StaticBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_rising_ground.gd`
+
+Solid ground whose surface rises and sinks between set heights: sand, mud, snow, a floor on pistons. The story flag `flag` holds the level, so all with the same flag move together, in every room, and it is kept in the save. Rising, it lifts the player and enemies (and waits while a ceiling is in the way); sinking, it lets them down. The room check counts it as a floor at each height.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSRisingGround`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** An `MDSSwitch` with Mode CYCLE and the same `flag` is the wheel that turns it. High ground reaches high doors and covers low ones; `flag:<name>=2` is met at that level.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `flag` | String | `"ground_level"` | The story flag that holds the level (0, 1, 2...). |
+| `heights` | PackedFloat32Array | `[0, 96, 192]` | Height of the surface above the node at each level, px (0: gone). |
+| `start_level` | int | `0` | The level while the flag isn't set yet. Give all with one flag, and their switch (`start_step`), the same. |
+| `width` | float | `256.0` | Its width, px. |
+| `speed` | float | `120.0` | How fast it rises and sinks, px/s. |
+| `color` | Color |  | How it is drawn, in 2D and by MDS 2.5D. |
+
+**Signals** (Node dock > Signals, to connect): `settled(level: int)`
+
+### 28f. `MDSRewindable`
+
+**Is a:** `MDSRewindable` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_rewindable.gd`
+
+Makes an object one the player can rewind with the `rewind` ability (Y, gamepad right stick press). PLACED: the object goes back to where it was before it fell or broke, `past_offset` and `past_rotation` from where it stands, and stays (kept in the save), or only for `hold_time` seconds unless `holds_when` is met. MOTION: a body that moves by itself goes back along its own last movement.
+
+**Add it in Godot:** Select the object in a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSRewindable`.
+
+**Use it in your game:** A fallen arch in a doorway that rises again; a counterweight that holds only a moment, until a hook (`holds_when`) catches it; a vault that comes down behind the player once a story flag is set (`falls_when`); a crate that rolled into a pit. Use an `MDSPlatform` for solids, so whoever stands on them rides along.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `target` | NodePath |  | The object. Empty: the parent. |
+| `mode` | Mode | `Mode.PLACED` | PLACED or MOTION. |
+| `flag` | String | `""` | The story flag set once it is back (empty: only the object is remembered). |
+| `requires` | PackedStringArray | `[]` | Conditions to rewind it at all. |
+| `reach` | float | `240.0` | How near the player must be, px. |
+| `rewind_time` | float | `0.8` | Seconds going back takes. |
+| `past_offset` | Vector2 | `Vector2(0, -128)` | PLACED: where it was, from where it stands. |
+| `past_rotation` | float | `0.0` | PLACED: how it was turned, degrees. |
+| `hold_time` | float | `0.0` | PLACED: seconds it holds before it falls again (0: it stays). |
+| `holds_when` | PackedStringArray | `[]` | PLACED: met while it holds, it stays for good. |
+| `moving_flag` | String | `""` | A story flag set as soon as it begins going back and cleared when it falls again: for what moves along with it (an MDS25D clip). `flag` is only set once it is back. |
+| `falls_when` | PackedStringArray | `[]` | PLACED: it stands where it was until these are met, then falls to where the room has it (empty: it lies there from the start). |
+| `fall_time` | float | `0.3` | PLACED: seconds falling takes. |
+| `past_solid` | bool | `true` | PLACED: off, it has no collision where it was (a vault overhead, a wall's stones). |
+| `seconds` | float | `3.0` | MOTION: how much of its last movement is remembered. |
+| `show_mark` | bool | `true` | A ring over it while the player can rewind it. |
+| `mark_color` | Color |  | The ring's colour. |
+
+**Signals** (Node dock > Signals, to connect): `rewinding()`, `rewound()`, `fell_back()`, `fell()`
+
+### 28g. `MDSSequence`
+
+**Is a:** `MDSSequence` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_sequence.gd`
+
+Things to use in the right order: bells or pipes that play a tune, tiles to step on, levers. Its `MDSSwitch` children are the things, numbered 1, 2, 3 as they stand in the tree. Each sounds its note and has its number over it as dots. A wrong one only means starting over.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSSequence`, then add `MDSSwitch` nodes under it with Mode TIMED (`time` about 0.25) and no flag. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Set `order` and `flag`, open the way with that flag, and put an `MDSSequenceHint` where the player can learn the order. Keep switches used with interact further apart than the player is wide.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `order` | PackedInt32Array | `[1, 2, 3]` | The numbers of the switches in the order to use them. One can come more than once. |
+| `flag` | String | `""` | The story flag set when it is solved. |
+| `notes` | PackedFloat32Array | `[]` | The pitch of each switch in Hz (0: silent). Switches beyond the list go up a five-note scale. |
+| `volume_db` | float (range) | `-8.0` | How loud the notes are. |
+| `show_marks` | bool | `true` | Shows each switch's number over it as dots. |
+| `mark_height` | float | `96.0` | How high over a switch its mark is, px. |
+| `mark_color` | Color |  | The colour of the marks. |
+
+**Signals** (Node dock > Signals, to connect): `advanced(step: int)`, `mistaken()`, `completed()`
+
+### 28h. `MDSSequenceHint`
+
+**Is a:** `MDSSequenceHint` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_sequence_hint.gd`
+
+Tells the player the order of an `MDSSequence`, or a part of it, when they press interact at it: it sounds the notes one after another and shows their marks over itself.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSSequenceHint`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Set `sequence` to the `MDSSequence`. Two hints, each with half of the tune (`first`, `count`), make the player look for both.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `sequence` | NodePath |  | The `MDSSequence` it tells about. |
+| `first` | int (range) | `1` | The first step of the order it tells. |
+| `count` | int (range) | `0` | How many steps (0: to the end). |
+| `flag` | String | `""` | A story flag set once it has been heard to its end. |
+| `prompt` | String | `"Listen"` | Shown over it while the player can use it. |
+| `gap` | float (range) | `0.6` | Seconds from one note to the next. |
+| `stay` | float | `3.0` | Seconds the marks stay after the last note. |
+| `size` | Vector2 | `Vector2(48, 48)` | Its area, px. |
+
+**Signals** (Node dock > Signals, to connect): `heard()`
+
+### 28i. `MDSTimeLoop`
+
+**Is a:** `MDSTimeLoop` → `MDSRewindable` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_time_loop.gd`
+
+Someone or something stuck in the same few seconds. The player breaks the loop with the `rewind` ability (Y, gamepad right stick press) in its last `window` seconds, when a ring shows over it. With `hits` 0 each rewind in time ends a stage; with more, it hangs open for `open_time` seconds and must be hit that often. After the last stage it is free for good and `flag` is set.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSTimeLoop`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Give a clip of the room's 3D scene `moment_flag` as its flag: it plays in the last moment and flies back as the loop starts again. An `MDSHazard` with control FLAG on `end_flag` hurts as the loop ends (a slam). Open the way with `flag:<flag>`.
+
+**Inspector properties** (and `flag`, `requires`, `reach`, `show_mark`, `mark_color` as for `MDSRewindable`):
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `loop_times` | PackedFloat32Array | `[3.0]` | Seconds of its loop, one for each stage. |
+| `window` | float | `0.8` | The last seconds of the loop, in which it can be rewound. |
+| `runs_when` | PackedStringArray | `[]` | Conditions for it to run at all. |
+| `moment_flag` | String | `""` | Set in the last `window` seconds of each loop. |
+| `end_flag` | String | `""` | Set for `end_time` seconds as a loop ends by itself. |
+| `end_time` | float | `0.25` | See `end_flag`. |
+| `caught_flag` | String | `""` | Set while it is caught. |
+| `stage_flag` | String | `""` | Counts the stages that ended. |
+| `open_time` | float | `4.0` | Seconds it stays caught. |
+| `hits` | int | `0` | Hits that end a stage while it is caught (0: rewinding it is enough). |
+| `hit_size` | Vector2 | `Vector2(96, 96)` | Where it can be hit, centred on the node. |
+
+**Signals** (Node dock > Signals, to connect): `restarted()`, `caught()`, `struck(left: int)`, `stage_ended(stage: int)`, `freed()`
+
 ### 29. `MDSMovingPlatform`
 
 **Is a:** `MDSMovingPlatform` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_moving_platform.gd`
 
-A platform that moves along a route: `points` (offsets from where it is placed), or the curve of the `Path2D` that `path` names. PING_PONG goes to the last point and back, LOOP goes round and back to the first. It waits `wait` seconds at each end (LOOP: at the first point). `start`: ALWAYS moves from the start, ON_TOUCH once the player stands on it, ON_CONDITION once `condition` is met (a switch's `flag:lever_1`, an ability, an item). The player rides it. The Room view draws its route with a handle on each point to drag; the room check counts it as a floor at its ends and along its route.
+A platform that moves along a route: `points` (offsets from where it is placed), or the curve of the `Path2D` that `path` names. PING_PONG goes to the last point and back, LOOP goes round and back to the first, ONCE goes to the last point and stays there (a step that rises when a puzzle is solved). It waits `wait` seconds at each end (LOOP: at the first point). `start`: ALWAYS moves from the start, ON_TOUCH once the player stands on it, ON_CONDITION once `condition` is met (a switch's `flag:lever_1`, an ability, an item). The player rides it. The Room view draws its route with a handle on each point to drag; the room check counts it as a floor at its ends and along its route.
 
 **Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSMovingPlatform`. Also on the Room view's **Effects > Gameplay Objects** menu.
 
@@ -1050,7 +1217,7 @@ A platform that moves along a route: `points` (offsets from where it is placed),
 |---|---|---|---|
 | `points` | PackedVector2Array | `PackedVector2Array(0, 0, 192, 0)` | The route: points (px) from where it is placed, in the room's axes. The first is usually (0, 0). |
 | `path` | NodePath | `NodePath("")` | A `Path2D` whose curve is the route instead of `points` (from where the platform is placed). |
-| `mode` | Mode | `Mode.PING_PONG` | PING_PONG goes to the last point and back; LOOP goes round to the first. |
+| `mode` | Mode | `Mode.PING_PONG` | PING_PONG goes to the last point and back; LOOP goes round to the first; ONCE stays at the last point. |
 | `speed` | float | `80.0` | Speed along the route (px/s). |
 | `wait` | float | `0.5` | Seconds it waits at each end (LOOP: at the first point). |
 | `start` | Start | `Start.ALWAYS` | When it starts moving: ALWAYS, ON_TOUCH (once stood on) or ON_CONDITION. |
@@ -1186,6 +1353,7 @@ A platform the player stands on: a body of `size`, centred on the node, on the w
 |---|---|---|---|
 | `size` | Vector2 | `Vector2(96, 16)` | Its size (px), centred on the node. |
 | `one_way` | bool | `true` | Jumped through from below (and dropped through with down + jump). Off: solid on every side. |
+| `solid_when` | PackedStringArray | `[]` | It is there only while all of these are met (`flag:hands_set`, an ability, an item). Empty: always. |
 | `color` | Color | `Color(0.55, 0.5, 0.42)` | The colour it is drawn in. |
 
 ### 37. `MDSLoreTablet`
@@ -2319,6 +2487,8 @@ One step of a cutscene (`MDSCutscene`). `kind` says what it does, and the inspec
 - WAIT, SET_FLAG (`!flag` clears it), BRANCH (jumps to the step labelled `goto` while `condition` is met).
 - ANIMATION: plays `animation` on `target` (an AnimationPlayer in it, an AnimatedSprite2D, or anything with `play_animation`). SOUND: sound event `sound_event` at `target`. MUSIC: changes to `music` (empty: back to the area's). FADE: fades the screen to `fade_alpha` of `fade_color` over `seconds`.
 - VIDEO: plays `video`, an Ogg Theora film (`.ogv`, the format Godot plays; convert an .mp4 first), over the whole screen, with black bars where its shape differs. With `pause_game` (on) the game, its sounds and its music hold still meanwhile. A skip cuts it short. So a film plays from anything that starts a cutscene: an `MDSCutsceneTrigger` the player touches or uses in a room, a room starting (`autoplay`), or code.
+- ROOM: moves the player to `room`, into its `gate` or standing at `to` (room coordinates, their feet), at once: put a FADE before and after it. The steps after it play there.
+- ABILITY: gives the player `ability` (an `MDSAbilityData`), as an `MDSAbilityPickup` does, with its popup.
 
 Node fields are paths from the room; an empty `target` is the player. With `wait` off the next step starts at once while this one goes on, so moves, camera, fades and dialogue can run side by side.
 
@@ -2337,6 +2507,7 @@ Node fields are paths from the room; an empty `target` is the player. With `wait
 | `seconds` | float | `1.0` | How long: a wait, a fade, a camera hold, a move. |
 | `zoom` | float | `1.5` | CAMERA_FOCUS: times the room camera's zoom. |
 | `area` | Rect2 | `Rect2(0, 0, 640, 360)` | CAMERA_FRAME: what to show, in room coordinates. |
+| `ability` | MDSAbilityData |  | ABILITY: the ability to give. |
 | `to / to_node` | Vector2 / NodePath |  | MOVE_ACTOR: where to, a point or a marker. |
 | `speed` | float | `0.0` | MOVE_ACTOR: px/s (0: the player's run speed, or 160). |
 | `dialogue / speaker` | MDSDialogueData / NodePath |  | DIALOGUE: the conversation and who talks. |
@@ -2349,6 +2520,8 @@ Node fields are paths from the room; an empty `target` is the player. With `wait
 | `video` | VideoStream |  | VIDEO: the film, an `.ogv` file. |
 | `video_volume_db` | float (range) | `0.0` | VIDEO: how loud its sound is. |
 | `pause_game` | bool | `true` | VIDEO: holds the game still while it plays. |
+| `room` | String | `""` | ROOM: the room to go to, by its name in the world. |
+| `gate` | String | `""` | ROOM: the gate to come in by (empty: at `to`). |
 
 ### 81. `MDSCutscenePlayer`
 

@@ -6507,11 +6507,11 @@ msgid "Place, move and turn by whole tiles, on the grid. Off: by pixels, anywher
 msgstr ""
 
 #: ui/room_view.gd
-msgid "To grid"
+msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Put the selected free tiles back on their layer's grid, turned to the nearest right angle (Ctrl+Z undoes it)"
+msgid "To grid"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6519,11 +6519,11 @@ msgid "Remove the selected tiles and items (Delete key; Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Place a secret cover over the selected foreground tiles and shapes: they fade away when the player walks in, and stay open in the save"
+msgid "Make secret cover"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Make secret cover"
+msgid "Place a secret cover over the selected foreground tiles and shapes: they fade away when the player walks in, and stay open in the save"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6684,27 +6684,11 @@ msgid "Replace the tiles with a cave built from the room's shape on the map: wal
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Generate again with another random layout"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "New variation"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Paths"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Stamps of the set and category picked for the Stamps tool along the floors, as it places them: its Size, and its Random (off: the one sprite picked there, exactly at the Size)"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "The Foreground fill in front: a solid color or a terrain darkens the rock deep in the walls; tiles hang from ceilings and edge floors"
-msgstr ""
-
-#: ui/room_view.gd
-msgid "Decorations on floors and under ceilings; most floor ones of the Decor fill"
+msgid "Generate again with another random layout"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6721,6 +6705,22 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "A room merged from several on the map keeps walls where its old rooms met, with openings where their doors were (off: one open cave)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Decorations on floors and under ceilings; most floor ones of the Decor fill"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "The Foreground fill in front: a solid color or a terrain darkens the rock deep in the walls; tiles hang from ceilings and edge floors"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Stamps of the set and category picked for the Stamps tool along the floors, as it places them: its Size, and its Random (off: the one sprite picked there, exactly at the Size)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Paths"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6858,12 +6858,12 @@ msgid "Edit in 2D"
 msgstr ""
 
 #: ui/room_view.gd
-#: ui/tile_palette.gd
-msgid "Tile palette"
+msgid "Show the tile palette (spritesheets)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Show the tile palette (spritesheets)"
+#: ui/tile_palette.gd
+msgid "Tile palette"
 msgstr ""
 
 #: ui/room_view.gd
@@ -6927,11 +6927,11 @@ msgid "Generate map"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Clear outlines"
+msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Remove every outline drawn on this layer (Ctrl+Z undoes it)"
+msgid "Clear outlines"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7035,11 +7035,11 @@ msgid "MDSAbilityPickup: grants an ability on touch and persists"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSPickup: item or collectible"
+msgid "Item pickup"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Item pickup"
+msgid "MDSPickup: item or collectible"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7059,11 +7059,11 @@ msgid "MDSBreakable: wall that breaks on attack"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSBreakable: floor that breaks on ground pound"
+msgid "Cracked floor"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Cracked floor"
+msgid "MDSBreakable: floor that breaks on ground pound"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7075,11 +7075,11 @@ msgid "MDSSwitch: sets a flag on hit or interact"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Hazard (spikes)"
+msgid "MDSHazard: spikes/thorns that hurt and respawn"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSHazard: spikes/thorns that hurt and respawn"
+msgid "Hazard (spikes)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7104,6 +7104,46 @@ msgstr ""
 
 #: ui/room_view.gd
 msgid "MDSShortcutDoor: a barrier with a switch on one side; opens only from that side and stays open"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSPuzzle: once its conditions are met it is solved for good and the game saves; the player comes back here"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Puzzle (autosave)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Rising ground"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSRisingGround: sand, mud or a floor that rises and sinks between set heights (a switch in CYCLE mode turns it)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Sequence"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSSequence: its switches (MDSSwitch children, Mode TIMED) are to be used in the right order (bells, pipes, tiles); it sets a flag"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Sequence hint"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSSequenceHint: plays the order of a sequence, or a part of it, to the player"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Time loop"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSTimeLoop: someone stuck in the same few seconds until the player rewinds them at the right moment (a person, a boss)"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7139,11 +7179,11 @@ msgid "MDSRunWall: a back wall to run along (wall_run ability)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Map pickup"
+msgid "MDSMapPickup: reveals an area's map when picked up"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSMapPickup: reveals an area's map when picked up"
+msgid "Map pickup"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7155,11 +7195,11 @@ msgid "MDSMapStation: a map board that reveals an area's map on interact"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Walker template enemy"
+msgid "Enemy (Walker)"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Walker)"
+msgid "Walker template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7179,19 +7219,19 @@ msgid "Turret template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Enemy (Charger)"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Charger template enemy"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Ambusher template enemy"
+msgid "Enemy (Charger)"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Enemy (Ambusher)"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "Ambusher template enemy"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7219,11 +7259,11 @@ msgid "MDSDialogueTrigger: a conversation with anything (a door, a sign, a statu
 msgstr ""
 
 #: ui/room_view.gd
-msgid "Cutscene trigger"
+msgid "MDSCutsceneTrigger: plays a cutscene once when the player walks in or presses interact"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSCutsceneTrigger: plays a cutscene once when the player walks in or presses interact"
+msgid "Cutscene trigger"
 msgstr ""
 
 #: ui/room_view.gd
@@ -7259,19 +7299,19 @@ msgid "MDSFallingPlatform: drops a moment after the player lands on it"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSElevator: rides between stops in the room, with a call switch at each"
-msgstr ""
-
-#: ui/room_view.gd
 msgid "Elevator"
 msgstr ""
 
 #: ui/room_view.gd
-msgid "MDSSpring: launches the player to a set height"
+msgid "MDSElevator: rides between stops in the room, with a call switch at each"
 msgstr ""
 
 #: ui/room_view.gd
 msgid "Spring"
+msgstr ""
+
+#: ui/room_view.gd
+msgid "MDSSpring: launches the player to a set height"
 msgstr ""
 
 #: ui/room_view.gd

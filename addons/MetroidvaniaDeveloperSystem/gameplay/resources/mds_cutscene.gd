@@ -49,6 +49,9 @@ func problems(root: Node = null) -> PackedStringArray:
 			MDSCutsceneStep.Kind.VIDEO:
 				if s.video == null:
 					out.append(at + "no video")
+			MDSCutsceneStep.Kind.ABILITY:
+				if s.ability == null:
+					out.append(at + "no ability")
 		if root:
 			for f: String in ["target", "speaker", "to_node"]:
 				if not f in MDSCutsceneStep.fields_of(s.kind):

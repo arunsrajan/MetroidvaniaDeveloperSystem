@@ -13,6 +13,9 @@ extends Node
 ## conversation set their flags when their condition is met, choices aside. The player is always
 ## unlocked at the end, and the camera released, whatever the steps did.
 ##
+## A ROOM step moves the player to another room, at once (put a FADE before and after it): this node
+## goes along, plays the rest there and is freed at the end.
+##
 ## A VIDEO step shows a film over the whole screen, above the fade, and holds the game still
 ## meanwhile; a skip cuts it short.
 
@@ -32,6 +35,8 @@ var _fade_rect: ColorRect
 var _lock_reason: StringName
 ## The video playing now (null: none).
 var _video: VideoStreamPlayer
+## Whether it left its room by a ROOM step.
+var _moved := false
 
 ## The room it plays in: node paths in steps start there.
 func get_room() -> Node:
@@ -99,7 +104,9 @@ func play(p_cutscene: MDSCutscene = null) -> void:
 				if to >= 0:
 					step_index = to
 			continue
-		if skipping:
+		if s.kind == MDSCutsceneStep.Kind.ROOM:
+			await _change_room(s)
+		elif skipping:
 			_apply(s)
 		elif s.wait:
 			await _run(s)
@@ -130,6 +137,8 @@ func _end() -> void:
 	skipping = false
 	step_index = -1
 	finished.emit(cutscene, was_skipped)
+	if _moved:
+		queue_free()
 
 func _input(event: InputEvent) -> void:
 	if Engine.is_editor_hint() or not playing or skipping or cutscene == null or not cutscene.skippable:
@@ -215,6 +224,33 @@ func _apply(s: MDSCutsceneStep) -> void:
 					m.follow_area()
 		MDSCutsceneStep.Kind.FADE:
 			_fade_layer().color = Color(s.fade_color, s.fade_alpha)
+		MDSCutsceneStep.Kind.ABILITY:
+			var game := MDSWorldGame.instance
+			if game and s.ability:
+				var kit := MDSGameplay.find(game)
+				if kit:
+					kit.register_ability(s.ability)
+				game.grant_ability(MDSGameplay.normalize_id(s.ability.id))
+
+## Takes the player to the room of [param s], this node along (the room it is in may be freed).
+func _change_room(s: MDSCutsceneStep) -> void:
+	var game := MDSWorldGame.instance
+	if not game or not game.world or not game.world.has_room(s.room):
+		push_warning("MDSCutscenePlayer: no room \"%s\" to go to" % s.room)
+		return
+	while game.changing_room and is_inside_tree():
+		await get_tree().process_frame
+	if get_parent() != game:
+		owner = null
+		reparent(game)
+		_moved = true
+	var at := Vector2.INF
+	if s.gate.is_empty():
+		var half := 32.0
+		if game.player and game.player.has_method(&"get_spawn_extent"):
+			half = (game.player.call(&"get_spawn_extent") as Vector2).y
+		at = game.world.get_origin(s.room) + s.to + Vector2(0, -half - 1.0)
+	await game.load_room(s.room, s.gate, at, MDSRoomCamera.Transition.CUT)
 
 func _move(s: MDSCutsceneStep) -> void:
 	var n := _node(s.target) as Node2D

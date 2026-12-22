@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MDSAbilityData" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_ability_data.gd" id="1_rewind1"]
+
+[resource]
+script = ExtResource("1_rewind1")
+id = "rewind"
+display_name = "Rewind"
+description = "Press the rewind button near a marked object to undo the last thing that happened to it."
+requires = PackedStringArray()
+input_action = &"rewind"
