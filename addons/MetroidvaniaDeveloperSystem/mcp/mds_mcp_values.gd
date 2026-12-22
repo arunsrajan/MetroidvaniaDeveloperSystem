@@ -283,9 +283,12 @@ func decode(value: Variant, info: Dictionary, current: Variant = null) -> Varian
 				var out: Dictionary = (current as Dictionary).duplicate()
 				out.clear()
 				for key in value:
-					out[_dictionary_key(key, out)] = value[key]
+					out[_dictionary_key(key, out)] = _decode_inside(value[key], "%s.%s" % [at, key])
 				return out
-			return value
+			var plain := {}
+			for key in value:
+				plain[key] = _decode_inside(value[key], "%s.%s" % [at, key])
+			return plain
 		TYPE_ARRAY:
 			if not value is Array:
 				return _fail("%s must be an array." % at)
@@ -297,6 +300,24 @@ func decode(value: Variant, info: Dictionary, current: Variant = null) -> Varian
 		TYPE_OBJECT:
 			return _decode_object(value, info)
 	return _fail("%s is a %s, which tools can't set." % [at, type_string(type)])
+
+## [param value] as an entry of a dictionary holds it. An entry has no type to go by, so resources
+## are told by how they are written: {class, set}, or the path of a .tres or .res file that is there
+## (what a shop sells, the dialogue of an alt_dialogues entry).
+func _decode_inside(value: Variant, at: String) -> Variant:
+	var any := {"name": at, "type": TYPE_OBJECT, "hint": 0, "hint_string": "Resource"}
+	if value is String and value.begins_with("res://") and value.get_extension() in ["tres", "res"] and ResourceLoader.exists(value):
+		return _decode_object(value, any)
+	if value is Array:
+		return value.map(func(v: Variant) -> Variant: return _decode_inside(v, at))
+	if value is Dictionary:
+		if value.has("class") and value.size() == (2 if value.has("set") else 1) and can_make(str(value["class"]), "resource"):
+			return _decode_object(value, any)
+		var out := {}
+		for key in value:
+			out[key] = _decode_inside(value[key], "%s.%s" % [at, key])
+		return out
+	return value
 
 func _decode_text(value: String, info: Dictionary, type: int) -> Variant:
 	var at := String(info.get("name", "value"))

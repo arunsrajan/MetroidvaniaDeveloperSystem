@@ -1,5 +1,5 @@
 # Russian translation of the text the Metroidvania Developer System's game kit shows the player.
-# Edit the strings after msgstr; keep placeholders (%s, %d, {name}) and leading spaces as they are.
+# Edit the strings after msgstr; keep placeholders (%s, %d, {name}), [tags] and && as they are.
 msgid ""
 msgstr ""
 "Project-Id-Version: Metroidvania Developer System\n"
@@ -342,6 +342,12 @@ msgstr "Смотреть карту"
 
 msgid "%s x%d"
 msgstr "%s x%d"
+
+msgid "Progress saved"
+msgstr "Прогресс сохранён"
+
+msgid "Listen"
+msgstr "Слушать"
 
 msgid "Open"
 msgstr "Открыть"

@@ -19,7 +19,20 @@ func can_enter() -> bool:
 	var s := player.wall_side()
 	if s == 0 or signf(player.input_x()) == -s:
 		return false
-	return find_ledge(s) != Vector2.INF
+	var top := find_ledge(s)
+	return top != Vector2.INF and has_room(top, s)
+
+## Whether the player can climb onto the ledge at [param top] and stand there: nothing in the way
+## over it, such as a low ceiling. (Trying a little higher too, for ground that slopes up.)
+func has_room(top: Vector2, s: int) -> bool:
+	var beside := player.global_transform
+	beside.origin.y = top.y - player.body_size.y * 0.5 - 1.0
+	var over := top.x + s * (player.body_size.x * 0.5 + 2.0) - player.global_position.x
+	for lift in [0.0, 12.0]:
+		beside.origin.y -= lift
+		if not player.test_move(beside, Vector2(over, 0)):
+			return true
+	return false
 
 ## The top of the wall on side [param s], if the player's hands are at it (INF: none).
 func find_ledge(s: int) -> Vector2:

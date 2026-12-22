@@ -611,7 +611,7 @@ func is_stream_ready() -> bool:
 func clear_streamed() -> void:
 	for id in streamed.keys():
 		_unstream(id)
-	_stream_wanted.clear()
+	_stream_wanted = [] # not clear(): it is the list _neighbours keeps
 	for id: String in _stream_held.keys():
 		_let_go_stream_files(id)
 
@@ -1463,7 +1463,17 @@ func _on_gate_entered(t: Dictionary) -> void:
 	var cinematic: PackedScene = t.get("transition_scene")
 	if cinematic:
 		await play_cinematic(cinematic, t)
-	load_room(t.room, t.gate)
+	if Engine.is_in_physics_frame():
+		# Walked into: the physics server is telling who touches what, and refuses the areas and
+		# shapes of a room put in now. Right after.
+		_go_through.call_deferred(t, current_room)
+	else:
+		load_room(t.room, t.gate)
+
+## Through the gate of transition [param t], unless room [param from_room] has been left meanwhile.
+func _go_through(t: Dictionary, from_room: String) -> void:
+	if not changing_room and current_room == from_room:
+		load_room(t.room, t.gate)
 
 ## Whether an open [MDSGateBarrier] in the current room asked for [param requirement]: a key
 ## its door used up ([member MDSGateBarrier.consume_items]) still lets the player through the

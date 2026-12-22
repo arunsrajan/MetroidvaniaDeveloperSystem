@@ -7,22 +7,48 @@ extends Area2D
 ## objectives complete and dialogue changes. [member trigger]: hit it with an attack (HIT), interact
 ## at it (INTERACT) or step on it (STEP). [member mode]: ONE_SHOT stays on (kept by the flag, also
 ## after a save and load), TOGGLE flips it on and off, TIMED turns it off again after
-## [member time] seconds.
+## [member time] seconds, CYCLE counts the flag round [member steps] values (0, 1, 2, then 0 again): a
+## wheel with several settings, such as the level of an [MDSRisingGround]
+## ([code]flag:<name>=2[/code] is met at the third), SET sets the flag to [member value]: several
+## switches with one flag, each its own setting (a valve for each level). With [member requires] it does nothing until
+## those conditions are met.
 ##
 ## It writes [code]mds_grants = ["flag:<name>"][/code] metadata, so the analysis treats it as
 ## granting the flag.
 
 signal switched(on: bool)
+## CYCLE: it was turned to [param value].
+signal turned(value: int)
 
-enum Mode { ONE_SHOT, TOGGLE, TIMED }
+enum Mode { ONE_SHOT, TOGGLE, TIMED, CYCLE, SET }
 enum Trigger { HIT, INTERACT, STEP }
 
 @export var flag := "":
 	set(v):
 		flag = v
 		_update_meta()
-@export var mode: Mode = Mode.ONE_SHOT
+@export var mode: Mode = Mode.ONE_SHOT:
+	set(v):
+		mode = v
+		_update_meta()
 @export var time := 5.0
+## How many values the flag goes round (CYCLE).
+@export_range(2, 16) var steps := 3:
+	set(v):
+		steps = maxi(2, v)
+		_update_meta()
+## The flag's value before it is first turned (CYCLE).
+@export var start_step := 0
+## The value it sets the flag to (SET).
+@export var value := 1:
+	set(v):
+		value = v
+		_update_meta()
+## Conditions it needs to work: [code]item:crank[/code], [code]flag:power[/code], an ability.
+@export var requires: PackedStringArray = []
+## Told to the player while [member requires] isn't met (empty: what is missing).
+# l10n: game
+@export var locked_text := ""
 @export var trigger: Trigger = Trigger.HIT:
 	set(v):
 		trigger = v
@@ -37,7 +63,11 @@ enum Trigger { HIT, INTERACT, STEP }
 @export var on_color := Color(0.5, 1.0, 0.6)
 @export var off_color := Color(0.85, 0.5, 0.35)
 
-var is_on := false
+var is_on := false:
+	set(v):
+		is_on = v
+		if _label:
+			_show_prompt(_inside)
 var _left := 0.0
 var _inside := false
 var _label: Label
@@ -61,27 +91,63 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	var kit := MDSGameplay.find_from(self)
+	if kit and mode == Mode.CYCLE and not flag.is_empty() and not kit.flags.has(MDSGameplay.normalize_id(flag)):
+		kit.set_flag(flag, start_step)
 	if kit and mode != Mode.TIMED:
-		is_on = MDSGameplay.truthy(kit.get_flag(flag))
+		is_on = _is_on_at(kit.get_flag(flag))
 		kit.flag_changed.connect(func(f: String, v: Variant) -> void:
 			if f == MDSGameplay.normalize_id(flag):
-				is_on = MDSGameplay.truthy(v)
+				is_on = _is_on_at(v)
 				queue_redraw())
 	queue_redraw()
+
+## Whether the flag at [param v] has it on.
+func _is_on_at(v: Variant) -> bool:
+	if mode == Mode.SET:
+		return (v is int or v is float) and int(v) == value
+	return MDSGameplay.truthy(v)
 
 func _update_meta() -> void:
 	if flag.strip_edges().is_empty():
 		if has_meta(&"mds_grants"):
 			remove_meta(&"mds_grants")
 	else:
-		set_meta(&"mds_grants", PackedStringArray(["flag:" + MDSGameplay.normalize_id(flag)]))
+		var id := "flag:" + MDSGameplay.normalize_id(flag)
+		var grants := PackedStringArray([id])
+		if mode == Mode.CYCLE:
+			for i in steps:
+				grants.append("%s=%d" % [id, i])
+		elif mode == Mode.SET:
+			grants.append("%s=%d" % [id, value])
+		set_meta(&"mds_grants", grants)
+
+## CYCLE: the value it stands at.
+func get_value() -> int:
+	var kit := MDSGameplay.find_from(self)
+	var v: Variant = kit.get_flag(flag, start_step) if kit else start_step
+	return int(v) if v is int or v is float else start_step
+
+## Whether [member requires] is met; if not, the player is told what is missing.
+func _is_allowed() -> bool:
+	if requires.is_empty():
+		return true
+	var kit := MDSGameplay.find_from(self)
+	if not kit:
+		return false
+	var missing: PackedStringArray = []
+	for r in requires:
+		if not kit.are_met(PackedStringArray([r])):
+			missing.append(kit.describe_requirement(r))
+	if not missing.is_empty():
+		kit.notice.emit(MDSGameText.t(locked_text) if not locked_text.is_empty() else MDSGameText.tf("Requires %s", ", ".join(missing)))
+	return missing.is_empty()
 
 ## Flips it as its mode says.
 func activate() -> void:
+	if (mode in [Mode.ONE_SHOT, Mode.SET] and is_on) or not _is_allowed():
+		return
 	match mode:
 		Mode.ONE_SHOT:
-			if is_on:
-				return
 			_switch_to(true)
 		Mode.TOGGLE:
 			_switch_to(not is_on)
@@ -89,6 +155,23 @@ func activate() -> void:
 			_left = time
 			if not is_on:
 				_switch_to(true)
+		Mode.CYCLE:
+			var kit := MDSGameplay.find_from(self)
+			var next := (get_value() + 1) % steps
+			is_on = next > 0
+			if kit and not flag.is_empty():
+				kit.set_flag(flag, next)
+			turned.emit(next)
+			switched.emit(is_on)
+			queue_redraw()
+		Mode.SET:
+			var kit := MDSGameplay.find_from(self)
+			is_on = true
+			if kit and not flag.is_empty():
+				kit.set_flag(flag, value)
+			turned.emit(value)
+			switched.emit(true)
+			queue_redraw()
 
 func _switch_to(on: bool) -> void:
 	is_on = on
@@ -126,9 +209,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		activate()
 
+## Shows the prompt, unless there is nothing left to do: a lever thrown for good.
 func _show_prompt(on: bool) -> void:
 	if prompt.is_empty():
 		return
+	on = on and not (is_on and mode in [Mode.ONE_SHOT, Mode.SET])
 	if on and not _label:
 		_label = Label.new()
 		_label.text = prompt

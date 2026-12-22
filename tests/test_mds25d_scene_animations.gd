@@ -283,7 +283,56 @@ func _flags() -> void:
 	kit.set_flag("power", false)
 	check(not a.is_playing("WheelSpin"), "...and pauses when cleared")
 	made[0].queue_free()
+	await _several_flags()
+	await _dials()
 	await get_tree().process_frame
+
+func _several_flags() -> void:
+	var kit := Flags.new()
+	var made := _scene({"clips": {"GateOpen": {"flag": "Bell Rung, !mended"}}}, kit)
+	var a: MDS25DSceneAnimations = made[1]
+	var gate := made[0].get_node("Gate") as Node3D
+	check(absf(gate.position.y) < 0.01, "a clip that asks for several flags waits for all of them")
+	kit.set_flag("other")
+	check(not a.is_playing("GateOpen"), "...another flag is nothing to it")
+	kit.set_flag("bell_rung")
+	a._process(1.2)
+	check(absf(gate.position.y - Anim.GATE_RISE) < 0.01, "...then plays")
+	kit.set_flag("mended")
+	a._process(1.2)
+	check(absf(gate.position.y) < 0.01, "...and plays back when one it wants not set is")
+	made[0].queue_free()
+	made = _scene({"clips": {"GateOpen": {"flag": "bell_rung, !mended"}}}, kit)
+	check(absf((made[0].get_node("Gate") as Node3D).position.y) < 0.01, "...as it stands when the scene loads again")
+	made[0].queue_free()
+
+func _dials() -> void:
+	var kit := Flags.new()
+	var made := _scene({"clips": {"GateOpen": {"flag": "level", "steps": 2, "start": 1}, "WheelSpin": {"flag": "hour", "steps": 4, "loop": true}}}, kit)
+	var a: MDS25DSceneAnimations = made[1]
+	var gate := made[0].get_node("Gate") as Node3D
+	check(a.is_dial("GateOpen") and not a.is_dial("VineSway") and absf(gate.position.y - Anim.GATE_RISE * 0.5) < 0.02, "a clip with steps stands where its flag's number says, its start before it is set (%.2f)" % gate.position.y)
+	a._process(0.5)
+	check(absf(gate.position.y - Anim.GATE_RISE * 0.5) < 0.02 and not a.is_playing("GateOpen"), "...and stays there")
+	kit.set_flag("level", 2)
+	check(a.is_playing("GateOpen"), "...goes on when it changes")
+	a._process(0.25)
+	check(absf(gate.position.y - Anim.GATE_RISE * 0.75) < 0.03, "...at its speed (%.2f)" % gate.position.y)
+	a._process(1.0)
+	check(absf(gate.position.y - Anim.GATE_RISE) < 0.01 and not a.is_playing("GateOpen"), "...as far as it says")
+	kit.set_flag("level", 0)
+	a._process(2.0)
+	check(absf(gate.position.y) < 0.01, "...and back")
+	var whole := a.length("WheelSpin")
+	kit.set_flag("hour", 3)
+	a._process(whole)
+	check(absf(a.position("WheelSpin") - whole * 0.75) < 0.01, "a looping dial goes round")
+	kit.set_flag("hour", 0)
+	a._process(whole * 0.125)
+	check(absf(a.position("WheelSpin") - whole * 0.875) < 0.01, "...on past the top, the short way (%.2f of %.2f)" % [a.position("WheelSpin"), whole])
+	a._process(whole)
+	check(fposmod(a.position("WheelSpin") + 0.005, whole) < 0.01, "...to its start")
+	made[0].queue_free()
 
 func _names_and_reading() -> void:
 	var root := Anim.make()

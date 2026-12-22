@@ -472,3 +472,19 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
 - **Walkers follow the path sideways only.** A walker can't fly, so it faces the way the path
   goes and keeps its own ledge and wall checks. It steps off a ledge only when the player is
   below and the path does not climb, so it never walks off into a pit to chase someone above.
+
+## Puzzles, rising ground and rewinding
+
+- **A solved puzzle is a save, not a checkpoint.** `MDSPuzzle` calls `MDSWorldGame.save_game()` with
+  itself as the save point, so dying and loading both use the way benches already work, and a bench
+  rested on later simply takes over. It stands where the player comes back to; where the player
+  happened to be when it was solved may be in the air or about to be buried.
+- **An unsolved puzzle starts afresh.** The kit keeps flags after dying, which would leave a puzzle
+  half done or hopeless. Its own `reset_flags` are cleared as its room is entered; nothing else is.
+- **One flag for a level, not one for each.** Rising ground reads a number from a flag, which the
+  save, quests and requirements already know, so requirements only had to learn `=` and `>=`.
+- **Rising ground moves bodies itself.** Its shape grows, and a growing static shape pushes nobody.
+  It lifts them by what they are below its surface, after asking whether there is room: a floor
+  that waits is a puzzle, one that crushes the player into the ceiling is a bug.
+- **Rewinding is told, not recorded, for scenery.** What fell before the game began has no recording,
+  so PLACED objects are given their past place. Only bodies that move by themselves are recorded.

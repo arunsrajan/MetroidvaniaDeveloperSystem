@@ -114,6 +114,12 @@ func _run() -> void:
 	check(game.streamed.keys() == ["Room_B"] and not is_instance_valid(a), "Room_A, far behind, is freed (%s)" % [game.streamed.keys()])
 	check(loads.count("Room_A") == 1, "nothing loaded again on the way")
 
+	# Back to the save point in the same room, as after dying: the rooms around come again.
+	game.respawn = {"room": "Room_C", "position": [2 * W + 300, 560], "save_point": ""}
+	await game.return_to_save_point()
+	await _until_streamed()
+	check(game.streamed.keys() == ["Room_B"], "after dying, the rooms around come back (%s)" % [game.streamed.keys()])
+
 	# Off: one room at a time, as before.
 	game.stream_rooms = false
 	game.load_room("Room_A", "", Vector2(300, 560))
@@ -122,6 +128,30 @@ func _run() -> void:
 	check(game._stream_held.is_empty(), "and the files named for rooms are let go (%s)" % [game._stream_held.keys()])
 	# The fade back in ends first.
 	await get_tree().create_timer(0.5).timeout
+	# The room beyond isn't there yet (a slow disk).
+	game.stream_rooms = true
+	await _until_streamed()
+	game.clear_streamed()
+	# A gate walked into is told of while the physics server refuses changes to shapes: the room
+	# is put in after that, so what its nodes set up is taken.
+	var refused := Refused.new()
+	OS.add_logger(refused)
+	var ledge := StaticBody2D.new()
+	game.child_entered_tree.connect(func(n: Node) -> void:
+		if n is Node2D and not ledge.is_inside_tree():
+			n.add_child(ledge)
+			var edge := CollisionShape2D.new()
+			edge.shape = RectangleShape2D.new()
+			edge.one_way_collision = true
+			ledge.add_child(edge))
+	game.room_camera.room_transition = MDSRoomCamera.Transition.CUT
+	player.global_position = MDSGate.find_gate(game.room_node, "right1").global_position - Vector2(24, 0)
+	for i in 60:
+		if game.current_room == "Room_B" and not game.changing_room:
+			break
+		await get_tree().physics_frame
+	OS.remove_logger(refused)
+	check(game.current_room == "Room_B" and ledge.is_inside_tree() and refused.count == 0, "a room walked into is put in when its shapes can be set up (%s, %d refused)" % [game.current_room, refused.count])
 	game.queue_free()
 	await get_tree().process_frame
 
@@ -191,3 +221,11 @@ func _until_streamed() -> void:
 		if game.is_stream_ready() and not game.changing_room:
 			return
 		await get_tree().physics_frame
+
+## Counts what the physics server refuses while it tells who touches what.
+class Refused extends Logger:
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if (code + rationale).contains("flushing queries"):
+			count += 1

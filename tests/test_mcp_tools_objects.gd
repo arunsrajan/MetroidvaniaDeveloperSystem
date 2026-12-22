@@ -77,6 +77,11 @@ func _resources() -> void:
 	var made: Dictionary = await ok("mds_resource_create", {"path": path, "class": "MDSItemData", "set": {"id": "key", "display_name": "Old key"}})
 	check(made.path == path and FileAccess.file_exists(path), "the file is there")
 	await refused("mds_resource_create", {"path": path, "class": "MDSItemData"}, "already_exists")
+	var stock := WORK + "/data_files/stock.tres"
+	await ok("mds_resource_create", {"path": stock, "class": "MDSShopInventory", "set": {"entries": [{"item": path, "price": 5}, {"item": {"class": "MDSItemData", "set": {"id": "cake"}}, "price": 2, "condition": "flag:fed"}]}})
+	var sold: Array = (load_fresh(stock) as MDSShopInventory).entries
+	check(sold[0].item is MDSItemData and sold[0].item.id == "key" and sold[1].item is MDSItemData and sold[1].item.id == "cake" and sold[1].condition == "flag:fed", "resources inside dictionaries: by path and made in place")
+	await refused("mds_resource_create", {"path": WORK + "/data_files/bad_stock.tres", "class": "MDSShopInventory", "set": {"entries": [{"item": {"class": "MDSItemData", "set": {"nothing": 1}}}]}}, "bad_value")
 	var seen: Dictionary = await ok("mds_resource_get", {"path": path})
 	check(seen["class"] == "MDSItemData" and seen.values.id == "key" and seen.values.display_name == "Old key", "only what was set shows: %s" % seen)
 	await ok("mds_resource_update", {"path": path, "set": {"display_name": "New key"}})

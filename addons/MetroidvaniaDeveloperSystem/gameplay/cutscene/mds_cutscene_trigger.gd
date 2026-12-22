@@ -13,7 +13,10 @@ signal triggered(cutscene: MDSCutscene)
 
 enum Trigger { TOUCH, INTERACT }
 
-@export var cutscene: MDSCutscene
+@export var cutscene: MDSCutscene:
+	set(v):
+		cutscene = v
+		_update_grants()
 @export var trigger: Trigger = Trigger.TOUCH
 ## Shown over it while the player can start it (INTERACT).
 # l10n: game
@@ -55,6 +58,19 @@ func _ready() -> void:
 		if b == _inside:
 			_inside = null
 			_show_prompt(false))
+
+## What its cutscene gives (abilities, story flags), for the world's analysis.
+func _update_grants() -> void:
+	var out := PackedStringArray()
+	for s in cutscene.steps if cutscene else []:
+		if s and s.kind == MDSCutsceneStep.Kind.ABILITY and s.ability:
+			out.append(MDSGameplay.normalize_id(s.ability.id))
+		elif s and s.kind == MDSCutsceneStep.Kind.SET_FLAG and not s.flag.begins_with("!") and not s.flag.strip_edges().is_empty():
+			out.append("flag:" + MDSGameplay.normalize_id(s.flag))
+	if not out.is_empty():
+		set_meta(&"mds_grants", out)
+	elif has_meta(&"mds_grants"):
+		remove_meta(&"mds_grants")
 
 ## Its player: the first [MDSCutscenePlayer] child, made when there is none.
 func get_cutscene_player() -> MDSCutscenePlayer:

@@ -31,6 +31,7 @@ msgid "%s gained"
 msgstr ""
 
 #: gameplay/mds_gameplay.gd
+#: gameplay/world/mds_switch.gd
 msgid "Requires %s"
 msgstr ""
 
@@ -460,6 +461,14 @@ msgstr ""
 
 #: gameplay/world/mds_pickup.gd
 msgid "%s x%d"
+msgstr ""
+
+#: gameplay/world/mds_puzzle.gd
+msgid "Progress saved"
+msgstr ""
+
+#: gameplay/world/mds_sequence_hint.gd
+msgid "Listen"
 msgstr ""
 
 #: gameplay/world/mds_shortcut_door.gd

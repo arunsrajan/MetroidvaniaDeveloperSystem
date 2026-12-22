@@ -4,7 +4,9 @@ class_name MDSMovingPlatform
 extends MDSPlatform
 ## A platform that moves along a route: [member points] (offsets from where it is placed), or the
 ## curve of the [Path2D] [member path] names. PING_PONG goes to the last point and back, LOOP goes
-## round and back to the first. It waits [member wait] seconds at each end (LOOP: at the first
+## round and back to the first, ONCE goes to the last point and stays there (a step that rises when a
+## puzzle is solved: with ON_CONDITION it is there already when its room loads with the condition
+## met). It waits [member wait] seconds at each end (LOOP: at the first
 ## point). [member start]: ALWAYS moves from the start, ON_TOUCH once the player stands on it,
 ## ON_CONDITION once [member condition] is met (a switch's [code]flag:lever_1[/code], an ability,
 ## an item). The player rides it.
@@ -15,7 +17,7 @@ extends MDSPlatform
 ## It reached the point [param index] of its route (an end, or the first point of a loop).
 signal arrived(index: int)
 
-enum Mode { PING_PONG, LOOP }
+enum Mode { PING_PONG, LOOP, ONCE }
 enum Start { ALWAYS, ON_TOUCH, ON_CONDITION }
 
 ## The route: points (px) from where it is placed, in the room's axes. The first is usually (0, 0).
@@ -57,6 +59,9 @@ func _ready() -> void:
 	_lengths = MDSMovingPlatform.lengths_of(_route)
 	running = start == Start.ALWAYS
 	_wait_left = wait if running else 0.0
+	if mode == Mode.ONCE and start == Start.ON_CONDITION and _is_condition_met():
+		distance = route_length()
+		position = _origin + MDSMovingPlatform.point_along(_route, _lengths, distance)
 
 ## The route as offsets from where it was placed: [member path]'s curve, else [member points]
 ## (LOOP: closed back to the first point).
@@ -114,6 +119,8 @@ func start_moving() -> void:
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
+	if mode == Mode.ONCE and distance >= route_length():
+		return
 	if not running:
 		_check_start(delta)
 		return
@@ -150,9 +157,12 @@ func _check_start(delta: float) -> void:
 			_poll -= delta
 			if _poll <= 0.0:
 				_poll = 0.25
-				var kit := MDSGameplay.find_from(self)
-				if kit and kit.are_met(PackedStringArray([condition])):
+				if _is_condition_met():
 					start_moving()
+
+func _is_condition_met() -> bool:
+	var kit := MDSGameplay.find_from(self)
+	return kit != null and kit.are_met(PackedStringArray([condition]))
 
 func room_check_floors() -> Array:
 	var out: Array = []

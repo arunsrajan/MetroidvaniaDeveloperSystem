@@ -24,6 +24,7 @@ func _run() -> void:
 	await _plays()
 	await _skips()
 	await _parallel()
+	await _gives()
 	await _videos()
 	await _trigger()
 	await _preview()
@@ -47,6 +48,14 @@ func _resources() -> void:
 	var root := Node2D.new()
 	var probs := c.problems(root)
 	check(probs.size() == 2 and probs[0].begins_with("Step 2") and "Nobody" in probs[1], "problems names a step with no dialogue and a path not in the room (%s)" % [probs])
+	var gift := MDSCutscene.new()
+	gift.steps = [MDSCutsceneStep.make(K.ABILITY), MDSCutsceneStep.make(K.SET_FLAG, {"flag": "Woken"})]
+	check(gift.problems().size() == 1 and "ability" in gift.problems()[0], "a step that gives no ability is a problem")
+	gift.steps[0].ability = load("res://addons/MetroidvaniaDeveloperSystem/gameplay/data/rewind.tres")
+	var giver := MDSCutsceneTrigger.new()
+	giver.cutscene = gift
+	check(gift.steps[0].describe() == "Give rewind" and giver.get_meta(&"mds_grants") == PackedStringArray(["rewind", "flag:woken"]), "a trigger says what its cutscene gives")
+	giver.free()
 	c.steps[0].goto = "gone"
 	check(c.problems().size() == 2 and "gone" in c.problems()[0], "and a branch to a missing label")
 	root.free()
@@ -66,6 +75,16 @@ func _locks() -> void:
 	check(not p.is_locked() and p.global_position.x > x + 5.0, "unlocked, it moves again")
 	Input.action_release(&"move_right")
 	await physics_frames(20)
+
+func _gives() -> void:
+	var c := MDSCutscene.new()
+	c.steps = [MDSCutsceneStep.make(K.ABILITY, {"ability": load("res://addons/MetroidvaniaDeveloperSystem/gameplay/data/rewind.tres")})]
+	var cp := MDSCutscenePlayer.new()
+	game.room_node.add_child(cp)
+	check(not game.has_ability("rewind"), "the ability isn't there yet")
+	await cp.play(c)
+	check(game.has_ability("rewind"), "an ABILITY step gives it")
+	cp.free()
 
 func _plays() -> void:
 	var room := game.room_node
