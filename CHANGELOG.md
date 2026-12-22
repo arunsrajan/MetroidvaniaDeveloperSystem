@@ -21,6 +21,7 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **Platforms that come and go with the story**: `MDSPlatform.solid_when`, conditions for it to be there.
 - **MDS 2.5D: dials.** A clip of a room's 3D scene with `steps` stands where its flag's number says (a clock hand turned by a CYCLE switch, a gauge, an hourglass), `start` being the number before the flag is set. A clip's `flag` can ask for several conditions, and for ones not met: `"bell_rung, !arch_mended"`. The dock's **Animations** table has a **Steps** column.
 - **Open worlds**: the rooms around the player come back after dying or loading a save in the same room. With `stream_rooms` they stayed away until the player left the room.
+- **Open worlds**: going up through a gate in the ceiling carries the player into the room above and beside the hole, as it does without `stream_rooms`. The player had to clear the floor above with its own jump.
 - **Room changes**: a room entered through a gate the player walks into is put in right after the physics step, not during it. Godot refused parts of such a room's setup ("Can't change this state while flushing queries"), so switches, pickups and platforms could be left half set up.
 - **Switches** used with interact no longer show their prompt once thrown for good (ONE_SHOT, SET).
 - **Ledge grab** no longer catches a ledge with too little room over it to stand on: climbing it used to push the player into the ceiling.
