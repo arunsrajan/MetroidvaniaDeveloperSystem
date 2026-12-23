@@ -4,6 +4,8 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-23
+
 ### Added
 
 - **Puzzles that save themselves** (`MDSPuzzle`): once every condition of `solved_when` is met, a puzzle is solved for good and the game saves. Dying, or loading the save, brings the player back to it with it done, so a solved puzzle is never done again. `reset_flags` start an unsolved one afresh whenever its room is entered. `test_puzzles` checks it.
@@ -148,6 +150,7 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Changed
 
+- **The objects guide covers the whole plugin** ([Markdown](https://github.com/arunsrajan/MetroidvaniaDeveloperSystem/blob/v3.7.0/docs/MDS_Objects_Guide.md) and PDF): new chapters for fights made of moves, MDS-SRP and MDS 2.5D, sections for character animations and generated area styles, and the properties and signals the older sections lacked. Its objects are numbered anew.
 - The room check (the Issues tab's Geometry check and `MDSRoomCheck`) treats an `MDSGateBarrier` as open: a locked door no longer counts as a blocked passage or an exit out of reach.
 - **The World dialog is faster and keeps the editor responsive**: **Generate** writes the world its preview already laid out on the worker thread, at once, instead of laying it out again on the editor's thread (`MDSWorldGenerator.apply_preview()`; with settings changed since, it waits for the new layout with OK greyed out). **Create room scenes** builds one room a frame with a count in the status bar, so the editor keeps drawing. Each room is checked once, not again after its objects are placed, and the check reuses jumps it already tried (`MDSRoomCheck.run_again_with_objects`), which builds room scenes about twice as fast. Every area of a world hands out all the abilities it was given (`MDSProgressionGenerator.give_all`), so a Screens world no longer takes several tries, and an area laid beside an earlier one skips layouts that can't touch it.
 
