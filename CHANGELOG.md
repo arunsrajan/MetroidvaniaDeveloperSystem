@@ -4,6 +4,8 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-23
+
 ### Added
 
 - **Puzzles that save themselves** (`MDSPuzzle`): once every condition of `solved_when` is met, a puzzle is solved for good and the game saves. Dying, or loading the save, brings the player back to it with it done, so a solved puzzle is never done again. `reset_flags` start an unsolved one afresh whenever its room is entered. `test_puzzles` checks it.
