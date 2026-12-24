@@ -31,6 +31,11 @@ extends Resource
 @export_range(0.0, 2.0, 0.01, "suffix:s") var cooldown := 0.0
 ## How many of it can sound at once; one more stops the oldest.
 @export_range(1, 32, 1) var max_voices := 4
+## How often it plays when asked for: 1 always, 0.4 four times in ten (a grunt now and then).
+@export_range(0.0, 1.0, 0.01) var chance := 1.0
+## Another event of the bank that plays along with it, with its own settings: a voice with the swing
+## of a sword. Empty: none.
+@export var along: StringName = &""
 
 ## Whether it has nothing to play.
 func is_silent() -> bool:

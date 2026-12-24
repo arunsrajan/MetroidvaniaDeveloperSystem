@@ -192,9 +192,10 @@ func _can_pass(from_id: String, edge: Dictionary, have: Dictionary) -> bool:
 ## [code]dash[/code] or [code]ability:dash[/code] by a [code]dash[/code] grant,
 ## [code]item:red_key[/code] by an [code]item:red_key[/code] grant,
 ## [code]item:health_fragment>=4[/code] by four of them, [code]flag:x[/code] by a
-## [code]flag:x[/code] grant (a switch).
+## [code]flag:x[/code] grant (a switch). What must not have happened ([code]!flag:x[/code]) is met: it
+## hasn't, at first.
 static func requirement_met(r: String, have: Dictionary) -> bool:
-	if have.has(r):
+	if have.has(r) or r.strip_edges().begins_with("!"):
 		return true
 	var c := MDSAnnotations.parse_condition(r)
 	match c[0]:

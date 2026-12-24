@@ -920,15 +920,25 @@ func _on_node_added(n: Node) -> void:
 		return
 	if effects_3d and effects and n is MDSHitParticles:
 		# Placed just after it is added.
-		_burst_3d.call_deferred(n)
+		_later(_burst_3d, n)
 		return
 	if lights_3d and lights and n is MDSLight:
-		_add_light.call_deferred(n)
+		_later(_add_light, n)
 	if auto_objects and not MDS25DObject.kind_of(n).is_empty():
-		_give_object.call_deferred(n)
+		_later(_give_object, n)
 	if not auto_models.is_empty():
 		# Bodies join their group in _ready, after they enter the tree.
-		_maybe_give_model.call_deferred(n)
+		_later(_maybe_give_model, n)
+
+## Calls [param what] with [param n] at the end of the frame, unless it is gone by then (a room that
+## was left as soon as it was entered).
+func _later(what: Callable, n: Node) -> void:
+	_call_if_there.call_deferred(what, n.get_instance_id())
+
+func _call_if_there(what: Callable, id: int) -> void:
+	var n := instance_from_id(id)
+	if n:
+		what.call(n)
 
 func _burst_3d(p: Node) -> void:
 	if is_instance_valid(p) and p.is_inside_tree():

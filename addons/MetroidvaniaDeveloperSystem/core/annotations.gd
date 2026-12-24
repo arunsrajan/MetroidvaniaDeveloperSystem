@@ -213,9 +213,12 @@ func get_known_abilities() -> PackedStringArray:
 ## [code]object:<id>[/code] (a stored object), [code]boss:<name>[/code] (a defeated boss), and the
 ## Gameplay Kit's [code]item:<id>[/code] (or [code]item:<id>>=<n>[/code], see
 ## [method parse_item_requirement]), [code]flag:<name>[/code] and [code]quest:<id>[/code] (a
-## quest done). A bare name is an ability.
+## quest done). A bare name is an ability. With [code]![/code] before it ([code]!flag:valve[/code])
+## it is met while the rest isn't: ["not", the rest].
 static func parse_condition(condition: String) -> Array:
 	var c := condition.strip_edges()
+	if c.begins_with("!"):
+		return ["not", c.substr(1).strip_edges()]
 	for kind in ["ability", "object", "boss", "item", "flag", "quest"]:
 		if c.begins_with(kind + ":"):
 			return [kind, c.substr(kind.length() + 1).strip_edges()]

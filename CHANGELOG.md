@@ -9,6 +9,23 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **A weapon found on the way**: `MDSAttackController.required_ability` (an ability id; empty: none) keeps the player from attacking until it has that ability, and `MDS25DAttachment.needs_ability` shows the weapon on the 3D model from then on.
 - **Enemies that come later**: `MDSEnemy.appears_when`, conditions for it to be there (an ability, a story flag, a beaten boss...). Until they are met it is not seen, hit or running, so a room already solved can turn dangerous on the way back.
 - **Walkers with a beat and a weapon**: `MDSWalker.patrol_range` keeps its patrol within so many pixels of its place, and `strike_reach` lets its attack hit ahead of its body, only while it strikes.
+- **Sounds for everything the kit does** (`MDSSoundBank.DEFAULT_EVENTS`): the player's every move, puzzles, rewinding, rising ground, elevators, bosses and statuses each ask for an event. Steps and landings by the ground's `surface`, a voice for each speaker (`dialogue_blip_<speaker>`), events that sound only sometimes (`chance`) or along with another (`along`), and looping ones that last as long as what makes them (`MDSSfx.play_loop()`). `test_sfx` checks it.
+- **Enemies that can be heard**: `MDSEnemyData.state_sounds` (for each state, and for each fight move by its animation), `step_sound` with `step_stride`, `call_sound` with `call_every`.
+- **`MDSSoundEmitter`**: sounds of one object or of a place, with no code: events for an object's signals in place of the kit's, a hum while it moves, a drip now and then.
+- **Ambience**: an area's or a room's `ambience` and `ambience_volume_db` in the world play under the music (`MDSMusic.ambience_bus`). The World panel and the MCP tools set them.
+- **Currents** (`MDSCurrent`): moving water or air that carries the player, up a waterfall for one, and starts and stops by conditions (`runs_when`).
+- **Rooms with planes** (`MDSPlane`) and the **`layer_shift`** ability (action `shift`: H, a gamepad's first paddle): the player steps between two or more rooms in one place, where nothing solid is in the way. Enemies with `follows_planes` come after them (`went_to_plane`); one under no plane has a plane of its own (`own_plane`). `test_planes` checks it.
+- **Measuring puzzles** (`MDSPour`): a switch that pours from one vessel into another, as much as fits.
+- **Rafts**: `MDSRisingGround` gains `thickness` and `one_way` (only its top is solid), and `counts`: it stands one level higher for each condition that is met.
+- **Bosses with a guard**: `MDSBoss.open_when` (it can only be hurt while something else in the room holds its guard open, and it reels as it opens), `phase_flag` and `phase_clears`.
+- **Conditions that ask for the opposite**: `!flag:x`, `!item:x`, `!ability:x`, wherever conditions are taken.
+- **Switches**: `at_start` (the flag of a SET switch stands from the start), the signal `refused`, and timed ones that share a flag hold it until the last of them runs out. An `MDSSequence` counts the switches of the planes under it too.
+- **MDS 2.5D: currents, rafts and planes.** `MDS25DObject` kind `current`, parts of a plane see-through while the player is behind them (`away_alpha`), models that walk from plane to plane (`MDS25DModel.plane_time`, `away_alpha`).
+
+### Fixed
+
+- **The HUD, messages and screens fill the screen** when they are saved in the game's scene. They were given anchors but no size, so a boss's health bar was drawn off the screen and long messages were cut at its left edge.
+- **MDS 2.5D**: an object or enemy that is gone in the frame it came (a room left at once) no longer makes the 3D view report an error.
 
 ## [3.7.0] - 2026-12-23
 

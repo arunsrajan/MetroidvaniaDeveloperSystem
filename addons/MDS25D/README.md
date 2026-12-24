@@ -212,6 +212,12 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   rises and sinks with it. The returning blade (`MDSReturningWeapon`) is a spinning
   three-bladed disc, and the time shadow (`MDSPlayerShadow`) a see-through figure in the pose the
   player had. The built-in figure has poses for wall running and swinging.
+- **Currents, rafts and planes:** an `MDSCurrent` is running water (kind `current`, `MDS25DWater.stream()`), which
+  starts and stops with it. A rising ground with a `thickness` is a raft, moving up and down whole; a kind `current`
+  object under it is the column of water that carries it. In a room with planes (`MDSPlane`) the player and the
+  enemies stand their plane's `depth` metres from the play plane and walk there in `MDS25DModel.plane_time` seconds.
+  An `MDS25DObject` under a plane whose `part` names pieces of the room's 3D scene makes them see-through
+  (`away_alpha`) while the player is behind them, and so is an enemy in front of the player (`MDS25DModel.away_alpha`).
 - **Props:** an `MDS25DProp` in a room puts 3D scenery in front of or behind the play plane: a
   built-in kind (tree, pine, bush, rock, pillar, crystal, mushroom, crate, grass, lantern,
   stalagmite, arch, gear, cog, water wheel) or your scene, one or scattered along a stretch. Props

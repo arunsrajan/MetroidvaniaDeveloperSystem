@@ -11,11 +11,18 @@ extends StaticBody2D
 ## Rising, it lifts the player and enemies who stand on it or in its way (and waits while a ceiling
 ## is in the way); sinking, it lets them down. High ground reaches high doors and covers low ones.
 ##
+## With a [member thickness] it is a raft on that water rather than the ground itself: only its top so
+## many px are solid, and with [member one_way] it is jumped through from below. With [member counts]
+## it needs no number flag: it stands one level higher for each of those conditions that is met (each
+## leak that is stopped lifts the water, in any order).
+##
 ## The node stands on the floor: its origin is the middle of its bottom. [MDSRoomCheck] counts it as
 ## a floor at each height.
 
 ## It came to rest at a level.
 signal settled(level: int)
+## It began to rise or sink toward a level.
+signal started(level: int)
 
 ## The story flag that holds the level (0, 1, 2...). Several with the same flag move together.
 @export var flag := "ground_level"
@@ -29,12 +36,25 @@ signal settled(level: int)
 	set(v):
 		start_level = maxi(0, v)
 		_apply(_target() if Engine.is_editor_hint() else height)
+## Its level is how many of these are met ([code]flag:<name>[/code], an item, an ability), instead of
+## what [member flag] says.
+@export var counts: PackedStringArray = []
+## Only this much of it is solid, below its surface (px; 0: all of it, down to the node): a raft.
+@export var thickness := 0.0:
+	set(v):
+		thickness = maxf(0.0, v)
+		_apply(height)
+## With a [member thickness]: jumped through from below, and dropped through with down + jump.
+@export var one_way := true
 @export var width := 256.0:
 	set(v):
 		width = maxf(8.0, v)
 		_apply(height)
 ## How fast it rises and sinks, px/s.
 @export var speed := 120.0
+## What it is made of, for the player's steps on it ([constant MDSSoundBank.DEFAULT_EVENTS]): sand,
+## mud, snow... Empty: nothing special.
+@export var surface: StringName = &""
 @export var color := Color(0.62, 0.56, 0.45):
 	set(v):
 		color = v
@@ -60,6 +80,11 @@ func _ready() -> void:
 
 ## The level it stands at, or is on its way to.
 func get_level() -> int:
+	if not counts.is_empty():
+		var met := 0
+		for c in counts:
+			met += 1 if _kit and _kit.are_met(PackedStringArray([c])) else 0
+		return clampi(met, 0, maxi(0, heights.size() - 1))
 	var v: Variant = _kit.get_flag(flag, start_level) if _kit else start_level
 	return clampi(int(v) if v is int or v is float or v is bool else start_level, 0, maxi(0, heights.size() - 1))
 
@@ -74,7 +99,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var to := _target()
 	if not is_equal_approx(height, to):
-		_moving = true
+		if not _moving:
+			_moving = true
+			started.emit(get_level())
 		var next := move_toward(height, to, speed * delta)
 		if next < height or _lift(next, true):
 			_apply(next)
@@ -91,7 +118,7 @@ func _lift(h: float, rising: bool) -> bool:
 	if h <= 0.0:
 		return true
 	var top := global_position.y - h
-	var area := Rect2(global_position.x - width * 0.5, top, width, h)
+	var area := Rect2(global_position.x - width * 0.5, top, width, h if thickness <= 0.0 else minf(h, thickness))
 	var bodies := get_tree().get_nodes_in_group(&"player")
 	if rising:
 		bodies.append_array(get_tree().get_nodes_in_group(&"enemy"))
@@ -103,6 +130,9 @@ func _lift(h: float, rising: bool) -> bool:
 		var r := body_rect(body)
 		# Beside it, or only touching its surface, is not in it.
 		if not r.has_area() or not area.intersects(r.grow_individual(-1.0, 0.0, -1.0, 0.0)) or r.end.y - top < 0.01:
+			continue
+		# A raft that is jumped through takes only who stands on it, not who is on the way through.
+		if thickness > 0.0 and one_way and (r.end.y - top > maxf(12.0, speed * 0.05) or body is CharacterBody2D and (body as CharacterBody2D).velocity.y < -1.0):
 			continue
 		var by := Vector2(0, top - r.end.y)
 		body.add_collision_exception_with(self)
@@ -127,9 +157,11 @@ static func body_rect(body: Node2D) -> Rect2:
 func _apply(h: float) -> void:
 	height = h
 	if _shape:
+		var deep := maxf(h if thickness <= 0.0 else minf(h, thickness), 1.0)
 		_shape.disabled = h < 1.0
-		(_shape.shape as RectangleShape2D).size = Vector2(width, maxf(h, 1.0))
-		_shape.position = Vector2(0, -maxf(h, 1.0) * 0.5)
+		_shape.one_way_collision = thickness > 0.0 and one_way
+		(_shape.shape as RectangleShape2D).size = Vector2(width, deep)
+		_shape.position = Vector2(0, -maxf(h, 1.0) + deep * 0.5)
 	queue_redraw()
 
 ## Its area at its highest (node-local), for the Room view's handles.
@@ -149,7 +181,9 @@ func room_check_floors() -> Array:
 
 func _draw() -> void:
 	if height >= 1.0:
-		draw_rect(Rect2(-width * 0.5, -height, width, height), color)
+		draw_rect(Rect2(-width * 0.5, -height, width, height), color if thickness <= 0.0 else Color(color, 0.25))
+		if thickness > 0.0:
+			draw_rect(Rect2(-width * 0.5, -height, width, minf(height, thickness)), color)
 		draw_rect(Rect2(-width * 0.5, -height, width, minf(4.0, height)), color.lightened(0.25))
 	if Engine.is_editor_hint():
 		for h in heights:

@@ -21,7 +21,7 @@ func _register() -> void:
 			"sound_bank": S.text("A res:// .tres: also makes the sound bank, with its silent events, and the audio buses")}, [], _gameplay_setup, {"project_file": true})
 	_add("mds_sound_event_set", "Sets an event of the sound bank (mds_catalog sound_events; a new name adds one). One of its streams plays at random.", AUTHOR,
 		{"event": S.text(), "streams": S.array(S.text("res://")), "volume_db": S.number("", -40, 12), "pitch_min": S.number("", 0.25, 4), "pitch_max": S.number("", 0.25, 4),
-			"bus": S.text(), "positional": S.boolean(), "max_distance": S.number("", 64), "cooldown": S.number("s", 0, 2), "max_voices": S.integer("", 1, 32)},
+			"bus": S.text(), "positional": S.boolean(), "max_distance": S.number("", 64), "cooldown": S.number("s", 0, 2), "max_voices": S.integer("", 1, 32), "chance": S.number("", 0, 1), "along": S.text("An event played with it")},
 		["event"], _sound_event_set)
 
 func _enemy_configure(args: Dictionary, _report: Callable) -> Dictionary:
@@ -157,7 +157,7 @@ func _sound_event_set(args: Dictionary, _report: Callable) -> Dictionary:
 			list.append(n)
 		streams = list
 	var props := {}
-	for key in ["volume_db", "pitch_min", "pitch_max", "bus", "positional", "max_distance", "cooldown", "max_voices"]:
+	for key in ["volume_db", "pitch_min", "pitch_max", "bus", "positional", "max_distance", "cooldown", "max_voices", "chance", "along"]:
 		if args.has(key):
 			props[key] = args[key]
 	var r := MDSSoundTools.set_event(str(args.event), streams, props, path)

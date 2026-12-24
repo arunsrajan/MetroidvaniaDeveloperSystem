@@ -14,11 +14,14 @@ extends Node
 ## In a room with a 3D scene of its own ([code]scene_3d[/code]) the object can be made there: give it
 ## an [MDS25DObject] whose [member part] names that part. It moves as the object moves (a platform),
 ## or stretches with it ([MDSRisingGround]: the part as made is the ground at its highest, its origin
-## on its bottom). Kind [code]none[/code] gives an object no look at all: the room's scene shows it.
+## on its bottom; a raft, with a thickness, moves up and down). Kind [code]none[/code] gives an object
+## no look at all: the room's scene shows it. Kind [code]current[/code] is running water ([MDSCurrent]);
+## on a raft it is the column of water that carries it, beside a [member part] for the raft. Under an [MDSPlane] the parts are what stands in that
+## plane of the room: they are see-through while the player is behind them ([member away_alpha]).
 
 ## Kinds, and the classes that are each.
 const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch",
-	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "none"]
+	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "none"]
 
 ## A 3D scene to show. Empty: the built-in shape of [member kind] (or [member MDS25DView.object_models]).
 @export var scene: PackedScene:
@@ -27,12 +30,14 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 		if is_inside_tree() and not Engine.is_editor_hint():
 			rebuild()
 ## The built-in shape. auto: picked from the object's class ([method kind_of]).
-@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "none") var kind := "auto"
+@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "none") var kind := "auto"
 ## The part of the room's own 3D scene that is this object, by node name ([code]*[/code] for any
 ## ending, for several), instead of a shape of its own.
 @export var part := ""
 ## How far in front of (+) or behind (-) the play plane it stands (m).
 @export_range(-10.0, 10.0, 0.05) var depth := 0.0
+## How much of an [MDSPlane]'s parts still shows while the player is in a plane behind it.
+@export_range(0.0, 1.0, 0.01) var away_alpha := 0.18
 ## Hides the object's 2D drawing while the 3D shows.
 @export var hide_2d := true
 
@@ -48,6 +53,7 @@ var _placed := Vector2.ZERO ## where the object was placed
 var _placed_angle := 0.0
 var _parts: Array = [] ## [Node3D, its position, rotation and scale as made]
 var _hidden: Array = [] ## [CanvasItem, what it was, whole]
+var _shown := -1.0 ## how much of an MDSPlane's parts shows
 
 ## The built-in kind for [param n] ("" when it isn't an object MDS 2.5D knows).
 static func kind_of(n: Node) -> String:
@@ -85,6 +91,8 @@ static func kind_of(n: Node) -> String:
 		return "run_wall"
 	if n is MDSRisingGround:
 		return "rising_ground"
+	if n is MDSCurrent:
+		return "current"
 	if n is MDSReturningWeapon:
 		return "blade"
 	if n is MDSPlayerShadow:
@@ -329,6 +337,27 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 				root.add_child(S.mesh(S.box(Vector3(0.16, 0.08, 0.02)), worn, Vector3(x, 0.09 if k % 2 == 0 else -0.09, -0.68)))
 				x += 0.55
 				k += 1
+		"current":
+			# Running water, from where it comes in to where it goes out.
+			var ground := n as MDSRisingGround
+			var flow: Vector2 = n.get(&"flow") if n.get(&"flow") is Vector2 else Vector2(0, -300)
+			var way := flow.normalized().abs()
+			var full: Vector2 = ground.get_effect_rect().size * Vector2(0.72, 1.0) / ppm if ground else sz
+			var length := full.dot(way)
+			var run := Node3D.new()
+			run.name = "Moving"
+			run.add_child(MDS25DWater.stream(full.dot(Vector2(way.y, way.x)), length, flow.length() / ppm, Color(c, maxf(c.a, 0.4))))
+			run.rotation.z = Vector2(flow.x, -flow.y).angle() - PI * 0.5
+			if not ground:
+				run.position = Vector3(-flow.x, flow.y, 0.0).normalized() * length * 0.5
+			run.scale.y = 0.001
+			root.add_child(run)
+		"rising_ground" when _num(n, &"thickness", 0.0) > 0.0:
+			var thick := _num(n, &"thickness", 16.0) / ppm
+			var raft := Node3D.new()
+			raft.name = "Moving"
+			root.add_child(raft)
+			raft.add_child(S.mesh(S.box(Vector3(_num(n, &"width", 256.0) / ppm, thick, 2.2)), S.mat(c, 0.8), Vector3(0, -thick * 0.5, 0)))
 		"rising_ground":
 			# A block one metre high, stretched to where the surface is.
 			var bed := Node3D.new()
@@ -407,7 +436,9 @@ func sync(delta := -1.0) -> void:
 	var view := _get_view()
 	var ppm := view.pixels_per_metre if view else MDS25DSpace.DEFAULT_PPM
 	var at := anchor_of(_kind, _object, ppm)
-	var where := view.to_world(at, depth) if view else MDS25DSpace.to_3d(at, ppm, depth)
+	var plane := MDSPlane.of(_object)
+	var deep := depth + (plane.depth if plane else 0.0)
+	var where := view.to_world(at, deep) if view else MDS25DSpace.to_3d(at, ppm, deep)
 	var b := view.basis_at(at.x) if view else Basis.IDENTITY
 	instance.transform = Transform3D(b, where)
 	instance.visible = _object.is_visible_in_tree()
@@ -433,7 +464,14 @@ func _sync_parts() -> void:
 				for n in (view.rooms[id] as Node).find_children(part, "Node3D", true, false):
 					var p := n as Node3D
 					_parts.append([p, p.position, p.rotation, p.scale])
+	if _object is MDSPlane:
+		_fade_plane(_object as MDSPlane)
+		return
 	var ground := _object as MDSRisingGround
+	if ground and ground.thickness > 0.0:
+		for q: Array in _parts:
+			(q[0] as Node3D).position = q[1] + Vector3(0.0, (ground.height - ground.get_effect_rect().size.y) / view.pixels_per_metre, 0.0)
+		return
 	var up := ground.height / maxf(ground.get_effect_rect().size.y, 1.0) if ground else 1.0
 	var off := (_object.position - _placed) / view.pixels_per_metre
 	for q: Array in _parts:
@@ -444,6 +482,21 @@ func _sync_parts() -> void:
 		else:
 			p.position = q[1] + Vector3(off.x, -off.y, 0.0)
 			p.rotation = q[2] + Vector3(0, 0, _placed_angle - _object.rotation)
+
+## Shows the parts of [param plane] whole, or see-through while the player is behind them.
+func _fade_plane(plane: MDSPlane) -> void:
+	var kit := MDSGameplay.find_from(plane)
+	var to := 1.0 if plane.plane >= MDSPlane.current(kit) else away_alpha
+	if is_equal_approx(_shown, to):
+		return
+	_shown = move_toward(_shown, to, get_process_delta_time() * 4.0) if _shown >= 0.0 else to
+	for q: Array in _parts:
+		var all: Array = (q[0] as Node3D).find_children("*", "GeometryInstance3D", true, false)
+		if q[0] is GeometryInstance3D:
+			all.append(q[0])
+		for g: GeometryInstance3D in all:
+			g.transparency = 1.0 - _shown
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shown > 0.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _show_state(ppm: float, dt: float) -> void:
 	match _kind:
@@ -494,10 +547,20 @@ func _show_state(ppm: float, dt: float) -> void:
 			elif rope:
 				rope.scale.y = 1.0
 				rope.position.y = -_num(_object, &"length", 140.0) / ppm * 0.5
+		"current":
+			var ground := _object as MDSRisingGround
+			if ground:
+				moving.scale.y = clampf((ground.height - ground.thickness) / maxf(ground.get_effect_rect().size.y, 1.0), 0.001, 1.0)
+			else:
+				moving.scale.y = maxf(move_toward(moving.scale.y, 1.0 if bool(_object.get(&"running")) else 0.0, dt * 2.2), 0.001)
+			moving.visible = moving.scale.y > 0.01
 		"rising_ground":
 			var up := _num(_object, &"height", 0.0) / ppm
 			moving.visible = up > 0.01
-			moving.scale.y = maxf(up, 0.01)
+			if _num(_object, &"thickness", 0.0) > 0.0:
+				moving.position.y = up
+			else:
+				moving.scale.y = maxf(up, 0.01)
 		"blade":
 			moving.rotation.z = _time * 22.0
 		"shadow":

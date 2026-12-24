@@ -231,7 +231,7 @@ const GAMEPLAY_OBJECTS := {
 	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
 	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
 	"moving_platform": "MDSMovingPlatform", "crumbling_platform": "MDSCrumblingPlatform", "timed_platform": "MDSTimedPlatform", "falling_platform": "MDSFallingPlatform",
-	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover", "puzzle": "MDSPuzzle", "rising_ground": "MDSRisingGround", "sequence": "MDSSequence", "sequence_hint": "MDSSequenceHint", "time_loop": "MDSTimeLoop",
+	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover", "puzzle": "MDSPuzzle", "rising_ground": "MDSRisingGround", "current": "MDSCurrent", "pour": "MDSPour", "plane": "MDSPlane", "sequence": "MDSSequence", "sequence_hint": "MDSSequenceHint", "time_loop": "MDSTimeLoop",
 	"cutscene_trigger": "MDSCutsceneTrigger",
 }
 
@@ -355,6 +355,18 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 			node = MDSRisingGround.new()
 			node.name = "RisingGround"
 			node.position = Vector2(at.x, floor_y)
+		"current":
+			node = MDSCurrent.new()
+			node.name = "Current"
+			node.position = Vector2(at.x, floor_y - 256)
+		"pour":
+			node = MDSPour.new()
+			node.name = "Pour"
+			node.position = Vector2(at.x, floor_y - 24)
+		"plane":
+			node = MDSPlane.new()
+			node.name = "BackPlane"
+			node.position = Vector2.ZERO
 		"sequence":
 			node = MDSSequence.new()
 			node.name = "Sequence"

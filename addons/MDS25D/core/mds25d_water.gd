@@ -11,6 +11,7 @@ extends RefCounted
 ## - an [MDSWaterfall] becomes a falling sheet with a lip curling back into the wall, streaks
 ##   pouring at its [member MDSWaterfall.flow_speed], white water where it lands and mist rising.
 ## - an [MDSHotWaterfall] does the same, glowing, with steam.
+## [method stream] is water on its way anywhere: an [MDSCurrent], the column under a raft.
 ## A fall stands [member MDS25DView.waterfall_depth] m from the play plane, or behind or in front of
 ## the player when its [member MDSEnvironmentEffect.depth] is BACKGROUND or FOREGROUND; the metadata
 ## [code]mds25d_depth[/code] (m) on the node sets it exactly. The 2D node keeps doing its work
@@ -185,6 +186,43 @@ static func fall(f: Node2D, map: MDS25DMapping, fall_depth: float) -> Node3D:
 			var spread := float(f.get(&"mist_spread")) / ppm
 			var up := float(f.get(&"mist_depth")) / ppm
 			root.add_child(_puffs("Mist", foot, Vector3(width * 0.5 + spread * 0.5, 0.1, 0.5), f.get(&"mist_color"), mist, maxf(up, 0.6), width, 1.8))
+	return root
+
+## Water running from its origin along +Y, [param length] m far and [param width] m wide, at
+## [param speed] m/s: a rounded front and a back, streaks and white water at both ends. Turn it to
+## where it goes; scale it along Y while it starts and stops.
+static func stream(width: float, length: float, speed: float, color: Color) -> Node3D:
+	var root := Node3D.new()
+	var w := maxf(width, 0.1)
+	var l := maxf(length, 0.1)
+	var xs := _cuts(0.0, w, 0.25)
+	var ys := _cuts(0.0, l, 0.8)
+	for side: float in [-1.0, 1.0]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var at := func(x: float, y: float) -> Vector3:
+			# It spreads a little where it goes in and where it comes out.
+			var open := 1.0 + 0.12 * exp(-y * 2.0) + 0.10 * exp((y - l) * 2.0)
+			return Vector3((x - w * 0.5) * open, y, side * sin(x / w * PI) * minf(w * 0.32, 0.7) * open)
+		for i in xs.size() - 1:
+			for j in ys.size() - 1:
+				var q := [Vector2(xs[i], ys[j]), Vector2(xs[i + 1], ys[j]), Vector2(xs[i + 1], ys[j + 1]), Vector2(xs[i], ys[j + 1])]
+				_quad(st, [at.call(q[0].x, q[0].y), at.call(q[1].x, q[1].y), at.call(q[2].x, q[2].y), at.call(q[3].x, q[3].y)], q, Color(0, 0, 0), Vector3.BACK * side, Vector2(w, 0))
+		var mi := MeshInstance3D.new()
+		mi.name = "Front" if side > 0.0 else "Back"
+		mi.mesh = st.commit()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new()
+		m.shader = FALL_SHADER
+		m.render_priority = 1 if side > 0.0 else 0
+		m.set_shader_parameter(&"water_color", color)
+		m.set_shader_parameter(&"foam_color", color.lerp(Color.WHITE, 0.75))
+		m.set_shader_parameter(&"flow_speed", speed)
+		m.set_shader_parameter(&"height", l)
+		mi.material_override = m
+		root.add_child(mi)
+	root.add_child(_puffs("Mist", Vector3(0, l, 0.3), Vector3(w * 0.5, 0.1, 0.3), Color(color.lerp(Color.WHITE, 0.8), 0.5), 0.5, 0.7, w, 1.6))
+	root.set_meta(&"mds25d_water", "stream")
 	return root
 
 ## Soft puffs of mist or steam: [param box] around [param at], rising about [param rise] m.

@@ -57,6 +57,10 @@ Within each group the ones you need first come first. The two optional groups, M
 | 33 | `MDSRewindable` | Progression | An object the player can put back as it was (`rewind` ability) |
 | 34 | `MDSSequence` | Progression | Switches to use in the right order (a tune on bells or pipes, tiles, levers) |
 | 35 | `MDSSequenceHint` | Progression | Plays the order of a sequence, or a part of it, to the player |
+| 35a | `MDSCurrent` | Progression | Moving water or air that carries the player: a waterfall that runs up, a draught, a stream |
+| 35b | `MDSPlane` | Progression | What is in only one plane of a room: two rooms in one place (`layer_shift` ability) |
+| 35c | `MDSPour` | Progression | Pours from one vessel into another, as much as fits: a measuring puzzle |
+| 35d | `MDSSoundEmitter` | Presentation | Sounds of one object, or of a place, with no code |
 | 36 | `MDSTimeLoop` | Progression | Someone or something stuck in the same few seconds until the player rewinds them at the right moment |
 | 37 | `MDSMovingPlatform` | Progression | A platform that moves along a route of points (or a Path2D), back and forth or round, from the start, on touch or once a condition is met; the player rides it |
 | 38 | `MDSCrumblingPlatform` | Progression | Shakes when stood on, breaks, and comes back after a while |
@@ -960,6 +964,7 @@ It writes `mds_grants = ["flag:<name>"]` metadata, so the analysis treats it as 
 | `size` |  | `Vector2(40, 48)` | _(not documented)_ |
 | `on_color` |  | `Color(0.5, 1.0, 0.6)` | _(not documented)_ |
 | `off_color` |  | `Color(0.85, 0.5, 0.35)` | _(not documented)_ |
+| `at_start` | bool | `false` | The flag stands at `value` before any of the switches that set it is used (SET), so that what goes by `flag:<name>=<value>` is right from the start. |
 
 **Signals** (Node dock > Signals, to connect): `switched(on: bool)`, `turned(value: int)`
 
@@ -1241,8 +1246,12 @@ Solid ground whose surface rises and sinks between set heights: sand, mud, snow,
 | `width` | float | `256.0` | Its width, px. |
 | `speed` | float | `120.0` | How fast it rises and sinks, px/s. |
 | `color` | Color | `Color(0.62, 0.56, 0.45)` | How it is drawn, in 2D and by MDS 2.5D. |
+| `counts` | PackedStringArray | `[]` | Its level is how many of these are met (`flag:<name>`, an item, an ability), instead of what `flag` says. |
+| `thickness` | float | `0.0` | Only this much of it is solid, below its surface (px; 0: all of it, down to the node): a raft. |
+| `one_way` | bool | `true` | With a `thickness`: jumped through from below, and dropped through with down + jump. |
+| `surface` | StringName | `&""` | What it is made of, for the player's steps on it (`MDSSoundBank.DEFAULT_EVENTS`): sand, mud, snow... Empty: nothing special. |
 
-**Signals** (Node dock > Signals, to connect): `settled(level: int)`
+**Signals** (Node dock > Signals, to connect): `started(level: int)`, `settled(level: int)`
 
 ### 33. `MDSRewindable`
 
@@ -1326,6 +1335,92 @@ Tells the player the order of an `MDSSequence`, or a part of it, when they press
 | `size` | Vector2 | `Vector2(48, 48)` | Its area, px. |
 
 **Signals** (Node dock > Signals, to connect): `heard()`
+
+### 35a. `MDSCurrent`
+
+**Is a:** `MDSCurrent` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_current.gd`
+
+Moving water or air that carries the player: a waterfall that runs up, a draught in a shaft, a stream along a tunnel. Inside its `size` the player is brought to the speed `flow` at `strength`, and still steers and jumps as anywhere in the air. An upward one holds the player at its top; holding down sinks through it.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSCurrent`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Give several currents `runs_when` with values of one flag (`flag:flow=0`, `flag:flow=1`...) and a switch in Mode SET for each value: one stream sent to one place at a time. `at_start` on the switch of the first says where it runs before anyone turns it.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `size` | Vector2 | `Vector2(128, 512)` | Its area, px, centred on the node. |
+| `flow` | Vector2 | `Vector2(0, -520)` | The speed it brings the player to (px/s): up is `(0, -500)`. |
+| `strength` | float (range) | `3600.0` | How hard it pulls (px/s²). Below the player's gravity an upward one only slows the fall. |
+| `runs_when` | PackedStringArray | `[]` | It runs only while all of these are met (`flag:<name>`, an ability, an item). Empty: always. |
+| `holds_at_end` | bool | `true` | The player comes to rest at its far end instead of being thrown out of it. |
+| `sink_speed` | float (range) | `180.0` | How fast the player goes against it while holding the other way (px/s; 0: can't). |
+| `carries_enemies` | bool | `false` | It carries enemies too. |
+| `color` | Color | `Color(0.55, 0.85, 1.0, 0.35)` | How it is drawn, in 2D and by MDS 2.5D. |
+
+**Signals** (Node dock > Signals, to connect): `started()`, `stopped()`, `entered(body: Node2D)`, `left(body: Node2D)`
+
+### 35b. `MDSPlane`
+
+**Is a:** `MDSPlane` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_plane.gd`
+
+What is in only one plane of a room. Everything under this node, solid or not, is there only while the player is in its `plane`; what is under no `MDSPlane` is in all of them. With the `layer_shift` ability (the action `shift`: H, a gamepad's first paddle) the player steps from plane to plane where nothing solid is in the way.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSPlane`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Two nodes, `Front` (plane 0) and `Back` (plane 1, `depth` -2.5 or so in 2.5D), with a wall in each at another place: the way is found by going between them. The player's plane is the story flag `plane`, so `flag:plane=1` is a condition too. Enemies with `follows_planes` come after the player.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `plane` | int (range) | `1` | The plane it is: 0 is the one in front, where the player usually is. |
+| `depth` | float (range) | `0.0` | Where the plane is in 2.5D: metres in front of (+) or behind (-) the play plane. |
+| `away_alpha` | float (range) | `0.25` | How much of its 2D drawing shows while the player is in another plane. |
+
+### 35c. `MDSPour`
+
+**Is a:** `MDSPour` → `MDSSwitch` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_pour.gd`
+
+Pours from one vessel into another, as much as fits: jars of water, scales with sand, a tank and its pump. How much is in a vessel is a story flag with a number. No `source`: a spring that fills `flag` up. No `flag`: a drain that empties `source`. The rest is an `MDSSwitch`'s.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSPour`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** A jar of five, a jar of three, and exactly four are wanted: two springs, two drains and one each way, and an `MDSPuzzle` that is solved when `flag:jar_five=4`.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `source` | String | `""` | The story flag of the vessel it pours from. Empty: a spring. |
+| `source_start` | int (range) | `0` | How much is in `source` before anyone touches it. |
+| `capacity` | int (range) | `5` | How much `flag` holds. |
+| `start` | int (range) | `0` | How much is in `flag` before anyone touches it. |
+
+**Signals** (Node dock > Signals, to connect): `poured(amount: int)`, and an `MDSSwitch`'s
+
+### 35d. `MDSSoundEmitter`
+
+**Is a:** `MDSSoundEmitter` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_sound_emitter.gd`
+
+Sounds of one object, or of a place. Under an object it hears the object's signals and plays its own events for them, in place of the kit's. It can hum while the object is there or moves, and make a sound now and then.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSSoundEmitter`.
+
+**Use it in your game:** Under a lever that is a great valve: `on_signals` `{"switched": "valve"}`. On its own beside a pool: `every_event` `drip`, `every` (2, 6). Each is an event of the game's `MDSSoundBank`.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `on_signals` | Dictionary[StringName, StringName] | `{}` | The parent's signals and the event each plays (an empty event: none, not the kit's either). |
+| `loop_event` | StringName | `&""` | Plays on and on, following the emitter: its stream should loop. |
+| `loop_when` | PackedStringArray | `[]` | The loop is on only while all of these are met (`flag:mill`, an ability...). |
+| `loop_while_moving` | bool | `false` | The loop is on only while the parent moves (a lift, a swinging gate). |
+| `every_event` | StringName | `&""` | Plays again and again... |
+| `every` | Vector2 | `Vector2(3.0, 8.0)` | ...after between x and y seconds... |
+| `every_when` | PackedStringArray | `[]` | ...while all of these are met. |
 
 ### 36. `MDSTimeLoop`
 
@@ -1509,6 +1604,7 @@ A platform the player stands on: a body of `size`, centred on the node, on the w
 | `one_way` | bool | `true` | Jumped through from below (and dropped through with down + jump). Off: solid on every side. |
 | `solid_when` | PackedStringArray | `[]` | It is there only while all of these are met (`flag:hands_set`, an ability, an item). Empty: always. |
 | `color` | Color | `Color(0.55, 0.5, 0.42)` | The colour it is drawn in. |
+| `surface` | StringName | `&""` | What it is made of, for the player's steps on it (`MDSSoundBank.DEFAULT_EVENTS`): ice, wood, metal... Empty: nothing special. |
 
 ### 45. `MDSLoreTablet`
 
@@ -1902,6 +1998,7 @@ The templates are `MDSWalker`, `MDSFlyer`, `MDSTurret`, `MDSCharger` and `MDSAmb
 | `particle_palette` |  | `PackedColorArray()` | Their colors: each particle one of them (one: all of it; empty: as they would be). |
 | `particle_glow` | float (range) | `-1.0` | How strongly they glow: 0 not at all, 1 glowing, more brighter; less than 0, as they would. |
 | `particle_size` | float (range) | `0.0` | How big each of them is: 1 as they are, 2 twice as big (0: its hurtbox's). |
+| `follows_planes` | float (range) | `0.0` | In a room with planes (`MDSPlane`): seconds after the player steps to another plane that it comes there too, where nothing solid is in its way (0: it doesn't). Under an MDSPlane it stands still with its plane until then. Under none it has a plane of its own and never stops: what it does goes past a player who has stepped out of its plane, until it comes too. |
 
 **Signals** (Node dock > Signals, to connect): `died`, `hurt(info: MDSDamageInfo)`, `move_started(move: MDSMove, animation: StringName, seconds: float, hit_seconds: float)` (a move of its fight started: the animation it asks for, `MDSMove.animation` or its kind's, how long it lasts and when its blow lands, in real seconds; MDS 2.5D plays it on the enemy's 3D model), `move_ended(move: MDSMove)`
 
@@ -1928,6 +2025,11 @@ An enemy's definition (`MDSEnemy`): its stats, what it drops, its currency and X
 | `bestiary_text` | String (multiline) | `""` | _(not documented)_ |
 | `hurt_sound` | MDSSoundEvent |  | Its sound when hurt (empty: the bank's `enemy_hurt`; see `MDSSfx`). |
 | `death_sound` | MDSSoundEvent |  | Its sound when it dies (empty: the bank's `enemy_death`). |
+| `state_sounds` | Dictionary[StringName, MDSSoundEvent] | `{}` | A sound for each of its states (`Windup`, `Attack`, `Swoop`...), as it goes into it, and for each of its fight moves, by the name of the `MDSMove.animation` it plays. A looping stream follows it and lasts as long as the state or the move does. |
+| `step_sound` | MDSSoundEvent |  | Its steps, on the ground: one every `step_stride` px. |
+| `step_stride` | float (range) | `64.0` | How far it walks from one step to the next, px. |
+| `call_sound` | MDSSoundEvent |  | What it says to itself while nothing happens to it... |
+| `call_every` | Vector2 | `Vector2(4.0, 9.0)` | ...after between x and y seconds, again and again. |
 
 ### 61. `MDSDropTable`
 
@@ -2137,6 +2239,9 @@ With an `MDSDialogueBox` in the game it speaks: `intro_dialogue` as the fight st
 | `stagger_hits` | int | `0` | After this many hits it is staggered: it stops and takes hits freely (0: never). |
 | `stagger_time` | float | `2.0` | How long a stagger from hits lasts. |
 | `phase_pause` | float | `0.8` | How long it reels at a phase change. |
+| `open_when` | PackedStringArray | `[]` | It can only be hurt while all of these are met (`flag:<name>`...): something else in the room opens its guard, such as an `MDSSwitch` that is struck. As they become met it reels, open, for as long as they are (`opened`, `closed`). Empty: it can always be hurt. |
+| `phase_flag` | String | `""` | The story flag that says which phase it is in (0, 1, 2...), for conditions elsewhere: a different switch for each phase. Empty: none. |
+| `phase_clears` | PackedStringArray | `[]` | Story flags that go off as it changes phase: the one that opened its guard (`open_when`), so that each phase asks for an opening of its own. |
 
 **Signals** (Node dock > Signals, to connect): `fight_started`, `phase_changed(index: int)`, `staggered`
 
@@ -4274,6 +4379,7 @@ Boss fights override it: `play_boss` starts the fight's music (the area's `boss_
 | `bus` | StringName | `&"Music"` | Audio bus of the music. A bus the project lacks falls back to Master. |
 | `crossfade_time` | float | `1.5` | Seconds of crossfade between areas. |
 | `boss_fade_in` | float | `1.0` | Seconds a boss's music takes to rise from silence. |
+| `ambience_bus` | StringName | `&"SFX"` | Audio bus of the ambience. A bus the project lacks falls back to Master. |
 
 ### 163. `MDSSfx`
 
@@ -4338,6 +4444,8 @@ One sound the game can play, such as a jump or a sword hit: one or more `streams
 | `max_distance` | float | `2000.0` | How far away (px) a positional sound can still be heard. |
 | `cooldown` | float | `0.0` | Seconds before it can play again (asks in between are skipped). |
 | `max_voices` | int | `4` | How many of it can sound at once; one more stops the oldest. |
+| `chance` | float (range) | `1.0` | How often it plays when asked for: 1 always, 0.4 four times in ten (a grunt now and then). |
+| `along` | StringName | `&""` | Another event of the bank that plays along with it, with its own settings: a voice with the swing of a sword. Empty: none. |
 
 ### 166. `MDSLevelOverview`
 
@@ -6783,6 +6891,8 @@ Both count time as the player feels it, not slowed time.
 | `slow_duration` | float | `4.0` | Seconds time stays slowed. |
 | `slow_cooldown` | float | `3.0` | Seconds after slowed time ends before it can start again. |
 | `blocked_states` | PackedStringArray | `["Locked", "Rest", "Dead"]` | States the powers can't be used in. |
+| `shift_cooldown` | float | `0.25` | Seconds between two steps from plane to plane. |
+| `shift_nudge` | float | `14.0` | How far to the side a step to another plane may move the player to fit there (px). |
 
 **Signals** (Node dock > Signals, to connect): `shadow_placed(at: Vector2)`, `shadow_returned(from: Vector2, to: Vector2)`, `slow_time_started()`, `slow_time_ended()`, `rewound(object: Node2D)`
 

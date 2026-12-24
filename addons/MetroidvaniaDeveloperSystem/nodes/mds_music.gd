@@ -9,6 +9,10 @@ extends Node
 ## Boss fights override it: [method play_boss] starts the fight's music (the area's
 ## [code]boss_music[/code] by default) from silence, and is safe to call twice;
 ## [method end_boss] crossfades back to the area.
+##
+## Under the music an area can have an [code]ambience[/code] (wind, dripping water, far machinery) at
+## its [code]ambience_volume_db[/code], on the [member ambience_bus]; a room's own
+## [code]ambience[/code] takes its place there. It goes on through boss fights.
 
 ## The game whose areas set the music. Empty: [member MDSWorldGame.instance].
 @export var game: MDSWorldGame
@@ -18,10 +22,15 @@ extends Node
 @export var crossfade_time := 1.5
 ## Seconds a boss's music takes to rise from silence.
 @export var boss_fade_in := 1.0
+## Audio bus of the ambience. A bus the project lacks falls back to Master.
+@export var ambience_bus: StringName = &"SFX"
 
 ## What is playing (or fading in) now.
 var current_stream: AudioStream
 var boss_active := false
+## Plays the ambience, crossfading like the music (a child made at the start).
+var ambience: MDSMusic
+var _is_ambience := false
 var _players: Array[AudioStreamPlayer] = []
 var _active := 0
 var _tweens: Array = [null, null]
@@ -40,6 +49,14 @@ func _ready() -> void:
 			if index == _active and p.stream == current_stream and current_stream:
 				p.play())
 		_players.append(p)
+	if _is_ambience:
+		return
+	ambience = MDSMusic.new()
+	ambience.name = "Ambience"
+	ambience._is_ambience = true
+	ambience.bus = ambience_bus
+	ambience.crossfade_time = crossfade_time
+	add_child(ambience)
 	_connect.call_deferred()
 
 func _connect() -> void:
@@ -50,8 +67,10 @@ func _connect() -> void:
 			game.area_changed.connect(_on_area_changed)
 			game.room_loaded.connect(func(_r: String) -> void:
 				follow_area()
+				follow_ambience()
 				preload_next_areas())
 		follow_area()
+		follow_ambience()
 
 func _on_area_changed(_from: String, _to: String) -> void:
 	follow_area()
@@ -86,6 +105,16 @@ func preload_next_areas() -> void:
 			continue
 		if ResourceLoader.load_threaded_request(p) == OK:
 			_preloads[p] = true
+
+## Plays the ambience of the current room, or else of its area.
+func follow_ambience() -> void:
+	if not game or not game.world or not ambience:
+		return
+	var a := _area(game.current_area)
+	var room := game.current_room
+	var own := str(game.world.get_room_value(room, "ambience", ""))
+	var db: Variant = game.world.get_room_value(room, "ambience_volume_db", a.get("ambience_volume_db", 0.0))
+	ambience.play(_stream(own if not own.is_empty() else a.get("ambience")), float(db))
 
 ## Plays the current area's music (unless a boss's is on).
 func follow_area() -> void:

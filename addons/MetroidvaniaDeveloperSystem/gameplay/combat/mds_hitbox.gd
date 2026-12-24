@@ -94,7 +94,7 @@ func try_hit(area: Area2D) -> int:
 	if not area is MDSHurtbox:
 		return 0
 	var hb := area as MDSHurtbox
-	if not hits_team(hb.team) or hb.get_body() == get_source():
+	if not hits_team(hb.team) or hb.get_body() == get_source() or MDSPlane.apart(get_source(), hb.get_body()):
 		return 0
 	var key := hb.get_instance_id()
 	if one_hit_per_target and _hit.has(key):

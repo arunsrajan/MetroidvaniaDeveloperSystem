@@ -26,6 +26,8 @@ signal hurt(info: MDSDamageInfo)
 signal move_started(move: MDSMove, animation: StringName, seconds: float, hit_seconds: float)
 ## That move ended, however it went.
 signal move_ended(move: MDSMove)
+## It came after the player into plane [param plane] of the room ([member follows_planes]).
+signal went_to_plane(plane: int)
 
 enum Respawn { ON_ROOM_LOAD, ON_REST, NEVER }
 enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }
@@ -74,6 +76,11 @@ enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }
 ## Steer along the room's navigation ([MDSRoomNavigation]) where it has one, to reach the player
 ## around walls; off, or with none, it heads straight for them.
 @export var use_navigation := true
+## In a room with planes ([MDSPlane]): seconds after the player steps to another plane that it comes
+## there too, where nothing solid is in its way (0: it doesn't). Under an MDSPlane it stands still with
+## its plane until then. Under none it has a plane of its own and never stops: what it does goes past a
+## player who has stepped out of its plane, until it comes too.
+@export_range(0.0, 20.0, 0.1, "or_greater") var follows_planes := 0.0
 @export_group("Hits and hurts")
 ## The damage type of its attacks (touching it, its shots): "fire" burns, "ice" freezes, "shock"
 ## electrocutes... (see [MDSAttackFX] and [MDSHitParticles]). Empty: its attacks' own.
@@ -107,6 +114,10 @@ var game: MDSWorldGame
 var gameplay: MDSGameplay
 ## Where it started (flyers come back to it).
 var home := Vector2.ZERO
+## The plane it is in, when it follows the player through them and is under no [MDSPlane] (-1: none
+## of its own).
+var own_plane := -1
+var _following := false
 var stunned_left := 0.0
 var dying := false
 var _rng := RandomNumberGenerator.new()
@@ -135,6 +146,66 @@ func _ready() -> void:
 	_on_animations_changed()
 	if not appears_when.is_empty() and gameplay and not gameplay.are_met(appears_when):
 		_wait_to_appear()
+	if follows_planes > 0.0 and gameplay:
+		if not MDSPlane.of(self) and MDSPlane.in_room(_room()).size() > 0:
+			own_plane = MDSPlane.current(gameplay)
+		gameplay.flag_changed.connect(func(f: String, _v: Variant) -> void:
+			if f == MDSPlane.FLAG:
+				_follow_player())
+
+## The player is in another plane: it counts [member follows_planes] seconds (its own plane stands
+## still meanwhile, so not in its states), then goes there.
+func _follow_player() -> void:
+	if _following:
+		return
+	_following = true
+	var waited := 0.0
+	while is_inside_tree() and not dying:
+		var to := MDSPlane.current(gameplay)
+		var at := MDSPlane.index_of(self)
+		if at < 0 or at == to:
+			break
+		if waited >= follows_planes and go_to_plane(to):
+			break
+		await get_tree().create_timer(0.1, false, true).timeout
+		if can_follow_planes():
+			waited += 0.1
+	_following = false
+
+## The room it is in.
+func _room() -> Node:
+	if game and is_instance_valid(game.room_node) and game.room_node.is_ancestor_of(self):
+		return game.room_node
+	var own := MDSPlane.of(self)
+	return own.get_parent() if own else get_parent()
+
+## Whether it can come after the player into another plane now.
+func can_follow_planes() -> bool:
+	return visible and health and not health.is_dead()
+
+## Steps to plane [param index] of its room, where it stands, unless something solid is there.
+## Returns whether it did.
+func go_to_plane(index: int) -> bool:
+	var room := _room()
+	if MDSPlane.index_of(self) == index or MDSPlane.is_blocked(room, index, self):
+		return false
+	if own_plane >= 0:
+		own_plane = index
+		went_to_plane.emit(index)
+		return true
+	var to: MDSPlane = null
+	for p in MDSPlane.in_room(room):
+		if p.plane == index:
+			to = p
+			break
+	if not to:
+		to = MDSPlane.new()
+		to.name = "Plane%d" % index
+		to.plane = index
+		room.add_child(to)
+	reparent(to)
+	went_to_plane.emit(index)
+	return true
 
 ## Out of the world (not seen, hit or running) until [member appears_when] is met.
 func _wait_to_appear() -> void:
