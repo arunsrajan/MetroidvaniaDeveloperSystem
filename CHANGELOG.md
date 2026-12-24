@@ -4,6 +4,12 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ## [Unreleased]
 
+### Added
+
+- **A weapon found on the way**: `MDSAttackController.required_ability` (an ability id; empty: none) keeps the player from attacking until it has that ability, and `MDS25DAttachment.needs_ability` shows the weapon on the 3D model from then on.
+- **Enemies that come later**: `MDSEnemy.appears_when`, conditions for it to be there (an ability, a story flag, a beaten boss...). Until they are met it is not seen, hit or running, so a room already solved can turn dangerous on the way back.
+- **Walkers with a beat and a weapon**: `MDSWalker.patrol_range` keeps its patrol within so many pixels of its place, and `strike_reach` lets its attack hit ahead of its body, only while it strikes.
+
 ## [3.7.0] - 2026-12-23
 
 ### Added

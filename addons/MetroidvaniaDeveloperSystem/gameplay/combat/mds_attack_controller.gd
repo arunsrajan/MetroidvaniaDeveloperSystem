@@ -33,6 +33,9 @@ signal weapon_thrown(weapon: MDSReturningWeapon)
 
 enum Phase { NONE, STARTUP, ACTIVE, RECOVERY }
 
+## The ability the player needs to attack at all: a weapon found on the way ([MDSAbilityPickup]).
+## Empty: it can attack from the start.
+@export var required_ability := ""
 @export var ground_combo: Array[MDSAttackData] = []
 @export var air_combo: Array[MDSAttackData] = []
 @export var up_attack: MDSAttackData
@@ -116,7 +119,12 @@ func _player() -> MDSPlayer:
 ## Whether the player can start an attack now.
 func can_attack() -> bool:
 	var p := _player()
-	return p != null and p.can_take_input() and p.machine.current != null and not blocked_states.has(String(p.machine.get_state()))
+	return p != null and p.can_take_input() and is_armed() and p.machine.current != null and not blocked_states.has(String(p.machine.get_state()))
+
+## Whether the player has what it attacks with ([member required_ability]).
+func is_armed() -> bool:
+	var p := _player()
+	return required_ability.strip_edges().is_empty() or (p != null and p.has_ability(required_ability))
 
 func is_attacking() -> bool:
 	return phase != Phase.NONE

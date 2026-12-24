@@ -451,6 +451,13 @@ func _super_attack() -> void:
 	attacks.start(attacks.ground_combo[0])
 	await physics_frames(attacks.ground_combo[0].startup_frames + 2)
 	check(not attacks.hitbox.extra_breaks.has("reinforced"), "without super_attack the attack doesn't list reinforced")
+	attacks.cancel()
+	check(attacks.is_armed() and attacks.can_attack(), "with no required_ability the player can attack")
+	attacks.required_ability = "old_blade"
+	check(not attacks.is_armed() and not attacks.can_attack(), "a weapon it hasn't found: it can't")
+	game.grant_ability("old_blade")
+	check(attacks.is_armed() and attacks.can_attack(), "once it has it, it can")
+	attacks.required_ability = ""
 	await physics_frames(30)
 	check(is_instance_valid(wall) and not wall.is_queued_for_deletion(), "and the wall stands after the swing")
 	game.grant_ability("super_attack")

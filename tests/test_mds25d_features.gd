@@ -565,6 +565,10 @@ func _attachments() -> void:
 	check(made.name == &"Attachment" and MDS25DShapes.meshes_of(made).size() > 0, "an attachment makes its 3D")
 	made.free()
 	check(at.shows_in(&"Attack") and not at.shows_in(&"Idle"), "an attachment can show only in some states")
+	at.needs_ability = "old_blade"
+	var holder := MDSPlayer.new()
+	check(not at.is_owned_by(holder) and not at.is_owned_by(null), "an attachment can wait for an ability")
+	holder.free()
 	var b := CharacterBody2D.new()
 	var cs := CollisionShape2D.new()
 	var r := RectangleShape2D.new()

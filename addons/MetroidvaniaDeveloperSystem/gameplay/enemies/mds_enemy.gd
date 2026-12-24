@@ -41,6 +41,10 @@ enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }
 			animations.changed.connect(_on_animations_changed)
 		_on_animations_changed()
 @export var respawn: Respawn = Respawn.ON_REST
+## It isn't there until these are met ([code]"dash"[/code] an ability, [code]"flag:bell_rung"[/code],
+## [code]"boss:Moss Mother"[/code]...; empty: from the start): a room already solved that turns
+## dangerous later.
+@export var appears_when: PackedStringArray = []
 ## 1 facing right, -1 left.
 @export var facing := -1:
 	set(v):
@@ -129,6 +133,22 @@ func _ready() -> void:
 	health.died.connect(_on_died)
 	health.damaged.connect(_on_damaged)
 	_on_animations_changed()
+	if not appears_when.is_empty() and gameplay and not gameplay.are_met(appears_when):
+		_wait_to_appear()
+
+## Out of the world (not seen, hit or running) until [member appears_when] is met.
+func _wait_to_appear() -> void:
+	visible = false
+	process_mode = Node.PROCESS_MODE_DISABLED
+	gameplay.flag_changed.connect(_check_appears.unbind(2))
+	gameplay.item_changed.connect(_check_appears.unbind(2))
+	game.ability_gained.connect(_check_appears.unbind(1))
+	game.defeated.connect(_check_appears.unbind(2))
+
+func _check_appears() -> void:
+	if process_mode == Node.PROCESS_MODE_DISABLED and gameplay.are_met(appears_when):
+		visible = true
+		process_mode = Node.PROCESS_MODE_INHERIT
 
 ## Gives its hurtbox and its touch what [member hurt_particles], [member particle_palette],
 ## [member particle_glow], [member particle_size], [member damage_type], [member attack_color] and
