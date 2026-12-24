@@ -162,6 +162,7 @@ func _templates() -> void:
 	await physics_frames(90)
 	check(walker.facing == -1, "a walker turns at a wall")
 	walker.queue_free()
+	await _beat_and_blow(room)
 	# A charger charges into the wall and is stunned.
 	var charger := MDSCharger.new()
 	charger.position = Vector2(900, 540)
@@ -217,3 +218,66 @@ func _templates() -> void:
 	amb.queue_free()
 	player.health.invulnerable = false
 	await physics_frames(2)
+
+func _beat_and_blow(room: Node) -> void:
+	player.global_position = Vector2(150, 540)
+	# A walker with a beat keeps to it.
+	var guard := MDSWalker.new()
+	guard.facing = 1
+	guard.patrol_range = 60.0
+	guard.position = Vector2(800, 540)
+	room.add_child(guard)
+	guard.detector.sight_range = 10.0
+	var far := 0.0
+	var turned := false
+	for i in 240:
+		await get_tree().physics_frame
+		far = maxf(far, absf(guard.global_position.x - guard.home.x))
+		turned = turned or guard.facing == -1
+	check(turned and far > 50.0 and far < 80.0, "a walker with a patrol_range keeps to it (%.0f px)" % far)
+	guard.queue_free()
+	# Its blow reaches ahead of its body.
+	for reach: float in [0.0, 80.0]:
+		var w := MDSWalker.new()
+		w.facing = -1
+		w.strike_reach = reach
+		w.lunge_speed = 0.0
+		w.chase_speed = 0.0
+		w.position = Vector2(700, 540)
+		room.add_child(w)
+		player.global_position = Vector2(620, 540)
+		player.velocity = Vector2.ZERO
+		player.health.invulnerable = false
+		player.health.heal_full()
+		await physics_frames(3)
+		w.face_player()
+		w.machine.force(&"Attack")
+		await physics_frames(int((w.windup_time + 0.3) * 60.0))
+		var struck: bool = player.health.current < player.health.get_max()
+		check(struck == (reach > 0.0), "its blow reaches as far as strike_reach (%d)" % reach)
+		check(not w.strike or not w.strike.active, "...only while it strikes")
+		w.queue_free()
+		player.health.invulnerable = true
+		await physics_frames(60)
+	# Not there until its conditions are met.
+	var late := MDSWalker.new()
+	late.appears_when = PackedStringArray(["flag:bell_rung"])
+	late.position = Vector2(700, 540)
+	room.add_child(late)
+	var at := late.global_position
+	await physics_frames(20)
+	check(not late.visible and late.global_position == at, "an enemy with appears_when waits, unseen")
+	var hits: Array = room.get_world_2d().direct_space_state.intersect_point(_point(at))
+	check(not hits.any(func(h: Dictionary) -> bool: return h.collider == late), "...and out of the way")
+	kit.set_flag("bell_rung", true)
+	await physics_frames(20)
+	check(late.visible and late.global_position != at, "...until they are met")
+	late.queue_free()
+	kit.set_flag("bell_rung", false)
+	await physics_frames(2)
+
+func _point(at: Vector2) -> PhysicsPointQueryParameters2D:
+	var q := PhysicsPointQueryParameters2D.new()
+	q.position = at
+	q.collision_mask = MDSGameplaySetup.bit("enemy")
+	return q

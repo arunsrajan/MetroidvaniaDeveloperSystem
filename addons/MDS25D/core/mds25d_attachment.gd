@@ -18,6 +18,8 @@ extends Resource
 @export_range(0.05, 20.0, 0.01, "or_greater") var scale := 1.0
 ## Shows only in these states (empty: always).
 @export var states: PackedStringArray = []
+## Shows only once the one holding it has this ability (a weapon found on the way; empty: always).
+@export var needs_ability := ""
 ## Its color (the built-in shapes).
 @export var color := Color(0.75, 0.78, 0.82)
 ## Glows (MDS-SRP's glow), like a lit lantern or a magic blade.
@@ -66,6 +68,10 @@ func _shape(h: float) -> Node3D:
 		"orb":
 			root.add_child(S.mesh(S.sphere(h * 0.06), S.mat(glow_color, 0.2, glow_color, 2.5), Vector3(0, -h * 0.05, 0)))
 	return root
+
+## Whether [param body] (the one holding it) has what it needs ([member needs_ability]).
+func is_owned_by(body: Node) -> bool:
+	return needs_ability.strip_edges().is_empty() or (body != null and body.has_method(&"has_ability") and bool(body.call(&"has_ability", needs_ability)))
 
 ## Whether it shows in [param state].
 func shows_in(state: StringName) -> bool:

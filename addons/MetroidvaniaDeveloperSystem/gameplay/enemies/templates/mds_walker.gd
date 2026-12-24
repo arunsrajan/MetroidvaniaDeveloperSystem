@@ -12,6 +12,14 @@ extends MDSEnemy
 @export var attack_range := 70.0
 @export var lunge_speed := 300.0
 @export var windup_time := 0.3
+## How far ahead of its body its blow reaches (px): a weapon it swings. 0: only its touch hurts.
+@export var strike_reach := 0.0
+## How far from where it started it patrols (px to each side), and comes back to after a chase
+## (0: until a wall or a ledge).
+@export var patrol_range := 0.0
+
+## What its blow hits with, while it lands (null without [member strike_reach]).
+var strike: MDSHitbox
 
 func _init() -> void:
 	super()
@@ -26,12 +34,32 @@ static func build() -> MDSWalker:
 func _make_states() -> Array[Node]:
 	return _named([Patrol.new(), Turn.new(), Chase.new(), Attack.new()], ["Patrol", "Turn", "Chase", "Attack"])
 
+## Turns its blow on, ahead of it, or off.
+func set_striking(on: bool) -> void:
+	if strike_reach <= 0.0 or not contact:
+		return
+	if not strike:
+		strike = MDSHitbox.make(MDSHitbox.Team.ENEMY, Vector2(strike_reach, body_size.y * 0.85), contact.attack)
+		strike.name = "Strike"
+		strike.source = self
+		strike.active = false
+		add_child(strike)
+	strike.position.x = facing * (body_size.x + strike_reach) * 0.5
+	if on and not strike.active:
+		strike.reset_hits()
+	strike.active = on
+
 static func _named(states: Array, names: Array) -> Array[Node]:
 	var out: Array[Node] = []
 	for i in states.size():
 		states[i].name = names[i]
 		out.append(states[i])
 	return out
+
+## Whether it is at the end of its beat ([member patrol_range]), walking away from its middle.
+func at_range_end() -> bool:
+	var off := global_position.x - home.x
+	return patrol_range > 0.0 and absf(off) >= patrol_range and signf(off) == float(facing)
 
 class Patrol extends MDSEnemyState:
 	func physics_update(delta: float) -> void:
@@ -41,7 +69,7 @@ class Patrol extends MDSEnemyState:
 		w.move()
 		if w.sees_player():
 			go(&"Chase")
-		elif w.at_wall() or w.at_ledge():
+		elif w.at_wall() or w.at_ledge() or w.at_range_end():
 			go(&"Turn")
 
 class Turn extends MDSEnemyState:
@@ -84,9 +112,12 @@ class Chase extends MDSEnemyState:
 			go(&"Attack")
 
 class Attack extends MDSEnemyState:
+	func exit(_next: StringName) -> void:
+		(enemy as MDSWalker).set_striking(false)
 	func physics_update(delta: float) -> void:
 		var w := enemy as MDSWalker
 		w.fall(delta)
+		w.set_striking(elapsed() >= w.windup_time and elapsed() < w.windup_time + 0.25)
 		if elapsed() < w.windup_time:
 			w.halt(delta)
 		elif elapsed() < w.windup_time + 0.25:

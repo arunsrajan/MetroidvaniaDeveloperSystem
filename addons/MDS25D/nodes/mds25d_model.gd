@@ -700,7 +700,7 @@ func sync(delta := -1.0) -> void:
 	if not _attack and not moving:
 		shown_state = state
 	for pair in _attached:
-		(pair[1] as Node3D).visible = (pair[0] as MDS25DAttachment).shows_in(&"Attack" if _attack else state)
+		(pair[1] as Node3D).visible = (pair[0] as MDS25DAttachment).shows_in(&"Attack" if _attack else state) and (pair[0] as MDS25DAttachment).is_owned_by(_body)
 
 static func _aabb(n: Node) -> AABB:
 	var out := AABB()
