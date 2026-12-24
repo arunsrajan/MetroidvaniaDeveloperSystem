@@ -118,6 +118,15 @@ static func speaker_name(node: Node) -> String:
 		return str(node.call(&"get_dialogue_name"))
 	return str(node.get("npc_name")) if "npc_name" in node else ""
 
+## Who says the line shown now: "player", or the speaker's name as it was written (not translated).
+func current_speaker() -> String:
+	if not data or line_index < 0 or line_index >= data.lines.size():
+		return ""
+	var line: MDSDialogueLine = data.lines[line_index]
+	if line.from_player:
+		return "player"
+	return line.speaker if not line.speaker.is_empty() else speaker_name(speaker_node)
+
 ## How [param line] comes onto the screen: its own style, else its conversation's, else the box's,
 ## else letter by letter at [member chars_per_second] (at once when that is 0).
 func reveal_for(line: MDSDialogueLine) -> MDSTextReveal:

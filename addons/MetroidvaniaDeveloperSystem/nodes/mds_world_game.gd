@@ -1779,12 +1779,15 @@ static func parse_condition(condition: String) -> Array:
 	return MDSAnnotations.parse_condition(condition)
 
 ## Whether [param condition] is met: an ability, a stored object, a defeated boss, and with the
-## Gameplay Kit ([MDSGameplay] under the game) an item count or a story flag.
+## Gameplay Kit ([MDSGameplay] under the game) an item count or a story flag; with [code]![/code]
+## before it, that it isn't ([code]!flag:valve[/code]).
 func is_condition_met(condition: String) -> bool:
 	if condition.strip_edges().is_empty():
 		return false
 	var c := parse_condition(condition)
 	match c[0]:
+		"not":
+			return not is_condition_met(str(c[1]))
 		"object":
 			return is_object_stored(str(c[1]))
 		"boss":
@@ -2077,6 +2080,8 @@ static func describe_requires(requires: Variant) -> String:
 		var c := MDSAnnotations.parse_condition(str(r))
 		var what := str(c[1])
 		match str(c[0]):
+			"not":
+				continue
 			"item":
 				what = str(MDSAnnotations.parse_item_requirement(what)[0])
 			"boss":

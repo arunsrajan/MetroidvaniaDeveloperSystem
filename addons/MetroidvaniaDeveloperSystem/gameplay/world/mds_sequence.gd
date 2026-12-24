@@ -3,7 +3,8 @@
 class_name MDSSequence
 extends Node2D
 ## Things to use in the right order: bells or pipes that play a tune, tiles to step on, levers. Its
-## [MDSSwitch] children are the things, numbered 1, 2, 3... as they stand in the tree; give them Mode
+## [MDSSwitch] children (or those of an [MDSPlane] under it, for things in another plane of the room)
+## are the things, numbered 1, 2, 3... as they stand in the tree; give them Mode
 ## TIMED (a moment, no flag), so they can be used again. [member order] is the order that solves it,
 ## and [member flag] is set then. A wrong one only means starting over; what was right so far counts
 ## when it can be the beginning of the order again.
@@ -54,7 +55,13 @@ var _voice: AudioStreamPlayer2D
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
+	# Its own, and those in the planes of the room it reaches into.
+	var found: Array[Node] = []
 	for c in get_children():
+		found.append(c)
+		if c is MDSPlane:
+			found.append_array(c.get_children())
+	for c in found:
 		if c is MDSSwitch:
 			_switches.append(c)
 			var n := _switches.size()

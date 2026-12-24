@@ -69,6 +69,18 @@ func _kit_mode(world: MDSWorld) -> void:
 	await game.room_loaded
 	await physics_frames(30)
 	check(game.current_room == world.get_start_room() and player.is_on_floor(), "it runs: the kit player stands in the start room")
+	var screen := get_viewport().get_visible_rect().size
+	for n in ["Hud", "Toast"]:
+		var c := game.get_node(NodePath("UI/" + n)) as Control
+		check(c.size.is_equal_approx(screen), "%s fills the screen, saved in a scene or not (%s of %s)" % [n, c.size, screen])
+	var kit := MDSGameplay.find(game)
+	var bar := (game.get_node(^"UI/Hud") as MDSHud).boss_bar.get_parent() as Control
+	kit.current_boss = "Guard"
+	kit.boss_started.emit("Guard")
+	var at := bar.get_global_rect()
+	check(bar.visible and absf(at.get_center().x - screen.x * 0.5) < 1.0 and at.end.y < screen.y and at.end.y > screen.y - 40.0, "and a boss's health is at the bottom of it (%s)" % at)
+	kit.current_boss = ""
+	kit.boss_ended.emit("Guard", false)
 	await _requires_toast(game, player)
 	_debug_tools(game)
 	_title_slots(game)

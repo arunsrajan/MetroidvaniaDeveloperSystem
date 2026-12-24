@@ -74,6 +74,18 @@ func _titles_and_music() -> void:
 	check(boss_player.volume_db > -1.0, "and rises")
 	music.end_boss()
 	check(music.current_stream == load(Fixture.MUSIC_B) and not music.boss_active, "end_boss returns to the area's music")
+	# What the place sounds like goes on under the music: the area's, or the room's own.
+	var areas: Dictionary = game.world.get_areas()
+	areas.Crypt["ambience"] = Fixture.MUSIC_A
+	music.follow_ambience()
+	check(music.ambience.current_stream == load(Fixture.MUSIC_A) and music.current_stream == load(Fixture.MUSIC_B), "the area's ambience plays under its music")
+	game.world.set_room_value(game.current_room, "ambience", Fixture.BOSS)
+	music.follow_ambience()
+	check(music.ambience.current_stream == load(Fixture.BOSS), "a room can have its own")
+	game.world.set_room_value(game.current_room, "ambience", "")
+	areas.Crypt.erase("ambience")
+	music.follow_ambience()
+	check(music.ambience.current_stream == null, "without one it is quiet")
 	# first_visit_only: back in the Crypt later, no title.
 	await go("Garden_02", "right1")
 	check(shown[0] == 2, "back to the Gardens: their title again (first_visit_only is off)")

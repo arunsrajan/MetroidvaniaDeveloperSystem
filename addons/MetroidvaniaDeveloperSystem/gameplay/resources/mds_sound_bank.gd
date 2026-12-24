@@ -11,13 +11,27 @@ extends Resource
 ## and the game plays it, with nothing else to wire up. Set the game's bank in Project Settings
 ## ([code]metroidvania_developer_system/gameplay/audio/sound_bank[/code]) or on the [MDSSfx] node.
 
-## The events the kit asks for by itself, and what each is for.
+## The events the kit asks for by itself, and what each is for. Four kinds can have more of their
+## own, which win when the bank has them: [code]player_footstep_<surface>[/code] and
+## [code]player_land_<surface>[/code] (the [code]surface[/code] of the ground, such as
+## [member MDSPlatform.surface]), [code]player_<state>[/code] (any state of the player, by its name)
+## and [code]dialogue_blip_<speaker>[/code] (a voice for each speaker; the player's is
+## [code]dialogue_blip_player[/code]).
 const DEFAULT_EVENTS := {
 	&"player_jump": "The player jumps from the ground.",
 	&"player_double_jump": "The player jumps again in the air.",
 	&"player_land": "The player lands on the ground.",
 	&"player_footstep": "A step while running (per animation frame, or every stride).",
 	&"player_dash": "The player dashes, on the ground or in the air.",
+	&"player_ledge_grab": "The player catches a ledge.",
+	&"player_ledge_climb": "The player pulls itself up over a ledge.",
+	&"player_wall_run": "The player runs up a wall (a looping sound lasts as long as it does).",
+	&"player_wall_slide": "The player slides down a wall (a looping sound lasts as long as it does).",
+	&"player_wall_jump": "The player jumps off a wall.",
+	&"player_slide": "The player slides or rolls.",
+	&"player_swim": "The player swims (a looping sound lasts as long as it does).",
+	&"player_climb": "The player climbs a ladder or a vine (a looping sound lasts as long as it does).",
+	&"player_heal": "The player is healed.",
 	&"player_hurt": "The player takes damage.",
 	&"player_death": "The player dies.",
 	&"attack_swing": "An attack starts (an attack's own swing sound wins).",
@@ -35,7 +49,31 @@ const DEFAULT_EVENTS := {
 	&"status_freeze": "The player is frozen (a status).",
 	&"status_slow": "The player is slowed (a status).",
 	&"switch": "A switch is flipped.",
+	&"locked": "A switch is tried that needs something else first.",
 	&"door": "A gate or an arena door opens or shuts.",
+	&"rewind": "An object begins going back (MDSRewindable).",
+	&"rewind_done": "It is back where it was.",
+	&"object_falls": "An object falls: what a rewind held up, a falling platform.",
+	&"time_caught": "A loop in time is broken (MDSTimeLoop).",
+	&"puzzle_solved": "A puzzle is solved (MDSPuzzle).",
+	&"puzzle_wrong": "A mistake in a sequence (MDSSequence).",
+	&"ground_moves": "Ground rises or sinks (MDSRisingGround; a looping sound lasts as long as it moves). ground_moves_wood: ground whose surface is wood.",
+	&"current": "A current runs (MDSCurrent; a looping sound lasts as long as it runs).",
+	&"current_enter": "The player gets into a current.",
+	&"pour": "Something is poured from one vessel into another (MDSPour).",
+	&"plane_shift": "The player steps into another plane of the room (MDSPlane).",
+	&"plane_refused": "The player tries to, and something is in the way there.",
+	&"platform_leaves": "An elevator sets off.",
+	&"platform_arrives": "An elevator gets there.",
+	&"spring": "A spring throws the player.",
+	&"checkpoint": "A checkpoint is reached.",
+	&"read": "A tablet or a map board is read.",
+	&"talk": "The player speaks to someone.",
+	&"shop_buy": "Something is bought.",
+	&"boss_wakes": "A boss fight starts.",
+	&"boss_phase": "A boss goes into its next phase.",
+	&"boss_staggered": "A boss is staggered.",
+	&"boss_guards": "A boss's guard shuts again (MDSBoss, open_when).",
 	&"bench_save": "The player rests at a bench.",
 	&"ui_move": "The focus moves in a menu.",
 	&"ui_confirm": "A menu button is pressed.",
@@ -87,12 +125,12 @@ static func default_event(event_name: StringName) -> MDSSoundEvent:
 		e.bus = &"UI"
 		e.positional = false
 		e.max_voices = 2
-	elif n == "dialogue_blip":
+	elif n.begins_with("dialogue_blip"):
 		e.bus = &"UI"
 		e.positional = false
 		e.cooldown = 0.04
 		e.max_voices = 2
-	elif n == "player_footstep":
+	elif n.begins_with("player_footstep"):
 		e.cooldown = 0.08
 		e.max_voices = 2
 		e.pitch_min = 0.95

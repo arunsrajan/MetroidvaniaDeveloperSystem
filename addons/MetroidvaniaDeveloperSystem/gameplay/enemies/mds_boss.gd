@@ -21,6 +21,9 @@ extends MDSEnemy
 signal fight_started
 signal phase_changed(index: int)
 signal staggered
+## Its guard is open ([member open_when]), or shut again.
+signal opened
+signal closed
 
 @export var boss_name := "":
 	set(v):
@@ -52,6 +55,16 @@ signal staggered
 @export var stagger_hits := 0
 ## How long a stagger from hits lasts.
 @export var stagger_time := 2.0
+## It can only be hurt while all of these are met ([code]flag:<name>[/code]...): something else in the
+## room opens its guard, such as an [MDSSwitch] that is struck. As they become met it reels, open, for
+## as long as they are ([signal opened], [signal closed]). Empty: it can always be hurt.
+@export var open_when: PackedStringArray = []
+## The story flag that says which phase it is in (0, 1, 2...), for conditions elsewhere: a different
+## switch for each phase. Empty: none.
+@export var phase_flag := ""
+## Story flags that go off as it changes phase: the one that opened its guard ([member open_when]), so
+## that each phase asks for an opening of its own.
+@export var phase_clears: PackedStringArray = []
 ## How long it reels at a phase change.
 @export var phase_pause := 0.8
 
@@ -60,6 +73,8 @@ var fighting := false
 var attack_box: MDSHitbox
 ## Seconds the stagger it is in lasts.
 var stagger_left := 0.8
+## Whether it can be hurt now ([member open_when]).
+var is_open := true
 var _hits_since_stagger := 0
 
 func _init() -> void:
@@ -102,6 +117,14 @@ func _ready() -> void:
 	knockback.resistance = 1.0
 	health.iframe_time = 0.08
 	health.health_changed.connect(_on_health_changed)
+	var kit := MDSGameplay.find_from(self)
+	if kit and not phase_flag.is_empty():
+		kit.set_flag(phase_flag, 0)
+		phase_changed.connect(func(i: int) -> void: kit.set_flag(phase_flag, i))
+	if kit and not open_when.is_empty():
+		is_open = kit.are_met(open_when)
+		health.invulnerable = not is_open
+		kit.flag_changed.connect(func(_f: String, _v: Variant) -> void: _check_open(kit))
 	var swipe := MDSAttackData.make("boss_swipe", attack_damage, [])
 	swipe.knockback = Vector2(360, -280)
 	attack_box = MDSHitbox.make(MDSHitbox.Team.ENEMY, Vector2(90, 70), swipe)
@@ -151,6 +174,35 @@ func speed() -> float:
 	var p := get_phase()
 	return p.speed_multiplier if p else 1.0
 
+## Its guard opens and shuts with [member open_when].
+func _check_open(kit: MDSGameplay) -> void:
+	if not is_inside_tree() or dying:
+		return
+	var on := kit.are_met(open_when)
+	if on == is_open:
+		return
+	is_open = on
+	health.invulnerable = not on
+	if on:
+		opened.emit()
+		if fighting:
+			stagger_left = INF
+			machine.force(&"Stagger")
+			_on_opened()
+			staggered.emit()
+	else:
+		closed.emit()
+		if machine.is_in(&"Stagger") and stagger_left == INF:
+			stagger_left = 0.0
+
+## Its guard just opened in a fight, and it reels.
+func _on_opened() -> void:
+	pass
+
+## Not while it reels, rushes past, or before its fight.
+func can_follow_planes() -> bool:
+	return super() and fighting and not machine.is_in(&"Stagger") and absf(velocity.x) < walk_speed + 1.0
+
 ## Its next attack: one of the phase's attack states (it has).
 func next_attack() -> StringName:
 	var p := get_phase()
@@ -194,6 +246,11 @@ func _on_health_changed(current: int, maximum: int) -> void:
 			idx = i
 	if idx > phase_index:
 		phase_index = idx
+		var kit := MDSGameplay.find_from(self)
+		if kit:
+			for f in phase_clears:
+				if kit.flags.has(MDSGameplay.normalize_id(f)):
+					kit.set_flag(f, false)
 		phase_changed.emit(idx)
 		stagger_left = phase_pause
 		machine.force(&"Stagger")

@@ -33,6 +33,9 @@ extends AnimatableBody2D
 ## while the player is where it comes. Conditions are looked at again whenever a flag, an item or an
 ## ability changes.
 @export var solid_when: PackedStringArray = []
+## What it is made of, for the player's steps on it ([constant MDSSoundBank.DEFAULT_EVENTS]): ice,
+## wood, metal... Empty: nothing special.
+@export var surface: StringName = &""
 
 ## Whether it can be stood on now (a crumbled or vanished platform can't).
 var solid := true

@@ -50,7 +50,7 @@ func _register() -> void:
 			"world": world, "layer": S.integer("Default 0", 0), "indices": S.array(S.integer("", 0), "Default all"), "room_min": S.array(S.integer("", 1), "[w, h] in paint cells", 2), "room_max": S.array(S.integer("", 1), "[w, h] in paint cells", 2),
 			"irregularity": S.number("", 0, 1), "loops": S.number("", 0, 1), "seed": S.integer(), "link_touching": S.boolean("Default true"), "dry_run": S.boolean(),
 		}, [], _sketches_generate)
-	_add("mds_map_import", "Turns a picture of a map inside the project into rooms, areas and doors, as the panel's Import map image does. dry_run says what it sees. options: %s. A map exported by MDS has a sidecar that gives its grid exactly." % ", ".join(PackedStringArray(IMPORT_OPTIONS.keys())), AUTHOR,
+	_add("mds_map_import", "Turns a picture of a map inside the project into rooms, areas and doors, as the panel's Import map image does. dry_run says what it sees. options: %s." % ", ".join(PackedStringArray(IMPORT_OPTIONS.keys())), AUTHOR,
 		{
 			"world": world, "image": S.text("res://....png"), "room_mode": S.choice(Array(ROOM_MODES), "Default walls"), "options": S.any_object(), "layer": S.integer("Default 0", 0), "at_cell": S.array(S.integer(), "[x, y] for the picture's top-left room cell", 2),
 			"area_names": S.array(S.text(), "In order of the colors dry_run lists"), "keep_cells": S.boolean("Each grid cell lands on the paint cell of the same number"), "dry_run": S.boolean(),

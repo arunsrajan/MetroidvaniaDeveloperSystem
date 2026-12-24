@@ -61,14 +61,14 @@ static func describe(path := "") -> Dictionary:
 				streams.append(s.resource_path)
 		out[str(n)] = {"streams": streams, "silent": e.is_silent(), "volume_db": e.volume_db, "pitch_min": e.pitch_min,
 			"pitch_max": e.pitch_max, "bus": str(e.bus), "positional": e.positional, "cooldown": e.cooldown,
-			"max_voices": e.max_voices, "default": MDSSoundBank.DEFAULT_EVENTS.has(n),
+			"max_voices": e.max_voices, "chance": e.chance, "along": str(e.along), "default": MDSSoundBank.DEFAULT_EVENTS.has(n),
 			"about": str(MDSSoundBank.DEFAULT_EVENTS.get(n, ""))}
 	return out
 
 ## Sets event [param event_name] of the bank at [param path] (empty: the project's), making it
 ## when the bank lacks it: [param streams] (paths of audio files; null keeps them) and any of
 ## [param props] (volume_db, pitch_min, pitch_max, bus, positional, max_distance, cooldown,
-## max_voices). Returns {ok, event, error}.
+## max_voices, chance, along). Returns {ok, event, error}.
 static func set_event(event_name: String, streams: Variant = null, props := {}, path := "") -> Dictionary:
 	if event_name.strip_edges().is_empty():
 		return {"ok": false, "error": "An event needs a name"}
@@ -94,9 +94,9 @@ static func set_event(event_name: String, streams: Variant = null, props := {}, 
 			list.append(s)
 		e.streams = list
 	for k: String in props:
-		if not k in ["volume_db", "pitch_min", "pitch_max", "bus", "positional", "max_distance", "cooldown", "max_voices"]:
+		if not k in ["volume_db", "pitch_min", "pitch_max", "bus", "positional", "max_distance", "cooldown", "max_voices", "chance", "along"]:
 			return {"ok": false, "error": "Unknown event setting '%s'" % k}
-		e.set(k, StringName(str(props[k])) if k == "bus" else props[k])
+		e.set(k, StringName(str(props[k])) if k in ["bus", "along"] else props[k])
 	var events := bank.events.duplicate()
 	events[key] = e
 	bank.events = events

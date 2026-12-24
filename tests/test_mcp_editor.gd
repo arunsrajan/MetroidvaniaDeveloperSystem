@@ -158,6 +158,9 @@ func _run() -> void:
 	await tree.create_timer(0.5).timeout
 	status = await child.tool(tree, "mds_status")
 	check(status.get("mode") == "headless", "back to headless: %s" % [status])
+	# Written just now, as before the kill: how long the calls to the dead port take (seconds on
+	# Windows) must not decide whether the file is stale.
+	MDSMcpEndpoint.write(ep.port, ep.token)
 	var soon: Dictionary = await child.tool(tree, "mds_area_set", {"world": WORLD, "area": "Soon"})
 	check(soon.has("_error") and soon._error.code == "editor_open_mcp_off", "not writing while it may still be there: %s" % [soon])
 	await tree.create_timer(MDSMcpEndpoint.STALE_SEC + 1.5).timeout

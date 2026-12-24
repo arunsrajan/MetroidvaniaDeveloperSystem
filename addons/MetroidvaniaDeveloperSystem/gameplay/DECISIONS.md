@@ -488,3 +488,21 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   that waits is a puzzle, one that crushes the player into the ceiling is a bug.
 - **Rewinding is told, not recorded, for scenery.** What fell before the game began has no recording,
   so PLACED objects are given their past place. Only bodies that move by themselves are recorded.
+
+## Planes, currents and sounds
+
+- **A plane is a node, not a layer.** What is in another plane is taken out of the world with
+  `process_mode` DISABLED, which also takes its bodies out of the physics. Collision layers would have
+  asked every object, enemy and template to know about planes.
+- **The player's plane is a story flag.** It is in the save, and everything that takes conditions can ask
+  for it, with nothing new to learn.
+- **Some things run on while their plane is away.** A timed switch counts its time through a small child of
+  its own, or a door opened from behind would never shut. An enemy that follows counts from the kit.
+- **A boss that crosses planes is under none.** `own_plane` says where it is, so its fight never stops: what
+  it does goes past a player who has stepped out of its plane.
+- **A current brings a speed about, it doesn't push.** The player nears `flow` at `strength`, so a current
+  is as strong at any frame rate and with any gravity, and stopping at its top needs no springs.
+- **A flag that was never set equals nothing.** `flag:x=0` is not met until something sets it, so a
+  condition can't be met by a name typed wrong. `at_start` is how a switch says what is so from the start.
+- **The kit's sounds are found, not wired.** `MDSSfx` listens to what enters the tree and maps signals to
+  events by kind. An `MDSSoundEmitter` on an object silences only the signals it names.

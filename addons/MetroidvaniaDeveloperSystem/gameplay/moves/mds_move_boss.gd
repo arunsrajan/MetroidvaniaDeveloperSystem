@@ -127,6 +127,9 @@ func _on_staggered() -> void:
 	super()
 	_after_stagger_start()
 
+func _on_opened() -> void:
+	_after_stagger_start()
+
 func _after_stagger_start() -> void:
 	if fight:
 		fight._context().clear_spawned()

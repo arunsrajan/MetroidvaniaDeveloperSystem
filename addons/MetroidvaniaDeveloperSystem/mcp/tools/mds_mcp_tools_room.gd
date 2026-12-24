@@ -66,7 +66,7 @@ func _register() -> void:
 	_add("mds_room_preview", "A room as a PNG, drawn from its tile layers, freeform shapes, gates and enemies: not how the game renders it.", READ, {"world": world, "room": S.text(), "scale": S.integer("Pixels per tile, default 2", 1, 8)}, ["room"], _room_preview)
 	_add("mds_cave_stats", "The shape statistics of rooms' caves, as a cave profile's targets use them: the open share, floor and ledges per 100 tiles, how thick and how varied the passages are. Give rooms or an area.", READ,
 		{"world": world, "rooms": S.array(S.text()), "area": S.text("Or every room of this area")}, [], _cave_stats)
-	_add("mds_cave_profile", "Writes a cave profile from rooms: the range (min, median, max) over them of each statistic mds_cave_stats gives, as the JSON the Skeleton cave shape reads (mds_room_generate: shape skeleton, profile). The passage widths it draws from are the generic ones until the file says otherwise. Refuses to replace a file unless overwrite is true.", AUTHOR,
+	_add("mds_cave_profile", "Writes a cave profile from rooms: the range (min, median, max) over them of each statistic mds_cave_stats gives, as the JSON the Skeleton cave shape reads (mds_room_generate: shape skeleton, profile). Refuses to replace a file unless overwrite is true.", AUTHOR,
 		{"world": world, "rooms": S.array(S.text()), "area": S.text("Or every room of this area"), "path": S.text("res://....caveprofile.json"), "name": S.text("A name for the profile"), "overwrite": S.boolean("Default false")}, ["path"], _cave_profile)
 
 static func _ids_of(choices: Array) -> Array:

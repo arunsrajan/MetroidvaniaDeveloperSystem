@@ -44,7 +44,7 @@ func _register() -> void:
 			"groups_add": S.array(S.text()), "groups_remove": S.array(S.text()), "meta": S.any_object(), "on_unsaved": _unsaved_schema(),
 		}), ["node"], _node_update)
 	_add("mds_node_remove", "Removes a node from a scene, with what is under it.", AUTHOR, where.merged({"node": S.text(), "on_unsaved": _unsaved_schema()}), ["node"], _node_remove, {"destructive": true})
-	_add("mds_parallax_import", "Makes a parallax background scene from a folder of pictures named by numbers (1.png ... 44.png): a layer each, 1 farthest, scroll far to near along a curve (far + (near - far) * t^curve). blend_add: numbers drawn additive. foreground: numbers in front of the room (fg_far to fg_near, 1 to 4). copy_from: a background scene whose layer values the new layers take, layer for layer (same layer or picture count).", AUTHOR,
+	_add("mds_parallax_import", "Makes a parallax background scene from a folder of pictures named by numbers (1.png ... 44.png): a layer each, 1 farthest, scroll far to near along a curve (far + (near - far) * t^curve). blend_add: numbers drawn additive. foreground: numbers in front of the room (fg_far to fg_near, 1 to 4). copy_from: a background scene whose layer values the new ones take (same count).", AUTHOR,
 		{"folder": S.text("res:// folder"), "path": S.text("Scene to write; default <folder>/<name>_parallax.tscn"), "far": S.number("Default 0.02", 0, 1), "near": S.number("Default 0.6", 0, 1),
 		"curve": S.number("Default 1.6", 0.05, 10), "vertical": S.number("Up-down scroll share, default 0.5", 0, 2), "sky": S.boolean("A sky behind, default true"),
 		"blend_add": S.array(S.integer()), "foreground": S.array(S.integer()), "fg_far": S.number("Default 1.15", 1, 4), "fg_near": S.number("Default 1.5", 1, 4),

@@ -40,6 +40,7 @@ const ACTIONS := {
 	"shadow": [[KEY_R], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]],
 	"time": [[KEY_T], [JOY_BUTTON_LEFT_STICK], []],
 	"rewind": [[KEY_Y], [JOY_BUTTON_RIGHT_STICK], []],
+	"shift": [[KEY_H], [JOY_BUTTON_PADDLE1], []],
 	"throw": [[KEY_B], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
 	"map": [[KEY_TAB], [JOY_BUTTON_BACK], []],
 	"pause": [[KEY_ESCAPE], [JOY_BUTTON_START], []],

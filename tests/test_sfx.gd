@@ -6,7 +6,10 @@ extends "res://tests/test_case.gd"
 ## happen, and hearing the kit by itself (the player's jumps, landings, steps, dashes and hurts,
 ## attacks with their own sounds, enemies with their data's sounds, pickups, breakables, switches,
 ## the menus) and sounds on animation frames. MDSSoundTools makes the project's bank, sets its
-## events and notes the silent ones; MDSMusic plays on the Music bus.
+## events and notes the silent ones; MDSMusic plays on the Music bus. Then: an event's chance and the
+## one that goes along with it, sounds that last as long as a state does, the ground's own steps, a
+## voice for each speaker, enemies' states, steps and calls, what the puzzles ask for, and an
+## MDSSoundEmitter on an object.
 
 const DIR := TMP + "/sfx"
 
@@ -24,6 +27,9 @@ func _run() -> void:
 	await _playing()
 	await _player()
 	await _kit_nodes()
+	await _voices_and_loops()
+	await _world_objects()
+	await _emitter()
 	await _frames()
 	await _menus()
 	await _music()
@@ -259,6 +265,193 @@ func _kit_nodes() -> void:
 	check(_names() == [StringName(DIR + "/enemy_hurt.tres")], "an enemy whose data has a hurt sound plays it")
 	for c in sfx.get_children():
 		c.call(&"stop")
+
+## Gives [param event] a sound (looping or not).
+func _give(event: StringName, loop := false) -> MDSSoundEvent:
+	var e := MDSSoundEvent.make([_tone(loop)])
+	sfx.bank.events[event] = e
+	return e
+
+func _sounding(event: StringName) -> int:
+	return sfx.get_children().filter(func(c: Node) -> bool: return c.get(&"playing") and c.get_meta(MDSSfx.EVENT, &"") == event).size()
+
+func _voices_and_loops() -> void:
+	var grunt := _give(&"test_grunt")
+	var swing := _give(&"test_swing")
+	swing.along = &"test_grunt"
+	heard.clear()
+	MDSSfx.play(&"test_swing", player)
+	check(heard.has([&"test_swing", true]) and heard.has([&"test_grunt", true]), "an event plays the one that goes along with it (%s)" % [heard])
+	grunt.chance = 0.0
+	heard.clear()
+	for i in 10:
+		MDSSfx.play(&"test_swing", player)
+	check(not heard.has([&"test_grunt", true]), "one with no chance of playing never does")
+	# The player's states, and one that lasts.
+	heard.clear()
+	player.state_changed.emit(&"Fall", &"LedgeGrab")
+	player.state_changed.emit(&"LedgeGrab", &"LedgeClimb")
+	player.state_changed.emit(&"LedgeClimb", &"Idle")
+	check(_names() == [&"player_ledge_grab", &"player_ledge_climb"], "each state of the player asks for its own (%s)" % [_names()])
+	_give(&"player_wall_run", true)
+	player.state_changed.emit(&"Jump", &"WallRun")
+	await physics_frames(30)
+	check(_sounding(&"player_wall_run") == 1, "a looping one goes on")
+	player.state_changed.emit(&"WallRun", &"Fall")
+	await get_tree().create_timer(0.4).timeout
+	check(_sounding(&"player_wall_run") == 0, "until the player leaves that state")
+	# The ground.
+	_give(&"player_footstep_ice")
+	var ice := MDSPlatform.new()
+	ice.size = Vector2(900, 20)
+	ice.surface = &"ice"
+	level.add_child(ice)
+	ice.global_position = Vector2(-2000, 300)
+	player.global_position = Vector2(-2200, 200)
+	await physics_frames(40)
+	heard.clear()
+	Input.action_press("move_right")
+	await physics_frames(50)
+	Input.action_release("move_right")
+	check(_names().has(&"player_footstep_ice") and not _names().has(&"player_footstep"), "on ground with a surface the steps are its own (%s)" % [_names()])
+	ice.surface = &"moss"
+	await physics_frames(10)
+	heard.clear()
+	Input.action_press("move_right")
+	await physics_frames(40)
+	Input.action_release("move_right")
+	check(_names().has(&"player_footstep"), "a surface the bank has no steps for sounds like any other")
+	# A voice each.
+	_give(&"dialogue_blip_old_crow")
+	check(sfx.dialogue_event("Old Crow") == &"dialogue_blip_old_crow" and sfx.dialogue_event("Moth") == &"dialogue_blip", "a speaker the bank has a voice for speaks with it")
+	var box := MDSDialogueBox.new()
+	var line := MDSDialogueLine.new()
+	line.speaker = "Old Crow"
+	var mine := MDSDialogueLine.new()
+	mine.from_player = true
+	box.data = MDSDialogueData.new()
+	box.data.lines = [line, mine]
+	box.line_index = 0
+	var first := box.current_speaker()
+	box.line_index = 1
+	check(first == "Old Crow" and box.current_speaker() == "player", "the dialogue box tells who speaks")
+	box.free()
+	player.global_position = Vector2(0, 450)
+	for c in sfx.get_children():
+		c.call(&"stop")
+
+func _world_objects() -> void:
+	# An enemy that hums, walks and calls.
+	var hum := MDSSoundEvent.make([_tone()])
+	hum.take_over_path(DIR + "/hum.tres")
+	var step := MDSSoundEvent.make([_tone(false)])
+	step.take_over_path(DIR + "/step.tres")
+	var cry := MDSSoundEvent.make([_tone(false)])
+	cry.take_over_path(DIR + "/call.tres")
+	var walker := MDSWalker.new()
+	walker.data = MDSEnemyData.new()
+	walker.data.step_sound = step
+	walker.data.step_stride = 10.0
+	walker.data.call_sound = cry
+	walker.data.call_every = Vector2(0.2, 0.3)
+	walker.data.state_sounds = {&"Test": hum}
+	level.add_child(walker)
+	walker.global_position = Vector2(-1200, 450)
+	await physics_frames(5)
+	heard.clear()
+	await physics_frames(90)
+	check(_names().has(StringName(step.resource_path)), "an enemy's steps sound as it walks (%s)" % [_names()])
+	check(_names().count(StringName(cry.resource_path)) >= 2, "it calls again and again")
+	walker.machine.state_changed.emit(&"Patrol", &"Test")
+	await physics_frames(5)
+	check(_sounding(StringName(hum.resource_path)) == 1, "a state of it with a looping sound hums")
+	walker.machine.state_changed.emit(&"Test", &"Patrol")
+	await get_tree().create_timer(0.4).timeout
+	var lunge := MDSMoveWait.new()
+	lunge.animation = &"Test"
+	walker.move_started.emit(lunge, lunge.animation, 1.0, -1.0)
+	await physics_frames(5)
+	check(_sounding(StringName(hum.resource_path)) == 1, "a fight move sounds by its animation's name")
+	walker.move_ended.emit(lunge)
+	await get_tree().create_timer(0.4).timeout
+	check(_sounding(StringName(hum.resource_path)) == 0, "for as long as it lasts")
+	walker.machine.state_changed.emit(&"Patrol", &"Test")
+	await physics_frames(5)
+	walker.queue_free()
+	await get_tree().create_timer(0.4).timeout
+	check(_sounding(StringName(hum.resource_path)) == 0, "and not once it is gone")
+	# What the puzzles ask for.
+	var lever := MDSSwitch.new()
+	lever.requires = PackedStringArray(["item:no_such_key"])
+	level.add_child(lever)
+	var stone := MDSRewindable.new()
+	level.add_child(stone)
+	var puzzle := MDSPuzzle.new()
+	level.add_child(puzzle)
+	var order := MDSSequence.new()
+	level.add_child(order)
+	var ground := MDSRisingGround.new()
+	level.add_child(ground)
+	_give(&"ground_moves", true)
+	await physics_frames(3)
+	heard.clear()
+	lever.refused.emit()
+	stone.rewinding.emit()
+	stone.rewound.emit()
+	stone.fell_back.emit()
+	puzzle.solved.emit()
+	order.mistaken.emit()
+	var want := [&"locked", &"rewind", &"rewind_done", &"object_falls", &"puzzle_solved", &"puzzle_wrong"]
+	check(_names() == want, "a locked lever, rewinding, falling, solving and mistakes ask for theirs (%s)" % [_names()])
+	ground.started.emit(1)
+	await physics_frames(3)
+	check(_sounding(&"ground_moves") == 1, "ground sounds while it moves")
+	ground.settled.emit(1)
+	await get_tree().create_timer(0.6).timeout
+	check(_sounding(&"ground_moves") == 0, "and is quiet once it rests")
+	_give(&"ground_moves_wood", true)
+	ground.surface = &"wood"
+	ground.started.emit(1)
+	await physics_frames(3)
+	check(_sounding(&"ground_moves_wood") == 1 and _sounding(&"ground_moves") == 0, "a raft has a sound of its own")
+	ground.settled.emit(1)
+	await get_tree().create_timer(0.6).timeout
+	for n: Node in [lever, stone, puzzle, order, ground]:
+		n.queue_free()
+
+func _emitter() -> void:
+	_give(&"test_creak")
+	_give(&"test_hum", true)
+	_give(&"test_drip")
+	var lever := MDSSwitch.new()
+	var e := MDSSoundEmitter.new()
+	e.on_signals = {&"switched": &"test_creak"}
+	e.loop_event = &"test_hum"
+	e.every_event = &"test_drip"
+	e.every = Vector2(0.1, 0.15)
+	lever.add_child(e)
+	level.add_child(lever)
+	await physics_frames(5)
+	heard.clear()
+	lever.switched.emit(true)
+	check(_names().has(&"test_creak") and not _names().has(&"switch"), "an object with an MDSSoundEmitter sounds with it instead of the kit's sound (%s)" % [_names()])
+	await physics_frames(60)
+	check(e.is_looping() and _sounding(&"test_hum") == 1, "it hums")
+	check(_names().count(&"test_drip") >= 3, "and drips now and then (%d)" % _names().count(&"test_drip"))
+	e.loop_when = PackedStringArray(["flag:no_such_flag"])
+	await get_tree().create_timer(0.5).timeout
+	check(not e.is_looping() and _sounding(&"test_hum") == 0, "its hum stops when its conditions aren't met")
+	e.loop_when = []
+	e.loop_while_moving = true
+	await physics_frames(20)
+	check(not e.is_looping(), "one that hums while it moves is quiet at rest")
+	for i in 12:
+		lever.position.x += 2.0
+		await physics_frames(1)
+	check(e.is_looping(), "and hums as it moves")
+	lever.queue_free()
+	await get_tree().create_timer(0.4).timeout
+	check(_sounding(&"test_hum") == 0, "it is gone with its object")
 
 func _frames() -> void:
 	var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)

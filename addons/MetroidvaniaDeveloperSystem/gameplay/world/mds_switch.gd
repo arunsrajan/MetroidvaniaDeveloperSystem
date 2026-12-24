@@ -7,7 +7,7 @@ extends Area2D
 ## objectives complete and dialogue changes. [member trigger]: hit it with an attack (HIT), interact
 ## at it (INTERACT) or step on it (STEP). [member mode]: ONE_SHOT stays on (kept by the flag, also
 ## after a save and load), TOGGLE flips it on and off, TIMED turns it off again after
-## [member time] seconds, CYCLE counts the flag round [member steps] values (0, 1, 2, then 0 again): a
+## [member time] seconds (several on one flag: when the last of them runs out), CYCLE counts the flag round [member steps] values (0, 1, 2, then 0 again): a
 ## wheel with several settings, such as the level of an [MDSRisingGround]
 ## ([code]flag:<name>=2[/code] is met at the third), SET sets the flag to [member value]: several
 ## switches with one flag, each its own setting (a valve for each level). With [member requires] it does nothing until
@@ -19,6 +19,8 @@ extends Area2D
 signal switched(on: bool)
 ## CYCLE: it was turned to [param value].
 signal turned(value: int)
+## The player tried it while [member requires] isn't met.
+signal refused
 
 enum Mode { ONE_SHOT, TOGGLE, TIMED, CYCLE, SET }
 enum Trigger { HIT, INTERACT, STEP }
@@ -44,6 +46,9 @@ enum Trigger { HIT, INTERACT, STEP }
 	set(v):
 		value = v
 		_update_meta()
+## The flag stands at [member value] before any of the switches that set it is used (SET), so that
+## what goes by [code]flag:<name>=<value>[/code] is right from the start.
+@export var at_start := false
 ## Conditions it needs to work: [code]item:crank[/code], [code]flag:power[/code], an ability.
 @export var requires: PackedStringArray = []
 ## Told to the player while [member requires] isn't met (empty: what is missing).
@@ -91,8 +96,8 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	var kit := MDSGameplay.find_from(self)
-	if kit and mode == Mode.CYCLE and not flag.is_empty() and not kit.flags.has(MDSGameplay.normalize_id(flag)):
-		kit.set_flag(flag, start_step)
+	if kit and (mode == Mode.CYCLE or mode == Mode.SET and at_start) and not flag.is_empty() and not kit.flags.has(MDSGameplay.normalize_id(flag)):
+		kit.set_flag(flag, start_step if mode == Mode.CYCLE else value)
 	if kit and mode != Mode.TIMED:
 		is_on = _is_on_at(kit.get_flag(flag))
 		kit.flag_changed.connect(func(f: String, v: Variant) -> void:
@@ -144,7 +149,10 @@ func _is_allowed() -> bool:
 
 ## Flips it as its mode says.
 func activate() -> void:
-	if (mode in [Mode.ONE_SHOT, Mode.SET] and is_on) or not _is_allowed():
+	if mode in [Mode.ONE_SHOT, Mode.SET] and is_on:
+		return
+	if not _is_allowed():
+		refused.emit()
 		return
 	match mode:
 		Mode.ONE_SHOT:
@@ -153,7 +161,12 @@ func activate() -> void:
 			_switch_to(not is_on)
 		Mode.TIMED:
 			_left = time
-			if not is_on:
+			if not has_node(^"Clock"):
+				add_child(Clock.new())
+				add_to_group(&"mds_timed_switch")
+			# (Something else may have put its flag off while it ran.)
+			var kit := MDSGameplay.find_from(self)
+			if not is_on or kit and not flag.is_empty() and not MDSGameplay.truthy(kit.get_flag(flag)):
 				_switch_to(true)
 		Mode.CYCLE:
 			var kit := MDSGameplay.find_from(self)
@@ -224,12 +237,29 @@ func _show_prompt(on: bool) -> void:
 	if _label:
 		_label.visible = on
 
-func _process(delta: float) -> void:
-	if Engine.is_editor_hint() or mode != Mode.TIMED or not is_on:
+## The time of a TIMED switch, which runs on while the plane of the room it is in is out of the world
+## ([MDSPlane]).
+class Clock extends Node:
+	func _init() -> void:
+		name = "Clock"
+		process_mode = Node.PROCESS_MODE_PAUSABLE
+	func _process(delta: float) -> void:
+		(get_parent() as MDSSwitch)._count(delta)
+
+func _count(delta: float) -> void:
+	if mode != Mode.TIMED or not is_on:
 		return
 	_left -= delta
-	if _left <= 0.0:
-		_switch_to(false)
+	if _left > 0.0:
+		return
+	for s in get_tree().get_nodes_in_group(&"mds_timed_switch"):
+		# Another one holds the flag still: this one only goes dark.
+		if s != self and (s as MDSSwitch).is_on and (s as MDSSwitch).flag == flag:
+			is_on = false
+			switched.emit(false)
+			queue_redraw()
+			return
+	_switch_to(false)
 
 func _draw() -> void:
 	var c := on_color if is_on else off_color

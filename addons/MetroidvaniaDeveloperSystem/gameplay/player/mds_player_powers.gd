@@ -14,6 +14,8 @@ extends Node2D
 ##   speed. A hit-stop during it comes back to the slowed speed, not to full speed.
 ## - [code]rewind[/code] (Y, gamepad right stick press), with the [code]rewind[/code] ability: undoes
 ##   the last thing that happened to the nearest [MDSRewindable] in reach.
+## - [code]shift[/code] (H, a gamepad's first paddle), with the [code]layer_shift[/code] ability: steps
+##   into the room's next plane ([MDSPlane]) and back, where nothing solid is in the way.
 ##
 ## The first two count time as the player feels it (real time), not slowed time.
 
@@ -23,6 +25,10 @@ signal slow_time_started
 signal slow_time_ended
 ## [param object] began going back ([MDSRewindable]).
 signal rewound(object: Node2D)
+## The player stepped into plane [param plane] of the room ([MDSPlane]).
+signal shifted(plane: int)
+## The player tried to, and something is in the way there, or the room has no other plane.
+signal shift_refused
 
 ## Seconds a shadow lasts (0: until it is used, the room changes or the player dies).
 @export var shadow_time := 0.0
@@ -33,6 +39,10 @@ signal rewound(object: Node2D)
 @export var slow_duration := 4.0
 ## Seconds after slowed time ends before it can start again.
 @export var slow_cooldown := 3.0
+## Seconds between two steps from plane to plane.
+@export var shift_cooldown := 0.25
+## How far to the side a step to another plane may move the player to fit there (px).
+@export var shift_nudge := 14.0
 ## States the powers can't be used in.
 @export var blocked_states: PackedStringArray = ["Locked", "Rest", "Dead"]
 
@@ -46,6 +56,9 @@ var shadow_left := 0.0
 var slow_left := 0.0
 ## Seconds before slowed time can start again.
 var cooldown_left := 0.0
+
+## Seconds before the next step to another plane.
+var shift_left := 0.0
 
 var _game: Node
 
@@ -73,6 +86,7 @@ func _physics_process(_delta: float) -> void:
 	# One physics tick of real time, whatever the time scale.
 	var real := 1.0 / float(Engine.physics_ticks_per_second)
 	cooldown_left = maxf(0.0, cooldown_left - real)
+	shift_left = maxf(0.0, shift_left - real)
 	if slow_left > 0.0:
 		slow_left -= real
 		if slow_left <= 0.0:
@@ -100,6 +114,10 @@ func _physics_process(_delta: float) -> void:
 	if p.pressed("rewind") and p.has_ability("rewind"):
 		p.buffer.consume("rewind")
 		rewind_nearest()
+	if p.pressed("shift") and p.has_ability("layer_shift") and shift_left <= 0.0:
+		p.buffer.consume("shift")
+		shift_left = shift_cooldown
+		shift_plane()
 
 ## Rewinds the nearest [MDSRewindable] in reach. Returns it, or null with none.
 func rewind_nearest() -> MDSRewindable:
@@ -123,6 +141,62 @@ func _watch_rooms(p: MDSPlayer) -> void:
 
 func _on_room_loaded(_room: String) -> void:
 	clear_shadow()
+	settle_plane.call_deferred()
+
+# --- Planes ----------------------------------------------------------------------------------------
+
+func _kit() -> MDSGameplay:
+	return _player().gameplay if _player() else null
+
+func _room() -> Node:
+	var p := _player()
+	if not p:
+		return null
+	return p.game.room_node if p.game and is_instance_valid(p.game.room_node) else p.get_parent()
+
+## The plane of the room the player is in ([MDSPlane]; 0: the front one).
+func get_plane() -> int:
+	return MDSPlane.current(_kit())
+
+## Steps into the next plane of the room, or into [param to]. Returns whether it did: not where
+## something solid is in the way there, nor in a room with one plane.
+func shift_plane(to := -1) -> bool:
+	var p := _player()
+	var room := _room()
+	var planes := MDSPlane.planes_of(room)
+	var now := get_plane()
+	var next := to if to >= 0 else planes[(planes.find(now) + 1) % planes.size()]
+	if p and _kit() and next != now and planes.has(next):
+		for by: float in [0.0, -0.5, 0.5, -1.0, 1.0]:
+			var off := Vector2(by * shift_nudge, 0.0)
+			if MDSPlane.is_blocked(room, next, p, off) or by != 0.0 and p.test_move(p.global_transform, off):
+				continue
+			p.global_position += off
+			_kit().set_flag(MDSPlane.FLAG, next)
+			shifted.emit(next)
+			return true
+	shift_refused.emit()
+	return false
+
+## After a new room, or being put somewhere else: the player stays in the same plane if the room has it
+## and nothing is in the way there, else goes to one where nothing is.
+func settle_plane() -> void:
+	var p := _player()
+	var kit := _kit()
+	if not p or not kit or not p.is_inside_tree():
+		return
+	var room := _room()
+	var planes := MDSPlane.planes_of(room)
+	var now := get_plane()
+	var order: Array[int] = []
+	if planes.has(now):
+		order.append(now)
+	order.append_array(Array(planes))
+	for q in order:
+		if planes.size() == 1 or not MDSPlane.is_blocked(room, q, p):
+			if q != now:
+				kit.set_flag(MDSPlane.FLAG, q)
+			return
 
 # --- Shadow ---------------------------------------------------------------------------------------
 

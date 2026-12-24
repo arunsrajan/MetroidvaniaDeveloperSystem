@@ -37,11 +37,14 @@ func _grammar() -> void:
 	check(MDSAnnotations.parse_condition("dash") == ["ability", "dash"], "a bare name is still an ability")
 	check(MDSAnnotations.parse_condition("ability:dash") == ["ability", "dash"], "ability:dash unchanged")
 	check(MDSAnnotations.parse_condition("object:Crypt_01/Chest") == ["object", "Crypt_01/Chest"], "object: unchanged")
+	check(MDSAnnotations.parse_condition("!flag:rain") == ["not", "flag:rain"], "!flag:rain")
+	check(MDSAnalysis.requirement_met("!flag:rain", {}), "what must not have happened is no obstacle in the analysis")
 	check(MDSAnnotations.parse_condition("boss:Moss Mother") == ["boss", "Moss Mother"], "boss: unchanged")
 
 func _delegation() -> void:
 	check(MDSGameplay.find(game) == kit, "the game finds its MDSGameplay")
 	check(not game.is_condition_met("item:red_key"), "no red key yet")
+	check(game.is_condition_met("!item:red_key") and game.is_condition_met("!flag:never_set"), "with ! it is met while it isn't so")
 	kit.add_item("red_key")
 	check(game.is_condition_met("item:red_key") and kit.get_item_count("red_key") == 1, "item:red_key after add_item")
 	kit.add_item("health_fragment", 3)

@@ -76,6 +76,9 @@ extends Node
 @export var depth := 0.0
 ## Seconds to turn around when the body's facing changes.
 @export_range(0.0, 1.0, 0.01) var turn_time := 0.12
+## Seconds the model takes from one plane of the room to another ([MDSPlane]): the player's, or that of
+## an enemy that comes after them ([member MDSEnemy.follows_planes]).
+@export_range(0.0, 1.0, 0.01) var plane_time := 0.2
 ## Hides the body's 2D drawing (its Visual) while the model shows.
 @export var hide_2d_visual := true
 ## Off: the model art faces left (-x) in its own scene.
@@ -94,6 +97,15 @@ extends Node
 var instance: Node3D
 ## The model's AnimationPlayer (null: none).
 var player: AnimationPlayer
+## How much of an enemy shows while it stands in a plane in front of the player's (1: all of it).
+@export_range(0.05, 1.0, 0.05) var away_alpha := 0.4
+## The plane of the room the player's model is in or on its way to, and how deep it is now.
+var _plane := 0
+var _plane_room: Node
+var _plane_to := 0.0
+var _plane_at := 0.0
+var _plane_known := false
+var _alpha := 1.0
 ## The state shown last.
 var shown_state: StringName = &""
 var _body: Node2D
@@ -620,6 +632,44 @@ func _set(property: StringName, value: Variant) -> bool:
 	animations = map
 	return true
 
+func _fade_to(alpha: float, dt: float) -> void:
+	if is_equal_approx(_alpha, alpha) or not instance:
+		return
+	_alpha = move_toward(_alpha, alpha, dt * 4.0 if dt > 0.0 else 1.0)
+	for g in instance.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).transparency = 1.0 - _alpha
+
+## Where the body's plane of the room is ([MDSPlane]), gone to in [member plane_time] seconds.
+func _plane_depth(dt: float) -> float:
+	var to := 0.0
+	var p := _body as MDSPlayer
+	if p:
+		var index := MDSPlane.current(p.gameplay)
+		var room: Node = p.game.room_node if p.game and is_instance_valid(p.game.room_node) else p.get_parent()
+		if index != _plane or room != _plane_room:
+			_plane_to = MDSPlane.depth_of(room, index)
+			_plane = index
+			_plane_room = room
+		to = _plane_to
+	else:
+		var own := MDSPlane.of(_body)
+		var en := _body as MDSEnemy
+		to = own.depth if own else 0.0
+		if en and en.own_plane >= 0:
+			if en.own_plane != _plane or not _plane_known:
+				_plane = en.own_plane
+				_plane_to = MDSPlane.depth_of(en._room(), _plane)
+			to = _plane_to
+		if en and en.gameplay and (own or en.own_plane >= 0):
+			# In front of a player who is one plane back: they are seen through it.
+			var p_at := MDSPlane.depth_of(en._room(), MDSPlane.current(en.gameplay))
+			_fade_to(away_alpha if to > p_at + 0.1 else 1.0, dt)
+		if not _plane_known:
+			_plane_known = true
+			_plane_at = to
+	_plane_at = move_toward(_plane_at, to, maxf(absf(to - _plane_at), 0.5) * clampf(dt / maxf(plane_time, 0.001) * 3.0, 0.0, 1.0))
+	return _plane_at
+
 func _on_pre_draw() -> void:
 	if not Engine.is_editor_hint():
 		sync()
@@ -637,19 +687,20 @@ func sync(delta := -1.0) -> void:
 	else:
 		_yaw = lerp_angle(_yaw, target, clampf(dt / turn_time * 3.0, 0.0, 1.0))
 	var at := feet() + Vector2(offset.x * _facing(), offset.y)
-	var where := view.to_world(at, depth) if view else MDS25DSpace.to_3d(at, ppm, depth)
+	var deep := depth + _plane_depth(dt)
+	var where := view.to_world(at, deep) if view else MDS25DSpace.to_3d(at, ppm, deep)
 	var b := view.basis_at(at.x) if view else Basis.IDENTITY
 	instance.transform = Transform3D(b * Basis(Vector3.UP, _yaw), where)
 	# A player on a swing hangs from the hands, tilted with the swing.
 	var swing := (_body as MDSPlayer).machine.current as MDSPlayerSwingState if _body is MDSPlayer and (_body as MDSPlayer).machine else null
 	if swing:
 		var hold := swing.hold_point()
-		var pivot := view.to_world(hold, depth) if view else MDS25DSpace.to_3d(hold, ppm, depth)
+		var pivot := view.to_world(hold, deep) if view else MDS25DSpace.to_3d(hold, ppm, deep)
 		# The feet straight below the hands (the body hangs as far below them as it does now),
 		# then turned with the swing: the 2D position is already round the arc, so it isn't used as is.
 		var body := _body as Node2D
 		var hang := hold + Vector2(0.0, hold.distance_to(body.global_position)) + (feet() - body.global_position) + Vector2(offset.x * _facing(), offset.y)
-		var straight := view.to_world(hang, depth) if view else MDS25DSpace.to_3d(hang, ppm, depth)
+		var straight := view.to_world(hang, deep) if view else MDS25DSpace.to_3d(hang, ppm, deep)
 		var tilt := b * Basis(Vector3.BACK, swing.angle)
 		instance.transform = Transform3D(tilt * Basis(Vector3.UP, _yaw), pivot + tilt * (b.inverse() * (straight - pivot)))
 	instance.visible = _body.is_visible_in_tree()

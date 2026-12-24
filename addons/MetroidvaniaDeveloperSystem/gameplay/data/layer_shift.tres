@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MDSAbilityData" format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/resources/mds_ability_data.gd" id="1_shift1"]
+
+[resource]
+script = ExtResource("1_shift1")
+id = "layer_shift"
+display_name = "Layer Shift"
+description = "Press the shift button to step into the room's other plane, and back, where nothing solid is in the way."
+requires = PackedStringArray()
+input_action = &"shift"
