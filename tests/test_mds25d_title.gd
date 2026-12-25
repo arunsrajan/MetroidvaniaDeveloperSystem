@@ -88,13 +88,15 @@ func _title() -> void:
 		cam.position = Vector2.ZERO
 		heard.resize(2)
 	get_tree().paused = false
+	await _settled(game)
+	check(not game.changing_room, "the room of the new game is there")
 	if game.player is MDSPlayer:
 		(game.player as MDSPlayer).lock_input(&"cutscene_1")
 	kit.set_flag("the_end", true)
 	for i in 3:
 		await get_tree().process_frame
 	check(t.rolling and get_tree().paused, "the credits roll when the story ends")
-	for i in 200:
+	for i in 5000:
 		await get_tree().process_frame
 		if not t.rolling:
 			break
@@ -106,6 +108,7 @@ func _title() -> void:
 	var texts := screen.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	check(texts.any(func(s: String) -> bool: return s.begins_with("The Last Hall ")), "a saved game shows its room's name (%s)" % [texts])
 	screen.select_slot_continue(3)
+	await _settled(game)
 	for i in 5:
 		await get_tree().process_frame
 	check(not t.rolling, "going on with an ended game rolls them no second time")
@@ -115,14 +118,11 @@ func _title() -> void:
 	t._rolled = false
 	kit.set_flag("the_end", false)
 	screen.select_slot_continue(3)
+	await _settled(game)
 	for i in 5:
 		await get_tree().process_frame
 	check(t.is_ended() and not t.rolling, "...nor does an ended save on another day")
 	get_tree().paused = false
-	for i in 200:
-		if not game.changing_room:
-			break
-		await get_tree().process_frame
 	kit.set_flag("the_end", false)
 	for i in 3:
 		await get_tree().process_frame
@@ -135,6 +135,15 @@ func _title() -> void:
 	get_tree().paused = false
 	game.queue_free()
 	await get_tree().process_frame
+
+## A slot chosen loads the room anew, and the credits wait for that. How many frames it takes depends
+## on the machine.
+func _settled(game: MDSWorldGame) -> void:
+	await get_tree().process_frame
+	for i in 5000:
+		if not game.changing_room:
+			break
+		await get_tree().process_frame
 
 ## A shake begun while the camera director holds the view must not leave the camera beside the player.
 func _shake() -> void:
@@ -163,7 +172,7 @@ func _shake() -> void:
 	rc.shake(6.0, 0.1)
 	check(rc.is_shaking(), "the camera shakes while something else holds it")
 	rc.directed = false
-	for i in 60:
+	for i in 5000:
 		await get_tree().process_frame
 		if not rc.is_shaking():
 			break

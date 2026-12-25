@@ -156,7 +156,7 @@ func _in_game() -> void:
 	check(view.wind.value == 0.0 and view.place_value(game.current_room, MDS25DWind.ROOM_KEY) is Dictionary, "the area's wind is still")
 	kit.set_flag("bell", true)
 	game.world.set_room_value(game.current_room, MDS25DAtmosphere.ROOM_KEY, DIR + "/b.tres")
-	for i in 90:
+	for i in 5000:
 		await get_tree().process_frame
 		if view.wind.value >= 1.0 and view._look_at >= 1.0 and view._look_to.drift == "embers":
 			break

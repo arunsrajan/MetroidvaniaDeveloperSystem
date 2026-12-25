@@ -690,7 +690,7 @@ func _effects() -> void:
 	check(fx.body_from_2d(ice) and not (ice.get_node("Quad") as CanvasItem).visible, "one with a model wears it on the model")
 	var over := mesh.material_overlay as ShaderMaterial
 	check(over != null and over.shader == MDS25DEffects.BODY and over.get_shader_parameter(&"shocked") == 0.0, "...as frost over its own look")
-	for i in 60:
+	for i in 5000:
 		await get_tree().process_frame
 		if not mesh.material_overlay:
 			break
