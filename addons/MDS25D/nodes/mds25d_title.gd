@@ -60,6 +60,7 @@ var _rest := false
 var _layer: CanvasLayer
 var _roll: Label
 var _rolled := false
+var _naming := false
 var _logo_rect: TextureRect
 var _options: MDSGameplayScreen
 
@@ -86,6 +87,13 @@ func _begin() -> void:
 		_dress()
 		title.opened.connect(_on_title)
 		title.closed.connect(_on_left)
+		var slots: Variant = title.get(&"_slots_container")
+		if slots is Node:
+			# The list is made anew each time a slot changes.
+			(slots as Node).child_entered_tree.connect(func(_n: Node) -> void:
+				if not _naming:
+					_naming = true
+					_name_rooms.call_deferred())
 		if at_start:
 			title.show_title()
 
@@ -121,6 +129,20 @@ func _world_goes_on(on: bool) -> void:
 	var view := MDS25DView.find(get_tree())
 	if view:
 		view.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
+
+## The saved games name their room as the map does, not by its id.
+func _name_rooms() -> void:
+	_naming = false
+	if not _game or not _game.world:
+		return
+	for slot in range(1, title.slot_count + 1):
+		var id := str(title.read_slot(slot).get("room", ""))
+		var named := _game.get_room_name(id) if _game.world.has_room(id) else id
+		if named == id:
+			continue
+		for label: Label in title.find_children("*", "Label", true, false):
+			if label.text.begins_with(id + " "):
+				label.text = named + label.text.substr(id.length())
 
 func _on_title() -> void:
 	_rest = true

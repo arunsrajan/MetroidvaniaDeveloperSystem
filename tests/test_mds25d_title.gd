@@ -99,6 +99,12 @@ func _title() -> void:
 		if not t.rolling:
 			break
 	check(not t.rolling and heard.slice(2) == ["credits", "shown"], "...go by, and the title shows again (%s)" % [heard])
+	var id := game.current_room
+	game.world.set_room_value(id, "name", "The Last Hall")
+	screen._refresh_slots()
+	await get_tree().process_frame
+	var texts := screen.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	check(texts.any(func(s: String) -> bool: return s.begins_with("The Last Hall ")), "a saved game shows its room's name (%s)" % [texts])
 	screen.select_slot_continue(3)
 	for i in 5:
 		await get_tree().process_frame
