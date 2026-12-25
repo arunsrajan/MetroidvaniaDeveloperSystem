@@ -52,6 +52,7 @@ signal credits_ended
 var rolling := false
 var _game: MDSWorldGame
 var _camera: Camera2D
+var _was_loose := false ## the camera's top_level before the title took it
 var _was_zoom := Vector2.ONE
 var _hidden: Array = []
 var _clock := 0.0
@@ -132,8 +133,14 @@ func _on_left() -> void:
 	_show_others(true)
 	if _camera:
 		_camera.zoom = _was_zoom
-		_camera.top_level = false
-		_camera.position = Vector2.ZERO
+		_camera.top_level = _was_loose
+		if _was_loose:
+			# It follows on its own (a room camera moves it): over the player at once, not from afar.
+			if _game and _game.player and _camera.get_parent() == _game.player:
+				_camera.global_position = _game.player.global_position
+			_camera.reset_smoothing.call_deferred()
+		else:
+			_camera.position = Vector2.ZERO
 		_camera = null
 	_music(null)
 	_rolled = is_ended()
@@ -225,6 +232,7 @@ func _look() -> void:
 		if not _camera:
 			return
 		_was_zoom = _camera.zoom
+		_was_loose = _camera.top_level
 	_camera.top_level = true
 	_camera.zoom = Vector2.ONE * zoom
 	var a := TAU * _clock / drift_time

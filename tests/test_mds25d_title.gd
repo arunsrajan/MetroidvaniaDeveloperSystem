@@ -75,6 +75,17 @@ func _title() -> void:
 	for i in 10:
 		await get_tree().process_frame
 	check(not t.rolling, "no credits before the end")
+	if cam:
+		cam.top_level = true
+		screen.show_title()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		screen.close()
+		await get_tree().process_frame
+		check(cam.top_level, "a camera that follows on its own keeps doing so")
+		cam.top_level = false
+		cam.position = Vector2.ZERO
+		heard.resize(2)
 	get_tree().paused = false
 	kit.set_flag("the_end", true)
 	for i in 3:
