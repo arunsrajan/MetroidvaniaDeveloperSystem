@@ -26,6 +26,7 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **MDS 2.5D: runs ahead of a storm** (`MDS25DWindRun`; quests and gates know the flag they earn), **walls that a dash breaks** (`MDS25DDashWall`) and **deep water** that puts back who can't swim yet (`MDS25DDeepWater`).
 - **MDS 2.5D: a title over the live 3D world, and credits** (`MDS25DTitle`).
 - **MDS 2.5D: ice and shock on the model** (`MDS25DEffects.body_from_2d`): frost creeps over a frozen body in 3D and thaws, in place of the flat square.
+- **MDS 2.5D: soft warnings** (`MDS25DView.soft_zones`): the places an attack warns of glow, gather and burst, in place of plain boxes and circles.
 - **MDS 2.5D keeps the camera on the player after a shake**: a shake begun while the camera director shows a boss used to leave the view beside the player when the director let go (`MDS25DView`).
 - **MDS 2.5D: health in the game's own shape** (`MDS25DHud`): seeds, leaves, drops, flames or pictures in place of masks.
 - **MDS 2.5D: arenas with open sky** (`MDS25DArenaKeep`): no way over the closed doors of a boss fight, and none to be shut out of it.

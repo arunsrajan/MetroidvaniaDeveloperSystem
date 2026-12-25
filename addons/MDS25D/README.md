@@ -243,7 +243,8 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   colour, radius, flicker and pulse, a little in front of the plane (`light_depth`).
 - **Effects:** hit sparks (`MDSHitParticles`) burst in 3D, and the player kicks up dust when landing,
   jumping and running. A body hit by ice or shock wears the frost or the arcs on its model, not in a
-  flat square around it (`effects_3d`, `MDS25DEffects`).
+  flat square around it (`effects_3d`, `MDS25DEffects`). With `soft_zones` on, the places a boss's
+  attack warns of glow with no hard edge, gather and burst, in the attack's own colours.
 - **Art style:** an `MDS25DArtStyle` on the view gives everything toon shading (`bands`, `shade`,
   `rim`) and an ink outline (`outline_color`, `outline_width`; `outline_rooms` for the ground too).
 - **MDS-SRP:** with a Look running, the 3D is drawn inside the pipeline's world layer, so grade,

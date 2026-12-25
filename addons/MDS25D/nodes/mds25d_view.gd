@@ -107,6 +107,9 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 ## Hit particles fly in 3D, the player throws up dust, and ice or shock covers the model it hits
 ## ([MDS25DEffects]).
 @export var effects_3d := true
+## The places an attack warns of glow softly, with no hard edge, in place of MDS's plain shapes and
+## areas ([method MDS25DEffects.zone_from_2d]).
+@export var soft_zones := false
 @export_group("Water")
 ## MDS's 2D water ([MDSWater], [MDSWaterfall], [MDSHotWaterfall]) stands in 3D too
 ## ([MDS25DWater]); its 2D drawing hides while the 3D shows (swimming and pushes still work).
@@ -1073,6 +1076,9 @@ func _on_node_added(n: Node) -> void:
 		return
 	if effects_3d and effects and n is MDSAttackFX:
 		_later(effects.body_from_2d, n)
+		return
+	if soft_zones and effects and n is MDSCombatZone:
+		_later(effects.zone_from_2d, n)
 		return
 	if lights_3d and lights and n is MDSLight:
 		_later(_add_light, n)

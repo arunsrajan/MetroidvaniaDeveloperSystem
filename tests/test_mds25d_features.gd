@@ -696,6 +696,18 @@ func _effects() -> void:
 			break
 	check(mesh.material_overlay == null, "...until it thaws")
 	model.instance = null
+	var zone := MDSCombatZone.marker(Vector2(500, 300), Vector2(60, 200), 0.1, Color.ORANGE)
+	zone.anchor_bottom = true
+	zone.mark_only = false
+	zone.active_time = 0.3
+	room.add_child(zone)
+	var soft := fx.zone_from_2d(zone)
+	check(soft != null and soft.get_parent() == zone and zone.self_modulate.a == 0.0 and is_equal_approx(soft.position.y, -100.0), "a place that warns glows softly where it stands, its box unseen")
+	for i in 60:
+		await get_tree().physics_frame
+		if not is_instance_valid(soft) or float((soft.material as ShaderMaterial).get_shader_parameter(&"burst")) > 0.0:
+			break
+	check(is_instance_valid(soft) and float((soft.material as ShaderMaterial).get_shader_parameter(&"warn")) == 1.0, "...gathers, then bursts as it goes off")
 	room.free()
 	parent.free()
 	view.free()

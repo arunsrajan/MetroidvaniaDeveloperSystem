@@ -11,6 +11,7 @@ extends RefCounted
 const RUN_DUST_EVERY := 0.22
 
 const BODY := preload("res://addons/MDS25D/shaders/mds25d_body.gdshader")
+const ZONE := preload("res://addons/MDS25D/shaders/mds25d_zone.gdshader")
 ## MDS's effects on a body ([constant MDSAttackFX.EFFECTS]) shown on its model.
 const ON_BODY: PackedStringArray = ["freeze_overlay", "electrocute"]
 
@@ -101,6 +102,51 @@ func body_from_2d(fx: MDSAttackFX) -> bool:
 			if is_instance_valid(g) and g.material_overlay == m:
 				g.material_overlay = null)
 	return true
+
+## Draws [param z] (a place that warns, then hurts) as a soft glow in its own colors, in place of its
+## plain shape or its look's hard-edged area ([member MDS25DView.soft_zones]). Returns the glow.
+func zone_from_2d(z: MDSCombatZone) -> Polygon2D:
+	if not is_instance_valid(z) or not z.is_inside_tree() or z.size.x <= 0.0:
+		return null
+	var circle := z.shape == MDSCombatZone.Shape.CIRCLE
+	var box := Vector2(z.size.x, z.size.x) if circle else z.size
+	var glow := z.color
+	var core := glow.lerp(Color.WHITE, 0.75)
+	var area := z.get_look_node()
+	if area:
+		var look := area.material as ShaderMaterial
+		if look and look.get_shader_parameter(&"glow_color") is Color:
+			glow = look.get_shader_parameter(&"glow_color")
+			core = look.get_shader_parameter(&"core_color")
+		area.visible = false
+	z.self_modulate.a = 0.0
+	var spread := 1.0 + 2.0 * maxf(minf(box.x, box.y) * 0.25, 14.0) / minf(box.x, box.y)
+	var m := ShaderMaterial.new()
+	m.shader = ZONE
+	m.set_shader_parameter(&"core_color", Color(core, 1.0))
+	m.set_shader_parameter(&"glow_color", Color(glow, 1.0))
+	m.set_shader_parameter(&"size", box)
+	m.set_shader_parameter(&"spread", spread)
+	m.set_shader_parameter(&"round", circle)
+	m.set_shader_parameter(&"warn", 0.0)
+	m.set_shader_parameter(&"burst", -1.0)
+	m.set_shader_parameter(&"rise", -1.0 if z.anchor_top else 1.0)
+	m.set_shader_parameter(&"seed", float(z.get_instance_id() % 997) * 0.013)
+	var quad := Polygon2D.new()
+	quad.name = "SoftZone"
+	var h := box * 0.5 * spread
+	quad.polygon = PackedVector2Array([-h, Vector2(h.x, -h.y), h, Vector2(-h.x, h.y)])
+	quad.material = m
+	if not circle:
+		quad.position = Vector2(0, box.y * 0.5 if z.anchor_top else (-box.y * 0.5 if z.anchor_bottom else 0.0))
+	z.add_child(quad)
+	var tw := quad.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter(&"warn", v), 0.0, 1.0, maxf(z.telegraph, 0.01))
+	# A wave runs on for a while: it only dies down at its end.
+	var going := func(v: float) -> void: m.set_shader_parameter(&"burst", v)
+	tw.tween_method(going, 0.0, 0.2, maxf(z.active_time - 0.25, 0.01))
+	tw.tween_method(going, 0.2, 0.9, clampf(z.active_time, 0.01, 0.25))
+	return quad
 
 ## A puff of dust at [param at] (2D world px), [param amount] grains.
 func dust(at: Vector2, amount := 10, color := Color(0.78, 0.72, 0.62, 0.9)) -> CPUParticles3D:
