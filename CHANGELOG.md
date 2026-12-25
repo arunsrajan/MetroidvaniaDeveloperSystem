@@ -21,10 +21,18 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **Conditions that ask for the opposite**: `!flag:x`, `!item:x`, `!ability:x`, wherever conditions are taken.
 - **Switches**: `at_start` (the flag of a SET switch stands from the start), the signal `refused`, and timed ones that share a flag hold it until the last of them runs out. An `MDSSequence` counts the switches of the planes under it too.
 - **MDS 2.5D: currents, rafts and planes.** `MDS25DObject` kind `current`, parts of a plane see-through while the player is behind them (`away_alpha`), models that walk from plane to plane (`MDS25DModel.plane_time`, `away_alpha`).
+- **MDS 2.5D: painted places.** `MDS25DAtmosphere` (a sky, sun, haze, shafts, drifting seeds or snow and a backdrop for each area, picked by conditions with `atmosphere_25d` and blended as the player walks over), `MDS25DWind` (`wind_25d`: how much it blows, or once a flag is set), and painted shaders for ground, foliage, characters, hills, sky, light shafts and glass that need no textures.
+- **MDS 2.5D: creatures freed, not killed** (`MDS25DHushed`): an enemy in a glass shell that cracks with each hit; freed, it runs off or stays, and is counted.
+- **MDS 2.5D: runs ahead of a storm** (`MDS25DWindRun`), **walls that a dash breaks** (`MDS25DDashWall`) and **deep water** that puts back who can't swim yet (`MDS25DDeepWater`).
+- **MDS 2.5D: a title over the live 3D world, and credits** (`MDS25DTitle`).
+- **MDS 2.5D: objects play their own clips** (`Idle`, `Open`, `Shut`, `Ring`, `Talk`) and NPCs turn to the player (`MDS25DObject.toward_camera`, `scene_scale`); `MDS25DModel.toward_camera` and `hurt_flash`.
+- **MDS 2.5D: imported scenes share the project's materials by name** and draw many copies at once (`MDS25DSceneImport`, Project Settings `mds25d/import/materials_folder`).
+- **MDS 2.5D MCP tools**: `mds25d_atmosphere`, `mds25d_wind`, `mds25d_hushed` and `mds25d_wind_run`; `mds25d_object` takes `scene_scale` and `toward_camera`. `addons/MDS25D/mcp/mds25d_mcp_main.gd` serves MDS's tools with these added, without the editor.
 
 ### Fixed
 
 - **The HUD, messages and screens fill the screen** when they are saved in the game's scene. They were given anchors but no size, so a boss's health bar was drawn off the screen and long messages were cut at its left edge.
+- **MDS 2.5D**: a player swimming from one streamed room into the next stays in the water (`MDS25DDeepWater`), and a shortcut door with a 3D look of its own no longer shows bars or a switch inside it.
 - **MDS 2.5D**: an object or enemy that is gone in the frame it came (a room left at once) no longer makes the 3D view report an error.
 
 ## [3.7.0] - 2026-12-23

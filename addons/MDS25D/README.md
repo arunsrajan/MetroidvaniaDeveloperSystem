@@ -249,6 +249,54 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   fog and light shafts apply to it. `MDS25DGlow.mark()` (or `MDS25DModel.glow`) makes 3D glow with
   MDS-SRP's bloom.
 
+## Painted places
+
+What an open-air game needs around the rooms: a sky and light of its own for each area, wind that can
+be told to blow, creatures that are freed instead of killed, runs ahead of a storm. All of it is data
+in the world and nodes in the rooms, with no code.
+
+- **Atmospheres:** an `MDS25DAtmosphere` is the light and air of a place: its painted sky, clouds and
+  stars, the sun, the soft light from the sky, haze, colours, a light that stays by the player, light
+  shafts, gusts and what drifts in the air (seeds, petals, leaves, dust, mist, embers, spores, snow, rain, sparks). Name one
+  with the value `atmosphere_25d` on a room, an area or the world, or a list whose first met condition
+  counts, so a valley brightens for good once its wind is back:
+  `[{"when": "fen_awake", "use": "res://areas/fen_awake.tres"}, {"use": "res://areas/fen.tres"}]`.
+  The view blends from one to the next as the player walks over (`MDS25DView.atmosphere_time`), or give
+  the whole game one (`MDS25DView.atmosphere`). `backdrop` is a 3D scene far behind (hills, a skyline,
+  a sleeping giant) that moves slower than the rooms (`backdrop_follow`, `MDS25DDistance`).
+- **Wind:** the value `wind_25d` says how much it blows, from 0 to 1, always (`0.4`) or once a
+  condition is met: `{"flag": "bell_rung", "still": 0.0, "strength": 1.0, "rise_time": 2.5, "delay": 0.9}`.
+  Every shader gets it as the global `mds25d_wind`, and where the player is as `mds25d_player`:
+  painted grass sways and parts round them, clouds move, lines of wind show.
+- **Painted shaders** (`addons/MDS25D/shaders/painted/`): ground, foliage, character, far hills, sky,
+  light shafts, glass and gale. They draw in soft strokes from vertex colours, so a model from Blender
+  needs no textures.
+- **Importing many copies:** with Project Settings > `mds25d/import/materials_folder` set, a material
+  of a `.glb` named as one of that folder's `.tres` files is replaced by it, so one file changes every
+  room. Copies that share a mesh in Blender (Alt+D) become one MultiMesh (`mds25d/instance_repeats`,
+  `mds25d/repeats_chunk`), and a part whose name holds `noshadow` casts no shadow. Each scene has the
+  options in its Import dock (`MDS25DSceneImport`).
+- **Hushed creatures:** an `MDS25DHushed` with an enemy under it holds it in a glass shell, grey. Each
+  hit cracks the shell; the last one bursts it and the creature is free: it runs or flies off, or stays
+  and lives in the room (`after`). It sets `flag` and counts into `counter`, so an ending can ask for
+  `flag:freed>=20`. Bosses work the same.
+- **Wind runs:** an `MDS25DWindRun` is a run ahead of a wall of wind, water or sand along its `points`.
+  It begins once `starts_when` is met (`boss:Old Pike`) and the player is at the start. Caught, they are
+  hurt and put back; at the end `flag` is set and it never comes again.
+- **Walls that a dash breaks:** `MDS25DDashWall`, an `MDSBreakable` that only the states in `moves`
+  break. The dash goes on through it.
+- **Deep water:** `MDS25DDeepWater` over an `MDSWater` puts back a player who can't swim yet and does
+  nothing once `safe_with` is met. Water that goes on into the next room stays water with it.
+- **Titles and credits:** an `MDS25DTitle` beside an `MDSTitleScreen` opens the title as the game
+  starts, with the live 3D world behind it: the camera rests on `look_at`, the `logo` stands over it and
+  the nodes in `hide` wait. When `credits_when` holds (`flag:the_end`) it rolls `credits` over the world
+  and shows the title again. Its Options button opens the kit's options.
+- **Objects with clips:** when the scene of an `MDS25DObject` has an AnimationPlayer, its own clips show
+  the object's state: `Idle`, `Open`, `Shut`, `Ring` (or `On`) and `Talk`. An NPC turns to whoever
+  speaks to it and otherwise a little to the camera (`toward_camera`), and `scene_scale` sets its size.
+- **Models:** `MDS25DModel.toward_camera` turns a character a little to the camera, `hurt_flash` lights
+  it up when it is hit, and an attachment's `needs_ability` shows a weapon only once it is found.
+
 ## In the editor
 
 Enabling the add-on adds a **2.5D** dock (`MDS25DPreview`): the room open in the 2D editor as the
@@ -265,7 +313,8 @@ icons, and paths and props draw where they are in the 2D editor.
 
 ## MCP tools
 
-With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.5D:
+With the add-on enabled, the MDS MCP server gains a tool for each part of MDS 2.5D (to run the server without
+the editor, `godot --headless --path . --script res://addons/MDS25D/mcp/mds25d_mcp_main.gd` has them too):
 
 - `mds25d_settings`: the world's view (on, projection, tilt, angle, ppm).
 - `mds25d_view`: the `MDS25DView` in the game scene (added if it has none): hiding the 2D ground and

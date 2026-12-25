@@ -299,6 +299,25 @@ func _in_game() -> void:
 	kit.set_flag("can_swim", true)
 	await physics_frames(2)
 	check(not deep.is_on() and deep.is_safe(), "...and lets those who can")
+	# A room that loads while the player swims: the water it is in stays known.
+	var pool := MDSSwimZone.new()
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(400, 300)
+	shape.shape = box
+	pool.add_child(shape)
+	pool.position = Vector2(2400, 800)
+	game.room_node.add_child(pool)
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	player.global_position = pool.global_position
+	player.velocity = Vector2.ZERO
+	await physics_frames(3)
+	player.global_position = pool.global_position
+	await physics_frames(1)
+	player.water_zones.clear()
+	game.room_loaded.emit(game.current_room)
+	await physics_frames(3)
+	check(player.water_zones.has(pool), "a room that loads around a swimmer leaves it swimming")
 	game.queue_free()
 	await get_tree().process_frame
 

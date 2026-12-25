@@ -1090,6 +1090,15 @@ func _give_object(n: Node) -> void:
 	for c in n.get_children():
 		if c is MDS25DObject:
 			return
+	# A shortcut door with a look of its own is one thing: its bars and its switch show none.
+	if n.get_parent() is MDSShortcutDoor:
+		for c in n.get_parent().get_children():
+			if c is MDS25DObject:
+				var none := MDS25DObject.new()
+				none.name = "Object25D"
+				none.kind = "none"
+				n.add_child(none)
+				return
 	var o := MDS25DObject.new()
 	o.name = "Object25D"
 	n.add_child(o)

@@ -86,9 +86,9 @@ func _register() -> void:
 			"toward_camera": S.number("Degrees it is turned toward the camera, whichever way it faces", 0.0, 90.0), "hurt_flash": S.number("How brightly it flashes when hurt (painted character shader)", 0.0, 1.0),
 			"attachments": S.array(S.any_object("{scene or shape (%s), point (a bone, or hand_r, hand_l, head, torso, hips, foot_r, foot_l), offset [x,y,z] m, rotation [x,y,z] degrees, scale, states [..], color, glow, glow_color}" % ", ".join(ATTACHMENT_SHAPES))),
 			"on_unsaved": _unsaved_schema()}), [], _model)
-	_add("mds25d_object", "Gives a gameplay object (pickup, bench, door, switch, NPC, swing bar...) its own 3D look (MDS25DObject under it), or changes it: kind (a built-in shape, auto: from its class), scene_3d (a 3D scene; \"\" for the built-in shape), depth m, hide_2d.", AUTHOR,
+	_add("mds25d_object", "Gives a gameplay object (pickup, bench, door, switch, NPC, swing bar...) its own 3D look (MDS25DObject under it), or changes it: kind (a built-in shape, auto: from its class), scene_3d (a 3D scene; \"\" for the built-in shape; its own animations Idle, Open, Shut, Ring, Talk show the object's state), scene_scale (its size, 1: as made), toward_camera (degrees an NPC's scene turns to the camera), depth m, hide_2d.", AUTHOR,
 		where.merged({"node": S.text("The object, a node path"), "kind": S.choice(["auto"] + MDS25DObject.KINDS), "scene_3d": S.text(SCENE_3D_HELP + ", or \"\""),
-			"depth": S.number("m", -10.0, 10.0), "hide_2d": S.boolean(), "on_unsaved": _unsaved_schema()}), ["node"], _object)
+			"scene_scale": S.number("1: as made", 0.05, 20.0), "toward_camera": S.number("degrees", 0.0, 90.0), "depth": S.number("m", -10.0, 10.0), "hide_2d": S.boolean(), "on_unsaved": _unsaved_schema()}), ["node"], _object)
 	_add("mds25d_room_scene", "Gives a room its own 3D scene, shown in place of the room built from its collision (scene_3d; \"\" to build it from collision again). The scene's origin is the room's origin; 1 m is the view's ppm px.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "scene_3d": S.text(SCENE_3D_HELP + ", or \"\"")}, ["room", "scene_3d"], _room_scene)
 	_add("mds25d_room_collision", "Makes a room's 2D collision from its own 3D scene (scene_3d, a model made in Blender or any 3D scene): what crosses the play plane becomes ground, one StaticBody2D named MeshCollision in the room's scene, in place of the last one made. source: auto (the scene's collision shapes, such as Blender's -col objects, else its meshes), collision or meshes. A shape or mesh named for a platform (platform, oneway) is one-way. depth: where the plane is cut, m.", AUTHOR,
@@ -843,7 +843,7 @@ func _object(args: Dictionary, _report: Callable) -> Dictionary:
 	look.kind = kind
 	if args.has("scene_3d"):
 		look.scene = scene
-	var bad := _set_all(look, args, {"depth": ["depth", "float"], "hide_2d": ["hide_2d", "bool"]})
+	var bad := _set_all(look, args, {"depth": ["depth", "float"], "hide_2d": ["hide_2d", "bool"], "scene_scale": ["scene_scale", "float"], "toward_camera": ["toward_camera", "float"]})
 	if not bad.is_empty():
 		return _drop_scene(opened, bad)
 	var out := {"scene": opened.path, "node": str(root.get_path_to(look)), "added": added, "kind": look.kind,

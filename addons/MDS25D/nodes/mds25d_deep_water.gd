@@ -6,6 +6,9 @@ extends MDSHazard
 ## they can. Lay it over an [MDSWater] with [member MDSWater.swimmable] on, its top a little under the
 ## surface so wading is safe. It works for any other place that needs something first: thin air, a
 ## gale, the cold. [member MDSHazard.control] is its own.
+##
+## Water that goes on into the next room ([member MDSWorldGame.stream_rooms]) stays water: a player
+## swimming across the border goes on swimming.
 
 ## Conditions that make it safe (all of them): an ability, [code]flag:...[/code], [code]item:...[/code].
 @export var safe_with: PackedStringArray = ["swim"]
@@ -29,6 +32,7 @@ func _ready() -> void:
 		_asked.equipment_changed.connect(check)
 		if _asked.get_game():
 			_asked.get_game().ability_gained.connect(func(_a: String) -> void: check())
+			_asked.get_game().room_loaded.connect(_swim_on.unbind(1))
 	check()
 
 ## Whether it is safe now.
@@ -41,3 +45,16 @@ func check() -> void:
 		turn_off()
 	else:
 		turn_on()
+
+## A new room makes the player forget the water it is in; the zones it is still in are given back.
+func _swim_on() -> void:
+	for i in 2:
+		if not is_inside_tree():
+			return
+		await get_tree().physics_frame
+	if not is_inside_tree() or not get_parent():
+		return
+	for z in get_parent().find_children("*", "MDSSwimZone", true, false):
+		for b in (z as Area2D).get_overlapping_bodies():
+			if b is MDSPlayer and not (b as MDSPlayer).water_zones.has(z):
+				(b as MDSPlayer).water_zones.append(z)

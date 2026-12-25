@@ -6,7 +6,7 @@ render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
 global uniform vec4 mds25d_haze; // the air's colour, and how much of it lies on the distance
 uniform float bright = 1.0;
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
+void vertex() { wp = VERTEX; } // its own, so the strokes stay on it when it goes along with the camera
 void fragment() {
 	float n = fbm(wp * vec3(.10, .22, .1));
 	ALBEDO = mix(COLOR.rgb * bright, mds25d_haze.rgb, mds25d_haze.a) * mix(.88, 1.10, n);
