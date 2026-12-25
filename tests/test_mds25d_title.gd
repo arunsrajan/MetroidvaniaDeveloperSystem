@@ -1,7 +1,7 @@
 extends "res://tests/test_case.gd"
 ## [MDS25DTitle]: the title over the 3D world, its camera and the displays it hides, the credits that
 ## roll when the story ends; and [MDS25DObject] with a scene of its own: its clips by state, its size,
-## an NPC turning to whoever talks to it.
+## an NPC turning to whoever talks to it. And [MDS25DView] keeping the camera on the player after a shake.
 
 const Fixture := preload("res://tests/game_fixture.gd")
 const DIR := TMP + "/mds25d_title"
@@ -9,6 +9,7 @@ const DIR := TMP + "/mds25d_title"
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	await _title()
+	await _shake()
 	await _objects()
 
 func _title() -> void:
@@ -126,6 +127,43 @@ func _title() -> void:
 	t.end_credits()
 	screen.delete_slot(3)
 	get_tree().paused = false
+	game.queue_free()
+	await get_tree().process_frame
+
+## A shake begun while the camera director holds the view must not leave the camera beside the player.
+func _shake() -> void:
+	Fixture.build()
+	var game := Fixture.make_game()
+	var view := MDS25DView.new()
+	game.add_child(view)
+	add_child(game)
+	await game.room_loaded
+	for i in 200:
+		if not game.changing_room:
+			break
+		await get_tree().process_frame
+	var rc := MDSRoomCamera.new()
+	var cam := Camera2D.new()
+	cam.top_level = true
+	game.player.add_child(cam)
+	rc.camera = cam
+	rc.target = game.player
+	game.add_child(rc)
+	game.room_camera = rc
+	for i in 3:
+		await get_tree().process_frame
+	rc.directed = true
+	cam.offset = Vector2(900, -200)
+	rc.shake(6.0, 0.1)
+	check(rc.is_shaking(), "the camera shakes while something else holds it")
+	rc.directed = false
+	for i in 60:
+		await get_tree().process_frame
+		if not rc.is_shaking():
+			break
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(cam.offset == Vector2.ZERO, "after it the view is on the player again (%s)" % cam.offset)
 	game.queue_free()
 	await get_tree().process_frame
 

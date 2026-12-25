@@ -400,6 +400,7 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	_follow_pipeline()
+	_steady()
 	_time += delta
 	if not _warming.is_empty():
 		_pump_warm()
@@ -417,6 +418,18 @@ func _process(delta: float) -> void:
 			if _player:
 				effects.watch_player(_player)
 		effects.tick(_player, delta)
+
+## Keeps a shake from leaving the view beside the player. The room camera puts back the offset the
+## camera had when the shake began; begun while the camera director holds the view (a boss off
+## screen, say), that is the director's, and once it lets go everything stands that far off.
+func _steady() -> void:
+	var rc: MDSRoomCamera = game.room_camera if game else null
+	if not rc or rc.directed or rc.using_phantom or not is_instance_valid(rc.camera) or bool(rc.get(&"_busy")):
+		return
+	if rc.get(&"_shake_base") != Vector2.ZERO:
+		rc.set(&"_shake_base", Vector2.ZERO)
+	if not rc.is_shaking() and rc.camera.offset != Vector2.ZERO:
+		rc.camera.offset = Vector2.ZERO
 
 # --- Atmosphere and wind --------------------------------------------------------------------------
 
