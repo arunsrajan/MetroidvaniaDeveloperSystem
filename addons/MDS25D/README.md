@@ -287,6 +287,9 @@ in the world and nodes in the rooms, with no code.
   break. The dash goes on through it.
 - **Deep water:** `MDS25DDeepWater` over an `MDSWater` puts back a player who can't swim yet and does
   nothing once `safe_with` is met. Water that goes on into the next room stays water with it.
+- **Jumps that forgive:** two states to add under the player's StateMachine. `MDS25DAirJumpState`
+  (named AirJump) lets the double jump come while the player still rises and shows the model's AirJump
+  clip; `MDS25DWallKickState` (WallKick) lets a wall jump come up to `grace` seconds after the wall.
 - **Titles and credits:** an `MDS25DTitle` beside an `MDSTitleScreen` opens the title as the game
   starts, with the live 3D world behind it: the camera rests on `look_at`, the `logo` stands over it and
   the nodes in `hide` wait. When `credits_when` holds (`flag:the_end`) it rolls `credits` over the world
