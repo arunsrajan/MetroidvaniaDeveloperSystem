@@ -37,6 +37,7 @@ func _run() -> void:
 	await physics_frames(5)
 	await _air_jump()
 	await _wall_kick(kick)
+	await _safe_ground()
 	_put(Vector2.ZERO)
 	game.queue_free()
 	await get_tree().process_frame
@@ -102,3 +103,28 @@ func _wall_kick(kick: MDS25DWallKickState) -> void:
 		else:
 			check(player.machine.is_in(&"Fall"), "too late, it doesn't")
 	game.abilities.erase("wall_jump")
+
+func _safe_ground() -> void:
+	var ledge := StaticBody2D.new()
+	var cs := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(160, 40)
+	cs.shape = shape
+	ledge.add_child(cs)
+	ledge.position = Vector2(700, 300)
+	room.add_child(ledge)
+	var keep := MDS25DSafeGround.new()
+	player.add_child(keep)
+	var top := room.global_position + Vector2(700, 280 - player.body_size.y * 0.5)
+	var edge := top + Vector2(80 + player.body_size.x * 0.5 - 2, 0)
+	_put(edge - room.global_position)
+	player.velocity = Vector2.ZERO
+	await physics_frames(2)
+	check(not keep.holds(edge) and keep.holds(top), "a toe on a ledge isn't safe ground, its middle is")
+	player.safe_position = edge
+	await physics_frames(2)
+	check(player.safe_position.x < edge.x - 8.0 and keep.holds(player.safe_position), "the spot moves in from the edge (%.0f px)" % (edge.x - player.safe_position.x))
+	player.respawn_to_safe_ground()
+	await physics_frames(20)
+	check(player.is_on_floor() and player.global_position.y < top.y + 6.0, "put back there, the player stands")
+	keep.queue_free()

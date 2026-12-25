@@ -290,6 +290,8 @@ in the world and nodes in the rooms, with no code.
 - **Jumps that forgive:** two states to add under the player's StateMachine. `MDS25DAirJumpState`
   (named AirJump) lets the double jump come while the player still rises and shows the model's AirJump
   clip; `MDS25DWallKickState` (WallKick) lets a wall jump come up to `grace` seconds after the wall.
+- **Safe ground:** an `MDS25DSafeGround` under the player keeps the spot that hazards send it back to
+  away from edges, so nobody is put back on a ledge only to slip off again.
 - **Health in the game's own shape:** `MDS25DHud`, an `MDSHud` whose marks are seeds, leaves, drops,
   flames or your own pictures.
 - **Titles and credits:** an `MDS25DTitle` beside an `MDSTitleScreen` opens the title as the game

@@ -26,6 +26,7 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **MDS 2.5D: runs ahead of a storm** (`MDS25DWindRun`), **walls that a dash breaks** (`MDS25DDashWall`) and **deep water** that puts back who can't swim yet (`MDS25DDeepWater`).
 - **MDS 2.5D: a title over the live 3D world, and credits** (`MDS25DTitle`).
 - **MDS 2.5D: health in the game's own shape** (`MDS25DHud`): seeds, leaves, drops, flames or pictures in place of masks.
+- **MDS 2.5D: safe ground clear of edges** (`MDS25DSafeGround`): hazards no longer send the player back to the very lip of a ledge.
 - **MDS 2.5D: two states for the player.** `MDS25DAirJumpState` jumps in the air also while the player still rises, with a clip of its own, and `MDS25DWallKickState` lets a wall jump come a moment after the wall.
 - **MDS 2.5D: objects play their own clips** (`Idle`, `Open`, `Shut`, `Ring`, `Talk`) and NPCs turn to the player (`MDS25DObject.toward_camera`, `scene_scale`); `MDS25DModel.toward_camera` and `hurt_flash`.
 - **MDS 2.5D: imported scenes share the project's materials by name** and draw many copies at once (`MDS25DSceneImport`, Project Settings `mds25d/import/materials_folder`).
