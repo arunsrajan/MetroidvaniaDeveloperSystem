@@ -104,7 +104,8 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 ## How strong the 3D lights are, compared with the 2D ones.
 @export_range(0.0, 16.0, 0.05) var light_energy_scale := 1.5
 @export_group("Effects")
-## Hit particles fly in 3D, and the player throws up dust ([MDS25DEffects]).
+## Hit particles fly in 3D, the player throws up dust, and ice or shock covers the model it hits
+## ([MDS25DEffects]).
 @export var effects_3d := true
 @export_group("Water")
 ## MDS's 2D water ([MDSWater], [MDSWaterfall], [MDSHotWaterfall]) stands in 3D too
@@ -1069,6 +1070,9 @@ func _on_node_added(n: Node) -> void:
 	if effects_3d and effects and n is MDSHitParticles:
 		# Placed just after it is added.
 		_later(_burst_3d, n)
+		return
+	if effects_3d and effects and n is MDSAttackFX:
+		_later(effects.body_from_2d, n)
 		return
 	if lights_3d and lights and n is MDSLight:
 		_later(_add_light, n)

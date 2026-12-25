@@ -4,10 +4,15 @@ extends RefCounted
 ## 3D effects for MDS 2.5D: every burst of [MDSHitParticles] (blood, sparks, embers, ink...) flies
 ## in 3D too, out of the play plane toward and away from the camera, in the burst's colors and
 ## glow; and the player throws up dust when landing, jumping and running. The 2D burst is hidden
-## (it would be drawn flat over the 3D). [MDS25DView] runs it with [member MDS25DView.effects_3d].
+## (it would be drawn flat over the 3D). A body frozen or shocked wears it on its model
+## ([method body_from_2d]), not in a flat square around it. [MDS25DView] runs it with [member MDS25DView.effects_3d].
 
 ## Seconds between dust puffs while running.
 const RUN_DUST_EVERY := 0.22
+
+const BODY := preload("res://addons/MDS25D/shaders/mds25d_body.gdshader")
+## MDS's effects on a body ([constant MDSAttackFX.EFFECTS]) shown on its model.
+const ON_BODY: PackedStringArray = ["freeze_overlay", "electrocute"]
 
 var view: MDS25DView
 var parent: Node3D
@@ -60,6 +65,42 @@ func from_2d(p: CPUParticles2D) -> CPUParticles3D:
 	_launch(b)
 	p.modulate.a = 0.0
 	return b
+
+## Shows [param fx] (an [MDSAttackFX] of [constant ON_BODY]) on the 3D model of the body it is on,
+## for as long and in the colors it plays, and hides the flat one. Returns whether that body has a
+## model.
+func body_from_2d(fx: MDSAttackFX) -> bool:
+	if not is_instance_valid(fx) or not fx.effect in ON_BODY or not fx.get_parent():
+		return false
+	var model: MDS25DModel
+	for c in fx.get_parent().get_children():
+		if c is MDS25DModel and is_instance_valid((c as MDS25DModel).instance):
+			model = c
+	if not model:
+		return false
+	var m := ShaderMaterial.new()
+	m.shader = BODY
+	m.set_shader_parameter(&"shocked", 1.0 if fx.effect == "electrocute" else 0.0)
+	var flat := fx.get_material_fx()
+	for key in [&"core_color", &"glow_color"]:
+		if flat:
+			m.set_shader_parameter(key, flat.get_shader_parameter(key))
+	var meshes := model.instance.find_children("*", "MeshInstance3D", true, false)
+	if model.instance is MeshInstance3D:
+		meshes.append(model.instance)
+	for g: MeshInstance3D in meshes:
+		g.material_overlay = m
+	for c in fx.get_children():
+		if c is CanvasItem:
+			(c as CanvasItem).visible = false
+	var tw := model.instance.create_tween()
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter(&"progress", v), fx.progress, 1.0, maxf(fx.duration * (1.0 - fx.progress), 0.01))
+	tw.tween_callback(func() -> void:
+		for g: MeshInstance3D in meshes:
+			# A later one may be on it already.
+			if is_instance_valid(g) and g.material_overlay == m:
+				g.material_overlay = null)
+	return true
 
 ## A puff of dust at [param at] (2D world px), [param amount] grains.
 func dust(at: Vector2, amount := 10, color := Color(0.78, 0.72, 0.62, 0.9)) -> CPUParticles3D:
