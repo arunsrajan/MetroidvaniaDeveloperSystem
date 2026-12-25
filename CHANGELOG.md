@@ -6,6 +6,11 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Added
 
+- **Holding things still in time**: the **`time_anchor`** ability (action `anchor`: N, a gamepad's second paddle) stops the nearest `MDSAnchorable` or enemy for a few seconds (`MDSPlayerPowers.anchor_time`), one at a time. Held it hurts nobody and can be stood on. Every enemy can be held (`MDSEnemy.can_be_held`; bosses can't). `test_anchor` checks it.
+- **Fights in waves** (`MDSWaveArena`): its doors close, the enemies placed under its `Wave1`, `Wave2`... come one wave after another, and after the last the doors open for good.
+- **`MDSPendulum`** swings what is under it about itself: a great bell, a blade, a platform to ride on. **`MDSGong`**: struck by an attack it stuns every enemy its ring reaches.
+- **Areas that close on themselves** (area value `ring`): walking on past the last room comes in at the first, a walk all the way round a tower. In MDS 2.5D the area stands as a real circle round its hollow, with no cut. `test_rings` checks it.
+- **MDS 2.5D: an area's own light and what stands behind it.** The area values `look_3d` (sun, sky, fog, exposure...; a room can have its own, `MDS25DLook`) and `backdrop_3d` (a 3D scene behind all its rooms), set with the MCP tool `mds25d_area`. Parts of a room's 3D scene that move now go along the bend of its play plane.
 - **A weapon found on the way**: `MDSAttackController.required_ability` (an ability id; empty: none) keeps the player from attacking until it has that ability, and `MDS25DAttachment.needs_ability` shows the weapon on the 3D model from then on.
 - **Enemies that come later**: `MDSEnemy.appears_when`, conditions for it to be there (an ability, a story flag, a beaten boss...). Until they are met it is not seen, hit or running, so a room already solved can turn dangerous on the way back.
 - **Walkers with a beat and a weapon**: `MDSWalker.patrol_range` keeps its patrol within so many pixels of its place, and `strike_reach` lets its attack hit ahead of its body, only while it strikes.
@@ -35,9 +40,20 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **MDS 2.5D: objects play their own clips** (`Idle`, `Open`, `Shut`, `Ring`, `Talk`) and NPCs turn to the player (`MDS25DObject.toward_camera`, `scene_scale`); `MDS25DModel.toward_camera` and `hurt_flash`.
 - **MDS 2.5D: imported scenes share the project's materials by name** and draw many copies at once (`MDS25DSceneImport`, Project Settings `mds25d/import/materials_folder`).
 - **MDS 2.5D MCP tools**: `mds25d_atmosphere`, `mds25d_wind`, `mds25d_hushed` and `mds25d_wind_run`; `mds25d_object` takes `scene_scale` and `toward_camera`. `addons/MDS25D/mcp/mds25d_mcp_main.gd` serves MDS's tools with these added, without the editor.
+- **MDS 2.5D: clips that play once** (`"once": true` in a clip's settings): each time the flag is set it plays from its start, and never back when the flag is cleared: a gong that is struck.
+- **MDS 2.5D: hatches**: an `MDSArenaDoor` wider than it is tall slides aside, and a scene of its own with the nodes `Moving` and `Other` opens to both sides.
+- **Statues that come alive**: `MDSAmbusher` gains `hidden_alpha` (1: it waits in plain sight), `reveal_time` (the warning before it lunges) and `lunge_lift`.
+- **Nests** (`MDSSpawner`): `start_range` starts it as the player comes near, `endless` sends the last wave again and again, until its `source` (an `MDSBreakable`, say) is gone.
+- **Chargers that get out of breath**: `MDSCharger.rest_time`, the seconds it stands after a charge that hit no wall.
+- **Fixed: a step switch the player already stands on as they come into its room** (from a hole in the floor, say) worked no more once an unsolved `MDSPuzzle` there had reset its flag; it goes on again.
+- **Puzzles of broken things**: `MDSPuzzle.solved_when` is looked at again as something is collected or broken for good (`object:Room_09/Nest1`).
+- **`MDSAppears`**: put under any object, it is only there while its conditions are met: a reward that lies there once the fight is won.
 
 ### Fixed
 
+- **The game no longer stops for good between big 3D rooms**: starting in, or walking up to, a room with many big neighbours could freeze it. Rooms loaded in the background took every thread Godot loads with, while the drawing waited for one of them. They now wait in line (`MDSBackgroundLoad.most_at_once()`, one fewer than there are threads for it), the rooms next door first.
+- **A room that begins with a conversation is no longer black**: a conversation (or anything else that pauses the game) where the player arrives also stopped the dark of the room change from clearing. An `MDSDialogueTrigger` that talks by itself now also waits there until the room is seen and the player stands.
+- **MDS 2.5D: the preview dock shows the rooms of a ring curved**, as the game does. What stands in them and the collision over them were drawn straight, and following the 2D view to a long room's far end showed nothing.
 - **The HUD, messages and screens fill the screen** when they are saved in the game's scene. They were given anchors but no size, so a boss's health bar was drawn off the screen and long messages were cut at its left edge.
 - **MDS 2.5D**: a player swimming from one streamed room into the next stays in the water (`MDS25DDeepWater`), and a shortcut door with a 3D look of its own no longer shows bars or a switch inside it.
 - **MDS 2.5D**: an object or enemy that is gone in the frame it came (a room left at once) no longer makes the 3D view report an error.

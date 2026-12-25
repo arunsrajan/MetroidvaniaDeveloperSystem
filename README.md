@@ -1036,6 +1036,7 @@ It handles:
 - **Missing gate nodes:** a gate connected on the map with no `MDSGate` node in its scene prints a warning naming the room and gate.
 - **Seamless rooms** (`seamless_rooms`): walking into a touching room loads it without a gate.
 - **Open worlds** (`stream_rooms`): the rooms around the player stay loaded, in place beside the room it is in, so a side-scroller's world goes on with no loads and no walls between its rooms.
+- **Areas that close on themselves** (area value `ring`): `true` from its first room's left edge to its last one's right edge, or `{"x": 0, "width": 8960}`. Walking on past one edge comes in at the other, the rooms there loaded beside as any others: a walk all the way round a tower. In 2D the picture changes there; MDS 2.5D stands the area up as a real circle, and there is no cut.
   - **What is loaded:** the rooms on its layer within `stream_margin` (640 px) of its rectangles. They load in the background (`ResourceLoader` threads), one put in per frame, and the ones left far behind are freed. Keep `stream_margin` at least half the view, so the camera never shows a room before it has loaded.
   - **Walking on:** walking into one makes it the current room where it is: nothing is loaded again, the player keeps going as it was, and the camera glides over. A gate on the side the two rooms share is walked through, not taken. Rooms not loaded yet, doors (`interact` gates) and linked gates work as before.
   - **The camera** looks across the room and the rooms it touches (`get_camera_bounds()`: their bounding box), with an `MDSRoomCamera` or a plain `Camera2D`.
@@ -1676,6 +1677,10 @@ Room objects:
 - **`MDSPlane`**: what is in only one plane of a room. With the `layer_shift` ability the player steps between them (the `shift` action: H, a gamepad's first paddle) where nothing solid is in the way; what is in another plane waits. The plane is the flag `plane`. An enemy with `follows_planes` comes after the player.
 - **`MDSPour`**: a switch that pours from one vessel into another, as much as fits (a jar of five, a jar of three, and exactly four are wanted); how much is in each is a flag.
 - **`MDSRewindable`**, under an object: the player puts it back as it was with the `rewind` ability (Y, gamepad right stick press), for good or for `hold_time` seconds, or plays a moving body's last seconds backward.
+- **`MDSAnchorable`**, under an object: the player holds it still in time for a few seconds with the `time_anchor` ability (the `anchor` action: N, a gamepad's second paddle), one thing at a time. Held, it hurts nobody and is solid, so what was in the way is a step. Every enemy can be held without one (`MDSEnemy.can_be_held`; bosses can't); `flag` is set while it holds.
+- **`MDSPendulum`**: swings what is under it about itself (`angle`, `period`, `phase`): a great bell, a blade, a platform to ride on, which stays level. `swings_when` stops and starts it.
+- **`MDSAppears`**, under any object: it is only there while its conditions (`when`) are met. A reward that lies there once the fight is won, a traveller who has moved on.
+- **`MDSGong`**: struck by an attack it sends out a ring that stuns every enemy it reaches; then it has to come to rest (`time`).
 - **`MDSTimeLoop`**: someone or something stuck in the same few seconds, freed by rewinding at the right moment, in one or more stages, with or without having to be hit while it hangs open. Story flags tell clips, hazards and barriers where it is.
 - **`MDSSecretCover`**: the foreground over a hidden place fades as the player walks in and stays open in the save. It takes the Foreground layer's tiles and the foreground shapes inside its `size` when the game runs, has no collision, counts as a secret toward completion and plays `secret_found`. With the Room view's **Select** tool, select the foreground over a hidden room and press **Make secret cover**.
 - **`MDSShortcutDoor`**: a shortcut in one node, a barrier with a switch on one side (`switch_side`). The switch sets the door's own `flag` (named for it when left empty), so it opens only from that side and stays open in the save; the analysis treats the way as one-way until then.
@@ -1915,6 +1920,8 @@ class Hop extends MDSEnemyState:
 ```
 
 Give it an `MDSEnemyData` (stats, drops, currency) and place it in a room scene.
+
+**Fights in waves:** an **`MDSWaveArena`** shuts its `doors` as the player walks in and brings its enemies wave by wave: each child node (`Wave1`, `Wave2`...) holds the enemies of one, placed where they are to stand. The last one fallen, the doors open for good and `flag` is set; an `MDSPuzzle` solved when that flag is set saves the game. If the player dies, it starts over.
 
 **Bosses:** `MDSBoss` (an `MDSEnemy` in the `boss` group; `boss_name` is also its `mds_boss_name` metadata) fights in phases (`MDSBossPhase`: a health threshold, its attack states and speed). An **`MDSBossArena`** starts the fight when the player walks in: its `MDSArenaDoor`s shut, `MDSMusic.play_boss()` plays, the camera director frames the fight, and the HUD shows the boss bar. When the boss falls it is recorded (`is_boss_defeated()`, `boss:<name>`), the music ends, the doors open and the arena can grant an ability. If the player dies, the fight starts over on the next visit. Doors that stay shut until the boss is beaten are ordinary `MDSGateBarrier`s with `requires = ["boss:<name>"]`.
 

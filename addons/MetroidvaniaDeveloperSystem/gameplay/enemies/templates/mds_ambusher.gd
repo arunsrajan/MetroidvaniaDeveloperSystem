@@ -9,6 +9,13 @@ extends MDSEnemy
 @export var reveal_range := 150.0
 @export var lunge_speed := 320.0
 @export var hide_after := 2.5
+## How much of it shows while it lies in wait: 0.15 all but gone (in the ground), 1 in plain sight, a
+## statue among statues. Below 0.5 its 3D model (MDS 2.5D) isn't shown.
+@export_range(0.0, 1.0, 0.01) var hidden_alpha := 0.15
+## Seconds between the player coming near and its lunge: the warning.
+@export_range(0.05, 5.0, 0.05, "or_greater") var reveal_time := 0.35
+## How hard it leaps up as it lunges (px/s).
+@export_range(0.0, 1200.0, 10.0, "or_greater") var lunge_lift := 260.0
 
 func _init() -> void:
 	super()
@@ -27,7 +34,7 @@ func _make_states() -> Array[Node]:
 
 ## Hidden or not: invisible, not hittable, harmless.
 func set_hidden(on: bool) -> void:
-	modulate.a = 0.15 if on else 1.0
+	modulate.a = hidden_alpha if on else 1.0
 	hurtbox.enabled = not on
 	contact.active = not on
 
@@ -48,13 +55,13 @@ class Reveal extends MDSEnemyState:
 		enemy.face_player()
 		enemy.fall(delta)
 		enemy.move()
-		if elapsed() >= 0.35:
+		if elapsed() >= (enemy as MDSAmbusher).reveal_time:
 			go(&"Attack")
 
 class Attack extends MDSEnemyState:
 	func enter(_previous: StringName, _data: Dictionary) -> void:
 		enemy.face_player()
-		enemy.velocity = Vector2(enemy.facing * (enemy as MDSAmbusher).lunge_speed, -260.0)
+		enemy.velocity = Vector2(enemy.facing * (enemy as MDSAmbusher).lunge_speed, -(enemy as MDSAmbusher).lunge_lift)
 	func physics_update(delta: float) -> void:
 		enemy.fall(delta)
 		enemy.move()
@@ -68,6 +75,6 @@ class Retreat extends MDSEnemyState:
 		enemy.fall(delta)
 		enemy.halt(delta)
 		enemy.move()
-		enemy.modulate.a = maxf(0.15, 1.0 - elapsed() * 2.0)
+		enemy.modulate.a = maxf((enemy as MDSAmbusher).hidden_alpha, 1.0 - elapsed() * 2.0)
 		if elapsed() > 0.45:
 			go(&"Hidden")

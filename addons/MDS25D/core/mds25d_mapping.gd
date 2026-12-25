@@ -11,6 +11,9 @@ extends RefCounted
 ## - [b]A depth path[/b] ([MDS25DPath], [method set_path]): the play plane bends in 3D at the path's
 ##   bends (a corridor turning into the screen or out of it). The 2D game still runs straight; only
 ##   the drawing bends, and the camera turns with it.
+## - [b]An area that is a ring[/b] ([method MDSWorld.get_area_ring], [method set_ring]): the play plane
+##   goes once round a circle over the area's width, so its right edge meets its left one: a walk
+##   round a tower, seen from outside, with what the tower holds in the middle behind it.
 
 ## Pixels in one metre.
 var ppm := MDS25DSpace.DEFAULT_PPM
@@ -61,6 +64,15 @@ func set_bends(bends: Array) -> void:
 		pos = _arc(bend, length)
 		heading += turn
 		u_end = u0 + length
+
+## Bends the play plane into a circle that is [param width] px round, x and x + width the same place in
+## 3D, from [param x] px. It is laid a turn further to each side too, for a view over its edges.
+func set_ring(x: float, width: float) -> void:
+	set_bends([Vector3(x + width * 0.5, 1080.0, width / TAU)] if width > 0.0 else [])
+
+## How far (m) the middle of a ring [param width] px round is behind the play plane.
+func ring_radius(width: float) -> float:
+	return width / TAU / ppm
 
 ## Whether the play plane bends anywhere.
 func has_bends() -> bool:
@@ -140,3 +152,7 @@ func normal_at(x: float) -> Vector3:
 ## tilt.
 func basis_at(x: float) -> Basis:
 	return Basis.from_scale(Vector3(1.0, stretch(), 1.0)) * Basis(Vector3.UP, heading_at(x))
+
+## Where a thing standing at the 2D point [param p] (px) is and how it is turned, in one.
+func place_at(p: Vector2, depth := 0.0) -> Transform3D:
+	return Transform3D(basis_at(p.x), to_world(p, depth))

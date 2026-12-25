@@ -251,6 +251,44 @@ func _autosave() -> void:
 	check(one.is_solved() and int(kit.get_flag("ground")) == 1, "loading the save finds it solved")
 	check(absf(game.player.global_position.x - one.global_position.x) < 4.0, "and the player at it")
 	check((_node("Ground") as MDSRisingGround).height == 80.0 and (_node("Arch") as Node2D).position.y < 400.0, "with the room as it was")
+	# One that is solved by something broken for good.
+	var three := MDSPuzzle.new()
+	three.solved_when = PackedStringArray(["object:Garden_01/Pot"])
+	three.save_when_solved = false
+	three.position = Vector2(620, FLOOR)
+	var pot := MDSBreakable.new()
+	pot.name = "Pot"
+	pot.position = Vector2(100, FLOOR - 200)
+	game.room_node.add_child(pot)
+	game.room_node.add_child(three)
+	await physics_frames(3)
+	check(not three.is_solved(), "a puzzle waits for what is to be broken")
+	pot.break_now()
+	await physics_frames(3)
+	check(three.is_solved(), "and is solved as it breaks")
+	# Who steps on a plate while still coming in stands on it as the room is entered, and as an unsolved
+	# puzzle there puts its flags off.
+	var plate := MDSSwitch.new()
+	plate.flag = "lever_c"
+	plate.trigger = MDSSwitch.Trigger.STEP
+	plate.size = Vector2(120, 80)
+	plate.position = Vector2(860, FLOOR - 40)
+	var flip := plate.duplicate() as MDSSwitch
+	flip.flag = "flips"
+	flip.mode = MDSSwitch.Mode.TOGGLE
+	game.room_node.add_child(plate)
+	game.room_node.add_child(flip)
+	await _put(860)
+	await physics_frames(5)
+	check(MDSGameplay.truthy(kit.get_flag("lever_c")) and MDSGameplay.truthy(kit.get_flag("flips")), "stepped on")
+	var saw := [false]
+	var watch := func(f: String, v: Variant) -> void: saw[0] = saw[0] or f == "lever_c" and not MDSGameplay.truthy(v)
+	kit.flag_changed.connect(watch)
+	game.room_loaded.emit(game.current_room)
+	await physics_frames(3)
+	kit.flag_changed.disconnect(watch)
+	check(saw[0] and MDSGameplay.truthy(kit.get_flag("lever_c")) and plate.is_on, "it is put off as the room is entered, and on again by who stands on it")
+	check(MDSGameplay.truthy(kit.get_flag("flips")), "one that turns on and off doesn't turn twice")
 	check(game.has_ability("rewind") and game.is_condition_met("flag:ground=1"), "abilities and the level's condition too")
 
 func _start() -> void:

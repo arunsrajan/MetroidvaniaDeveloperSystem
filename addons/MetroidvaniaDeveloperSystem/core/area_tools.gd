@@ -129,13 +129,15 @@ static func apart_from(world: MDSWorld, ids: Array[String]) -> Array[String]:
 			out.append(id)
 	return out
 
-## Whether rooms [param a] and [param b] touch on the map (a side shared, or overlapping).
-static func rooms_touch(world: MDSWorld, a: String, b: String) -> bool:
-	if not world.get_room_bounds(a).grow(1.0).intersects(world.get_room_bounds(b)):
+## Whether rooms [param a] and [param b] touch on the map (a side shared, or overlapping), with
+## [param b] moved by [param by] (over the edge of an area that is a ring: [method MDSWorld.get_area_ring]).
+static func rooms_touch(world: MDSWorld, a: String, b: String, by := Vector2.ZERO) -> bool:
+	var bb := world.get_room_bounds(b)
+	if not world.get_room_bounds(a).grow(1.0).intersects(Rect2(bb.position + by, bb.size)):
 		return false
 	for ra in world.get_world_rects(a):
 		for rb in world.get_world_rects(b):
-			var i := ra.grow(0.5).intersection(rb.grow(0.5))
+			var i := ra.grow(0.5).intersection(Rect2(rb.position + by, rb.size).grow(0.5))
 			# More than a corner: a length of side shared.
 			if i.size.x > 1.5 or i.size.y > 1.5:
 				return true

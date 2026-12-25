@@ -653,7 +653,7 @@ func _track_safe_ground(delta: float) -> void:
 		var c := get_slide_collision(i)
 		var col := c.get_collider()
 		var layer := 0
-		if col is CollisionObject2D and not col is AnimatableBody2D:
+		if col is CollisionObject2D and not col is AnimatableBody2D and not col is MDSEnemy:
 			layer = (col as CollisionObject2D).collision_layer
 		elif col is TileMapLayer and (col as TileMapLayer).has_body_rid(c.get_collider_rid()):
 			# A body of its tiles, if they still have it: changing them remakes their bodies.

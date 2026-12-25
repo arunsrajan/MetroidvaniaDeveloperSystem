@@ -41,6 +41,7 @@ const ACTIONS := {
 	"time": [[KEY_T], [JOY_BUTTON_LEFT_STICK], []],
 	"rewind": [[KEY_Y], [JOY_BUTTON_RIGHT_STICK], []],
 	"shift": [[KEY_H], [JOY_BUTTON_PADDLE1], []],
+	"anchor": [[KEY_N], [JOY_BUTTON_PADDLE2], []],
 	"throw": [[KEY_B], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
 	"map": [[KEY_TAB], [JOY_BUTTON_BACK], []],
 	"pause": [[KEY_ESCAPE], [JOY_BUTTON_START], []],

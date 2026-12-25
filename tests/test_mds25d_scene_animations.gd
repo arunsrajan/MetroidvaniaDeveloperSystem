@@ -305,6 +305,19 @@ func _several_flags() -> void:
 	made = _scene({"clips": {"GateOpen": {"flag": "bell_rung, !mended"}}}, kit)
 	check(absf((made[0].get_node("Gate") as Node3D).position.y) < 0.01, "...as it stands when the scene loads again")
 	made[0].queue_free()
+	# Once: played each time the flag is set, never back.
+	made = _scene({"clips": {"GateOpen": {"flag": "struck", "once": true}}}, kit)
+	a = made[1]
+	gate = made[0].get_node("Gate") as Node3D
+	kit.set_flag("struck")
+	a._process(0.5)
+	check(absf(gate.position.y - Anim.GATE_RISE * 0.5) < 0.03, "a clip that plays once plays when its flag is set")
+	kit.set_flag("struck", false)
+	check(not a.is_playing("GateOpen") and absf(gate.position.y) < 0.01, "...and never back")
+	kit.set_flag("struck")
+	a._process(0.5)
+	check(a.is_playing("GateOpen") and absf(gate.position.y - Anim.GATE_RISE * 0.5) < 0.03, "...and again the next time")
+	made[0].queue_free()
 
 func _dials() -> void:
 	var kit := Flags.new()

@@ -27,7 +27,9 @@ extends Node
 ## cleared, it plays back (a looping clip pauses). A flag already set when the scene loads shows the
 ## clip at its end. A flag that counts can be compared: [code]"flag": "water_level>=2"[/code],
 ## [code]"water_level=1"[/code]. [code]![/code] before one means not set, and commas ask for several at
-## once: [code]"flag": "bell_rung, !arch_mended"[/code].
+## once: [code]"flag": "bell_rung, !arch_mended"[/code]. With [code]"once": true[/code] the clip plays each time
+## its flag is set and never back: cleared, it stands at its start again (a gong that is struck, a
+## [constant MDSSwitch.Mode.TIMED] switch's flag).
 ##
 ## A clip with [b]steps[/b] is a dial: it doesn't play, it [i]stands[/i] where its flag's number says,
 ## and goes there (at its speed, forward or back) when the number changes. [code]{"flag": "hour",
@@ -73,7 +75,7 @@ const BUILT_IN_SOUNDS := {"spikes": MDSHazard.Look.SPIKES, "thorns": MDSHazard.L
 	"laser": MDSHazard.Look.LASER, "flame": MDSHazard.Look.FLAME, "crusher": MDSHazard.Look.CRUSHER,
 	"electric": MDSHazard.Look.ELECTRIC}
 ## The settings a clip, or an object of one ([code]parts[/code]), can have besides its sound.
-const CLIP_KEYS := ["play", "loop", "speed", "reverse", "offset", "flag", "steps", "start"]
+const CLIP_KEYS := ["play", "loop", "speed", "reverse", "offset", "flag", "once", "steps", "start"]
 ## The settings of a clip's sound, with their defaults.
 const SOUND_KEYS := {"sound": "", "hit_sound": "", "hit_times": [], "sound_volume_db": -6.0, "sound_range": 30.0,
 	"sound_at": "", "sound_follows_speed": true}
@@ -232,7 +234,7 @@ func made_parts(clip: String) -> Array:
 	return out
 
 ## The settings object [param part] of clip [param clip] has: its own ([code]parts[/code]), else
-## its clip's ([method clip_settings]), as {play, loop, speed, reverse, offset, flag, steps, start, own}.
+## its clip's ([method clip_settings]), as {play, loop, speed, reverse, offset, flag, once, steps, start, own}.
 func part_settings(part: String, clip: String) -> Dictionary:
 	var made := _clip_config(clip).duplicate()
 	var own: Variant = _named(_parts_config(), part)
@@ -245,6 +247,7 @@ func part_settings(part: String, clip: String) -> Dictionary:
 		"reverse": bool(made.get("reverse", false)),
 		"offset": float(made.get("offset", 0.0)),
 		"flag": flag,
+		"once": bool(made.get("once", false)),
 		"steps": maxi(0, int(made.get("steps", 0))),
 		"start": int(made.get("start", 0)),
 		"own": own is Dictionary}
@@ -540,7 +543,7 @@ func clips() -> PackedStringArray:
 func has_clip(clip: StringName) -> bool:
 	return not _name_of(clip).is_empty()
 
-## What [param clip] does, from [member config]: {play, loop, speed, reverse, offset, flag, steps, start}. A clip
+## What [param clip] does, from [member config]: {play, loop, speed, reverse, offset, flag, once, steps, start}. A clip
 ## made of an object ([code]parts[/code]) has its clip's settings, but for what its own say.
 func clip_settings(clip: StringName) -> Dictionary:
 	var c := _name_of(clip)
@@ -552,6 +555,7 @@ func clip_settings(clip: StringName) -> Dictionary:
 		"reverse": bool(mine.get("reverse", false)),
 		"offset": float(mine.get("offset", 0.0)),
 		"flag": flag,
+		"once": bool(mine.get("once", false)),
 		"steps": maxi(0, int(mine.get("steps", 0))),
 		"start": int(mine.get("start", 0))}
 
@@ -930,7 +934,9 @@ func _on_flag_changed(f: String, v: Variant) -> void:
 			else:
 				pause(c)
 		elif on:
-			play(c)
+			play(c, bool(clip_settings(c).once))
+		elif bool(clip_settings(c).once):
+			stop(c)
 		else:
 			play_backwards(c)
 

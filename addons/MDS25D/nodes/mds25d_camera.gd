@@ -29,6 +29,10 @@ var mapping: MDS25DMapping
 
 ## The view it copied last: {centre, zoom, rotation, height}, see [method MDS25DSpace.view_of].
 var last_view := {}
+## How far it is still from where it should be, after the play plane took another bend ([method ease_in]).
+var _off := Transform3D.IDENTITY
+var _ease_time := 0.0
+var _ease_left := 0.0
 
 func _ready() -> void:
 	keep_aspect = Camera3D.KEEP_HEIGHT
@@ -41,6 +45,19 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if RenderingServer.frame_pre_draw.is_connected(_on_pre_draw):
 		RenderingServer.frame_pre_draw.disconnect(_on_pre_draw)
+
+func _process(delta: float) -> void:
+	_ease_left = maxf(_ease_left - delta, 0.0)
+
+## The play plane has another shape from now on (the room gone into bends another way): goes over to
+## where that puts it in [param seconds], from [param from], where it saw the same place before.
+func ease_in(from: Transform3D, seconds: float) -> void:
+	_ease_left = 0.0
+	sync()
+	_off = transform.affine_inverse() * from
+	_ease_time = maxf(seconds, 0.001)
+	_ease_left = seconds
+	sync()
 
 func _on_pre_draw() -> void:
 	if follow and is_inside_tree() and (follow_in_editor or not Engine.is_editor_hint()):
@@ -84,6 +101,8 @@ func sync_to(canvas_xf: Transform2D, screen: Vector2) -> void:
 		dist = MDS25DSpace.distance_for(height_m, view_angle)
 	far = dist + maxf(200.0, height_m * 20.0)
 	transform = Transform3D(b, at + b.z * dist)
+	if _ease_left > 0.0:
+		transform *= _off.interpolate_with(Transform3D.IDENTITY, smoothstep(0.0, 1.0, 1.0 - _ease_left / _ease_time))
 
 ## How far the camera stands from the play plane (m).
 func get_distance() -> float:

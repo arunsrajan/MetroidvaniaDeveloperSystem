@@ -65,6 +65,9 @@ signal room_streamed(room_id: String)
 ## before the camera moves over and the screen fades back in ([signal room_loaded] comes after).
 ## What draws a room (MDS 2.5D's 3D) is built here, so a slide or a fade shows it as it comes.
 signal room_placed(room_id: String)
+## The player walked over the edge of an area that is a ring ([method MDSWorld.get_area_ring]) and in at
+## its other one: it went [param by] on the map, and the view with it.
+signal ring_crossed(by: Vector2)
 ## The map of [param area] was found ([method map_area]: an [MDSMapPickup], an [MDSMapStation],
 ## an [MDSMapEffect] bought in a shop): its rooms show on the map before they are visited.
 signal area_mapped(area: String)
@@ -265,11 +268,15 @@ var _srp_lights := false ## the current room's Look lights it (MDSLightPass)
 var _own_pipeline := false ## render_pipeline was added by apply_look()
 var _scene_look: MDSPipelineAsset ## the Look of a pipeline found in the game scene, as it came
 var _stream_wanted: Array[String] = []
-var _stream_requested: Dictionary = {} ## scene paths asked for in the background
+var _stream_requested: Dictionary = {} ## scene path of a room around the player -> its MDSBackgroundLoad
 var _stream_failed: Dictionary = {}
 var _stream_files: Array[Callable] = [] ## add_stream_files()
 var _stream_held: Dictionary = {} ## room id -> {path: its MDSBackgroundLoad while loading, then the file (or null)}
 var _preloads: Dictionary = {} ## scene path of a gate room -> its MDSBackgroundLoad
+## Whether an add-on draws areas that are rings ([method MDSWorld.get_area_ring]) closed on
+## themselves, as MDS 2.5D does: the camera then looks over the edge into the rooms beyond it. In 2D
+## there is nothing to see there, and the view changes to the other edge as the player crosses.
+var draws_rings := false
 var _neighbours: Dictionary = {} ## room id -> get_stream_neighbours()
 var _camera_bounds: Dictionary = {} ## room id -> get_camera_bounds() with stream_rooms
 var _exploration_timer: Timer
@@ -285,6 +292,9 @@ func _exit_tree() -> void:
 	for l: MDSBackgroundLoad in _preloads.values():
 		l.finish()
 	_preloads.clear()
+	for l: MDSBackgroundLoad in _stream_requested.values():
+		l.finish()
+	_stream_requested.clear()
 	for id: String in _stream_held.keys():
 		_let_go_stream_files(id)
 
@@ -397,16 +407,29 @@ func _physics_process(delta: float) -> void:
 			_on_gate_entered(t)
 			return
 	if (seamless_rooms or stream_rooms) and not world.room_contains(current_room, player.global_position):
-		var next := world.room_at(player.global_position, world.get_room_layer(current_room))
+		var by := Vector2(world.ring_shift(current_room, player.global_position.x), 0.0)
+		var next := world.room_at(player.global_position + by, world.get_room_layer(current_room))
+		if by != Vector2.ZERO:
+			if next.is_empty() or world.get_room_area(next) != world.get_room_area(current_room):
+				return
+			_cross_ring(by)
 		if not next.is_empty() and next != current_room:
 			if streamed.has(next):
-				_enter_streamed(next)
+				_enter_streamed(next, by != Vector2.ZERO and not draws_rings)
 			else:
 				# Walking into a touching room: the camera glides over.
 				load_room(next, "", player.global_position, MDSRoomCamera.Transition.BLEND if room_camera else -1)
 			return
 	if stream_rooms:
 		_pump_stream()
+
+## Over the edge of an area that is a ring: the player goes on where the map does, as it was.
+func _cross_ring(by: Vector2) -> void:
+	player.global_position += by
+	player.reset_physics_interpolation()
+	if room_camera and draws_rings:
+		room_camera.move_by(by)
+	ring_crossed.emit(by)
 
 # --- Rooms --------------------------------------------------------------------------------
 
@@ -562,7 +585,8 @@ func _arrived(previous: String, id: String, walked_in := false) -> void:
 # --- Open world: the rooms around the player (stream_rooms) -------------------------------------
 
 ## The rooms [member stream_rooms] keeps loaded around room [param id]: those with a scene on its
-## layer that come within [member stream_margin] of its rectangles.
+## layer that come within [member stream_margin] of its rectangles, over the edge of an area that is a
+## ring too ([method MDSWorld.get_area_ring]).
 func get_stream_neighbours(id: String) -> Array[String]:
 	if _neighbours.has(id):
 		return _neighbours[id]
@@ -573,14 +597,27 @@ func get_stream_neighbours(id: String) -> Array[String]:
 		near.append(r.grow(margin))
 	var reach := world.get_room_bounds(id).grow(margin)
 	var layer := world.get_room_layer(id)
+	var area := world.get_room_area(id)
+	var ring := world.get_area_ring(area).y
 	for other in world.get_room_ids():
-		if other == id or world.get_room_layer(other) != layer or not reach.intersects(world.get_room_bounds(other)) or world.get_scene_path(other).is_empty():
+		if other == id or world.get_room_layer(other) != layer or world.get_scene_path(other).is_empty():
 			continue
-		for r in world.get_world_rects(other):
-			if near.any(func(n: Rect2) -> bool: return n.intersects(r)):
+		for by in _ring_sides(other, area, ring):
+			var b := world.get_room_bounds(other)
+			if reach.intersects(Rect2(b.position + by, b.size)) and world.get_world_rects(other).any(func(r: Rect2) -> bool:
+					return near.any(func(n: Rect2) -> bool: return n.intersects(Rect2(r.position + by, r.size)))):
 				out.append(other)
 				break
 	_neighbours[id] = out
+	return out
+
+## Where room [param other] lies as seen from area [param area], [param ring] px once round: in its
+## place, and one turn further to each side when it is in that area and that is a ring.
+func _ring_sides(other: String, area: String, ring: float) -> Array[Vector2]:
+	var out: Array[Vector2] = [Vector2.ZERO]
+	if ring > 0.0 and world.get_room_area(other) == area:
+		out.append(Vector2(ring, 0.0))
+		out.append(Vector2(-ring, 0.0))
 	return out
 
 ## Where the camera may look in room [param id] (empty: the current one): the room's bounds, or
@@ -593,9 +630,13 @@ func get_camera_bounds(id := "") -> Rect2:
 	var b := world.get_room_bounds(id)
 	if stream_rooms:
 		if not _camera_bounds.has(id):
+			var area := world.get_room_area(id)
+			var ring := world.get_area_ring(area).y if draws_rings else 0.0
 			for other in get_stream_neighbours(id):
-				if MDSAreaTools.rooms_touch(world, id, other):
-					b = b.merge(world.get_room_bounds(other))
+				for by in _ring_sides(other, area, ring):
+					if MDSAreaTools.rooms_touch(world, id, other, by):
+						var o := world.get_room_bounds(other)
+						b = b.merge(Rect2(o.position + by, o.size))
 			_camera_bounds[id] = b
 		return _camera_bounds[id]
 	return b
@@ -621,7 +662,16 @@ func _restream() -> void:
 		if not streamed.is_empty():
 			clear_streamed()
 		return
-	_stream_wanted = get_stream_neighbours(current_room)
+	# Those a gate leads to first: they are loaded one after another.
+	var next_door := get_gate_rooms()
+	var others: Array[String] = []
+	_stream_wanted = []
+	for id in get_stream_neighbours(current_room):
+		if next_door.has(id):
+			_stream_wanted.append(id)
+		else:
+			others.append(id)
+	_stream_wanted.append_array(others)
 	for id in streamed.keys():
 		if not _stream_wanted.has(id):
 			_unstream(id)
@@ -682,23 +732,18 @@ func _pump_stream() -> void:
 		var files_ready := _stream_files_ready(id)
 		var path := world.get_scene_path(id)
 		if not _stream_requested.has(path):
-			if ResourceLoader.load_threaded_request(path) != OK:
-				_stream_failed[id] = true
-				push_warning("MDSWorldGame: room '%s' can't be loaded around the player (%s)." % [id, path])
-				continue
-			_stream_requested[path] = true
-		match ResourceLoader.load_threaded_get_status(path):
-			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				continue
-			ResourceLoader.THREAD_LOAD_LOADED:
-				if not files_ready:
-					continue
-				_stream_in(id, path, _room_scene(path))
-				return
-			_:
-				_stream_requested.erase(path)
-				_stream_failed[id] = true
-				push_warning("MDSWorldGame: room '%s' can't be loaded around the player (%s)." % [id, path])
+			var asked := MDSBackgroundLoad.start(path)
+			if asked:
+				_stream_requested[path] = asked
+		var l: MDSBackgroundLoad = _stream_requested.get(path)
+		if l and not (l.is_done() and files_ready):
+			continue
+		var scene := _room_scene(path) if l else null
+		if scene:
+			_stream_in(id, path, scene)
+			return
+		_stream_failed[id] = true
+		push_warning("MDSWorldGame: room '%s' can't be loaded around the player (%s)." % [id, path])
 
 ## The rooms the gates of room [param id] (empty: the current one) lead to, each once.
 func get_gate_rooms(id := "") -> Array[String]:
@@ -747,7 +792,7 @@ func is_room_preloaded(id: String) -> bool:
 	var path := world.get_scene_path(id) if world else ""
 	if _preloads.has(path):
 		return (_preloads[path] as MDSBackgroundLoad).is_done()
-	return _stream_requested.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED
+	return _stream_requested.has(path) and (_stream_requested[path] as MDSBackgroundLoad).is_done()
 
 ## The scene of a room: the one loaded in the background when it was asked for, else loaded now.
 func _room_scene(path: String) -> PackedScene:
@@ -759,8 +804,9 @@ func _room_scene(path: String) -> PackedScene:
 		if pre:
 			return pre
 	if _stream_requested.has(path):
+		var asked: MDSBackgroundLoad = _stream_requested[path]
 		_stream_requested.erase(path)
-		var scene := ResourceLoader.load_threaded_get(path) as PackedScene
+		var scene := asked.take() as PackedScene
 		if scene:
 			return scene
 	return load(path) as PackedScene
@@ -834,8 +880,8 @@ func _drop_departed(room: Node2D, id: String) -> void:
 
 ## The player walked into room [param id], loaded already around the last one: it becomes the
 ## current room where it is, nothing reloaded, the player going on as it was, the camera gliding
-## over to its view.
-func _enter_streamed(id: String) -> void:
+## over to its view ([param cut]: at once).
+func _enter_streamed(id: String, cut := false) -> void:
 	changing_room = true
 	var previous := current_room
 	var previous_center := room_camera.screen_center() if room_camera and room_camera.camera else Vector2.ZERO
@@ -851,7 +897,7 @@ func _enter_streamed(id: String) -> void:
 	room_placed.emit(id)
 	if room_camera:
 		# The camera glides over on its own: the player isn't held for it, not even a frame.
-		room_camera.enter_room(id, MDSRoomCamera.Transition.BLEND, previous_center)
+		room_camera.enter_room(id, MDSRoomCamera.Transition.CUT if cut else MDSRoomCamera.Transition.BLEND, previous_center)
 	elif camera:
 		apply_camera_limits(camera)
 	_arrived(previous, id, true)
@@ -2365,10 +2411,20 @@ static func play_world(configured: String, request: Dictionary) -> String:
 		return configured
 	return wanted
 
+## Whether the screen is dark for a room change.
+func is_faded() -> bool:
+	return _fade != null and _fade.color.a > 0.5
+
+## Whether the player is in its room and the dark of the room change has cleared.
+func is_room_shown() -> bool:
+	return not changing_room and not current_room.is_empty() and (_fade == null or _fade.color.a < 0.05)
+
 func _fade_to(alpha: float) -> void:
 	var time := room_camera.transition_time / 2.0 if room_camera else fade_time
 	if not _fade or time <= 0 or not is_inside_tree():
 		return
-	var tween := create_tween()
+	# In a paused game too: a conversation that begins where the player arrives pauses it while the
+	# screen is still dark, and would be held in the dark.
+	var tween := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_property(_fade, "color:a", alpha, time)
 	await tween.finished

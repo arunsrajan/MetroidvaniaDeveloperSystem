@@ -759,13 +759,19 @@ func sync(delta := -1.0) -> void:
 		_anim_clock = maxf(_anim_clock - anim_dt, 0.0)
 	else:
 		_anim_clock = 0.0
+	# Held still in time, or frozen: it stays as it is.
+	var still := _body is MDSEnemy and (_body as MDSEnemy).is_still()
+	if still:
+		anim_dt = 0.0
+	if player and player.active == still:
+		player.active = not still
 	if _attack:
 		_attack_time += dt
-	for e: Array in _moves:
+	for e: Array in _moves if not still else []:
 		e[4] = float(e[4]) + dt
 	var moving := not _shown_move().is_empty()
 	var vel: Vector2 = _body.get(&"velocity") if _body.get(&"velocity") is Vector2 else Vector2.ZERO
-	var posing := fps <= 0 or anim_dt > 0.0
+	var posing := (fps <= 0 or anim_dt > 0.0) and not still
 	if _figure and posing:
 		_figure.pose(&"Attack" if _attack else state, vel, anim_dt * animation_speed, attack_progress())
 	elif _creature and posing:

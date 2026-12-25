@@ -10,7 +10,7 @@ const PATH_SETTINGS: PackedStringArray = ["notch_fill_style", "play_scene", "roo
 ## What the panel's Inspect tab sets on a room, besides its place on the map.
 const ROOM_VALUES: PackedStringArray = ["name", "status", "boss", "grants", "notes", "parallax", "background", "backdrop", "weather", "darkness", "look", "look_override", "camera_zoom", "ambience", "ambience_volume_db", "surface"]
 ## What the panel's Areas tab sets on an area.
-const AREA_VALUES: PackedStringArray = ["map_zone", "music", "music_volume_db", "ambience", "ambience_volume_db", "surface", "boss_music", "backdrop", "background", "boss_background", "weather", "look", "look_override", "objective", "objective_done_when", "label_pos"]
+const AREA_VALUES: PackedStringArray = ["map_zone", "music", "music_volume_db", "ambience", "ambience_volume_db", "surface", "boss_music", "backdrop", "background", "boss_background", "weather", "look", "look_override", "ring", "objective", "objective_done_when", "label_pos"]
 const AREA_PATHS: PackedStringArray = ["music", "ambience", "boss_music", "backdrop"]
 const GENERATOR_SHAPES: PackedStringArray = ["rectangle", "irregular", "freeform", "hybrid"]
 const INCLUDES: PackedStringArray = ["settings", "areas", "rooms", "gates"]

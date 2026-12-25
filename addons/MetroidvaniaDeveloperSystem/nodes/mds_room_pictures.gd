@@ -140,13 +140,15 @@ static func bake(host: Node, path: String, rect: Rect2, in_background := false) 
 		return null
 	var tree := host.get_tree()
 	var packed: PackedScene
-	if in_background and ResourceLoader.load_threaded_request(path) == OK:
-		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	var ahead := MDSBackgroundLoad.start(path) if in_background else null
+	if ahead:
+		while not ahead.is_done():
 			await tree.process_frame
 			if not is_instance_valid(host) or not host.is_inside_tree():
+				ahead.finish()
 				return null
-		packed = ResourceLoader.load_threaded_get(path) as PackedScene
-	else:
+		packed = ahead.take() as PackedScene
+	if not packed:
 		packed = load(path) as PackedScene
 	if not packed:
 		return null

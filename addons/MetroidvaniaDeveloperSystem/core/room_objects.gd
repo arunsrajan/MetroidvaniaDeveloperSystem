@@ -228,10 +228,10 @@ static func protected_rects(root: Node, margin := 40.0) -> Array[Rect2]:
 const GAMEPLAY_OBJECTS := {
 	"ability_pickup": "MDSAbilityPickup", "item_pickup": "MDSPickup", "health_fragment": "MDSHealthUpgrade", "breakable_wall": "MDSBreakable", "cracked_floor": "MDSBreakable",
 	"switch": "MDSSwitch", "hazard": "MDSHazard", "checkpoint": "MDSCheckpoint", "grapple_point": "MDSGrapplePoint", "swing_bar": "MDSSwingPoint", "swing_rope": "MDSSwingPoint", "run_wall": "MDSRunWall", "enemy_walker": "MDSWalker", "enemy_flyer": "MDSFlyer",
-	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
+	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "wave_arena": "MDSWaveArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
 	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
 	"moving_platform": "MDSMovingPlatform", "crumbling_platform": "MDSCrumblingPlatform", "timed_platform": "MDSTimedPlatform", "falling_platform": "MDSFallingPlatform",
-	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover", "puzzle": "MDSPuzzle", "rising_ground": "MDSRisingGround", "current": "MDSCurrent", "pour": "MDSPour", "plane": "MDSPlane", "sequence": "MDSSequence", "sequence_hint": "MDSSequenceHint", "time_loop": "MDSTimeLoop",
+	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover", "puzzle": "MDSPuzzle", "rising_ground": "MDSRisingGround", "current": "MDSCurrent", "pour": "MDSPour", "plane": "MDSPlane", "pendulum": "MDSPendulum", "gong": "MDSGong", "sequence": "MDSSequence", "sequence_hint": "MDSSequenceHint", "time_loop": "MDSTimeLoop",
 	"cutscene_trigger": "MDSCutsceneTrigger",
 }
 
@@ -367,6 +367,26 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 			node = MDSPlane.new()
 			node.name = "BackPlane"
 			node.position = Vector2.ZERO
+		"pendulum":
+			node = MDSPendulum.new()
+			node.name = "Pendulum"
+			node.position = Vector2(at.x, floor_y - 320)
+			var blade := MDSHazard.new()
+			blade.name = "Weight"
+			blade.position = Vector2(0, 224)
+			blade.size = Vector2(64, 64)
+			node.add_child(blade)
+		"gong":
+			node = MDSGong.new()
+			node.name = "Gong"
+			node.position = Vector2(at.x, floor_y - 48)
+		"wave_arena":
+			node = MDSWaveArena.new()
+			node.name = "WaveArena"
+			node.position = Vector2(at.x, floor_y - 240)
+			var first := Node2D.new()
+			first.name = "Wave1"
+			node.add_child(first)
 		"sequence":
 			node = MDSSequence.new()
 			node.name = "Sequence"

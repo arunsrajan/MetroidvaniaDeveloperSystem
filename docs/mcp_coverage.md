@@ -161,6 +161,7 @@ The add-on adds these while it is enabled. Each has a node or resource behind it
 | Dressing those rooms with a stone kit: sandstone edges around cave rock, deep platforms on pillars, ledges, an arcade, ruins and haze; presets and your own pieces | `mds25d_room_kit` |
 | A room's own 3D scene in place of the built one | `mds25d_room_scene` |
 | A room's 2D collision made from its own 3D scene | `mds25d_room_collision` |
+| An area that closes on itself round a hollow, the 3D scene behind all its rooms, and the light of an area or a room | `mds25d_area` |
 | How the animations in a room's own 3D scene play: which play as the room loads, loop, how fast, a story flag that plays one, each clip's sound, and each moving object of a clip on its own (parts: speed, reverse, offset, flag, sound) | `mds25d_room_animations` |
 | The animated 3D background behind a room, an area or the world: auto (from the room's 2D background) or a preset | `mds25d_background` |
 | A hazard in a room (spikes, thorns, pit, saw, laser, fire jet, crusher, electric fence): on always, timed, by a story flag or by game code, travelling, with sound | `mds25d_add_hazard` |

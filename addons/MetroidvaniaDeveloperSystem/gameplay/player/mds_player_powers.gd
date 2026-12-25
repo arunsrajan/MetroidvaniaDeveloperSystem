@@ -16,6 +16,9 @@ extends Node2D
 ##   the last thing that happened to the nearest [MDSRewindable] in reach.
 ## - [code]shift[/code] (H, a gamepad's first paddle), with the [code]layer_shift[/code] ability: steps
 ##   into the room's next plane ([MDSPlane]) and back, where nothing solid is in the way.
+## - [code]anchor[/code] (N, a gamepad's second paddle), with the [code]time_anchor[/code] ability: holds
+##   the nearest [MDSAnchorable] or enemy still in time for [member anchor_time] seconds: it hurts
+##   nobody and can be stood on. Pressed again it takes the next one near, or lets go.
 ##
 ## The first two count time as the player feels it (real time), not slowed time.
 
@@ -29,6 +32,10 @@ signal rewound(object: Node2D)
 signal shifted(plane: int)
 ## The player tried to, and something is in the way there, or the room has no other plane.
 signal shift_refused
+## [param object] is held still in time ([MDSAnchorable]).
+signal anchored(object: Node2D)
+## The player tried to hold something, and nothing is near.
+signal anchor_refused
 
 ## Seconds a shadow lasts (0: until it is used, the room changes or the player dies).
 @export var shadow_time := 0.0
@@ -43,6 +50,10 @@ signal shift_refused
 @export var shift_cooldown := 0.25
 ## How far to the side a step to another plane may move the player to fit there (px).
 @export var shift_nudge := 14.0
+## Seconds the time anchor holds what it takes.
+@export var anchor_time := 5.0
+## How near an enemy must be for it (px; an [MDSAnchorable] has its own [member MDSAnchorable.reach]).
+@export var anchor_reach := 320.0
 ## States the powers can't be used in.
 @export var blocked_states: PackedStringArray = ["Locked", "Rest", "Dead"]
 
@@ -59,6 +70,9 @@ var cooldown_left := 0.0
 
 ## Seconds before the next step to another plane.
 var shift_left := 0.0
+## What the time anchor holds (null: nothing).
+var anchor: MDSAnchorable
+var _in_reach: MDSAnchorable ## what it would take now
 
 var _game: Node
 
@@ -97,6 +111,7 @@ func _physics_process(_delta: float) -> void:
 			clear_shadow()
 		elif shadow:
 			shadow.modulate.a = shadow_color.a * clampf(shadow_left / minf(shadow_time, 1.0), 0.0, 1.0)
+	_mark_anchorable(p)
 	if not can_use():
 		return
 	if p.pressed("shadow") and p.has_ability("shadow"):
@@ -118,6 +133,9 @@ func _physics_process(_delta: float) -> void:
 		p.buffer.consume("shift")
 		shift_left = shift_cooldown
 		shift_plane()
+	if p.pressed("anchor") and p.has_ability("time_anchor"):
+		p.buffer.consume("anchor")
+		drop_anchor()
 
 ## Rewinds the nearest [MDSRewindable] in reach. Returns it, or null with none.
 func rewind_nearest() -> MDSRewindable:
@@ -127,6 +145,41 @@ func rewind_nearest() -> MDSRewindable:
 		return null
 	rewound.emit(object)
 	return object
+
+## Holds the nearest [MDSAnchorable] or enemy in reach still ([method MDSAnchorable.nearest]); what was
+## held goes on. With nothing near it only lets go of that. Returns what is held now, or null.
+func drop_anchor() -> MDSAnchorable:
+	var p := _player()
+	var next := MDSAnchorable.nearest(get_tree(), p.global_position, anchor_reach, p.facing) if p else null
+	var had := is_instance_valid(anchor) and anchor.is_held()
+	if had:
+		anchor.release()
+	anchor = null
+	if not next or not next.hold(anchor_time):
+		if not had:
+			anchor_refused.emit()
+		return null
+	anchor = next
+	next.marked = false
+	anchored.emit(next.get_object())
+	return next
+
+## Lets go of what the time anchor holds.
+func lift_anchor() -> void:
+	if is_instance_valid(anchor):
+		anchor.release()
+	anchor = null
+
+## Marks what the time anchor would take.
+func _mark_anchorable(p: MDSPlayer) -> void:
+	var now := MDSAnchorable.nearest(get_tree(), p.global_position, anchor_reach, p.facing) if p.has_ability("time_anchor") else null
+	if now == _in_reach and is_instance_valid(now):
+		return
+	if is_instance_valid(_in_reach):
+		_in_reach.marked = false
+	_in_reach = now
+	if now:
+		now.marked = true
 
 func _watch_rooms(p: MDSPlayer) -> void:
 	if p.game == _game:
@@ -138,6 +191,7 @@ func _watch_rooms(p: MDSPlayer) -> void:
 		_game.connect(&"room_loaded", _on_room_loaded)
 	if not p.died.is_connected(clear_shadow):
 		p.died.connect(clear_shadow)
+		p.died.connect(lift_anchor)
 
 func _on_room_loaded(_room: String) -> void:
 	clear_shadow()

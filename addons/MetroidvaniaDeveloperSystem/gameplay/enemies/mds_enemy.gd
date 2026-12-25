@@ -81,6 +81,8 @@ enum Look { CRAWLER, BAT, TURRET, BEETLE, WORM, KNIGHT }
 ## its plane until then. Under none it has a plane of its own and never stops: what it does goes past a
 ## player who has stepped out of its plane, until it comes too.
 @export_range(0.0, 20.0, 0.1, "or_greater") var follows_planes := 0.0
+## Whether the player's time anchor can hold it ([MDSAnchorable]; not a boss, unless it is turned on).
+@export var can_be_held := true
 @export_group("Hits and hurts")
 ## The damage type of its attacks (touching it, its shots): "fire" burns, "ice" freezes, "shock"
 ## electrocutes... (see [MDSAttackFX] and [MDSHitParticles]). Empty: its attacks' own.
@@ -120,6 +122,8 @@ var own_plane := -1
 var _following := false
 var stunned_left := 0.0
 var dying := false
+var _held := false
+var _touch_was := true
 var _rng := RandomNumberGenerator.new()
 var _agent: NavigationAgent2D
 
@@ -486,13 +490,39 @@ func stun(seconds: float) -> void:
 	elif machine and machine.has_state(&"Hurt"):
 		machine.force(&"Hurt")
 
+## Held still in time, or let go ([MDSAnchorable]): held it does nothing, its touch hurts nobody, and it
+## is solid ground. It can be hit as ever.
+func set_held(on: bool) -> void:
+	if on == _held or not contact:
+		return
+	_held = on
+	var world := MDSGameplaySetup.bit("world")
+	if on:
+		_touch_was = contact.active
+		contact.active = false
+		collision_layer |= world
+	else:
+		contact.active = _touch_was and not dying
+		collision_layer &= ~world
+	if machine and not dying:
+		machine.process_mode = Node.PROCESS_MODE_DISABLED if is_still() else Node.PROCESS_MODE_INHERIT
+
+## Whether it is held still in time ([method set_held]).
+func is_held() -> bool:
+	return _held
+
+## Whether it does nothing now: held still in time, or frozen ([MDSStatusEffect]).
+func is_still() -> bool:
+	return not dying and (_held or health != null and health.is_frozen())
+
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
-	stunned_left = maxf(0.0, stunned_left - delta)
+	if not _held:
+		stunned_left = maxf(0.0, stunned_left - delta)
 	# A freeze stops its state machine (its moves, its attacks) until it thaws.
 	if machine and health and not dying:
-		var frozen := health.is_frozen()
+		var frozen := is_still()
 		var mode := Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
 		if machine.process_mode != mode:
 			machine.process_mode = mode

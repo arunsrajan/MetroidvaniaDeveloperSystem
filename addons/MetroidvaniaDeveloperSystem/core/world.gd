@@ -235,6 +235,31 @@ func get_area_rooms(area: String) -> Array[String]:
 			ret.append(id)
 	return ret
 
+## Area [param area] as a ring (its [code]ring[/code]): it closes on itself, its right edge joined to
+## its left one, so walking on past one comes in at the other (a walk round a tower). Returns where
+## its left edge is and how wide it is once round (px); width 0: it is no ring. The value is
+## [code]true[/code] (from the left of its first room to the right of its last) or
+## [code]{"x": px, "width": px}[/code].
+func get_area_ring(area: String) -> Vector2:
+	var v: Variant = data.areas.get(area, {}).get("ring")
+	if v is Dictionary:
+		return Vector2(float(v.get("x", 0.0)), maxf(float(v.get("width", 0.0)), 0.0))
+	if not v is bool or not v:
+		return Vector2.ZERO
+	var left := INF
+	var right := -INF
+	for id in get_area_rooms(area):
+		var b := get_room_bounds(id)
+		left = minf(left, b.position.x)
+		right = maxf(right, b.end.x)
+	return Vector2(left, right - left) if right > left else Vector2.ZERO
+
+## How far to move along x (px) what stands at world x [param x] in room [param id]'s area, to be on the
+## map again, when that area is a ring ([method get_area_ring]) and x is past an edge of it (else 0).
+func ring_shift(id: String, x: float) -> float:
+	var ring := get_area_ring(get_room_area(id))
+	return -ring.y * floorf((x - ring.x) / ring.y) if ring.y > 0.0 else 0.0
+
 # --- Rooms --------------------------------------------------------------------------------
 
 func get_room_ids() -> Array[String]:
