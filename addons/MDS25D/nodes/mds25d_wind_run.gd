@@ -32,7 +32,15 @@ enum Run { WAITING, WARNING, RUNNING, DONE }
 ## MDS conditions for it to come ([code]boss:Old Pike[/code], [code]flag:bell_rung[/code]). Empty: from the start.
 @export var starts_when: PackedStringArray = []
 ## The story flag set at the end. It never comes again once that is set.
-@export var flag := ""
+@export var flag := "":
+	set(value):
+		flag = value
+		# Tells MDS's reachability checks (quests, gates) that this flag can be earned here.
+		if flag.strip_edges().is_empty():
+			if has_meta(&"mds_grants"):
+				remove_meta(&"mds_grants")
+		else:
+			set_meta(&"mds_grants", PackedStringArray(["flag:" + MDSGameplay.normalize_id(flag)]))
 ## The player this close to the start (px) sets it off.
 @export_range(10.0, 4000.0, 1.0) var start_reach := 260.0
 ## Seconds of warning (the ground shakes) before it comes.

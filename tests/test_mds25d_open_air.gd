@@ -244,6 +244,7 @@ func _in_game() -> void:
 	player.global_position = start
 	await physics_frames(2)
 	check(run.state == MDS25DWindRun.Run.WAITING, "it waits for its conditions")
+	check(run.get_meta(&"mds_grants", PackedStringArray()) == PackedStringArray(["flag:ran"]), "it tells the reachability checks which flag it earns")
 	kit.set_flag("storm", true)
 	await physics_frames(6)
 	check(run.state == MDS25DWindRun.Run.RUNNING, "then comes")

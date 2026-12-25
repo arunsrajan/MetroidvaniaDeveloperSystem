@@ -23,7 +23,7 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **MDS 2.5D: currents, rafts and planes.** `MDS25DObject` kind `current`, parts of a plane see-through while the player is behind them (`away_alpha`), models that walk from plane to plane (`MDS25DModel.plane_time`, `away_alpha`).
 - **MDS 2.5D: painted places.** `MDS25DAtmosphere` (a sky, sun, haze, shafts, drifting seeds or snow and a backdrop for each area, picked by conditions with `atmosphere_25d` and blended as the player walks over), `MDS25DWind` (`wind_25d`: how much it blows, or once a flag is set), and painted shaders for ground, foliage, characters, hills, sky, light shafts and glass that need no textures.
 - **MDS 2.5D: creatures freed, not killed** (`MDS25DHushed`): an enemy in a glass shell that cracks with each hit; freed, it runs off or stays, and is counted.
-- **MDS 2.5D: runs ahead of a storm** (`MDS25DWindRun`), **walls that a dash breaks** (`MDS25DDashWall`) and **deep water** that puts back who can't swim yet (`MDS25DDeepWater`).
+- **MDS 2.5D: runs ahead of a storm** (`MDS25DWindRun`; quests and gates know the flag they earn), **walls that a dash breaks** (`MDS25DDashWall`) and **deep water** that puts back who can't swim yet (`MDS25DDeepWater`).
 - **MDS 2.5D: a title over the live 3D world, and credits** (`MDS25DTitle`).
 - **MDS 2.5D: health in the game's own shape** (`MDS25DHud`): seeds, leaves, drops, flames or pictures in place of masks.
 - **MDS 2.5D: safe ground clear of edges** (`MDS25DSafeGround`): hazards no longer send the player back to the very lip of a ledge.
