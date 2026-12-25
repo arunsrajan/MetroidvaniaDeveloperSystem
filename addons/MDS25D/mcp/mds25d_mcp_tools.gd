@@ -83,6 +83,7 @@ func _register() -> void:
 			"height": S.number("px, 0: the body's size", 0.0), "offset": S.point(), "depth": S.number("m", -30.0, 10.0), "turn_time": S.number("s", 0.0, 1.0),
 			"hide_2d_visual": S.boolean(), "model_faces_right": S.boolean(), "color": S.text("#rrggbb"), "limb_color": S.text("#rrggbb"), "glow": S.boolean(),
 			"glow_color": S.text("#rrggbb"), "glow_energy": S.number("", 0.0, 16.0),
+			"toward_camera": S.number("Degrees it is turned toward the camera, whichever way it faces", 0.0, 90.0), "hurt_flash": S.number("How brightly it flashes when hurt (painted character shader)", 0.0, 1.0),
 			"attachments": S.array(S.any_object("{scene or shape (%s), point (a bone, or hand_r, hand_l, head, torso, hips, foot_r, foot_l), offset [x,y,z] m, rotation [x,y,z] degrees, scale, states [..], color, glow, glow_color}" % ", ".join(ATTACHMENT_SHAPES))),
 			"on_unsaved": _unsaved_schema()}), [], _model)
 	_add("mds25d_object", "Gives a gameplay object (pickup, bench, door, switch, NPC, swing bar...) its own 3D look (MDS25DObject under it), or changes it: kind (a built-in shape, auto: from its class), scene_3d (a 3D scene; \"\" for the built-in shape), depth m, hide_2d.", AUTHOR,
@@ -105,6 +106,15 @@ func _register() -> void:
 			"travel": S.point(), "travel_time": S.number("", 0.05, 600.0), "travel_wait": S.number("", 0.0, 600.0), "travel_style": S.choice(["smooth", "crush"]),
 			"color": S.text("#rrggbb"), "sound": S.boolean(), "sound_volume_db": S.number("", -40.0, 12.0), "sound_range": S.number("", 64.0, 8000.0),
 			"parent": S.text(), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["pos"], _add_hazard)
+	_add("mds25d_atmosphere", "The light and air of a place (MDS25DAtmosphere, a .tres): makes or changes one at path (set: its properties, such as sky_high, sky_mid, sky_low, sun_color, sun_energy, sun_angles [down, side], fill_color, ambient_color, player_light, haze_color, haze_begin, haze_end, haze, exposure, saturation, contrast, glow, drift (%s), drift_amount, shafts, gusts; from: start from another), and gives it to a room, an area or the whole world (use: a path, \"\" for none, or a list [{when: MDS conditions, use: path}, {use: path}] of which the first met counts). The game blends from one to the next." % ", ".join(MDS25DAtmosphere.DRIFTS), AUTHOR,
+		{"path": S.text("res://....tres to make or change"), "from": S.text("res://....tres to start from"), "set": S.any_object("{property: value}"),
+			"world": _world_schema(), "room": S.text(), "area": S.text(), "use": {"description": "A path, \"\" or a list of {when, use}"}}, [], _atmosphere)
+	_add("mds25d_wind", "How the wind blows in a room, an area or the whole world (the value wind_25d): strength 0 to 1; with flag (MDS conditions, commas for several) it is still until they are met, then rises over rise_time s, delay s later. Painted grass, leaves, clouds and drifting seeds follow it. clear: takes the value away.", AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "area": S.text(), "strength": S.number("", 0.0, 1.0), "still": S.number("", 0.0, 1.0), "flag": S.text(), "rise_time": S.number("", 0.0, 60.0), "delay": S.number("", 0.0, 60.0), "clear": S.boolean()}, [], _wind)
+	_add("mds25d_hushed", "Holds an enemy of a room in glass (MDS25DHushed round it): grey in 3D, cracking as it is hit, and free, alive and in colour once beaten. set: its properties: model and height (the freed creature), after (WANDER, RUN_OFF, FLY_OFF, STAND), stays, wander, speed, flag, counter, glass_color, light_color, glass_size, free_depth. The enemy's respawn is set to NEVER (keep_respawn: true leaves it).", AUTHOR,
+		where.merged({"node": S.text("The enemy, a node path"), "set": S.any_object("{property: value}"), "keep_respawn": S.boolean(), "on_unsaved": _unsaved_schema()}), ["node"], _hushed)
+	_add("mds25d_wind_run", "Adds or changes a run ahead of a wall of wind in a room (MDS25DWindRun): points along the way from pos (px, the first the start), starts_when (MDS conditions such as boss:Old Pike), flag set at its end. set: more of its properties: speed, catch_up, head_start, warning, start_reach, damage, color, crest_color, wall_size, shake.", AUTHOR,
+		where.merged({"pos": S.point(), "points": S.array(S.point()), "starts_when": S.array(S.text()), "flag": S.text(), "set": S.any_object("{property: value}"), "name": S.text(), "on_unsaved": _unsaved_schema()}), ["name"], _wind_run)
 	_add("mds25d_get", "Reads a game's 2.5D setup: the world's settings, the game scene's view (lights, art style, room style, models), and for a room its 3D scene, the 3D models, object looks, props and depth path in it.", READ,
 		{"world": _world_schema(), "game": S.text(GAME_HELP), "room": S.text("A room, for what is 3D in it"), "scene": S.text("Or a scene file")}, [], _get_all)
 
@@ -666,7 +676,8 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 const MODEL_KEYS := {"height": ["height", "float"], "depth": ["depth", "float"], "turn_time": ["turn_time", "float"],
 	"hide_2d_visual": ["hide_2d_visual", "bool"], "model_faces_right": ["model_faces_right", "bool"], "color": ["color", "color"],
 	"limb_color": ["limb_color", "color"], "glow": ["glow", "bool"], "glow_color": ["glow_color", "color"], "glow_energy": ["glow_energy", "float"],
-	"loop_moves": ["loop_moves", "bool"], "animation_fps": ["animation_fps", "int"], "animation_speed": ["animation_speed", "float"]}
+	"loop_moves": ["loop_moves", "bool"], "animation_fps": ["animation_fps", "int"], "animation_speed": ["animation_speed", "float"],
+	"toward_camera": ["toward_camera", "float"], "hurt_flash": ["hurt_flash", "float"]}
 
 ## The attachment [param d] describes. Null: see [member MDSMcpContext.error].
 func _attachment(d: Variant) -> MDS25DAttachment:
@@ -895,6 +906,160 @@ func _background(args: Dictionary, _report: Callable) -> Dictionary:
 			v2 = "none" if bg.is_empty() or MDSEnvironment.is_none(bg) else MDS25DBackground.preset_for_style(bg)
 		out.shown = v2
 	return out
+
+## Gives value [param v] under [param key] to the room, area or world [param args] name (null: takes it
+## away). Returns {} or a failure.
+func _set_place_value(args: Dictionary, key: String, v: Variant) -> Dictionary:
+	var world := ctx.edit_world(args)
+	if not world:
+		return ctx.error
+	var room := str(args.get("room", ""))
+	var area := str(args.get("area", ""))
+	if not room.is_empty():
+		if not ctx.has_room(world, room):
+			return ctx.error
+		world.set_room_value(room, key, v)
+	elif not area.is_empty():
+		if not world.get_areas().has(area):
+			return ctx.fail("area_not_found", "The world has no area %s." % area, "mds_world_get lists the areas.")
+		world.set_area_value(area, key, v)
+	else:
+		world.set_setting(key, v)
+	return ctx.save_world(world)
+
+func _place_info(args: Dictionary, key: String) -> Dictionary:
+	var world := ctx.read_world(args)
+	if not world:
+		return ctx.error
+	var room := str(args.get("room", ""))
+	var area := str(args.get("area", ""))
+	if not room.is_empty():
+		return {"room": room, "value": world.get_room_value(room, key, null)}
+	if not area.is_empty():
+		return {"area": area, "value": (world.get_areas().get(area, {}) as Dictionary).get(key)}
+	return {"world": world.path, "value": world.get_setting(key, null)}
+
+func _atmosphere(args: Dictionary, _report: Callable) -> Dictionary:
+	var out := {}
+	if args.has("path"):
+		var path := MDSMcpGuard.normalize(str(args.path))
+		if path.is_empty() or path.get_extension() != "tres":
+			return ctx.fail("bad_arguments", "path must be a .tres path inside res://.")
+		var from := str(args.get("from", path))
+		var a := _resource(from, "MDS25DAtmosphere") as MDS25DAtmosphere if ResourceLoader.exists(from) else null
+		if not a and args.has("from"):
+			return ctx.error if ctx.error else ctx.fail("not_found", "%s isn't an MDS25DAtmosphere." % from)
+		a = a.duplicate() as MDS25DAtmosphere if a else MDS25DAtmosphere.new()
+		var values := MDSMcpValues.new()
+		if not values.set_all(a, args.get("set", {})):
+			return ctx.fail("bad_value", values.error)
+		if a.drift not in MDS25DAtmosphere.DRIFTS:
+			return ctx.fail("bad_value", "drift is one of %s." % ", ".join(MDS25DAtmosphere.DRIFTS))
+		var saved := _save_as(a, path)
+		if not saved:
+			return ctx.error
+		out.path = path
+	if args.has("use"):
+		var use: Variant = args.use
+		for one: Variant in (use if use is Array else [{"use": use}]):
+			var p := str((one as Dictionary).get("use", "")) if one is Dictionary else ""
+			if not p.is_empty() and not (ResourceLoader.exists(p) and load(p) is MDS25DAtmosphere):
+				return ctx.fail("not_found", "%s isn't an MDS25DAtmosphere." % p, "Make it first with path and set.")
+		var bad := _set_place_value(args, MDS25DAtmosphere.ROOM_KEY, null if use is String and use == "" else use)
+		if not bad.is_empty():
+			return bad
+	if out.is_empty() or args.has("use"):
+		out.merge(_place_info(args, MDS25DAtmosphere.ROOM_KEY))
+	return out
+
+func _wind(args: Dictionary, _report: Callable) -> Dictionary:
+	if bool(args.get("clear", false)):
+		var gone := _set_place_value(args, MDS25DWind.ROOM_KEY, null)
+		if not gone.is_empty():
+			return gone
+	elif _has_any(args, ["strength", "still", "flag", "rise_time", "delay"]):
+		var v := {}
+		for k in ["strength", "still", "rise_time", "delay"]:
+			if args.has(k):
+				v[k] = float(args[k])
+		if args.has("flag"):
+			v["flag"] = str(args.flag)
+		var bad := _set_place_value(args, MDS25DWind.ROOM_KEY, v)
+		if not bad.is_empty():
+			return bad
+	return _place_info(args, MDS25DWind.ROOM_KEY)
+
+func _hushed(args: Dictionary, _report: Callable) -> Dictionary:
+	var opened := _edit_scene(args)
+	if opened.is_empty():
+		return ctx.error
+	var root: Node = opened.root
+	var e := root.get_node_or_null(NodePath(str(args.node))) as MDSEnemy
+	if not e:
+		return _drop_scene(opened, ctx.fail("node_not_found", "%s isn't an enemy in %s." % [args.node, opened.path], "mds_room_items lists them."))
+	var h := e.get_parent() as MDS25DHushed
+	var added := h == null
+	if added:
+		h = MDS25DHushed.new()
+		h.name = "Hushed_%s" % e.name
+		h.position = e.position
+		var parent := e.get_parent()
+		parent.remove_child(e)
+		parent.add_child(h, true)
+		h.owner = root
+		h.add_child(e)
+		e.position = Vector2.ZERO
+		_own_again(e, root)
+	if not bool(args.get("keep_respawn", false)):
+		e.respawn = MDSEnemy.Respawn.NEVER
+	if not h.model:
+		for c in e.get_children():
+			if c is MDS25DModel:
+				h.model = (c as MDS25DModel).model
+				h.height = (c as MDS25DModel).get_height()
+	var values := MDSMcpValues.new()
+	values.scene_root = root
+	if not values.set_all(h, args.get("set", {})):
+		return _drop_scene(opened, ctx.fail("bad_value", values.error))
+	var out := {"scene": opened.path, "node": str(root.get_path_to(h)), "enemy": str(root.get_path_to(e)), "added": added,
+		"model": h.model.resource_path if h.model else ""}
+	if not h.model:
+		out.warnings = ["It has no 3D model of its own, so nothing is left when it is freed: give the enemy one (mds25d_model), or set model."]
+	var bad := _save_scene(opened)
+	return bad if not bad.is_empty() else out
+
+func _wind_run(args: Dictionary, _report: Callable) -> Dictionary:
+	var opened := _edit_scene(args)
+	if opened.is_empty():
+		return ctx.error
+	var root: Node = opened.root
+	var w := root.get_node_or_null(NodePath(str(args.name))) as MDS25DWindRun
+	var added := w == null
+	if added:
+		w = MDS25DWindRun.new()
+		w.name = str(args.name)
+		root.add_child(w, true)
+		w.owner = root
+	if args.has("pos"):
+		w.position = _vec2(args.pos)
+	if args.has("points"):
+		var p := PackedVector2Array()
+		for q: Variant in args.points:
+			p.append(_vec2(q))
+		if p.size() < 2:
+			return _drop_scene(opened, ctx.fail("bad_arguments", "The way needs two points or more."))
+		w.points = p
+	if args.has("starts_when"):
+		w.starts_when = PackedStringArray(args.starts_when)
+	if args.has("flag"):
+		w.flag = str(args.flag)
+	var values := MDSMcpValues.new()
+	values.scene_root = root
+	if not values.set_all(w, args.get("set", {})):
+		return _drop_scene(opened, ctx.fail("bad_value", values.error))
+	var out := {"scene": opened.path, "node": str(root.get_path_to(w)), "added": added, "length": w.get_length(), "seconds": w.get_length() / w.speed}
+	var bad := _save_scene(opened)
+	return bad if not bad.is_empty() else out
 
 func _add_hazard(args: Dictionary, _report: Callable) -> Dictionary:
 	var opened := _edit_scene(args)

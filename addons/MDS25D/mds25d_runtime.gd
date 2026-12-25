@@ -4,6 +4,7 @@ extends Node
 ## the game scene has no view of its own.
 
 func _ready() -> void:
+	MDS25DWind.ensure_globals()
 	get_tree().node_added.connect(_on_node_added)
 
 func _on_node_added(n: Node) -> void:

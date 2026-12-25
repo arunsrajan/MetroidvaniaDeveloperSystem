@@ -15,13 +15,13 @@ extends Node
 ## an [MDS25DObject] whose [member part] names that part. It moves as the object moves (a platform),
 ## or stretches with it ([MDSRisingGround]: the part as made is the ground at its highest, its origin
 ## on its bottom; a raft, with a thickness, moves up and down). Kind [code]none[/code] gives an object
-## no look at all: the room's scene shows it. Kind [code]current[/code] is running water ([MDSCurrent]);
+## no look at all: the room's scene shows it. Kind [code]current[/code] is running water ([MDSCurrent]) and [code]wind[/code] a stream of air (thin lines that run its way);
 ## on a raft it is the column of water that carries it, beside a [member part] for the raft. Under an [MDSPlane] the parts are what stands in that
 ## plane of the room: they are see-through while the player is behind them ([member away_alpha]).
 
 ## Kinds, and the classes that are each.
 const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch",
-	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "none"]
+	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "none"]
 
 ## A 3D scene to show. Empty: the built-in shape of [member kind] (or [member MDS25DView.object_models]).
 @export var scene: PackedScene:
@@ -30,7 +30,7 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 		if is_inside_tree() and not Engine.is_editor_hint():
 			rebuild()
 ## The built-in shape. auto: picked from the object's class ([method kind_of]).
-@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "none") var kind := "auto"
+@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "none") var kind := "auto"
 ## The part of the room's own 3D scene that is this object, by node name ([code]*[/code] for any
 ## ending, for several), instead of a shape of its own.
 @export var part := ""
@@ -352,6 +352,8 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 				run.position = Vector3(-flow.x, flow.y, 0.0).normalized() * length * 0.5
 			run.scale.y = 0.001
 			root.add_child(run)
+		"wind":
+			root.add_child(_wind_stream(sz, n.get(&"flow") if n.get(&"flow") is Vector2 else Vector2(0, -300), ppm, c))
 		"rising_ground" when _num(n, &"thickness", 0.0) > 0.0:
 			var thick := _num(n, &"thickness", 16.0) / ppm
 			var raft := Node3D.new()
@@ -397,6 +399,37 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 		_:
 			root.add_child(S.mesh(S.box(Vector3(w, h, 0.5)), S.mat(c), Vector3(0, h * 0.5, 0)))
 	return root
+
+## A stream of air [param sz] m across: lines running its way on cards one behind the other.
+static func _wind_stream(sz: Vector2, flow: Vector2, ppm: float, c: Color) -> Node3D:
+	var run := Node3D.new()
+	run.name = "Moving"
+	var way := flow.normalized().abs()
+	var length := sz.dot(way)
+	var across := sz.dot(Vector2(way.y, way.x))
+	for i in 3:
+		var q := QuadMesh.new()
+		q.size = Vector2(length * 1.08, across)
+		var m := ShaderMaterial.new()
+		m.shader = MDS25DAir.LINES
+		m.set_shader_parameter(&"tint", c.lightened(0.55))
+		m.set_shader_parameter(&"lines", clampf(across * 3.4, 4.0, 14.0))
+		m.set_shader_parameter(&"speed", clampf(flow.length() / ppm / maxf(length, 1.0), 0.15, 2.0))
+		m.set_shader_parameter(&"power", [1.0, 0.6, 0.45][i])
+		m.set_shader_parameter(&"seed", length + i * 5.3)
+		m.set_shader_parameter(&"by_wind", 0.0)
+		var card := _card(q, m)
+		card.position.z = [0.5, -0.7, -1.6][i]
+		run.add_child(card)
+	run.rotation.z = Vector2(flow.x, -flow.y).angle()
+	return run
+
+static func _card(q: Mesh, m: Material) -> MeshInstance3D:
+	var card := MeshInstance3D.new()
+	card.mesh = q
+	card.material_override = m
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return card
 
 ## Where the shape stands in the 2D world: the object's feet for things on the ground, its middle
 ## for things that float or are centred (pickups, bars, barriers, breakables).
@@ -554,6 +587,12 @@ func _show_state(ppm: float, dt: float) -> void:
 			else:
 				moving.scale.y = maxf(move_toward(moving.scale.y, 1.0 if bool(_object.get(&"running")) else 0.0, dt * 2.2), 0.001)
 			moving.visible = moving.scale.y > 0.01
+		"wind":
+			var on := move_toward(float(moving.get_meta(&"shown", 0.0)), 1.0 if bool(_object.get(&"running")) else 0.0, dt * 1.2)
+			moving.set_meta(&"shown", on)
+			moving.visible = on > 0.0
+			for card in moving.get_children():
+				((card as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"shown", on)
 		"rising_ground":
 			var up := _num(_object, &"height", 0.0) / ppm
 			moving.visible = up > 0.01

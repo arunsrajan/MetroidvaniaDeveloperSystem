@@ -90,6 +90,13 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 ## The world's look (sky, ambient light, fog, glow). Empty: a plain one, unless the scene already
 ## has a WorldEnvironment.
 @export var environment: Environment
+## The light and air of the game ([MDS25DAtmosphere]): sky, sun, haze, colours, what drifts by. A room,
+## its area or the world can have its own (the value [code]atmosphere_25d[/code]), and one blends into
+## the next as the player walks over. With one, [member environment] and the sun's settings above
+## are not used.
+@export var atmosphere: MDS25DAtmosphere
+## Seconds one atmosphere takes to become the next.
+@export_range(0.0, 30.0, 0.1) var atmosphere_time := 2.5
 ## MDS's 2D lights ([MDSLight]) light the 3D world too ([MDS25DLights]).
 @export var lights_3d := true
 ## How far in front of the play plane the 3D lights stand (m).
@@ -181,6 +188,18 @@ var _pipe_cameras: Dictionary = {} ## layer name -> MDS25DCamera
 var _hidden: Array = [] ## [CanvasItem, what it was]
 var _sun: DirectionalLight3D
 var _env: WorldEnvironment
+## The wind where the player is (0 to 1), from the value [code]wind_25d[/code] of the place ([MDS25DWind]).
+var wind := MDS25DWind.new()
+## The air round the camera, while an atmosphere shows ([MDS25DAir]).
+var air: MDS25DAir
+var _look_from: MDS25DAtmosphere
+var _look_to: MDS25DAtmosphere
+var _look: MDS25DAtmosphere ## what shows now
+var _look_at := 1.0
+var _look_check := 0.0
+var _look_room := ""
+var _fill: DirectionalLight3D
+var _by_player: OmniLight3D
 var _room_nodes: Dictionary = {} ## room id -> the 2D room node it was built from
 var _backgrounds: Dictionary = {} ## room id -> MDS25DBackground
 var _warm_bg: Dictionary = {} ## room id -> its MDS25DBackground made ahead, unseen
@@ -224,6 +243,7 @@ func _ready() -> void:
 		if game.has_signal(&"room_placed"):
 			game.room_placed.connect(_on_room_placed)
 		_apply_transition_time()
+	MDS25DWind.ensure_globals()
 	root3d = Node3D.new()
 	root3d.name = "World3D"
 	add_child(root3d)
@@ -383,6 +403,7 @@ func _process(delta: float) -> void:
 		_pump_warm()
 	if not _enemy_rooms.is_empty() and game and not game.changing_room:
 		_warm_enemies_of(_enemy_rooms.pop_front())
+	_tick_place(delta)
 	_tick_backgrounds(delta)
 	MDS25DShapes.spin_all(get_tree(), 0.0 if animations_paused else delta * animation_speed)
 	if lights:
@@ -394,6 +415,112 @@ func _process(delta: float) -> void:
 			if _player:
 				effects.watch_player(_player)
 		effects.tick(_player, delta)
+
+# --- Atmosphere and wind --------------------------------------------------------------------------
+
+## The value [param key] of room [param id], else its area's, else the world's (null: none has it).
+func place_value(id: String, key: String) -> Variant:
+	if not game or not game.world:
+		return null
+	var v: Variant = game.world.get_room_value(id, key, null)
+	if v == null:
+		var area := game.world.get_room_area(id)
+		if not area.is_empty():
+			v = (game.world.get_areas().get(area, {}) as Dictionary).get(key)
+	return v if v != null else game.world.get_setting(key, null)
+
+## The atmosphere of room [param id] as things stand (null: none).
+func atmosphere_of(id: String) -> MDS25DAtmosphere:
+	var a := MDS25DAtmosphere.pick(place_value(id, MDS25DAtmosphere.ROOM_KEY), MDSGameplay.find(game) if game else null)
+	return a if a else atmosphere
+
+## The atmosphere that shows now (between two while one becomes the next), or null.
+func current_atmosphere() -> MDS25DAtmosphere:
+	return _look
+
+## Goes over to [param to] in [param seconds] (below 0: [member atmosphere_time]). It lasts until the
+## player comes to a place with another one.
+func show_atmosphere(to: MDS25DAtmosphere, seconds := -1.0) -> void:
+	if not to or to == _look_to:
+		return
+	var time := seconds if seconds >= 0.0 else atmosphere_time
+	_look_from = _look
+	_look_to = to
+	_look_at = 0.0 if _look_from and time > 0.0 else 1.0
+	_look_time = maxf(time, 0.001)
+	_apply_look()
+
+var _look_time := 2.5
+
+func _tick_place(delta: float) -> void:
+	var id := game.current_room if game else ""
+	var kit := MDSGameplay.find(game) if game else null
+	_look_check -= delta
+	if _look_check <= 0.0 or id != _look_room:
+		_look_check = 0.2
+		_look_room = id
+		if not id.is_empty():
+			wind.use(MDS25DWind.read(place_value(id, MDS25DWind.ROOM_KEY)))
+		show_atmosphere(atmosphere_of(id) if not id.is_empty() else atmosphere)
+	if not id.is_empty():
+		wind.tick(get_tree(), kit, delta)
+	if _look_at < 1.0:
+		_look_at = minf(_look_at + delta / _look_time, 1.0)
+		_apply_look()
+	if not _player or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group(&"player") as Node2D
+		if _player and effects and effects_3d:
+			effects.watch_player(_player)
+	if _player:
+		var at := to_world(_player.global_position)
+		MDS25DWind.set_player(at + Vector3(0, -0.3, 0))
+		if _by_player:
+			_by_player.global_position = at + Vector3(0.0, 0.7, 1.7)
+	if air and camera:
+		air.follow(Vector3(camera.global_position.x, camera.global_position.y, 0.0))
+
+func _apply_look() -> void:
+	if not _look_to:
+		return
+	_look = _look_to if _look_at >= 1.0 or not _look_from else _look_from.blended(_look_to, smoothstep(0.0, 1.0, _look_at))
+	if not _fill:
+		# The first one: the sky, the light from it, the light by the player and the air.
+		if not _env:
+			_env = WorldEnvironment.new()
+			_env.name = "Environment"
+			root3d.add_child(_env)
+		_env.environment = _look.make_environment()
+		if not _sun:
+			_sun = DirectionalLight3D.new()
+			_sun.name = "Sun"
+			_sun.shadow_enabled = true
+			root3d.add_child(_sun)
+		_sun.directional_shadow_max_distance = 70.0
+		_sun.directional_shadow_blend_splits = true
+		_fill = DirectionalLight3D.new()
+		_fill.name = "SkyLight"
+		_fill.rotation_degrees = Vector3(-30.0, -15.0, 0.0)
+		root3d.add_child(_fill)
+		_by_player = OmniLight3D.new()
+		_by_player.name = "PlayerLight"
+		_by_player.omni_attenuation = 1.4
+		root3d.add_child(_by_player)
+		air = MDS25DAir.new()
+		root3d.add_child(air)
+	_look.apply_to(_env.environment)
+	_sun.light_color = _look.sun_color
+	_sun.light_energy = _look.sun_energy
+	_sun.visible = _look.sun_energy > 0.0
+	_sun.rotation_degrees = Vector3(-_look.sun_angles.x, _look.sun_angles.y, 0.0)
+	_fill.light_color = _look.fill_color
+	_fill.light_energy = _look.fill_energy
+	_fill.visible = _look.fill_energy > 0.0
+	_by_player.light_color = _look.player_light
+	_by_player.light_energy = _look.player_light_energy
+	_by_player.omni_range = _look.player_light_range
+	_by_player.visible = _look.player_light_energy > 0.0
+	RenderingServer.global_shader_parameter_set(MDS25DWind.HAZE, Color(_look.haze_color, _look.haze_on_far))
+	air.use(_look)
 
 # --- Rooms --------------------------------------------------------------------------------------
 
