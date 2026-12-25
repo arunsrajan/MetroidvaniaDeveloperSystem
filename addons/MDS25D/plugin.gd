@@ -11,8 +11,11 @@ const MDS_PLUGIN := "MetroidvaniaDeveloperSystem"
 const MCP_TOOLS := preload("res://addons/MDS25D/mcp/mds25d_mcp_tools.gd")
 
 var preview: MDS25DPreview
+var importer: MDS25DSceneImport
 
 func _enable_plugin() -> void:
+	if MDS25DWind.add_project_globals():
+		ProjectSettings.save()
 	if not ProjectSettings.has_setting("autoload/" + AUTOLOAD):
 		add_autoload_singleton(AUTOLOAD, AUTOLOAD_PATH)
 
@@ -24,6 +27,8 @@ func _enter_tree() -> void:
 	if not EditorInterface.is_plugin_enabled(MDS_PLUGIN):
 		push_warning("MDS 2.5D needs the Metroidvania Developer System add-on: enable it in Project Settings > Plugins.")
 	MDSMcpProtocol.register_group(MCP_TOOLS)
+	importer = MDS25DSceneImport.new()
+	add_scene_post_import_plugin(importer)
 	preview = MDS25DPreview.new()
 	add_control_to_dock(DOCK_SLOT_RIGHT_BL, preview)
 	scene_changed.connect(_on_scene_changed)
@@ -32,6 +37,9 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	MDSMcpProtocol.unregister_group(MCP_TOOLS)
+	if importer:
+		remove_scene_post_import_plugin(importer)
+		importer = null
 	if get_undo_redo().version_changed.is_connected(_on_edited):
 		get_undo_redo().version_changed.disconnect(_on_edited)
 	if preview:

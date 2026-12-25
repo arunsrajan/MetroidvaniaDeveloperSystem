@@ -18,13 +18,14 @@ func _run() -> void:
 	await _object_and_room_tools()
 	await _room_animation_tools()
 	await _hazard_and_background_tools()
+	await _open_air_tools()
 	end_server()
 	MDSMcpProtocol.unregister_group(TOOLS)
 
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_room_animations", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -347,3 +348,35 @@ func _game_view_then(test: Callable) -> bool:
 	var r: bool = v != null and test.call(v)
 	_free_owner(v)
 	return r
+
+func _open_air_tools() -> void:
+	var path := WORK + "/dusk.tres"
+	var r: Dictionary = await ok("mds25d_atmosphere", {"world": WORLD, "path": path, "set": {"sky_high": "#203050", "sun_angles": [12, 140], "drift": "embers"}, "area": "A", "use": path})
+	var a := load_fresh(path) as MDS25DAtmosphere
+	check(a and a.drift == "embers" and a.sun_angles == Vector2(12, 140) and r.value == path, "an atmosphere is made and given to an area (%s)" % r)
+	await ok("mds25d_atmosphere", {"path": path, "set": {"haze": 0.3}})
+	a = load_fresh(path) as MDS25DAtmosphere
+	check(a and is_equal_approx(a.haze, 0.3) and a.drift == "embers", "changing one keeps the rest")
+	r = await ok("mds25d_atmosphere", {"world": WORLD, "room": "R1", "use": [{"when": "bell", "use": path}, {"use": path}]})
+	check(r.value is Array and r.value.size() == 2, "a room can have one for each time of its story")
+	await refused("mds25d_atmosphere", {"path": path, "set": {"drift": "frogs"}}, "bad_value")
+	await refused("mds25d_atmosphere", {"world": WORLD, "area": "A", "use": "res://nope.tres"}, "not_found")
+	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "flag": "bell", "rise_time": 3})
+	check(r.value.flag == "bell" and r.value.rise_time == 3.0, "an area's wind waits for its flag (%s)" % r)
+	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "clear": true})
+	check(r.value == null, "...and is cleared")
+	var scene := WORK + "/g/held.tscn"
+	await ok("mds_scene_create", {"path": scene, "class": "Node2D"})
+	await ok("mds_node_add", {"scene": scene, "class": "MDSWalker", "name": "Hare", "pos": {"x": 200, "y": 300}})
+	r = await ok("mds25d_hushed", {"scene": scene, "node": "Hare", "set": {"after": "FLY_OFF", "flag": "freed_hare"}})
+	check(r.added == true and r.has("warnings"), "an enemy is held in glass; one with no model of its own is noted")
+	r = await ok("mds25d_wind_run", {"scene": scene, "name": "Gale", "pos": {"x": 0, "y": 400}, "points": [{"x": 0, "y": 0}, {"x": 900, "y": 0}], "starts_when": ["boss:Old Pike"], "flag": "gale_done", "set": {"speed": 300}})
+	check(is_equal_approx(r.length, 900.0) and is_equal_approx(r.seconds, 3.0), "a wind run is added (%s)" % r)
+	var root := (load_fresh(scene) as PackedScene).instantiate()
+	var h := root.get_node_or_null(^"Hushed_Hare") as MDS25DHushed
+	check(h and h.position == Vector2(200, 300) and h.after == MDS25DHushed.After.FLY_OFF and h.get_child(0) is MDSWalker and (h.get_child(0) as MDSWalker).respawn == MDSEnemy.Respawn.NEVER, "...as asked, and freed for good")
+	var g := root.get_node_or_null(^"Gale") as MDS25DWindRun
+	check(g and g.flag == "gale_done" and g.starts_when == PackedStringArray(["boss:Old Pike"]), "the run keeps its conditions")
+	root.free()
+	await refused("mds25d_hushed", {"scene": scene, "node": "Gale"}, "node_not_found")
+	await refused("mds25d_wind_run", {"scene": scene, "name": "Short", "points": [{"x": 0, "y": 0}]}, "bad_arguments")

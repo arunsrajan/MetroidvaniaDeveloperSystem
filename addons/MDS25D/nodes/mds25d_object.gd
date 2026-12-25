@@ -15,13 +15,21 @@ extends Node
 ## an [MDS25DObject] whose [member part] names that part. It moves as the object moves (a platform),
 ## or stretches with it ([MDSRisingGround]: the part as made is the ground at its highest, its origin
 ## on its bottom; a raft, with a thickness, moves up and down). Kind [code]none[/code] gives an object
-## no look at all: the room's scene shows it. Kind [code]current[/code] is running water ([MDSCurrent]);
+## no look at all: the room's scene shows it. Kind [code]current[/code] is running water ([MDSCurrent]) and [code]wind[/code] a stream of air (thin lines that run its way);
 ## on a raft it is the column of water that carries it, beside a [member part] for the raft. Under an [MDSPlane] the parts are what stands in that
 ## plane of the room: they are see-through while the player is behind them ([member away_alpha]).
+##
+## A [member scene] with an AnimationPlayer (a .glb from Blender) shows the object's state with its own
+## animations, found by name in any case, with or without "-loop": [code]Idle[/code] all the time,
+## [code]Open[/code] once as a barrier, an arena door, a shortcut or a breakable wall opens (it stays at
+## the end, and is there at once in a room come back to), [code]Shut[/code] as an arena door comes down,
+## [code]Ring[/code] or [code]On[/code] as a switch is thrown, [code]Talk[/code] while an NPC talks. With an
+## [code]Open[/code] of its own nothing slides it. An NPC's scene is a character facing +z, as an
+## [MDS25DModel]'s: it turns to the side the NPC faces ([member toward_camera]).
 
 ## Kinds, and the classes that are each.
 const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch",
-	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "none"]
+	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "none"]
 
 ## A 3D scene to show. Empty: the built-in shape of [member kind] (or [member MDS25DView.object_models]).
 @export var scene: PackedScene:
@@ -30,7 +38,7 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 		if is_inside_tree() and not Engine.is_editor_hint():
 			rebuild()
 ## The built-in shape. auto: picked from the object's class ([method kind_of]).
-@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "none") var kind := "auto"
+@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "none") var kind := "auto"
 ## The part of the room's own 3D scene that is this object, by node name ([code]*[/code] for any
 ## ending, for several), instead of a shape of its own.
 @export var part := ""
@@ -38,6 +46,10 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 @export_range(-10.0, 10.0, 0.05) var depth := 0.0
 ## How much of an [MDSPlane]'s parts still shows while the player is in a plane behind it.
 @export_range(0.0, 1.0, 0.01) var away_alpha := 0.18
+## Turns an NPC's [member scene] this many degrees from straight sideways toward the camera.
+@export_range(0.0, 90.0, 0.5) var toward_camera := 35.0
+## Sizes its [member scene] (1: as made).
+@export_range(0.05, 20.0, 0.01, "or_greater") var scene_scale := 1.0
 ## Hides the object's 2D drawing while the 3D shows.
 @export var hide_2d := true
 
@@ -45,6 +57,12 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 var instance: Node3D
 ## The moving part (a door's panel, bars, a lever), or null.
 var moving: Node3D
+## The AnimationPlayer of its own [member scene], or null.
+var player: AnimationPlayer
+var _clips := {} ## state -> the scene's animation for it ("": none)
+var _was_on := -1 ## a switch thrown or a way open when last looked at (-1: not looked at yet)
+var _once := "" ## the clip playing once, before Idle
+var _yaw := INF
 var _object: Node2D
 var _view: MDS25DView
 var _kind := ""
@@ -139,6 +157,11 @@ func rebuild() -> void:
 		instance.queue_free()
 	instance = null
 	moving = null
+	player = null
+	_clips.clear()
+	_was_on = -1
+	_once = ""
+	_yaw = INF
 	_object = get_parent() as Node2D
 	if not _object:
 		return
@@ -164,6 +187,11 @@ func rebuild() -> void:
 		made = make_shape(_kind, _object, ppm)
 	holder.add_child(made)
 	moving = made.get_node_or_null(^"Moving") as Node3D
+	if shown:
+		made.scale *= scene_scale
+		for p in made.find_children("*", "AnimationPlayer", true, false):
+			player = p as AnimationPlayer
+			break
 	if view and view.art_style:
 		view.art_style.apply(holder)
 	add_child(holder, false, Node.INTERNAL_MODE_FRONT)
@@ -352,6 +380,8 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 				run.position = Vector3(-flow.x, flow.y, 0.0).normalized() * length * 0.5
 			run.scale.y = 0.001
 			root.add_child(run)
+		"wind":
+			root.add_child(_wind_stream(sz, n.get(&"flow") if n.get(&"flow") is Vector2 else Vector2(0, -300), ppm, c))
 		"rising_ground" when _num(n, &"thickness", 0.0) > 0.0:
 			var thick := _num(n, &"thickness", 16.0) / ppm
 			var raft := Node3D.new()
@@ -397,6 +427,37 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 		_:
 			root.add_child(S.mesh(S.box(Vector3(w, h, 0.5)), S.mat(c), Vector3(0, h * 0.5, 0)))
 	return root
+
+## A stream of air [param sz] m across: lines running its way on cards one behind the other.
+static func _wind_stream(sz: Vector2, flow: Vector2, ppm: float, c: Color) -> Node3D:
+	var run := Node3D.new()
+	run.name = "Moving"
+	var way := flow.normalized().abs()
+	var length := sz.dot(way)
+	var across := sz.dot(Vector2(way.y, way.x))
+	for i in 3:
+		var q := QuadMesh.new()
+		q.size = Vector2(length * 1.08, across)
+		var m := ShaderMaterial.new()
+		m.shader = MDS25DAir.LINES
+		m.set_shader_parameter(&"tint", c.lightened(0.55))
+		m.set_shader_parameter(&"lines", clampf(across * 3.4, 4.0, 14.0))
+		m.set_shader_parameter(&"speed", clampf(flow.length() / ppm / maxf(length, 1.0), 0.15, 2.0))
+		m.set_shader_parameter(&"power", [1.0, 0.6, 0.45][i])
+		m.set_shader_parameter(&"seed", length + i * 5.3)
+		m.set_shader_parameter(&"by_wind", 0.0)
+		var card := _card(q, m)
+		card.position.z = [0.5, -0.7, -1.6][i]
+		run.add_child(card)
+	run.rotation.z = Vector2(flow.x, -flow.y).angle()
+	return run
+
+static func _card(q: Mesh, m: Material) -> MeshInstance3D:
+	var card := MeshInstance3D.new()
+	card.mesh = q
+	card.material_override = m
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return card
 
 ## Where the shape stands in the 2D world: the object's feet for things on the ground, its middle
 ## for things that float or are centred (pickups, bars, barriers, breakables).
@@ -446,8 +507,77 @@ func sync(delta := -1.0) -> void:
 	if spin:
 		spin.rotation.y = _time * 2.0
 		spin.position.y = sin(_time * 2.5) * 0.06
-	if moving:
+	if player:
+		_show_clip()
+	if player and _kind == "npc":
+		_turn(dt)
+	if moving and (not player or clip_for("Open").is_empty()):
 		_show_state(ppm, dt)
+
+## The animation of its scene that shows [param state] ("Idle", "Open", "Ring", "Talk"...), "" when it has none.
+func clip_for(state: String) -> String:
+	if not player:
+		return ""
+	if not _clips.has(state):
+		_clips[state] = ""
+		for n in player.get_animation_list():
+			if n.trim_suffix("-loop").trim_suffix("_loop").to_lower() == state.to_lower():
+				_clips[state] = n
+				break
+	return _clips[state]
+
+## Whether the way it bars is open, or the switch on (1), or not (0); -1: it is neither.
+func _state_now() -> int:
+	match _kind:
+		"switch":
+			return int(_object.get(&"is_on") == true)
+		"bars":
+			return int(_object.get(&"is_closed") != true)
+		"barrier":
+			return int(_object.get(&"is_open") == true)
+	if _object is MDSShortcutDoor:
+		return int((_object as MDSShortcutDoor).is_open())
+	return -1
+
+func _show_clip() -> void:
+	var on := _state_now()
+	if on >= 0 and on != _was_on:
+		var first := _was_on < 0
+		_was_on = on
+		var open := clip_for("Open")
+		if _kind == "switch":
+			var ring := clip_for("Ring") if not clip_for("Ring").is_empty() else clip_for("On")
+			if on == 1 and not first and not ring.is_empty():
+				_once = ring
+				player.play(ring)
+		elif on == 1 and not open.is_empty():
+			_once = open
+			player.play(open)
+			if first:
+				player.seek(player.get_animation(open).length, true)
+		elif on == 0:
+			_once = clip_for("Shut") if not first else ""
+			if not _once.is_empty():
+				player.play(_once)
+	if not _once.is_empty():
+		# An open way stays as its clip left it.
+		if on == 1 and _once == clip_for("Open") or player.is_playing() and player.current_animation == _once:
+			return
+		_once = ""
+	var want := clip_for("Talk") if _object.get(&"talking") == true else ""
+	if want.is_empty():
+		want = clip_for("Idle")
+	if not want.is_empty() and player.current_animation != want:
+		if player.get_animation(want).loop_mode == Animation.LOOP_NONE:
+			player.get_animation(want).loop_mode = Animation.LOOP_LINEAR
+		player.play(want, 0.25)
+
+## Turns a character of its own to the side its NPC faces.
+func _turn(dt: float) -> void:
+	var face: Variant = _object.get(&"facing")
+	var to := deg_to_rad(90.0 - toward_camera) * (-1.0 if face is int and face < 0 else 1.0)
+	_yaw = to if _yaw == INF else lerp_angle(_yaw, to, clampf(dt * 7.0, 0.0, 1.0))
+	(instance.get_child(0) as Node3D).rotation.y = _yaw
 
 ## Puts the parts of the room's 3D scene named [member part] as the object is now.
 func _sync_parts() -> void:
@@ -554,6 +684,12 @@ func _show_state(ppm: float, dt: float) -> void:
 			else:
 				moving.scale.y = maxf(move_toward(moving.scale.y, 1.0 if bool(_object.get(&"running")) else 0.0, dt * 2.2), 0.001)
 			moving.visible = moving.scale.y > 0.01
+		"wind":
+			var on := move_toward(float(moving.get_meta(&"shown", 0.0)), 1.0 if bool(_object.get(&"running")) else 0.0, dt * 1.2)
+			moving.set_meta(&"shown", on)
+			moving.visible = on > 0.0
+			for card in moving.get_children():
+				((card as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(&"shown", on)
 		"rising_ground":
 			var up := _num(_object, &"height", 0.0) / ppm
 			moving.visible = up > 0.01

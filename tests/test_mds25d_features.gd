@@ -28,7 +28,7 @@ func _run() -> void:
 	_attachments()
 	_art_style()
 	_lights()
-	_effects()
+	await _effects()
 	_model_check()
 	await _preview()
 	await _view_features()
@@ -677,6 +677,37 @@ func _effects() -> void:
 	check(p.modulate.a == 0.0, "the flat 2D burst is hidden")
 	var d := fx.dust(Vector2(100, 600))
 	check(d != null and d.get_parent() == parent, "dust puffs up")
+	var body := Node2D.new()
+	room.add_child(body)
+	var ice := MDSAttackFX.play("freeze_overlay", room, Vector2.ZERO, 1.0, MDSAttackFX.Team.ENEMY, 1.0, body)
+	check(not fx.body_from_2d(ice) and (ice.get_node("Quad") as CanvasItem).visible, "a body with no model keeps the flat ice")
+	var model := MDS25DModel.new()
+	body.add_child(model)
+	var mesh := MeshInstance3D.new()
+	parent.add_child(mesh)
+	model.instance = mesh
+	ice.duration = 0.1
+	check(fx.body_from_2d(ice) and not (ice.get_node("Quad") as CanvasItem).visible, "one with a model wears it on the model")
+	var over := mesh.material_overlay as ShaderMaterial
+	check(over != null and over.shader == MDS25DEffects.BODY and over.get_shader_parameter(&"shocked") == 0.0, "...as frost over its own look")
+	for i in 5000:
+		await get_tree().process_frame
+		if not mesh.material_overlay:
+			break
+	check(mesh.material_overlay == null, "...until it thaws")
+	model.instance = null
+	var zone := MDSCombatZone.marker(Vector2(500, 300), Vector2(60, 200), 0.1, Color.ORANGE)
+	zone.anchor_bottom = true
+	zone.mark_only = false
+	zone.active_time = 0.3
+	room.add_child(zone)
+	var soft := fx.zone_from_2d(zone)
+	check(soft != null and soft.get_parent() == zone and zone.self_modulate.a == 0.0 and is_equal_approx(soft.position.y, -100.0), "a place that warns glows softly where it stands, its box unseen")
+	for i in 60:
+		await get_tree().physics_frame
+		if not is_instance_valid(soft) or float((soft.material as ShaderMaterial).get_shader_parameter(&"burst")) > 0.0:
+			break
+	check(is_instance_valid(soft) and float((soft.material as ShaderMaterial).get_shader_parameter(&"warn")) == 1.0, "...gathers, then bursts as it goes off")
 	room.free()
 	parent.free()
 	view.free()

@@ -74,6 +74,12 @@ extends Node
 @export var offset := Vector2.ZERO
 ## How far in front of (+) or behind (-) the play plane it stands (m).
 @export var depth := 0.0
+## Turns the model this many degrees from straight sideways toward the camera, whichever way it faces,
+## so a face, a scarf or a weapon can be read from the side.
+@export_range(0.0, 90.0, 0.5) var toward_camera := 0.0
+## How brightly it flashes as it is hurt (0: not at all), with the painted character shader
+## ([code]mds25d_painted_character[/code]) or any with the instance value [code]mds25d_flash[/code].
+@export_range(0.0, 1.0, 0.05) var hurt_flash := 0.85
 ## Seconds to turn around when the body's facing changes.
 @export_range(0.0, 1.0, 0.01) var turn_time := 0.12
 ## Seconds the model takes from one plane of the room to another ([MDSPlane]): the player's, or that of
@@ -131,6 +137,10 @@ var _anim_clock := 0.0
 ## The model whose animation names [method model_animations] read, and those names.
 var _names_of: PackedScene
 var _names := PackedStringArray()
+var _flash := 0.0
+var _flash_shown := 0.0
+var _flashes: Array[GeometryInstance3D] = []
+var _health: MDSHealth
 
 ## Movement states that loop ([member loop_moves]).
 const LOOPING_STATES: Array[StringName] = [&"Idle", &"Run", &"Fall", &"Crouch", &"WallSlide", &"WallCling",
@@ -241,7 +251,29 @@ func rebuild() -> void:
 	_hide_visual()
 	_watch_attacks(_find_controller())
 	_watch_moves(_body if _body.has_signal(&"move_started") else null)
+	_watch_health.call_deferred()
 	sync()
+
+## Hears the body being hurt, for [member hurt_flash].
+func _watch_health() -> void:
+	_flashes.clear()
+	if hurt_flash <= 0.0 or not instance or not is_instance_valid(_body):
+		return
+	for g in instance.find_children("*", "GeometryInstance3D", true, false):
+		_flashes.append(g)
+	var h := MDSHealth.of(_body)
+	if h and h != _health:
+		_health = h
+		h.damaged.connect(func(_info: MDSDamageInfo) -> void: _flash = hurt_flash)
+
+func _show_flash(dt: float) -> void:
+	if _flash <= 0.0 and _flash_shown <= 0.0:
+		return
+	_flash_shown = _flash
+	_flash = move_toward(_flash, 0.0, dt * 6.0)
+	for g in _flashes:
+		if is_instance_valid(g):
+			g.set_instance_shader_parameter(&"mds25d_flash", _flash_shown)
 
 ## Hides the body's own drawing: its "Visual" child, an enemy's sprite, and what an enemy draws
 ## itself (MDSEnemy draws its shape in [code]_draw[/code]).
@@ -690,7 +722,9 @@ func sync(delta := -1.0) -> void:
 	var deep := depth + _plane_depth(dt)
 	var where := view.to_world(at, deep) if view else MDS25DSpace.to_3d(at, ppm, deep)
 	var b := view.basis_at(at.x) if view else Basis.IDENTITY
-	instance.transform = Transform3D(b * Basis(Vector3.UP, _yaw), where)
+	var turned := _yaw - signf(sin(_yaw)) * deg_to_rad(toward_camera) * absf(sin(_yaw))
+	instance.transform = Transform3D(b * Basis(Vector3.UP, turned), where)
+	_show_flash(maxf(dt, 0.0))
 	# A player on a swing hangs from the hands, tilted with the swing.
 	var swing := (_body as MDSPlayer).machine.current as MDSPlayerSwingState if _body is MDSPlayer and (_body as MDSPlayer).machine else null
 	if swing:
