@@ -40,11 +40,14 @@ var _settings := {}
 var _began := false
 var _sent := -1.0
 
+static var _added := {}
+
 ## Adds the shader globals the project lacks for as long as the game runs.
 static func ensure_globals() -> void:
 	for k: String in GLOBALS:
-		if ProjectSettings.has_setting("shader_globals/" + k) or RenderingServer.global_shader_parameter_get_list().has(StringName(k)):
+		if ProjectSettings.has_setting("shader_globals/" + k) or _added.has(k):
 			continue
+		_added[k] = true
 		var type: int = {"float": RenderingServer.GLOBAL_VAR_TYPE_FLOAT, "vec3": RenderingServer.GLOBAL_VAR_TYPE_VEC3, "color": RenderingServer.GLOBAL_VAR_TYPE_COLOR}[GLOBALS[k].type]
 		RenderingServer.global_shader_parameter_add(k, type, GLOBALS[k].value)
 

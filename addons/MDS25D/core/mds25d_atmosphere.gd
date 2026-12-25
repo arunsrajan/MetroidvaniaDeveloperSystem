@@ -1,7 +1,7 @@
 @tool
 class_name MDS25DAtmosphere
 extends Resource
-## The light and air of a place in 2.5D: its painted sky, sun, the soft light from the sky, haze,
+## The light and air of a place in 2.5D: its painted sky, sun, the soft light from the sky, haze, what stands far behind (a backdrop),
 ## colours, a light that stays by the player, light shafts, gusts of wind that can be seen, and what
 ## drifts in the air (seeds, petals, snow, embers...). One resource for each area gives each its own
 ## hour and mood; [MDS25DView] blends from one to the next as the player walks over.
@@ -58,6 +58,15 @@ const DRIFTS := ["none", "seeds", "petals", "leaves", "dust", "mist", "embers", 
 @export_range(0.0, 2.0, 0.01) var saturation := 1.12
 @export_range(0.5, 2.0, 0.01) var contrast := 1.10
 @export_range(0.0, 4.0, 0.01) var glow := 0.55
+@export_group("Distance")
+## A 3D scene of what stands far behind every room of the place: hills, a skyline (metres; its origin
+## is where the camera looks when it is at [member backdrop_anchor]). [MDS25DDistance] shows it.
+@export var backdrop: PackedScene
+## The place in the world (metres; down is +) the backdrop was made for, such as the middle of the area.
+@export var backdrop_anchor := Vector2.ZERO
+## How much of the camera's way it goes along (1: it stays in the picture like the sky; 0: it stands
+## still like the rooms), across and up.
+@export var backdrop_follow := Vector2(0.9, 0.85)
 @export_group("Air")
 @export_enum("none", "seeds", "petals", "leaves", "dust", "mist", "embers", "spores", "snow", "rain", "sparks") var drift := "seeds"
 @export var drift_color := Color(1.0, 0.93, 0.78)
@@ -83,7 +92,7 @@ func blended(to: MDS25DAtmosphere, t: float) -> MDS25DAtmosphere:
 			continue
 		var a: Variant = get(p.name)
 		var b: Variant = to.get(p.name)
-		if p.name in _TEXTS:
+		if int(p.type) == TYPE_OBJECT or p.name in _TEXTS:
 			out.set(p.name, b if t >= 0.5 else a)
 		elif a is int:
 			out.set(p.name, roundi(lerpf(a, b, t)))

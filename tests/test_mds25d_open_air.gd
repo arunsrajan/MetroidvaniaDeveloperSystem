@@ -7,6 +7,8 @@ extends "res://tests/test_case.gd"
 ##   living on; [MDS25DWindRun]: starts, catches, ends for good;
 ## - [MDS25DModel]: turned toward the camera, flashing when hurt; streams of air (kind "wind");
 ## - [MDS25DSceneImport]: materials by name, copies joined, no-shadow parts;
+## - [MDS25DDistance]: the backdrop of an atmosphere, following and fading; [MDS25DDashWall] and
+##   [MDS25DDeepWater];
 ## - every painted shader compiles.
 
 const Fixture := preload("res://tests/game_fixture.gd")
@@ -18,6 +20,7 @@ func _run() -> void:
 	_wind_settings()
 	_atmospheres()
 	_import()
+	await _distance()
 	await _in_game()
 
 func _shaders() -> void:
@@ -252,5 +255,81 @@ func _in_game() -> void:
 	await physics_frames(2)
 	check(run.state == MDS25DWindRun.Run.DONE and bool(kit.get_flag("ran")), "at the end it is over, and its flag set")
 	check(run.is_done(), "...for good")
+
+	# A wall that a dash breaks.
+	var wall := MDS25DDashWall.new()
+	wall.name = "Clay"
+	wall.size = Vector2(80, 200)
+	wall.position = Vector2(1500, 500)
+	game.room_node.add_child(wall)
+	await get_tree().process_frame
+	var blow := MDSDamageInfo.new()
+	blow.breaks = ["wall"]
+	check(wall.mds_take_hit(blow) == 0 and is_instance_valid(wall), "a dash wall takes no harm from attacks")
+	var ways: Array[int] = []
+	wall.dashed_through.connect(func(w: int) -> void: ways.append(w))
+	player.global_position = wall.global_position + Vector2(-70, 0)
+	player.velocity = Vector2(330, 0)
+	player.machine.force(&"Run")
+	await physics_frames(2)
+	check(ways.is_empty(), "running into it does nothing")
+	player.machine.force(&"Dash")
+	player.velocity = Vector2(-760, 0)
+	await physics_frames(2)
+	check(ways.is_empty(), "nor does a dash away from it")
+	player.velocity = Vector2(760, 0)
+	await physics_frames(2)
+	check(ways == [1] and not is_instance_valid(wall), "a dash into it breaks it")
+	var again := MDS25DDashWall.new()
+	again.name = "Clay"
+	again.position = Vector2(1500, 500)
+	game.room_node.add_child(again)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(not is_instance_valid(again), "...for good")
+
+	# Water too deep for those who can't swim.
+	var deep := MDS25DDeepWater.new()
+	deep.size = Vector2(300, 100)
+	deep.position = Vector2(2400, 800)
+	deep.safe_with = ["flag:can_swim"]
+	game.room_node.add_child(deep)
+	await physics_frames(2)
+	check(deep.is_on() and not deep.is_safe() and deep.mode == MDSHazard.Mode.RESPAWN, "deep water turns back who can't swim")
+	kit.set_flag("can_swim", true)
+	await physics_frames(2)
+	check(not deep.is_on() and deep.is_safe(), "...and lets those who can")
 	game.queue_free()
 	await get_tree().process_frame
+
+func _distance() -> void:
+	var made := Node3D.new()
+	var hill := MeshInstance3D.new()
+	hill.name = "Hill"
+	hill.mesh = BoxMesh.new()
+	made.add_child(hill)
+	hill.owner = made
+	var scene := PackedScene.new()
+	scene.pack(made)
+	made.free()
+	var a := MDS25DAtmosphere.new()
+	var b := MDS25DAtmosphere.new()
+	b.backdrop = scene
+	b.backdrop_anchor = Vector2(100, 20)
+	b.backdrop_follow = Vector2(0.9, 0.5)
+	var mid := a.blended(b, 0.25)
+	check(mid.backdrop == null and a.blended(b, 0.75).backdrop == scene, "a blended atmosphere has one backdrop or the other")
+	var d := MDS25DDistance.new()
+	add_child(d)
+	d.use(a, b, 0.25)
+	d.follow(Vector3(200, -40, 9))
+	var n := d.get_child(0) as Node3D
+	check(n != null and n.position.is_equal_approx(Vector3(190, -30, 0)), "a backdrop goes along with the camera, slower")
+	var shown_hill := n.get_node("Hill") as MeshInstance3D
+	check_near(shown_hill.transparency, 0.75, 0.001, "it fades in with its atmosphere")
+	d.use(b, b, 1.0)
+	check(d.get_child_count() == 1 and is_zero_approx(shown_hill.transparency), "one shared by two atmospheres stays")
+	d.use(b, a, 1.0)
+	await get_tree().process_frame
+	check(d.get_child_count() == 0, "gone when the new one has none")
+	d.queue_free()

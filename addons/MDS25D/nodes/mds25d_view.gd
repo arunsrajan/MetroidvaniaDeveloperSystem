@@ -190,6 +190,8 @@ var _sun: DirectionalLight3D
 var _env: WorldEnvironment
 ## The wind where the player is (0 to 1), from the value [code]wind_25d[/code] of the place ([MDS25DWind]).
 var wind := MDS25DWind.new()
+## What stands far behind, while an atmosphere shows ([MDS25DDistance]).
+var distance: MDS25DDistance
 ## The air round the camera, while an atmosphere shows ([MDS25DAir]).
 var air: MDS25DAir
 var _look_from: MDS25DAtmosphere
@@ -476,6 +478,8 @@ func _tick_place(delta: float) -> void:
 		MDS25DWind.set_player(at + Vector3(0, -0.3, 0))
 		if _by_player:
 			_by_player.global_position = at + Vector3(0.0, 0.7, 1.7)
+	if distance and camera:
+		distance.follow(camera.global_position)
 	if air and camera:
 		air.follow(Vector3(camera.global_position.x, camera.global_position.y, 0.0))
 
@@ -507,6 +511,9 @@ func _apply_look() -> void:
 		root3d.add_child(_by_player)
 		air = MDS25DAir.new()
 		root3d.add_child(air)
+		distance = MDS25DDistance.new()
+		distance.name = "Distance"
+		root3d.add_child(distance)
 	_look.apply_to(_env.environment)
 	_sun.light_color = _look.sun_color
 	_sun.light_energy = _look.sun_energy
@@ -521,6 +528,7 @@ func _apply_look() -> void:
 	_by_player.visible = _look.player_light_energy > 0.0
 	RenderingServer.global_shader_parameter_set(MDS25DWind.HAZE, Color(_look.haze_color, _look.haze_on_far))
 	air.use(_look)
+	distance.use(_look_from, _look_to, 1.0 if _look_at >= 1.0 or not _look_from else smoothstep(0.0, 1.0, _look_at))
 
 # --- Rooms --------------------------------------------------------------------------------------
 
