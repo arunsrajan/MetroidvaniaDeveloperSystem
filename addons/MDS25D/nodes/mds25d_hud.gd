@@ -19,6 +19,8 @@ enum Mark { MASK, SEED, LEAF, DROP, FLAME }
 @export var empty_mark: Texture2D
 ## A soft light behind the full marks (its alpha is the strength; 0: none).
 @export var glow_color := Color(1.0, 0.9, 0.6, 0.18)
+## A darker mark behind each one, so it also reads before a bright sky (alpha 0: none).
+@export var shade_color := Color(0.16, 0.08, 0.22, 0.6)
 
 func _draw_mask(c: Vector2, full: bool) -> void:
 	var s := mask_size * 0.5
@@ -26,6 +28,12 @@ func _draw_mask(c: Vector2, full: bool) -> void:
 	if full and glow_color.a > 0.0:
 		for i in 3:
 			draw_circle(c, s * (1.9 - i * 0.3), Color(glow_color, glow_color.a * 0.4))
+	if shade_color.a > 0.0 and mark != Mark.MASK:
+		for o: Vector2 in [Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(0, 2)]:
+			_draw_shape(c + o, s, shade_color, full)
+	_draw_shape(c, s, color, full)
+
+func _draw_shape(c: Vector2, s: float, color: Color, full: bool) -> void:
 	var picture := full_mark if full or not empty_mark else empty_mark
 	if picture:
 		draw_texture_rect(picture, Rect2(c - Vector2(s, s), Vector2(s, s) * 2.0), false, color)
@@ -42,7 +50,7 @@ func _draw_mask(c: Vector2, full: bool) -> void:
 			draw_colored_polygon(_drop(c, s, 0.8), color)
 			draw_colored_polygon(_drop(c + Vector2(0, s * 0.3), s * 0.5, 0.8), Color(color.lightened(0.5), color.a))
 		_:
-			super(c, full)
+			super._draw_mask(c, full)
 
 ## A seed on its parachute: a fan of fine hairs, a stem and the seed under it.
 func _draw_seed(c: Vector2, s: float, color: Color) -> void:
