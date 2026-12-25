@@ -127,4 +127,19 @@ func _safe_ground() -> void:
 	player.respawn_to_safe_ground()
 	await physics_frames(20)
 	check(player.is_on_floor() and player.global_position.y < top.y + 6.0, "put back there, the player stands")
+	var stood := player.safe_position
+	var streams := player.game.stream_rooms if player.game else false
+	player.global_position = top - Vector2(0, 150)
+	player.velocity = Vector2.ZERO
+	await physics_frames(2)
+	player.safe_position = player.global_position # as when a room loads
+	await physics_frames(2)
+	check(not player.is_on_floor() and absf(player.safe_position.y - top.y) < 6.0, "a room entered in the air: back to the ground below (%.0f px off)" % (player.safe_position.y - top.y))
+	if player.game:
+		player.game.stream_rooms = true
+		keep._stood = stood
+		player.safe_position = player.global_position
+		await physics_frames(1)
+		check(player.safe_position == stood, "...or, where rooms stream, to where the player last stood")
+		player.game.stream_rooms = streams
 	keep.queue_free()

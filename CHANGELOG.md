@@ -28,7 +28,7 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **MDS 2.5D: ice and shock on the model** (`MDS25DEffects.body_from_2d`): frost creeps over a frozen body in 3D and thaws, in place of the flat square.
 - **MDS 2.5D keeps the camera on the player after a shake**: a shake begun while the camera director shows a boss used to leave the view beside the player when the director let go (`MDS25DView`).
 - **MDS 2.5D: health in the game's own shape** (`MDS25DHud`): seeds, leaves, drops, flames or pictures in place of masks.
-- **MDS 2.5D: safe ground clear of edges** (`MDS25DSafeGround`): hazards no longer send the player back to the very lip of a ledge.
+- **MDS 2.5D: safe ground clear of edges** (`MDS25DSafeGround`): hazards no longer send the player back to the very lip of a ledge, nor into the air where a room was entered in a fall.
 - **MDS 2.5D: two states for the player.** `MDS25DAirJumpState` jumps in the air also while the player still rises, with a clip of its own, and `MDS25DWallKickState` lets a wall jump come a moment after the wall.
 - **MDS 2.5D: objects play their own clips** (`Idle`, `Open`, `Shut`, `Ring`, `Talk`) and NPCs turn to the player (`MDS25DObject.toward_camera`, `scene_scale`); `MDS25DModel.toward_camera` and `hurt_flash`.
 - **MDS 2.5D: imported scenes share the project's materials by name** and draw many copies at once (`MDS25DSceneImport`, Project Settings `mds25d/import/materials_folder`).
