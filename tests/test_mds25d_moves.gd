@@ -1,6 +1,7 @@
 extends "res://tests/test_case.gd"
 ## The player's moves of MDS 2.5D: [MDS25DAirJumpState] jumps in the air while still rising, for the
-## same air jumps; [MDS25DWallKickState] lets a wall jump come a moment late.
+## same air jumps; [MDS25DWallKickState] lets a wall jump come a moment late; [MDS25DSafeGround] and
+## [MDS25DArenaKeep] look after where the player ends up.
 
 const Fixture := preload("res://tests/game_fixture.gd")
 
@@ -38,6 +39,7 @@ func _run() -> void:
 	await _air_jump()
 	await _wall_kick(kick)
 	await _safe_ground()
+	await _arena_keep()
 	_put(Vector2.ZERO)
 	game.queue_free()
 	await get_tree().process_frame
@@ -143,3 +145,44 @@ func _safe_ground() -> void:
 		check(player.safe_position == stood, "...or, where rooms stream, to where the player last stood")
 		player.game.stream_rooms = streams
 	keep.queue_free()
+
+func _arena_keep() -> void:
+	var at := Vector2(3000, 300)
+	var boss := MDSBoss.new()
+	boss.boss_name = "Keeper"
+	boss.uses_gravity = false
+	boss.position = at + Vector2(200, 0)
+	room.add_child(boss)
+	var door := MDSArenaDoor.new()
+	door.size = Vector2(56, 200)
+	door.position = at - Vector2(300, 0)
+	room.add_child(door)
+	var arena := MDSBossArena.new()
+	arena.position = at
+	arena.size = Vector2(400, 300)
+	arena.boss = boss
+	arena.doors = [door] as Array[MDSArenaDoor]
+	var keep := MDS25DArenaKeep.new()
+	keep.patience = 0.1
+	arena.add_child(keep)
+	room.add_child(arena)
+	var space := room.get_world_2d().direct_space_state
+	var over := PhysicsRayQueryParameters2D.create(room.to_global(at - Vector2(0, 500)), room.to_global(at - Vector2(600, 500)), MDSGameplaySetup.bit("world"))
+	_put(at)
+	arena.start()
+	await physics_frames(4)
+	check(arena.fighting and door.is_closed and not space.intersect_ray(over).is_empty(), "in the fight there is no way over the closed door")
+	for i in 20:
+		_put(at - Vector2(500, 0))
+		player.velocity = Vector2.ZERO
+		await physics_frames(1)
+	check(keep.waiting and not door.is_closed and space.intersect_ray(over).is_empty(), "outside all the same, the player finds it open")
+	_put(at)
+	await physics_frames(4)
+	check(not keep.waiting and door.is_closed and not space.intersect_ray(over).is_empty(), "...and shut again once inside")
+	arena.fighting = false
+	await physics_frames(4)
+	check(space.intersect_ray(over).is_empty(), "after the fight nothing is left of it")
+	for n: Node in [arena, door, boss]:
+		n.queue_free()
+	await physics_frames(2)
