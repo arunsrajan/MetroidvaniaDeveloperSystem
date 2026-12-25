@@ -79,6 +79,9 @@ func _begin() -> void:
 	# Its screen fades in: the title would stop that halfway.
 	while _game and (_game.changing_room or _covered()):
 		await get_tree().process_frame
+	if _game:
+		# A saved game that has ended: its credits have been seen.
+		_game.game_loaded.connect(func() -> void: _rolled = is_ended())
 	if title:
 		_dress()
 		title.opened.connect(_on_title)
@@ -223,7 +226,11 @@ func _process(delta: float) -> void:
 		_look()
 	if rolling:
 		_go_on(delta)
-	elif not _rolled and not _rest and is_ended() and not credits.is_empty():
+	elif _rest or _game.changing_room:
+		pass
+	elif not is_ended():
+		_rolled = false # a new game, whose end is still to come
+	elif not _rolled and not credits.is_empty():
 		roll()
 
 func _look() -> void:
@@ -279,6 +286,15 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		end_credits()
 
+## Lets go of the player if the cutscene that ended the story still holds it: going on from the title
+## loads the room anew, and a cutscene that goes with its room never does.
+func _let_go() -> void:
+	var player := _game.player as MDSPlayer if _game else null
+	if player:
+		for reason in player.lock_reasons():
+			if String(reason).begins_with("cutscene_"):
+				player.unlock_input(reason)
+
 ## Ends them (they went by, or were skipped).
 func end_credits() -> void:
 	if not rolling:
@@ -289,6 +305,7 @@ func end_credits() -> void:
 	get_tree().paused = false
 	_world_goes_on(false)
 	_show_others(true)
+	_let_go()
 	credits_ended.emit()
 	if _game and _game.has_method(&"save_game"):
 		_game.save_game()

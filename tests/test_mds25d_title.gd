@@ -87,6 +87,8 @@ func _title() -> void:
 		cam.position = Vector2.ZERO
 		heard.resize(2)
 	get_tree().paused = false
+	if game.player is MDSPlayer:
+		(game.player as MDSPlayer).lock_input(&"cutscene_1")
 	kit.set_flag("the_end", true)
 	for i in 3:
 		await get_tree().process_frame
@@ -100,6 +102,28 @@ func _title() -> void:
 	for i in 5:
 		await get_tree().process_frame
 	check(not t.rolling, "going on with an ended game rolls them no second time")
+	check(not (game.player is MDSPlayer) or (game.player as MDSPlayer).lock_reasons().is_empty(), "...and the cutscene of the end no longer holds the player")
+	# As after starting the program again: nothing has rolled yet, the save has ended.
+	screen.show_title()
+	t._rolled = false
+	kit.set_flag("the_end", false)
+	screen.select_slot_continue(3)
+	for i in 5:
+		await get_tree().process_frame
+	check(t.is_ended() and not t.rolling, "...nor does an ended save on another day")
+	get_tree().paused = false
+	for i in 200:
+		if not game.changing_room:
+			break
+		await get_tree().process_frame
+	kit.set_flag("the_end", false)
+	for i in 3:
+		await get_tree().process_frame
+	kit.set_flag("the_end", true)
+	for i in 3:
+		await get_tree().process_frame
+	check(t.rolling, "a game begun anew has its credits at its own end")
+	t.end_credits()
 	screen.delete_slot(3)
 	get_tree().paused = false
 	game.queue_free()
