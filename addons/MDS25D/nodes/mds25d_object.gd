@@ -32,6 +32,9 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "none"]
 
 ## A 3D scene to show. Empty: the built-in shape of [member kind] (or [member MDS25DView.object_models]).
+## A node named [code]Moving[/code] under its root is what opens: an arena door's goes up by the door's
+## height; a door wider than it is tall slides aside, or with a node [code]Other[/code] too each half to
+## its own side ([code]Moving[/code] the left one).
 @export var scene: PackedScene:
 	set(v):
 		scene = v
@@ -591,11 +594,15 @@ func _sync_parts() -> void:
 		for id: String in view.rooms:
 			var room: Variant = view._room_nodes.get(id)
 			if is_instance_valid(room) and (room as Node).is_ancestor_of(_object):
-				for n in (view.rooms[id] as Node).find_children(part, "Node3D", true, false):
+				var built := view.rooms[id] as Node3D
+				for n in built.find_children(part, "Node3D", true, false):
 					var p := n as Node3D
-					_parts.append([p, p.position, p.rotation, p.scale])
+					_parts.append([p, p.position, p.rotation, p.scale, built, built.global_transform.affine_inverse() * p.global_transform])
 	if _object is MDSPlane:
 		_fade_plane(_object as MDSPlane)
+		return
+	if view.mapping.has_bends() and not _object is MDSRisingGround:
+		_sync_bent(view.mapping)
 		return
 	var ground := _object as MDSRisingGround
 	if ground and ground.thickness > 0.0:
@@ -612,6 +619,17 @@ func _sync_parts() -> void:
 		else:
 			p.position = q[1] + Vector3(off.x, -off.y, 0.0)
 			p.rotation = q[2] + Vector3(0, 0, _placed_angle - _object.rotation)
+
+## Where the play plane bends, the parts go along the bend and turn with it.
+func _sync_bent(map: MDS25DMapping) -> void:
+	var by := _object.position - _placed
+	var from := map.place_at(_object.global_position - by)
+	var go := map.place_at(_object.global_position) * from.affine_inverse()
+	for q: Array in _parts:
+		var p := q[0] as Node3D
+		p.visible = _object.is_visible_in_tree()
+		p.global_transform = go * (q[4] as Node3D).global_transform * (q[5] as Transform3D)
+		p.rotate_object_local(Vector3.BACK, _placed_angle - _object.rotation)
 
 ## Shows the parts of [param plane] whole, or see-through while the player is behind them.
 func _fade_plane(plane: MDSPlane) -> void:
@@ -636,7 +654,16 @@ func _show_state(ppm: float, dt: float) -> void:
 			# Down (shut) to up (open): the arena door's own look, 0 open .. 1 shut.
 			var d: Variant = _object.get(&"_down")
 			var shut: float = float(d) if d is float else (1.0 if _object.get(&"is_closed") else 0.0)
-			moving.position.y = (1.0 - shut) * size_of(_object).y / ppm
+			var sz := size_of(_object) / ppm
+			if sz.x <= sz.y:
+				moving.position.y = (1.0 - shut) * sz.y
+			else:
+				# Wider than tall, it lies in a floor or a ceiling: it slides aside, or each half to its
+				# own side when the scene has an Other half.
+				var other := moving.get_parent().get_node_or_null(^"Other") as Node3D
+				moving.position.x = -(1.0 - shut) * sz.x * (0.5 if other else 1.0)
+				if other:
+					other.position.x = (1.0 - shut) * sz.x * 0.5
 		"barrier":
 			var open: bool = bool(_object.get(&"is_open"))
 			var target := size_of_barrier(_object) / ppm if open else 0.0

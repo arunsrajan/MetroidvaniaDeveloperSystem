@@ -96,6 +96,8 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	var kit := MDSGameplay.find_from(self)
+	if trigger == Trigger.STEP and mode not in [Mode.TOGGLE, Mode.CYCLE] and kit and kit.get_game():
+		kit.get_game().room_loaded.connect(func(_room: String) -> void: _step_again.call_deferred())
 	if kit and (mode == Mode.CYCLE or mode == Mode.SET and at_start) and not flag.is_empty() and not kit.flags.has(MDSGameplay.normalize_id(flag)):
 		kit.set_flag(flag, start_step if mode == Mode.CYCLE else value)
 	if kit and mode != Mode.TIMED:
@@ -209,6 +211,15 @@ func _on_body_entered(body: Node) -> void:
 		activate()
 	elif trigger == Trigger.INTERACT:
 		_show_prompt(true)
+
+## Its room has just become the player's, who may stand on it already: rooms side by side are there
+## before the player is in them, and what the room puts back as it is entered ([member
+## MDSPuzzle.reset_flags]) put it off again.
+func _step_again() -> void:
+	var kit := MDSGameplay.find_from(self)
+	var game := kit.get_game() if kit else null
+	if _inside and game and game.room_node and game.room_node.is_ancestor_of(self) and (not is_on or mode == Mode.TIMED and not flag.is_empty() and not MDSGameplay.truthy(kit.get_flag(flag))):
+		activate()
 
 func _on_body_exited(body: Node) -> void:
 	if body.is_in_group(&"player"):

@@ -93,9 +93,12 @@ func _register() -> void:
 		{"world": _world_schema(), "room": S.text(), "scene_3d": S.text(SCENE_3D_HELP + ", or \"\"")}, ["room", "scene_3d"], _room_scene)
 	_add("mds25d_room_collision", "Makes a room's 2D collision from its own 3D scene (scene_3d, a model made in Blender or any 3D scene): what crosses the play plane becomes ground, one StaticBody2D named MeshCollision in the room's scene, in place of the last one made. source: auto (the scene's collision shapes, such as Blender's -col objects, else its meshes), collision or meshes. A shape or mesh named for a platform (platform, oneway) is one-way. depth: where the plane is cut, m.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "source": S.choice(Array(MDS25DMeshCollision.SOURCES)), "depth": S.number("m", -20.0, 20.0), "on_unsaved": _unsaved_schema()}, ["room"], _room_collision)
-	_add("mds25d_room_animations", "Reads or sets how the animations made in a room's own 3D scene play (clips baked in Blender in a .glb: a turning wheel, swaying vines, a gate). By default every clip plays as the room loads, all at once, looping. play: false keeps them still until game code plays them (MDS25DView.play_animation). speed: all of them (1 as made). clips: {clip: {play, loop, speed, reverse, offset, flag, sound, hit_sound, hit_times, sound_volume_db, sound_range, sound_at, sound_follows_speed} or null to put one back as it was}; parts: the same for single moving objects by node name (* for any ending), each taken out of its clip into a clip of its own: three clockworks in one clip, each its own speed or direction (a clip's parts list, read here, names what it moves). reverse plays backwards; offset starts it that many seconds in. flag is a story flag (an MDSSwitch's) that plays the clip forward when set and back when cleared (a looping one pauses); level>=2 compares it, !flag is not set, and commas ask for several (\"bell_rung, !arch_mended\"). steps makes it a dial that stands where the flag's number says, the whole clip being that many steps ({flag: hour, steps: 12, loop: true}: a clock hand); start is the number before the flag is first set. sound is a sound file (res://...) or a built-in one (spikes, thorns, saw, laser, flame, crusher, electric), heard from the part the clip moves (sound_at: another part): over and over while a looping clip plays, once as a clip that doesn't loop starts; hit_sound plays at hit_times (seconds into the clip): a hammer landing. sound_range: m it is heard to (30); sound_follows_speed: a faster clip sounds higher (true); \"\" clears a sound. Hazards moved by a clip (MDS25DClipBodies) sound and switch as MDSHazard says. reset: true clears every setting first. Leave all out to read: the clips, their lengths and what each does.", AUTHOR,
+	_add("mds25d_area", "Reads or sets how an area stands in 3D. ring: the area closes on itself, a walk all the way round a tower seen from outside: walking on past its right edge comes in at its left one (true: from its first room to its last; {x, width} in px; false: no ring); its rooms' own 3D scenes must be bent to it (the middle is width / ppm / 2 pi metres behind the play plane, the answer's radius). backdrop: a 3D scene behind all its rooms, as the far side of the tower's hollow: {scene, at: [x, y] px, its origin (the area's upper left corner), depth m, animations (as mds25d_room_animations), shadows}. look: its own light: %s. null, or {} , removes a backdrop or look. room: sets the look of that room, over its area's." % ", ".join(MDS25DLook.KEYS.keys()), AUTHOR,
+		{"world": _world_schema(), "area": S.text(), "room": S.text(), "ring": {"description": "true, false or {x, width}"},
+			"backdrop": {"description": "{scene, at, depth, animations, shadows} or null"}, "look": {"description": "{sun_color, sun_energy, sun_down, sun_side, sky, ambient, ambient_energy, fog, fog_density, exposure, glow, time} or null"}}, [], _area)
+	_add("mds25d_room_animations", "Reads or sets how the animations made in a room's own 3D scene play (clips baked in Blender in a .glb: a turning wheel, swaying vines, a gate). By default every clip plays as the room loads, all at once, looping. play: false keeps them still until game code plays them (MDS25DView.play_animation). speed: all of them (1 as made). clips: {clip: {play, loop, speed, reverse, offset, flag, sound, hit_sound, hit_times, sound_volume_db, sound_range, sound_at, sound_follows_speed} or null to put one back as it was}; parts: the same for single moving objects by node name (* for any ending), each taken out of its clip into a clip of its own: three clockworks in one clip, each its own speed or direction (a clip's parts list, read here, names what it moves). reverse plays backwards; offset starts it that many seconds in. flag is a story flag (an MDSSwitch's) that plays the clip forward when set and back when cleared (a looping one pauses); level>=2 compares it, !flag is not set, and commas ask for several (\"bell_rung, !arch_mended\"). once: it plays each time the flag is set and never back (a gong that is struck). steps makes it a dial that stands where the flag's number says, the whole clip being that many steps ({flag: hour, steps: 12, loop: true}: a clock hand); start is the number before the flag is first set. sound is a sound file (res://...) or a built-in one (spikes, thorns, saw, laser, flame, crusher, electric), heard from the part the clip moves (sound_at: another part): over and over while a looping clip plays, once as a clip that doesn't loop starts; hit_sound plays at hit_times (seconds into the clip): a hammer landing. sound_range: m it is heard to (30); sound_follows_speed: a faster clip sounds higher (true); \"\" clears a sound. Hazards moved by a clip (MDS25DClipBodies) sound and switch as MDSHazard says. reset: true clears every setting first. Leave all out to read: the clips, their lengths and what each does.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "play": S.boolean(), "speed": S.number("", 0.0, 8.0),
-			"clips": S.any_object("{clip: {play: bool, loop: bool, speed: number, reverse: bool, offset: number, flag: text, steps: whole number, start: whole number, sound: text, hit_sound: text, hit_times: [number], sound_volume_db: number, sound_range: number, sound_at: text, sound_follows_speed: bool} or null}"),
+			"clips": S.any_object("{clip: {play: bool, loop: bool, speed: number, reverse: bool, offset: number, flag: text, once: bool, steps: whole number, start: whole number, sound: text, hit_sound: text, hit_times: [number], sound_volume_db: number, sound_range: number, sound_at: text, sound_follows_speed: bool} or null}"),
 			"parts": S.any_object("{object: {play, loop, speed, reverse, offset, flag, steps, start, sound...} or null}"), "reset": S.boolean()}, ["room"], _room_animations)
 	_add("mds25d_background", "Reads or sets the animated 3D background preset behind a room, an area or the whole world (the value background_3d): auto (picked from the room's 2D animated background: deep water gets kelp and bubbles, a forest canopy trees and falling leaves...; a room without one has none), none, or a preset: hills, forest, water, embers, crystals, snow, storm (rain and lightning), spores, ruins, sky. Give room, area, or neither for the world; preset \"\" clears it. The view's own switches (background_3d, background_sky, background_depth...) are in mds25d_view.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "area": S.text(), "preset": S.choice(["", "auto", "none"] + BACKGROUND_PRESETS)}, [], _background)
@@ -864,6 +867,55 @@ func _room_scene(args: Dictionary, _report: Callable) -> Dictionary:
 	var bad := ctx.save_world(world)
 	return bad if not bad.is_empty() else {"world": world.path, "room": args.room, "scene_3d": path, "built_from_collision": path.is_empty()}
 
+func _area(args: Dictionary, _report: Callable) -> Dictionary:
+	var changing := args.has("ring") or args.has("backdrop") or args.has("look")
+	var world := ctx.edit_world(args) if changing else ctx.read_world(args)
+	if not world:
+		return ctx.error
+	var room := str(args.get("room", ""))
+	var area := str(args.get("area", ""))
+	if not room.is_empty():
+		if not ctx.has_room(world, room):
+			return ctx.error
+		if args.has("ring") or args.has("backdrop"):
+			return ctx.fail("bad_arguments", "A room has only a look of its own: ring and backdrop are an area's.")
+	elif not world.has_area(area):
+		return ctx.fail("area_not_found", "The world has no area %s." % area, "mds_world_get lists the areas.")
+	if args.has("ring"):
+		var ring: Variant = args.ring
+		if ring is Dictionary and not (ring.has("x") and float(ring.get("width", 0.0)) > 0.0):
+			return ctx.fail("bad_arguments", "A ring is true, false or {x, width}.")
+		world.set_area_value(area, "ring", ring if ring is Dictionary or (ring is bool and ring) else null)
+	if args.has("backdrop"):
+		var b: Dictionary = (args.backdrop as Dictionary).duplicate(true) if args.backdrop is Dictionary else {}
+		if not b.is_empty():
+			if not _scene_3d(str(b.get("scene", ""))):
+				return ctx.error
+			b.scene = MDSMcpGuard.normalize(str(b.scene))
+		world.set_area_value(area, MDS25DView.BACKDROP_KEY, b if not b.is_empty() else null)
+	if args.has("look"):
+		var look: Dictionary = args.look if args.look is Dictionary else {}
+		var wrong := MDS25DLook.wrong_keys(look)
+		if not wrong.is_empty():
+			return ctx.fail("bad_arguments", "%s: not a look's, or not a value it can have. A look has: %s." % [", ".join(wrong), ", ".join(MDS25DLook.KEYS.keys())])
+		if room.is_empty():
+			world.set_area_value(area, MDS25DView.LOOK_KEY, look if not look.is_empty() else null)
+		else:
+			world.set_room_value(room, MDS25DView.LOOK_KEY, look if not look.is_empty() else null)
+	if changing:
+		var bad := ctx.save_world(world)
+		if not bad.is_empty():
+			return bad
+	if not room.is_empty():
+		var own: Variant = world.get_room_value(room, MDS25DView.LOOK_KEY, {})
+		return {"world": world.path, "room": room, "look": own if own is Dictionary else {}}
+	var values: Dictionary = world.get_areas()[area]
+	var out := {"world": world.path, "area": area, "look": values.get(MDS25DView.LOOK_KEY, {}), "backdrop": values.get(MDS25DView.BACKDROP_KEY, {}), "ring": {}}
+	var r := world.get_area_ring(area)
+	if r.y > 0.0:
+		out.ring = {"x": r.x, "width": r.y, "radius": snappedf(MDS25DMapping.new(float(world.get_setting(MDS25DView.SETTING_PPM, MDS25DSpace.DEFAULT_PPM))).ring_radius(r.y), 0.001)}
+	return out
+
 func _background(args: Dictionary, _report: Callable) -> Dictionary:
 	var changing := args.has("preset")
 	var world := ctx.edit_world(args) if changing else ctx.read_world(args)
@@ -1140,6 +1192,11 @@ func _clip_settings_into(one: Dictionary, given: Dictionary, where: String) -> D
 			one.reverse = true
 		else:
 			one.erase("reverse")
+	if given.has("once"):
+		if bool(given.once):
+			one.once = true
+		else:
+			one.erase("once")
 	if given.has("offset"):
 		if is_zero_approx(float(given.offset)):
 			one.erase("offset")

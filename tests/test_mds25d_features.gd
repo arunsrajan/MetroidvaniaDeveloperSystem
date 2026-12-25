@@ -269,6 +269,29 @@ func _objects() -> void:
 	od.sync(0.0)
 	check(od.moving.position.y < open_y, "arena bars come down as the door shuts")
 	door.free()
+	# A hatch: wider than tall, its two halves slide aside.
+	var hatch := MDSArenaDoor.new()
+	hatch.size = Vector2(256, 32)
+	var halves := Node3D.new()
+	for half: String in ["Moving", "Other"]:
+		var h3 := Node3D.new()
+		h3.name = half
+		halves.add_child(h3)
+		h3.owner = halves
+	var packed := PackedScene.new()
+	packed.pack(halves)
+	halves.free()
+	add_child(hatch)
+	var oh := MDS25DObject.new()
+	oh.scene = packed
+	hatch.add_child(oh)
+	oh.sync(0.0)
+	var other := oh.moving.get_parent().get_node(^"Other") as Node3D
+	check(oh.moving.position.x < -1.0 and is_equal_approx(other.position.x, -oh.moving.position.x) and is_zero_approx(oh.moving.position.y), "a hatch's halves slide aside")
+	hatch.set(&"_down", 1.0)
+	oh.sync(0.0)
+	check(is_zero_approx(oh.moving.position.x) and is_zero_approx(other.position.x), "and meet as it shuts")
+	hatch.free()
 	for n in [cp, wall, gate, coin]:
 		n.free()
 

@@ -287,10 +287,18 @@ static func _simple(n: Node) -> Dictionary:
 		return {&"mistaken": &"puzzle_wrong"}
 	if n is MDSPour:
 		return {&"refused": &"locked", &"poured": &"pour"}
+	if n is MDSGong:
+		return {&"refused": &"locked", &"rang": &"gong"}
 	if n is MDSSwitch:
 		return {&"refused": &"locked"}
 	if n is MDSPlayerPowers:
-		return {&"shifted": &"plane_shift", &"shift_refused": &"plane_refused"}
+		return {&"shifted": &"plane_shift", &"shift_refused": &"plane_refused", &"anchor_refused": &"anchor_refused"}
+	if n is MDSAnchorable:
+		return {&"held": &"anchor", &"released": &"anchor_ends"}
+	if n is MDSPendulum:
+		return {&"passed": &"pendulum"}
+	if n is MDSWaveArena:
+		return {&"wave_started": &"arena_wave", &"fight_won": &"arena_won"}
 	if n is MDSCurrent:
 		return {&"entered": &"current_enter"}
 	if n is MDSLoreTablet:

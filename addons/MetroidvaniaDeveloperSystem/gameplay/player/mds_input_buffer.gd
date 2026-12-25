@@ -7,7 +7,7 @@ extends Node
 ## [method consume].
 
 ## The presses the player's built-in moves read through the buffer.
-const BUILT_IN: PackedStringArray = ["jump", "dash", "attack", "special", "grapple", "fly", "shadow", "time", "rewind", "shift", "throw"]
+const BUILT_IN: PackedStringArray = ["jump", "dash", "attack", "special", "grapple", "fly", "shadow", "time", "rewind", "shift", "anchor", "throw"]
 
 ## The actions it remembers.
 @export var actions: PackedStringArray = BUILT_IN

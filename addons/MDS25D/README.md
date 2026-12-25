@@ -66,7 +66,8 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   (`MDS25DProp.animations`, `animation_speed`; a scatter's copies start at different points).
   **Flags in more detail:** `"level>=2"` or `"level=1"` compares a flag that counts, `"!arch_mended"`
   is one not set, and commas ask for several: `"bell_rung, !arch_mended"` plays an arch's fall when
-  the bell is rung, and plays it back when the arch is mended. **Dials:** with `"steps"` a clip
+  the bell is rung, and plays it back when the arch is mended. `"once": true` plays a clip each time
+  its flag is set and never back (a gong that is struck). **Dials:** with `"steps"` a clip
   doesn't play but stands where its flag's number says, and goes there when it changes:
   `{"Hand": {"flag": "hour", "steps": 12, "loop": true}}` is a clock hand an `MDSSwitch` in Mode
   CYCLE turns, going the short way round; without `"loop"` 0 is the clip's start and `"steps"` its
@@ -218,6 +219,15 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   enemies stand their plane's `depth` metres from the play plane and walk there in `MDS25DModel.plane_time` seconds.
   An `MDS25DObject` under a plane whose `part` names pieces of the room's 3D scene makes them see-through
   (`away_alpha`) while the player is behind them, and so is an enemy in front of the player (`MDS25DModel.away_alpha`).
+- **Areas that go round a tower:** an area with `ring` closes on itself (`MDSWorld.get_area_ring()`): its rooms
+  stand on the outside of a circle whose middle is behind the play plane, `width / ppm / 2 pi` metres away, and
+  walking on past the last room comes round to the first with no cut. Its rooms' own 3D scenes are modelled bent to
+  that circle, each from its left edge; whatever moves in them (`MDS25DObject.part`) goes along the bend. Behind all
+  of them stands the area's `backdrop_3d` (`{"scene": "res://....glb", "at": [x, y], "depth": 0}`), as the far side of
+  the hollow, and `look_3d` is the area's own light (`MDS25DLook`: `sun_color`, `sun_energy`, `sun_down`, `sun_side`,
+  `sky`, `ambient`, `ambient_energy`, `fog`, `fog_density`, `exposure`, `glow`, and `time`, the seconds it takes to come).
+  A room's own `look_3d` goes over it. Set them with `mds25d_area`. Where an atmosphere shows (`MDS25DAtmosphere`,
+  below) it lights the place by itself and looks are not used; its sun turns with a ring all the same.
 - **Props:** an `MDS25DProp` in a room puts 3D scenery in front of or behind the play plane: a
   built-in kind (tree, pine, bush, rock, pillar, crystal, mushroom, crate, grass, lantern,
   stalagmite, arch, gear, cog, water wheel) or your scene, one or scattered along a stretch. Props
@@ -345,6 +355,8 @@ the editor, `godot --headless --path . --script res://addons/MDS25D/mcp/mds25d_m
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_room_collision`: a room's 2D collision made from its own 3D scene (`source`: auto,
   collision or meshes; `depth`: where the play plane is cut).
+- `mds25d_area`: an area as a ring (`ring`), the 3D scene behind its rooms (`backdrop`) and its own light
+  (`look`), or a room's `look`.
 - `mds25d_background`: the animated 3D background preset of a room, an area or the world
   (`auto`, `none`, or a preset), and what a room shows.
 - `mds25d_add_hazard`: a hazard in a room: its look, size, control (always, timed, flag, manual)

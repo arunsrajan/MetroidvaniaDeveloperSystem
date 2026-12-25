@@ -3,7 +3,8 @@ class_name MDS25DPreview
 extends VBoxContainer
 ## The 2.5D preview dock: the room open in the 2D editor, shown in 3D as the game will show it
 ## (its own 3D scene when the world names one, [constant MDS25DView.ROOM_SCENE_KEY], else its ground
-## built from collision; its props, depth path, objects and lights), from the 2D
+## built from collision; its props, depth path, objects and lights; curved where its area is a ring,
+## [method MDSWorld.get_area_ring]), from the 2D
 ## editor's own view or framing the whole room. Perspective or orthographic with a tilt, as the
 ## world sets them; changing them here is only for looking (the world's settings: Project >
 ## World settings, or the mds25d_settings MCP tool). It rebuilds a moment after the room changes.
@@ -202,6 +203,13 @@ func room_id() -> String:
 	if not world or not _room or not is_instance_valid(_room) or _room.scene_file_path.is_empty() or not world.has_method(&"find_room_by_scene"):
 		return ""
 	return str(world.call(&"find_room_by_scene", _room.scene_file_path))
+
+## How far (px) it is once round the area of the room shown, when that is a ring (else 0).
+func ring_width() -> float:
+	var id := room_id()
+	if id.is_empty() or not world.has_method(&"get_area_ring"):
+		return 0.0
+	return (world.call(&"get_area_ring", str(world.call(&"get_room_area", id))) as Vector2).y
 
 ## How the room's 3D scene animates, from the world ([constant MDS25DView.ROOM_ANIM_KEY]; {} when unset).
 func animation_settings() -> Dictionary:
@@ -565,7 +573,12 @@ func rebuild() -> void:
 		_info.text = "Open a room (a 2D scene) to see it in 3D."
 		return
 	art_style = MDS25DArtStyle.new() if _toon.button_pressed else null
-	mapping.set_path(MDS25DPath.find_in(_room))
+	var path := MDS25DPath.find_in(_room)
+	var ring := 0.0 if path else ring_width()
+	if ring > 0.0:
+		mapping.set_ring(0.0, ring)
+	else:
+		mapping.set_path(path)
 	_content = Node3D.new()
 	_content.name = "Preview"
 	room_scene_path = ""
@@ -623,12 +636,13 @@ func rebuild() -> void:
 		_bounds = _collision_bounds(_room)
 		if _bounds.size == Vector2.ZERO:
 			_bounds = _scene_bounds(built)
-	_make.visible = not room_scene_path.is_empty()
+	# It cuts the scene along a straight play plane.
+	_make.visible = not room_scene_path.is_empty() and not mapping.has_bends()
 	_clips_button.visible = animations != null and not animations.clips().is_empty()
 	var what := "%s's own 3D scene" % room_scene_path.get_file() if room_scene_path else "%d pieces of ground" % int(built.get_meta(&"mds25d_pieces", 0))
 	var clip_count := animations.clips().size() if animations else 0
 	_info.text = "%s, %d props, %d objects, %d lights%s%s%s" % [what,
-		props.get_child_count() if props else 0, objects, lights, ", a depth path" if mapping.has_bends() else "",
+		props.get_child_count() if props else 0, objects, lights, ", on a ring" if ring > 0.0 else ", a depth path" if mapping.has_bends() else "",
 		", %d animations" % clip_count if clip_count > 0 else "", note]
 	_retune()
 

@@ -5,7 +5,8 @@ extends Area2D
 ## A conversation with anything: put it on (or beside) a door, a chest, a statue, a sign, a
 ## lever, a sleeping boss, and the player talks to that. Standing in it shows [member prompt] and
 ## pressing [code]interact[/code] starts [member dialogue] in the game's [MDSDialogueBox]
-## (INTERACT), or the conversation starts as the player walks in (TOUCH).
+## (INTERACT), or the conversation starts as the player walks in (TOUCH). Where the player arrives in
+## a room inside it, it waits until the room is seen and the player stands.
 ##
 ## [member alt_dialogues] ({condition, dialogue}) replace [member dialogue] as the story moves on:
 ## the first whose MDS condition string is met wins. While [member condition] is unmet it stays
@@ -62,7 +63,7 @@ func _ready() -> void:
 			return
 		_inside = b
 		if trigger == Trigger.TOUCH:
-			start()
+			_start_when_seen()
 		else:
 			_show_prompt(can_talk()))
 	body_exited.connect(func(b: Node) -> void:
@@ -106,6 +107,25 @@ func is_spent() -> bool:
 ## Whether it would talk now.
 func can_talk() -> bool:
 	return not talking and not is_spent() and condition_met(condition) and get_dialogue() != null
+
+## Starts now, or once the room the player is just arriving in is seen and the player has landed: it
+## pauses the game, and would hold the room dark and the player in the air. A player who left the room
+## meanwhile hears nothing (it starts as they come again).
+func _start_when_seen() -> void:
+	var game := MDSWorldGame.instance
+	if game and not game.is_room_shown():
+		var here := _in_current_room(game)
+		var left := 180
+		while is_inside_tree() and is_instance_valid(game) and (not game.is_room_shown() or (left > 0 and game.player is CharacterBody2D and not (game.player as CharacterBody2D).is_on_floor())):
+			await get_tree().physics_frame
+			if is_instance_valid(game) and game.is_room_shown():
+				left -= 1
+		if not is_inside_tree() or (here and is_instance_valid(game) and not _in_current_room(game)):
+			return
+	start()
+
+func _in_current_room(game: MDSWorldGame) -> bool:
+	return is_instance_valid(game.room_node) and game.room_node.is_ancestor_of(self)
 
 ## Starts its conversation. Asynchronous: it returns when the conversation ends.
 func start() -> void:

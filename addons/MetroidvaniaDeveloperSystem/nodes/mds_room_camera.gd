@@ -135,6 +135,8 @@ var directed := false
 
 var _limits := Rect2() ## current (animated) Camera2D limits
 var _limit_tween: Tween
+var _glide_from := Rect2() ## the limits a glide goes from, and to
+var _glide_to := Rect2()
 var _zoom_tween: Tween
 var _rest := Vector2.ONE ## the zoom the camera rests at in the current zone
 var _pcams: Array[Node2D] = []
@@ -491,12 +493,38 @@ func _tween_limits(to: Rect2, time: float, trans: int, ease_type: int, to_zoom :
 	var view := view_size()
 	var from := Rect2(screen_center() - view / 2.0, view)
 	_apply_limits(from)
+	_glide_from = from
+	_glide_to = to
 	_limit_tween = create_tween().set_trans(trans).set_ease(ease_type)
 	_limit_tween.tween_method(func(k: float) -> void:
 		if not directed:
 			camera.zoom = from_zoom.lerp(to_zoom, k)
-		_apply_limits(Rect2(from.position.lerp(to.position, k), from.size.lerp(to.size, k))), 0.0, 1.0, time)
+		_apply_limits(Rect2(_glide_from.position.lerp(_glide_to.position, k), _glide_from.size.lerp(_glide_to.size, k))), 0.0, 1.0, time)
 	await _limit_tween.finished
+
+## Moves the whole view by [param by] at once, going on as it was: with the player over the edge of an
+## area that is a ring ([signal MDSWorldGame.ring_crossed]).
+func move_by(by: Vector2) -> void:
+	for i in zones.size():
+		zones[i].position += by
+	zone.position += by
+	_glide_from.position += by
+	_glide_to.position += by
+	if _limits.has_area() and _limits.size.x < 1e6:
+		_limits.position += by
+	if using_phantom or not camera:
+		return
+	# A smoothed view is still on its way to where the camera is: that far behind it stays.
+	var lag := Vector2.ZERO
+	if camera.position_smoothing_enabled:
+		lag = camera.get_target_position() - camera.get_screen_center_position()
+	if camera.get_parent() == self or camera.top_level:
+		camera.global_position += by
+	_apply_limits(_limits)
+	camera.global_position -= lag
+	camera.reset_smoothing()
+	camera.global_position += lag
+	camera.force_update_scroll()
 
 ## Pans the view from the old room to the new one (zooming to [param to_zoom] on the way),
 ## then locks to the new limits.

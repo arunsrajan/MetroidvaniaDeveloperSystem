@@ -16,6 +16,7 @@ func _run() -> void:
 	await _view_tools()
 	await _model_tools()
 	await _object_and_room_tools()
+	await _area_tools()
 	await _room_animation_tools()
 	await _hazard_and_background_tools()
 	await _open_air_tools()
@@ -25,7 +26,7 @@ func _run() -> void:
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -255,6 +256,23 @@ func _object_and_room_tools() -> void:
 	r = await ok("mds25d_room_scene", {"world": WORLD, "room": "R2", "scene_3d": ""})
 	check(r.built_from_collision == true, "\"\" builds the room from its collision again")
 	await refused("mds25d_room_collision", {"world": WORLD, "room": "R2"}, "no_scene_3d")
+
+func _area_tools() -> void:
+	var r: Dictionary = await ok("mds25d_area", {"world": WORLD, "area": "A", "ring": true, "look": {"sun_color": "#ffcc88", "sun_energy": 2.0},
+		"backdrop": {"scene": HERO, "at": [0, 0], "depth": -3.0}})
+	check(is_equal_approx(float(r.ring.width), 2304.0) and absf(float(r.ring.radius) - 2304.0 / 64.0 / TAU) < 0.01, "an area is closed into a ring, and the answer says how far its middle is (%s)" % r.ring)
+	check(r.look.sun_energy == 2.0 and r.backdrop.scene == HERO, "...with its light and what stands behind it")
+	var w := MDSWorld.load_world(WORLD)
+	check(w.get_area_ring("A") == Vector2(0, 2304) and w.get_areas()["A"].has(MDS25DView.LOOK_KEY), "...in the world file")
+	r = await ok("mds25d_area", {"world": WORLD, "room": "R1", "look": {"fog": "#102030"}})
+	check(r.look.fog == "#102030", "a room has a light of its own")
+	await refused("mds25d_area", {"world": WORLD, "area": "A", "look": {"moon": 1}}, "bad_arguments")
+	await refused("mds25d_area", {"world": WORLD, "area": "A", "ring": {"x": 0}}, "bad_arguments")
+	await refused("mds25d_area", {"world": WORLD, "room": "R1", "ring": true}, "bad_arguments")
+	await refused("mds25d_area", {"world": WORLD, "area": "Nowhere"}, "area_not_found")
+	await ok("mds25d_area", {"world": WORLD, "room": "R1", "look": null})
+	r = await ok("mds25d_area", {"world": WORLD, "area": "A", "ring": false, "look": null, "backdrop": null})
+	check(r.ring.is_empty() and r.look.is_empty() and r.backdrop.is_empty(), "all of it is taken away again (%s)" % r)
 
 func _room_animation_tools() -> void:
 	var mill := WORK + "/g/mill_room.tscn"

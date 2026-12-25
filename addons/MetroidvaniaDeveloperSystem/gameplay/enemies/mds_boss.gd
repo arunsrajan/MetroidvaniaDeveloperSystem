@@ -81,6 +81,7 @@ func _init() -> void:
 	super()
 	add_to_group(&"boss")
 	respawn = Respawn.NEVER
+	can_be_held = false
 	look = Look.KNIGHT
 	body_size = Vector2(56, 96)
 	body_color = Color(0.32, 0.34, 0.42)

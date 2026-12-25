@@ -61,6 +61,10 @@ Within each group the ones you need first come first. The two optional groups, M
 | 35b | `MDSPlane` | Progression | What is in only one plane of a room: two rooms in one place (`layer_shift` ability) |
 | 35c | `MDSPour` | Progression | Pours from one vessel into another, as much as fits: a measuring puzzle |
 | 35d | `MDSSoundEmitter` | Presentation | Sounds of one object, or of a place, with no code |
+| 35e | `MDSAnchorable` | Progression | Makes an object one the player can hold still in time (`time_anchor` ability) |
+| 35f | `MDSPendulum` | Progression | Swings what is under it about itself: a great bell, a blade, a platform |
+| 35g | `MDSGong` | Progression | Struck by an attack, it stuns every enemy its ring reaches |
+| 35h | `MDSAppears` | Progression | What it is under is only there while its conditions are met |
 | 36 | `MDSTimeLoop` | Progression | Someone or something stuck in the same few seconds until the player rewinds them at the right moment |
 | 37 | `MDSMovingPlatform` | Progression | A platform that moves along a route of points (or a Path2D), back and forth or round, from the start, on touch or once a condition is met; the player rides it |
 | 38 | `MDSCrumblingPlatform` | Progression | Shakes when stood on, breaks, and comes back after a while |
@@ -98,6 +102,7 @@ Within each group the ones you need first come first. The two optional groups, M
 | 70 | `MDSBoss` | Enemies and bosses | A boss: an `MDSEnemy` in the `boss` group, recorded by `boss_name` when defeated (`respawn` is always NEVER, and `mds_boss_name` metadata names it,... |
 | 71 | `MDSBossPhase` | Enemies and bosses | A phase of a boss (`MDSBoss`): it starts when the boss's health falls to `health_threshold` of its maximum (1: from the start), plays... |
 | 72 | `MDSBossArena` | Enemies and bosses | Where a boss fight happens: when the player walks into it (`size`, centred on the node), its `doors` close, the boss music starts... |
+| 72a | `MDSWaveArena` | Enemies and bosses | A fight with enemies that come in waves, its doors shut until the last has fallen |
 | 73 | `MDSArenaDoor` | Enemies and bosses | A door of a boss arena (`MDSBossArena`): open (no collision, its bars up) until the fight starts, shut during it, open again after |
 | 74 | `MDSEnemyState` | Enemies and bosses | A state of an `MDSEnemy`'s state machine (patrol, chase, swoop, fire...) |
 | 75 | `MDSMoveBoss` | Fights made of moves | A boss that fights with moves (`MDSMove`) instead of `MDSBoss`'s built-in attacks |
@@ -1422,6 +1427,91 @@ Sounds of one object, or of a place. Under an object it hears the object's signa
 | `every` | Vector2 | `Vector2(3.0, 8.0)` | ...after between x and y seconds... |
 | `every_when` | PackedStringArray | `[]` | ...while all of these are met. |
 
+### 35e. `MDSAnchorable`
+
+**Is a:** `MDSAnchorable` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_anchorable.gd`
+
+Makes an object one the player can hold still in time, with the `time_anchor` ability (the action `anchor`: N, a gamepad's second paddle). Held, it stops where it is, in the air too. It hurts nobody, and what is solid of it stays solid. One thing is held at a time, for `MDSPlayerPowers.anchor_time` seconds. Enemies need none: each can be held (`MDSEnemy.can_be_held`; a boss only when it is turned on), and is solid while it is.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSAnchorable`.
+
+**Use it in your game:** Put it under a swinging bell, a saw or a moving platform. For something to stand on only while it is held, give it a `flag` and add an `MDSPlatform` with `solid_when = ["flag:<flag>"]`.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `target` | NodePath | `^""` | The object. Empty: the parent. |
+| `requires` | PackedStringArray | `[]` | Conditions to hold it at all (empty: only the ability). |
+| `reach` | float | `320.0` | How near the player must be (px). |
+| `hold_time` | float | `0.0` | Seconds it holds (0: as long as the player's anchor does). |
+| `flag` | String | `""` | The story flag set while it is held. |
+| `show_mark` | bool | `true` | A mark on it while it can be held, and the time left while it is. |
+| `mark_color` | Color | `Color(1, 0.82, 0.4)` | The mark's color. |
+
+**Signals** (Node dock > Signals, to connect): `held()`, `released()`
+
+### 35f. `MDSPendulum`
+
+**Is a:** `MDSPendulum` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_pendulum.gd`
+
+Swings what is under it about itself, as a pendulum. Place it where they hang from, and its children (`MDSHazard`, `MDSPlatform`, any `Node2D`) where they hang when it is still. They turn with the swing; platforms stay level, so they can be stood on. With an `MDSAnchorable` under it the player can hold it still.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSPendulum`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** A great bell with an `MDSHazard` for its body, several in a row with a `phase` each, so that they swing one after another.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `angle` | float (range) | `45.0` | How far it swings to each side (degrees). |
+| `period` | float (range) | `3.0` | Seconds from one side and back. |
+| `phase` | float (range) | `0.0` | Where in its swing it starts (0 the bottom, going right; 0.25 the right end; 0.5 the bottom, going left). |
+| `swings_when` | PackedStringArray | `[]` | Conditions to swing (empty: always). Unmet, it comes to rest. |
+
+**Signals** (Node dock > Signals, to connect): `turned(side: int)`, `passed(side: int)`
+
+### 35g. `MDSGong`
+
+**Is a:** `MDSGong` → `MDSSwitch` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_gong.gd`
+
+A gong, a bell, a crystal: struck by an attack it sends out a ring that stuns every enemy it reaches. Then it has to come to rest for `time` seconds. It is an `MDSSwitch` in Mode TIMED: `flag`, when it has one, is set while it rings.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSGong`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** In a fight with many enemies, for a moment to breathe: it is worth the walk to it.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `reach` | float | `640.0` | How far its ring goes (px). |
+| `ring_speed` | float | `1400.0` | How fast (px/s). |
+| `stun_time` | float (range) | `2.5` | Seconds an enemy it reaches is stunned. |
+| `stuns_bosses` | bool | `false` | Bosses are stunned too. |
+| `ring_color` | Color | `Color(1, 0.85, 0.5, 0.8)` | The ring's color. |
+
+**Signals** (Node dock > Signals, to connect): `rang()`, `reached(enemy: MDSEnemy)`
+
+### 35h. `MDSAppears`
+
+**Is a:** `MDSAppears` → `Node` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_appears.gd`
+
+What this node is under is only there while all of `when` is met: a reward that lies there once the fight is won, a traveller who has moved on. Until then it is not seen, can't be touched and doesn't run, and it comes and goes as the conditions change.
+
+**Add it in Godot:** In a room scene: select the object, Scene dock > **Add Child Node** (Ctrl+A) > search `MDSAppears`.
+
+**Use it in your game:** Under an `MDSPickup`, `when = ["flag:arena_won"]`. Enemies have `appears_when` of their own.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `when` | PackedStringArray | `[]` | The conditions: `flag:gate_open`, `item:key`, `boss:The Warden`, an ability's id, `object:Room_01/Nest`; `!` before one asks for the opposite. |
+
+**Signals** (Node dock > Signals, to connect): `came()`, `went()`
+
 ### 36. `MDSTimeLoop`
 
 **Is a:** `MDSTimeLoop` → `MDSRewindable` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_time_loop.gd`
@@ -2089,7 +2179,7 @@ An enemy that flies: Hover (bobbing about where it started), Swoop (a dive at wh
 
 **Is a:** `MDSCharger` → `MDSEnemy` → `CharacterBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_charger.gd`
 
-An enemy that charges: Idle (until it sees the player), Windup (it shakes, telegraphing, for `windup_time`), Charge (straight ahead at `charge_speed`), Stunned (it hit a wall: dazed and open to hits for `stun_time`), Hurt, Dead.
+An enemy that charges: Idle (until it sees the player), Windup (it shakes, telegraphing, for `windup_time`), Charge (straight ahead at `charge_speed`), Stunned (it hit a wall: dazed and open to hits for `stun_time`), Hurt, Dead. With `rest_time` it also stands and gets its breath after a charge that hit nothing: jump over it, then strike.
 
 **Add it in Godot:** Drag `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_charger.tscn` from the FileSystem dock into a room scene (or Instantiate Child Scene).
 
@@ -2103,6 +2193,7 @@ An enemy that charges: Idle (until it sees the player), Windup (it shakes, teleg
 | `charge_speed` | float | `440.0` | _(not documented)_ |
 | `max_charge_time` | float | `1.8` | _(not documented)_ |
 | `stun_time` | float | `1.4` | _(not documented)_ |
+| `rest_time` | float | `0.0` | Seconds it stands after a charge that hit no wall before it can charge again. |
 
 ### 65. `MDSTurret`
 
@@ -2141,6 +2232,9 @@ An enemy that lies in wait: Hidden (in the ground, harmless and unhittable), Rev
 | `reveal_range` | float | `150.0` | _(not documented)_ |
 | `lunge_speed` | float | `320.0` | _(not documented)_ |
 | `hide_after` | float | `2.5` | _(not documented)_ |
+| `hidden_alpha` | float (range) | `0.15` | How much of it shows while it lies in wait: 0.15 all but gone (in the ground), 1 in plain sight, a statue among statues. Below 0.5 its 3D model (MDS 2.5D) isn't shown. |
+| `reveal_time` | float (range) | `0.35` | Seconds between the player coming near and its lunge: the warning. |
+| `lunge_lift` | float (range) | `260.0` | How hard it leaps up as it lunges (px/s). |
 
 ### 67. `MDSPlayerDetector`
 
@@ -2181,6 +2275,9 @@ Spawns waves of enemies (an arena's adds, a gauntlet): wave i brings `waves enem
 | `interval` | float | `0.6` | Seconds between two spawns. |
 | `autostart` | bool | `false` | _(not documented)_ |
 | `arena` | MDSBossArena |  | Starts with this arena's fight. |
+| `start_range` | float (range) | `0.0` | Starts when the player comes this near (px; 0: not by itself). |
+| `endless` | bool | `false` | After the last wave the last one comes again, and again. |
+| `source` | Node |  | What they come out of: once it is gone (a nest that was broken) no more come. |
 
 **Signals** (Node dock > Signals, to connect): `wave_started(index: int)`, `wave_cleared(index: int)`, `finished`
 
@@ -2288,6 +2385,32 @@ Doors that should stay shut until the boss is beaten are `MDSGateBarrier`s with 
 | `music` | AudioStream |  | Music for this fight (else the boss's, else the area's boss music). |
 
 **Signals** (Node dock > Signals, to connect): `fight_started(boss: MDSBoss)`, `fight_won(boss: MDSBoss)`
+
+### 72a. `MDSWaveArena`
+
+**Is a:** `MDSWaveArena` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/enemies/mds_wave_arena.gd`
+
+A fight with enemies that come in waves: when the player walks into it its `doors` close and the first wave is there; when all of a wave have fallen the next one comes, and after the last the doors open and the story flag `flag` is set, for good. If the player dies it starts over as the room loads again.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSWaveArena`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Under it a `Node2D` for each wave (`Wave1`, `Wave2`...), in order, with that wave's enemies where they are to stand; until their wave comes they aren't there. An `MDSPuzzle` with `solved_when = ["flag:<flag>"]` saves the game as it is won.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `size` | Vector2 | `Vector2(900, 480)` | The area that starts the fight when the player enters (px, centred). |
+| `doors` | Array[MDSArenaDoor] | `[]` | `MDSArenaDoor`s that close during the fight. |
+| `flag` | String | `""` | The story flag set once it is won, and kept in the save. |
+| `starts_when` | PackedStringArray | `[]` | Conditions for it to start at all. |
+| `pause` | float (range) | `1.2` | Seconds between a wave's last enemy falling and the next wave. |
+| `overlap` | int (range) | `0` | The next wave comes already when this many of the last one still stand. |
+| `grace` | float (range) | `0.5` | Seconds an enemy that comes stands dazed first. |
+| `music` | AudioStream | `` | Played while it goes on, in place of the area's music. |
+| `frame_area` | Rect2 | `Rect2()` | What the camera shows while it goes on (px in the world; empty: it follows the player). |
+
+**Signals** (Node dock > Signals, to connect): `fight_started()`, `wave_started(index: int)`, `fight_won()`
 
 ### 73. `MDSArenaDoor`
 

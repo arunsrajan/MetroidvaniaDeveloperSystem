@@ -22,7 +22,9 @@ extends Node
 ## own 3D scene play ([member room_animations], [method animations]), hazards show in 3D, an
 ## animated 3D background stands behind each room ([member background_3d]), the rooms next door are
 ## readied ahead so a room change doesn't stop ([member preload_rooms], [member transition_time]),
-## and a room's [MDS25DPath] bends its play plane in 3D. [member art_style] gives it all one look (toon bands and an outline).
+## and a room's [MDS25DPath] bends its play plane in 3D. An area that is a ring ([method
+## MDSWorld.get_area_ring]) stands as one, seen from outside, with its [constant BACKDROP_KEY] behind
+## and in the middle of it, and an area can be lit its own way ([MDS25DLook]). [member art_style] gives it all one look (toon bands and an outline).
 ##
 ## With MDS-SRP running ([MDSPipeline]), the 3D world is drawn inside the pipeline's world layer, so
 ## the Look's glow, fog, light shafts and colour grading cover the 3D rooms too.
@@ -42,8 +44,19 @@ const ROOM_ANIM_KEY := "scene_3d_animations"
 ## The value (on a room, its area, or the world's settings) naming a room's 3D background preset
 ## ("none", "auto", or one of [constant MDS25DBackground.PRESETS]).
 const ROOM_BACKGROUND_KEY := "background_3d"
+## The area's, or the room's, own light: see [MDS25DLook].
+const LOOK_KEY := "look_3d"
+## The area's 3D scene that stands behind all its rooms while the player is in one of them (the far side
+## of a tower's hollow, mountains): [code]{"scene": "res://....glb", "at": [x, y], "depth": m,
+## "animations": {...}, "shadows": false}[/code]. Its origin is at [code]at[/code] (px on the map;
+## without it the area's upper left corner) on the play plane, or [code]depth[/code] m before (+) or
+## behind it (-), turned as a room there is. [code]animations[/code] is as a room's
+## ([constant ROOM_ANIM_KEY]).
+const BACKDROP_KEY := "backdrop_3d"
 ## The color of an enemy's built-in 3D body when it gives none ([MDS25DCreature]).
 const ENEMY_COLOR := Color("#b8403a")
+## On a room's 3D that is its own scene (not built from its collision).
+const SCENE_META := &"mds25d_scene"
 
 ## The game shown. Empty: the parent, else the running [MDSWorldGame].
 @export var game: MDSWorldGame
@@ -191,6 +204,15 @@ var _pipeline: MDSPipeline
 var _pipe_cameras: Dictionary = {} ## layer name -> MDS25DCamera
 var _hidden: Array = [] ## [CanvasItem, what it was]
 var _sun: DirectionalLight3D
+var _light_base := {} ## the light without a look of an area's ([MDS25DLook], every key)
+var _light_from := {}
+var _light_to := {}
+var _light := {} ## the light now
+var _light_left := 0.0
+var _on_ring := false
+var _sun_turned := 0.0
+var _backdrop: Node3D
+var _backdrop_spec := {}
 var _env: WorldEnvironment
 ## The wind where the player is (0 to 1), from the value [code]wind_25d[/code] of the place ([MDS25DWind]).
 var wind := MDS25DWind.new()
@@ -248,6 +270,8 @@ func _ready() -> void:
 			game.add_stream_files(_stream_files_of)
 		if game.has_signal(&"room_placed"):
 			game.room_placed.connect(_on_room_placed)
+		if &"draws_rings" in game:
+			game.draws_rings = true
 		_apply_transition_time()
 	MDS25DWind.ensure_globals()
 	root3d = Node3D.new()
@@ -412,6 +436,7 @@ func _process(delta: float) -> void:
 		_warm_enemies_of(_enemy_rooms.pop_front())
 	_tick_place(delta)
 	_tick_backgrounds(delta)
+	_tick_look(delta)
 	MDS25DShapes.spin_all(get_tree(), 0.0 if animations_paused else delta * animation_speed)
 	if lights:
 		lights.prune()
@@ -580,15 +605,178 @@ func _place_current(id: String) -> void:
 		for c: MDS25DCamera in [camera] + _pipe_cameras.values():
 			if c and is_instance_valid(c):
 				_tune(c)
-	# The current room's depth path bends the play plane; rooms already shown follow it.
-	var before := mapping.bend_cuts()
-	mapping.set_path(MDS25DPath.find_in(game.room_node))
-	if mapping.bend_cuts() != before:
-		for other: String in rooms.keys():
-			if other != id:
-				remove_room(other)
-		remove_room(id)
+	_bend(id)
 	_show_room(id, game.room_node)
+	_place_backdrop(id)
+	_set_look(id)
+
+## The current room's depth path bends the play plane, or its area does, being a ring; what is shown
+## already follows.
+func _bend(id: String) -> void:
+	var before := mapping.bend_cuts()
+	var pivot := game.player.global_position if game.player else game.room_node.global_position
+	var old := mapping.place_at(pivot)
+	var path := MDS25DPath.find_in(game.room_node)
+	var area := game.world.get_room_area(id) if game.world else ""
+	var ring := game.world.get_area_ring(area) if game.world and not path else Vector2.ZERO
+	_on_ring = ring.y > 0.0
+	if _on_ring:
+		mapping.set_ring(ring.x, ring.y)
+	else:
+		mapping.set_path(path)
+	if mapping.bend_cuts() == before:
+		return
+	var shown := rooms.duplicate()
+	for other: String in shown:
+		var room: Variant = _room_nodes.get(other)
+		if not is_instance_valid(room) or not (room as Node).is_inside_tree():
+			remove_room(other)
+		elif (shown[other] as Node3D).has_meta(SCENE_META):
+			_place_again(room, shown[other])
+		else:
+			# Built from its collision, along the bends.
+			remove_room(other)
+			_show_room(other, room)
+	if shown.is_empty() or (game.has_method(&"is_faded") and game.is_faded()):
+		return
+	# What the player stands on stays before the camera, which goes over to where the bends want it.
+	var go := mapping.place_at(pivot) * old.affine_inverse()
+	for c: MDS25DCamera in [camera] + _pipe_cameras.values():
+		if c and is_instance_valid(c):
+			c.ease_in(go * c.transform, maxf(transition_time, 0.35))
+
+## Puts a room's own 3D scene [param built] where its 2D [param room] is drawn now, and what stands in it.
+func _place_again(room: Node2D, built: Node3D) -> void:
+	built.transform = mapping.place_at(room.global_position)
+	for c in built.get_children():
+		if c is Node3D and (c as Node3D).top_level:
+			built.remove_child(c)
+			c.queue_free()
+	var had := built.get_children()
+	_add_props(room, built)
+	if water_3d:
+		_add_water(room, built)
+	for c in built.get_children():
+		if not had.has(c):
+			if art_style and c.name == &"Props":
+				art_style.apply(c, true)
+			if draw_distance > 0.0:
+				set_draw_distance(c, draw_distance)
+
+## Puts the 3D scene behind the area of room [param id] ([constant BACKDROP_KEY]) in its place; that
+## of another area goes.
+func _place_backdrop(id: String) -> void:
+	var spec := backdrop_of(id)
+	if spec != _backdrop_spec or not is_instance_valid(_backdrop):
+		if is_instance_valid(_backdrop):
+			_backdrop.queue_free()
+		_backdrop = null
+		_backdrop_spec = spec
+		if spec.is_empty():
+			return
+		var scene := load(spec.scene) as PackedScene
+		var made := scene.instantiate() if scene else null
+		if not made is Node3D:
+			if made:
+				made.free()
+			push_warning("MDS25DView: the backdrop %s is not a 3D scene." % spec.scene)
+			return
+		_backdrop = made
+		_backdrop.name = "Backdrop3D"
+		if not spec.shadows:
+			for g: GeometryInstance3D in _backdrop.find_children("*", "GeometryInstance3D", true, false):
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if art_style:
+			art_style.apply(_backdrop, true)
+		root3d.add_child(_backdrop)
+		var a := MDS25DSceneAnimations.attach(_backdrop, spec.animations, MDSGameplay.find(game))
+		if a:
+			a.view_speed = animation_speed
+			a.paused = animations_paused
+	_backdrop.transform = mapping.place_at(spec.at, spec.depth)
+
+## What stands behind room [param id]'s area ([constant BACKDROP_KEY]): {scene, at, depth, animations,
+## shadows}, or {}.
+func backdrop_of(id: String) -> Dictionary:
+	if not game or not game.world:
+		return {}
+	var area := game.world.get_room_area(id)
+	var v: Variant = game.world.get_areas().get(area, {}).get(BACKDROP_KEY)
+	var spec: Dictionary = v if v is Dictionary else {"scene": v} if v is String else {}
+	var path := str(spec.get("scene", ""))
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return {}
+	var at := Vector2(INF, INF)
+	if spec.get("at") is Array and (spec.at as Array).size() == 2:
+		at = Vector2(float(spec.at[0]), float(spec.at[1]))
+	else:
+		for other in game.world.get_area_rooms(area):
+			at = at.min(game.world.get_room_bounds(other).position)
+	return {"scene": path, "at": at, "depth": float(spec.get("depth", 0.0)), "shadows": bool(spec.get("shadows", false)),
+		"animations": (spec.animations as Dictionary).duplicate(true) if spec.get("animations") is Dictionary else {}}
+
+## What stands behind the area the player is in ([constant BACKDROP_KEY]), or null.
+func backdrop() -> Node3D:
+	return _backdrop if is_instance_valid(_backdrop) else null
+
+## The look of room [param id] ([constant LOOK_KEY]): its area's with its own over it, without what
+## neither names.
+func look_of(id: String) -> Dictionary:
+	if not game or not game.world:
+		return {}
+	var out := MDS25DLook.read(game.world.get_areas().get(game.world.get_room_area(id), {}).get(LOOK_KEY))
+	out.merge(MDS25DLook.read(game.world.get_room_value(id, LOOK_KEY, null)), true)
+	return out
+
+## The light as it is now ([MDS25DLook], every key).
+func current_look() -> Dictionary:
+	return _light.duplicate()
+
+## Lights room [param id] its own way ([constant LOOK_KEY]). An atmosphere ([MDS25DAtmosphere]) lights
+## the place by itself: with one, looks are not used.
+func _set_look(id: String) -> void:
+	if _look_to or atmosphere_of(id):
+		return
+	var look := look_of(id)
+	var env := _env.environment if _env else null
+	if _light_base.is_empty():
+		if look.is_empty():
+			return
+		_light_base = MDS25DLook.of(_sun, env)
+		_light = _light_base.duplicate()
+		if env:
+			# The game's own Environment stays as it was saved.
+			_env.environment = env.duplicate()
+	var to := _light_base.merged(look, true)
+	if to == _light_to:
+		return
+	var first := _light_to.is_empty()
+	_light_from = _light
+	_light_to = to
+	_light_left = 0.0 if first else float(to.time)
+	if first or _light_left <= 0.0:
+		_light = to.duplicate()
+	_light_now()
+
+func _light_now() -> void:
+	MDS25DLook.apply(_light, _sun, _env.environment if _env else null, _sun_heading())
+
+func _sun_heading() -> float:
+	return mapping.heading_at((camera.last_view.get("centre", Vector2.ZERO) as Vector2).x) if _on_ring else 0.0
+
+func _tick_look(delta: float) -> void:
+	if _light_left > 0.0 and not _look_to:
+		_light_left = maxf(_light_left - delta, 0.0)
+		_light = MDS25DLook.mix(_light_from, _light_to, smoothstep(0.0, 1.0, 1.0 - _light_left / maxf(float(_light_to.time), 0.001)))
+		_light_now()
+	elif _sun and (_on_ring or not is_zero_approx(_sun_turned)):
+		_sun_turned = _sun_heading()
+		var look := {"sun_down": sun_angles.x, "sun_side": sun_angles.y}
+		if _look:
+			look = {"sun_down": _look.sun_angles.x, "sun_side": _look.sun_angles.y}
+		elif not _light.is_empty():
+			look = _light
+		MDS25DLook.aim(look, _sun, _sun_turned)
 
 ## Makes room changes take [member transition_time].
 func _apply_transition_time() -> void:
@@ -622,10 +810,14 @@ func warm_rooms(ids: Array) -> void:
 	if not _warming.is_empty():
 		_pump_warm()
 
-## The files room [param id] needs loaded before it is put in around the player: its 3D scene.
+## The files room [param id] needs loaded before it is put in around the player: its 3D scene, and what
+## stands behind its area.
 func _stream_files_of(id: String) -> PackedStringArray:
-	var path := scene_path_of(id)
-	return PackedStringArray([path]) if not path.is_empty() else PackedStringArray()
+	var out := PackedStringArray()
+	for path: String in [scene_path_of(id), backdrop_of(id).get("scene", "")]:
+		if not path.is_empty():
+			out.append(path)
+	return out
 
 ## The 3D scene room [param id] names ([constant ROOM_SCENE_KEY]), or "".
 func scene_path_of(id: String) -> String:
@@ -816,6 +1008,7 @@ func build_room(id: String, room: Node2D) -> Node3D:
 			n3 = room_scene(path, room, mapping)
 		if n3:
 			n3.name = "Room3D_%s" % id
+			n3.set_meta(SCENE_META, true)
 			return n3
 		push_warning("MDS25DView: %s of room %s is not a 3D scene; the room is built from its collision." % [path, id])
 	var bounds := game.world.get_room_bounds(id) if game and game.world else Rect2()

@@ -176,6 +176,23 @@ func _templates() -> void:
 		stunned = stunned or charger.machine.is_in(&"Stunned")
 	check(stunned, "a charger running into a wall is stunned")
 	charger.queue_free()
+	# One that has to get its breath after a charge that hit nothing.
+	var tired := MDSCharger.new()
+	tired.position = Vector2(500, 540)
+	tired.max_charge_time = 0.1
+	tired.windup_time = 0.05
+	tired.rest_time = 1.0
+	tired.contact_damage = 0
+	room.add_child(tired)
+	player.global_position = Vector2(700, 540)
+	await physics_frames(2)
+	tired.facing = 1
+	tired.machine.force(&"Charge")
+	await physics_frames(45)
+	check(tired.machine.is_in(&"Idle"), "after a charge that hit nothing it stands and rests (%s)" % tired.machine.get_state())
+	await physics_frames(40)
+	check(not tired.machine.is_in(&"Idle") or tired.machine.previous_state == &"Charge", "then it charges again (%s)" % tired.machine.get_state())
+	tired.queue_free()
 	# A turret fires at the player in sight.
 	var turret := MDSTurret.new()
 	turret.position = Vector2(600, 500)
@@ -216,6 +233,19 @@ func _templates() -> void:
 		revealed = revealed or (amb.machine.is_in(&"Reveal") and amb.hurtbox.enabled)
 	check(revealed, "and bursts out when the player comes near")
 	amb.queue_free()
+	# One in plain sight: a statue.
+	player.global_position = Vector2(150, 540)
+	var statue := MDSAmbusher.new()
+	statue.hidden_alpha = 1.0
+	statue.reveal_time = 5.0
+	statue.position = Vector2(800, 540)
+	room.add_child(statue)
+	await physics_frames(5)
+	check(statue.machine.is_in(&"Hidden") and statue.modulate.a == 1.0 and not statue.hurtbox.enabled, "a statue waits in plain sight, unhittable")
+	player.global_position = Vector2(720, 540)
+	await physics_frames(40)
+	check(statue.machine.is_in(&"Reveal"), "and takes its reveal_time before it lunges")
+	statue.queue_free()
 	player.health.invulnerable = false
 	await physics_frames(2)
 

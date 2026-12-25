@@ -18,7 +18,8 @@ extends Node2D
 signal solved
 
 ## All of these solve it: [code]flag:lever_1[/code], [code]flag:level=2[/code],
-## [code]item:gear>=3[/code], an ability, [code]boss:<name>[/code].
+## [code]item:gear>=3[/code], an ability, [code]boss:<name>[/code], an object that was collected or
+## broken for good ([code]object:Room_09/Nest1[/code]).
 @export var solved_when: PackedStringArray = []
 ## A story flag set when it is solved (empty: none), for barriers, quests and dialogue.
 @export var flag := "":
@@ -51,6 +52,7 @@ func _ready() -> void:
 	_game.room_loaded.connect(_on_room_loaded)
 	_game.ability_gained.connect(func(_a: String) -> void: _check_soon())
 	_game.defeated.connect(func(_id: String, _boss: String) -> void: _check_soon())
+	_game.completion_changed.connect(_check_soon)
 	if _kit:
 		_kit.flag_changed.connect(func(_f: String, _v: Variant) -> void: _check_soon())
 		_kit.item_changed.connect(func(_id: String, _n: int) -> void: _check_soon())

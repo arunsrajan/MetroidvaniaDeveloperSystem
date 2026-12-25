@@ -489,6 +489,20 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
 - **Rewinding is told, not recorded, for scenery.** What fell before the game began has no recording,
   so PLACED objects are given their past place. Only bodies that move by themselves are recorded.
 
+## Holding things in time, pendulums and waves
+
+- **Held is not frozen.** A freeze is a status: it can be resisted, its touch still hurts and it isn't ground.
+  What is held is a thing to use, so it is always harmless and always solid, whatever it is.
+- **Enemies need no node for it.** The player's power finds them by their group and gives one its
+  `MDSAnchorable` as it takes it, so an enemy made before this can be held too.
+- **An enemy held is no safe ground.** The player is never brought back to where one stood.
+- **A pendulum is worked out, not simulated.** Its angle comes from a clock, so `angle_in()` can say where it will
+  be, a row of them never drifts apart, and it goes on just where it was held.
+- **The enemies of a wave stand in the scene.** They are placed and set as any others and only wait, out of the
+  world, for their turn; an `MDSSpawner` makes copies of a scene instead.
+- **A ring is one stretch of the map.** The area keeps its rooms where they are, and the player is put across
+  from one edge to the other; nothing else (rooms, the map, the save) has to know that it is round.
+
 ## Planes, currents and sounds
 
 - **A plane is a node, not a layer.** What is in another plane is taken out of the world with
