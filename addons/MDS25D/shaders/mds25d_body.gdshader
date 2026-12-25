@@ -36,9 +36,9 @@ void fragment() {
 	if (shocked < 0.5) {
 		float hold = smoothstep(0.0, 0.15, progress) * (1.0 - smoothstep(0.75, 1.0, progress));
 		float n = noise(at * 9.0) * 0.6 + noise(at * 23.0) * 0.4;
-		float frost = smoothstep(0.35, 0.8, rim * 0.8 + n * 0.55);
+		float frost = smoothstep(0.5, 0.95, rim * 0.8 + n * 0.55);
 		ALBEDO = mix(glow_color.rgb, core_color.rgb, frost);
-		ALPHA = hold * mix(0.38, 0.92, frost);
+		ALPHA = hold * mix(0.26, 0.85, frost);
 	} else {
 		float tick = floor(progress * 20.0);
 		float n = noise(at * 7.0 + tick * 5.3);
