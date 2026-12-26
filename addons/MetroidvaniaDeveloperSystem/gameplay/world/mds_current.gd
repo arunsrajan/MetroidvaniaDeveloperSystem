@@ -101,6 +101,8 @@ func _physics_process(delta: float) -> void:
 		var speed := flow.length()
 		var p := b as MDSPlayer
 		if p:
+			if _jumps_out(p):
+				continue
 			var state: Node = p.machine.current if p.machine else null
 			if state is MDSPlayerLedgeGrabState or state is MDSPlayerLedgeClimbState or state is MDSPlayerSwimState or state is MDSPlayerDeadState:
 				continue
@@ -111,6 +113,10 @@ func _physics_process(delta: float) -> void:
 			speed = minf(speed, sqrt(_left_to_go(b, way) * strength * 0.35))
 		var along := b.velocity.dot(way)
 		b.velocity += way * (move_toward(along, speed, strength * delta) - along)
+
+## Whether the player is jumping out of it, and isn't to be held back.
+func _jumps_out(_p: MDSPlayer) -> bool:
+	return false
 
 ## How far the last of [param b] still is from the current's far end (px).
 func _left_to_go(b: Node2D, way: Vector2) -> float:

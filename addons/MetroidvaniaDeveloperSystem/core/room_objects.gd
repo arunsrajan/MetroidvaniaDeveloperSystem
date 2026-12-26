@@ -231,7 +231,7 @@ const GAMEPLAY_OBJECTS := {
 	"enemy_turret": "MDSTurret", "enemy_charger": "MDSCharger", "enemy_ambusher": "MDSAmbusher", "boss_arena": "MDSBossArena", "wave_arena": "MDSWaveArena", "npc": "MDSNPC", "dialogue_trigger": "MDSDialogueTrigger",
 	"map_pickup": "MDSMapPickup", "map_station": "MDSMapStation",
 	"moving_platform": "MDSMovingPlatform", "crumbling_platform": "MDSCrumblingPlatform", "timed_platform": "MDSTimedPlatform", "falling_platform": "MDSFallingPlatform",
-	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover", "puzzle": "MDSPuzzle", "rising_ground": "MDSRisingGround", "current": "MDSCurrent", "pour": "MDSPour", "plane": "MDSPlane", "pendulum": "MDSPendulum", "gong": "MDSGong", "sequence": "MDSSequence", "sequence_hint": "MDSSequenceHint", "time_loop": "MDSTimeLoop",
+	"elevator": "MDSElevator", "spring": "MDSSpring", "conveyor": "MDSConveyor", "shortcut_door": "MDSShortcutDoor", "secret_cover": "MDSSecretCover", "puzzle": "MDSPuzzle", "rising_ground": "MDSRisingGround", "current": "MDSCurrent", "pour": "MDSPour", "plane": "MDSPlane", "pendulum": "MDSPendulum", "toppling": "MDSToppling", "seesaw": "MDSSeesaw", "wheel": "MDSWheel", "tipping_basin": "MDSTippingBasin", "wave": "MDSWave", "swing_gate": "MDSSwingGate", "turntable": "MDSTurntable", "geyser": "MDSGeyser", "springboard": "MDSSpringboard", "bell_jar": "MDSBellJar", "roller": "MDSRoller", "float": "MDSRisingGround", "gong": "MDSGong", "sequence": "MDSSequence", "sequence_hint": "MDSSequenceHint", "time_loop": "MDSTimeLoop",
 	"cutscene_trigger": "MDSCutsceneTrigger",
 }
 
@@ -376,6 +376,79 @@ static func gameplay_object(kind: String, at: Vector2, floor_y: float) -> Node2D
 			blade.position = Vector2(0, 224)
 			blade.size = Vector2(64, 64)
 			node.add_child(blade)
+		"toppling":
+			node = MDSToppling.new()
+			node.name = "Column"
+			(node as MDSToppling).size = Vector2(64, 64)
+			node.position = Vector2(at.x, floor_y - 32)
+		"seesaw":
+			var saw := MDSSeesaw.new()
+			node = saw
+			node.name = "Seesaw"
+			node.position = Vector2(at.x, floor_y + saw.size.y * 0.5 + 2 - saw.size.x * 0.5 * sin(deg_to_rad(saw.tilt)))
+		"wheel":
+			node = MDSWheel.new()
+			node.name = "Wheel"
+			node.position = Vector2(at.x, floor_y - 272)
+			for i in 8:
+				var bucket := MDSPlatform.new()
+				bucket.name = "Bucket%d" % (i + 1)
+				bucket.size = Vector2(80, 14)
+				bucket.position = Vector2(0, -208).rotated(TAU * i / 8.0).round()
+				node.add_child(bucket)
+		"tipping_basin":
+			var basin := MDSTippingBasin.new()
+			node = basin
+			node.name = "Basin"
+			node.position = Vector2(at.x, floor_y - 184)
+			var wave := MDSWave.new()
+			wave.name = "Wave"
+			wave.position = Vector2(0, 184)
+			node.add_child(wave)
+		"wave":
+			node = MDSWave.new()
+			node.name = "Wave"
+			node.position = Vector2(at.x, floor_y)
+		"swing_gate":
+			node = MDSSwingGate.new()
+			node.name = "SwingGate"
+			node.position = Vector2(at.x, floor_y)
+		"turntable":
+			node = MDSTurntable.new()
+			node.name = "Turntable"
+			node.position = Vector2(at.x, floor_y - 96)
+			var deck := MDSPlatform.new()
+			deck.name = "Deck"
+			deck.position = Vector2(-256, 0)
+			node.add_child(deck)
+		"geyser":
+			var jet := MDSGeyser.new()
+			node = jet
+			node.name = "Geyser"
+			node.position = Vector2(at.x, floor_y - jet.size.y * 0.5)
+		"springboard":
+			node = MDSSpringboard.new()
+			node.name = "Springboard"
+			node.position = Vector2(at.x, floor_y - 96)
+		"bell_jar":
+			node = MDSBellJar.new()
+			node.name = "BellJar"
+			node.position = Vector2(at.x, floor_y - 160)
+		"roller":
+			var roller := MDSRoller.new()
+			node = roller
+			node.name = "Roller"
+			node.position = Vector2(at.x, floor_y - roller.size.y * 0.5)
+		"float":
+			var raft := MDSRisingGround.new()
+			node = raft
+			node.name = "Float"
+			raft.heights = PackedFloat32Array([24.0, 256.0])
+			raft.counts = PackedStringArray(["flag:water_runs"])
+			raft.thickness = 20.0
+			raft.width = 128.0
+			raft.drops = true
+			node.position = Vector2(at.x, floor_y)
 		"gong":
 			node = MDSGong.new()
 			node.name = "Gong"

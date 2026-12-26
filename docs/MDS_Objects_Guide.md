@@ -62,9 +62,20 @@ Within each group the ones you need first come first. The two optional groups, M
 | 35c | `MDSPour` | Progression | Pours from one vessel into another, as much as fits: a measuring puzzle |
 | 35d | `MDSSoundEmitter` | Presentation | Sounds of one object, or of a place, with no code |
 | 35e | `MDSAnchorable` | Progression | Makes an object one the player can hold still in time (`time_anchor` ability) |
-| 35f | `MDSPendulum` | Progression | Swings what is under it about itself: a great bell, a blade, a platform |
+| 35f | `MDSPendulum` | Progression | Swings what is under it about itself, across the screen or out toward the camera and back: a great bell, a blade, a platform |
 | 35g | `MDSGong` | Progression | Struck by an attack, it stuns every enemy its ring reaches |
 | 35h | `MDSAppears` | Progression | What it is under is only there while its conditions are met |
+| 35i | `MDSToppling` | Progression | Something tall that comes down across the way when it is struck, and lies there as a wall and a step: a cracked column, a dead tree |
+| 35j | `MDSSeesaw` | Progression | A slab on a pivot: it tips under who stands on it, and a blow or a hard landing throws what is on its other end |
+| 35k | `MDSWheel` | Progression | Turns what is under it round and round; its platforms stay level and carry the player up and over |
+| 35l | `MDSTippingBasin` | Progression | A basin that fills and tips, by itself or by a blow; what it held runs off as a wave |
+| 35m | `MDSWave` | Progression | A wave along the floor that knocks enemies over and carries the player |
+| 35n | `MDSSwingGate` | Progression | A gate between two planes: a blow swings it from the one it shuts into the other |
+| 35o | `MDSTurntable` | Progression | Turns flat out of the play plane and in again on the other side, and carries the player from one gallery to the other |
+| 35p | `MDSGeyser` | Progression | A column of water that shoots up when it is struck: it lifts the player and throws enemies |
+| 35q | `MDSSpringboard` | Progression | A bough or board that bends and throws up who comes onto it |
+| 35r | `MDSBellJar` | Progression | A glass bell on a cord: cut, it is a cage over an enemy and cover over the player |
+| 35s | `MDSRoller` | Progression | Struck, it rolls over enemies, and then stands as cover |
 | 36 | `MDSTimeLoop` | Progression | Someone or something stuck in the same few seconds until the player rewinds them at the right moment |
 | 37 | `MDSMovingPlatform` | Progression | A platform that moves along a route of points (or a Path2D), back and forth or round, from the start, on touch or once a condition is met; the player rides it |
 | 38 | `MDSCrumblingPlatform` | Progression | Shakes when stood on, breaks, and comes back after a while |
@@ -1120,6 +1131,11 @@ Spikes, thorns or a pit, a saw, a laser, a fire jet, a crusher or an electric fe
 | `sound_range` | float (range) | `900.0` | How far away it can be heard (px). |
 | `sound_bus` | StringName | `&"SFX"` | _(not documented)_ |
 | `color` |  | `Color(0.78, 0.78, 0.82)` | _(not documented)_ |
+| `pogo` | bool | `true` | The player's down attack in the air bounces off it. Off for what must not be a step up. |
+| `hurts_enemies` | bool | `false` | It hurts enemies too, each at most once a second: something heavy to lure them under. |
+| `strikes_objects` | bool | `false` | It also strikes what an attack would set off, as an attack does: a switch, a gong, an `MDSToppling`, a boss caught in its loop (`MDSTimeLoop`). |
+| `enemy_damage` | int (range) | `0` | Its damage to enemies (0: as much as to the player). |
+| `depth_reach` | float (range) | `0.0` | One that swings out of the play plane (`MDSPendulum`, DEPTH) hurts only this near to it (px; 0: as near as the pendulum's `reach`). Less than half of what is swung leaves time to slide under it. |
 | `damage_type` | String | `"physical"` | The hit's damage type (resistances scale it). |
 | `status` | MDSStatusEffect |  | A status it puts on the player as it hurts it: a swamp that poisons, embers that burn. |
 
@@ -1254,9 +1270,12 @@ Solid ground whose surface rises and sinks between set heights: sand, mud, snow,
 | `counts` | PackedStringArray | `[]` | Its level is how many of these are met (`flag:<name>`, an item, an ability), instead of what `flag` says. |
 | `thickness` | float | `0.0` | Only this much of it is solid, below its surface (px; 0: all of it, down to the node): a raft. |
 | `one_way` | bool | `true` | With a `thickness`: jumped through from below, and dropped through with down + jump. |
+| `drops` | bool | `false` | With a `thickness`: it falls when its level goes down, and hits what is under it. A float whose water is shut off. |
+| `enemy_damage` | int | `5` | With `drops`: damage to an enemy under it. |
+| `damage` | int | `1` | With `drops`: damage to the player under it. |
 | `surface` | StringName | `&""` | What it is made of, for the player's steps on it (`MDSSoundBank.DEFAULT_EVENTS`): sand, mud, snow... Empty: nothing special. |
 
-**Signals** (Node dock > Signals, to connect): `started(level: int)`, `settled(level: int)`
+**Signals** (Node dock > Signals, to connect): `started(level: int)`, `settled(level: int)`, `dropped()`
 
 ### 33. `MDSRewindable`
 
@@ -1266,7 +1285,7 @@ Makes an object one the player can rewind with the `rewind` ability (Y, gamepad 
 
 **Add it in Godot:** Select the object in a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSRewindable`.
 
-**Use it in your game:** A fallen arch in a doorway that rises again; a counterweight that holds only a moment, until a hook (`holds_when`) catches it; a vault that comes down behind the player once a story flag is set (`falls_when`); a crate that rolled into a pit. Use an `MDSPlatform` for solids, so whoever stands on them rides along.
+**Use it in your game:** A fallen arch in a doorway that rises again; a counterweight that holds only a moment, until a hook (`holds_when`) catches it; a vault that comes down behind the player once a story flag is set (`falls_when`); a crate that rolled into a pit. Use an `MDSPlatform` for solids, so whoever stands on them rides along. Under an `MDSToppling` it stands the column up again; only `reach` and `rewind_time` matter there.
 
 **Inspector properties**:
 
@@ -1433,6 +1452,8 @@ Sounds of one object, or of a place. Under an object it hears the object's signa
 
 Makes an object one the player can hold still in time, with the `time_anchor` ability (the action `anchor`: N, a gamepad's second paddle). Held, it stops where it is, in the air too. It hurts nobody, and what is solid of it stays solid. One thing is held at a time, for `MDSPlayerPowers.anchor_time` seconds. Enemies need none: each can be held (`MDSEnemy.can_be_held`; a boss only when it is turned on), and is solid while it is.
 
+The anchor takes the nearest one, and a mark shows which. What is behind the player counts as further, and so does what they stand on, so from one swinging bell they reach for the next. What swings toward the camera and back can be held as it goes by, or while the player rides on it.
+
 **Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSAnchorable`.
 
 **Use it in your game:** Put it under a swinging bell, a saw or a moving platform. For something to stand on only while it is held, give it a `flag` and add an `MDSPlatform` with `solid_when = ["flag:<flag>"]`.
@@ -1457,20 +1478,38 @@ Makes an object one the player can hold still in time, with the `time_anchor` ab
 
 Swings what is under it about itself, as a pendulum. Place it where they hang from, and its children (`MDSHazard`, `MDSPlatform`, any `Node2D`) where they hang when it is still. They turn with the swing; platforms stay level, so they can be stood on. With an `MDSAnchorable` under it the player can hold it still.
 
+**Toward the camera and back** (`swing` DEPTH): it swings out of the play plane and in again, and crosses it twice in each swing. What hangs from it touches the player and enemies only there, within `reach`:
+
+- an `MDSPlatform` is boarded as it comes by, and carries who stands on it out and in; it is highest at both ends of the swing, so it lifts them too. Who jumps off out there lands back in the play plane.
+- an `MDSHazard` hurts only near the play plane (`depth_reach`). With `hurts_enemies` it hits enemies as well.
+- an `MDSAnchorable` stops it by the walkway as a step, or out there while the player rides on it.
+
+Seen from the side the 2D shapes only rise and sink: it is made for MDS 2.5D, which draws all of it where it is. Give what hangs from it an `MDS25DObject` whose `part` is the bell in the room's 3D scene, with a `floor_shadow`; the part is made hanging straight down, its origin anywhere. For an object of your own that moves in depth, use `MDSInDepth`.
+
 **Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSPendulum`. Also on the Room view's **Effects > Gameplay Objects** menu.
 
-**Use it in your game:** A great bell with an `MDSHazard` for its body, several in a row with a `phase` each, so that they swing one after another.
+**Use it in your game:** A great bell with an `MDSHazard` for its body, several in a row with a `phase` each, so that they swing one after another. Two that swing in DEPTH half a swing apart come by together: ride the one, hold the other, and jump across at the top.
 
 **Inspector properties**:
 
 | Property | Type | Default | What it does |
 |---|---|---|---|
+| `swing` | Swing | `Swing.SIDEWAYS` | SIDEWAYS: left and right across the screen. DEPTH: out toward the camera and in, through the play plane. |
+| `reach` | float (range) | `96.0` | DEPTH: how far out of the play plane (px, to either side) what hangs from it can still be touched. |
 | `angle` | float (range) | `45.0` | How far it swings to each side (degrees). |
 | `period` | float (range) | `3.0` | Seconds from one side and back. |
-| `phase` | float (range) | `0.0` | Where in its swing it starts (0 the bottom, going right; 0.25 the right end; 0.5 the bottom, going left). |
+| `between_planes` | bool | `false` | DEPTH, in a room with planes (`MDSPlane`): it swings as far as the other plane, and who gets off it is in the plane nearest to where they were carried. |
+| `pixels_per_metre` | float (range) | `64.0` | With `between_planes`: how many px of its swing are a metre of a plane's `depth`. |
+| `phase` | float (range) | `0.0` | Where in its swing it starts (0 the bottom, going right; 0.25 the right end; 0.5 the bottom, going left; in DEPTH out for right and in for left). |
 | `swings_when` | PackedStringArray | `[]` | Conditions to swing (empty: always). Unmet, it comes to rest. |
+| `when_struck` | bool | `false` | It hangs still until it is struck. |
+| `struck_time` | float (range) | `14.0` | Seconds it swings after a blow, less and less toward the end. |
+| `strike_at` | Vector2 | `Vector2(0, 224)` | Where it can be struck: the middle of it from this node, while it hangs still (px). |
+| `strike_size` | Vector2 | `Vector2(96, 96)` | How big that is (px). |
 
-**Signals** (Node dock > Signals, to connect): `turned(side: int)`, `passed(side: int)`
+**Signals** (Node dock > Signals, to connect): `turned(side: int)`, `passed(side: int)` (-1 left, 1 right; in DEPTH -1 in, 1 out), `struck()`, `carried_over(plane: int)`
+
+**Struck** (`when_struck`): a weight that hangs still until the player strikes it, then swings for `struck_time` seconds and can be struck again. In DEPTH it goes away from the camera first. Near the end of its swing it is too slow to hurt anybody.
 
 ### 35g. `MDSGong`
 
@@ -1511,6 +1550,315 @@ What this node is under is only there while all of `when` is met: a reward that 
 | `when` | PackedStringArray | `[]` | The conditions: `flag:gate_open`, `item:key`, `boss:The Warden`, an ability's id, `object:Room_01/Nest`; `!` before one asks for the opposite. |
 
 **Signals** (Node dock > Signals, to connect): `came()`, `went()`
+
+### 35i. `MDSToppling`
+
+**Is a:** `MDSToppling` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_toppling.gd`
+
+Something tall at the back of the walkway that comes down across it when it is struck. It shakes for `warn_time`, falls, hits who is under it, the player and enemies alike, and then lies there: a low wall that stops what charges, and a step. Until then there is nothing in the way. An `MDSRewindable` under it lets the player stand it up again. It is not kept in the save: whoever comes back finds it standing.
+
+Place it where it will lie: `size` is that block. In MDS 2.5D, give it an `MDS25DObject` whose `part` is the column in the room's 3D scene, made standing, its origin at the front of its foot; it topples about there, toward the camera.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSToppling`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Beside the beat of a strong enemy: lure it under, strike, and it is hurt; or let it charge at what lies there. Keep it low enough to jump over, so that it never shuts a way.
+
+**Inspector properties** (and those of `MDSPlatform`):
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `warn_time` | float (range) | `0.35` | Seconds it shakes before it falls: the time to get out from under it. |
+| `fall_time` | float (range) | `0.6` | Seconds it falls. |
+| `fall_angle` | float (range) | `90.0` | How far it tips (degrees; MDS 2.5D): 90 lies level, more with its top lower than its foot. |
+| `strike_size` | Vector2 | `Vector2(96, 128)` | Where it can be struck while it stands: this big, from the bottom of `size` up, in its middle. |
+| `damage` | int | `1` | Damage to the player under it (0: none). |
+| `enemy_damage` | int | `5` | Damage to an enemy under it (0: none). |
+| `hit_height` | float | `128.0` | How high above the floor it still hits as it lands (px). |
+| `camera_shake` | float (range) | `7.0` | Shakes the camera this much as it lands (px; 0: not at all). |
+
+**Signals** (Node dock > Signals, to connect): `struck()`, `toppled()`, `stood_up()`
+
+### 35j. `MDSSeesaw`
+
+**Is a:** `MDSSeesaw` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_seesaw.gd`
+
+A slab on a pivot. It tips toward who stands on it, the slower the nearer they are to the middle. Coming down hard on its high end, or striking it, throws what stands on the other: an enemy is hurt and dazed, the player goes higher than a jump. It is jumped through from below and walked past under its high end.
+
+Place it at its pivot, low enough that its ends reach into the floor: half its length times the sine of `tilt` above it, less half its thickness. `size` is its length and thickness.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSSeesaw`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Where a heavy enemy walks: wait until it stands on the low end, and jump onto the high one.
+
+**Inspector properties** (and those of `MDSPlatform`):
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `tilt` | float (range) | `14.0` | How far it tips to each side (degrees). |
+| `tip_time` | float (range) | `0.8` | Seconds from one side to the other under one player's weight at its end. |
+| `rests` | int | `-1` | Which end is down with nobody on it: -1 left, 1 right, 0 as it was left. |
+| `throw_height` | float | `320.0` | How high it throws at most (px). |
+| `hard_landing` | float | `330.0` | A landing this fast throws (px/s); one twice as fast throws as high as it can. |
+| `throw_damage` | int | `2` | Damage to an enemy it throws. |
+| `throw_stun` | float | `1.2` | Seconds an enemy it threw is dazed. |
+
+**Signals** (Node dock > Signals, to connect): `tipped(side: int)`, `threw(body: Node2D)`
+
+### 35k. `MDSWheel`
+
+**Is a:** `MDSWheel` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_wheel.gd`
+
+Turns what is under it about itself, round and round: a water wheel, a mill, a paternoster of steps. Place it at the axle, and its children where they are when it stands as made. They go round with it; platforms (`MDSPlatform`) stay level, so they carry who stands on them up one side, over and down the other. Something at the axle itself (the wheel as it is seen) turns in place.
+
+With `turns_when` it turns only while those conditions are met, and comes to rest where it is. With an `MDSAnchorable` under it the player can hold it still.
+
+In MDS 2.5D an `MDS25DObject` (kind `none`) under a child turns the `part` of the room's 3D scene it names; under a platform the part stays level.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSWheel`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** A wheel beside an `MDSCurrent`, both with the same condition: it turns while its stream runs. Leave a gap between the two, or the stream takes the player off the wheel.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `turn_time` | float (range) | `16.0` | Seconds for one turn. |
+| `clockwise` | bool | `true` | Which way round: its left side goes up. Off: its right side. |
+| `run_up` | float (range) | `2.0` | Seconds it takes to get up speed, and to come to rest. |
+| `turns_when` | PackedStringArray | `[]` | Conditions to turn (empty: always). |
+| `steps` | int | `8` | How many times in a turn it says so (`stepped`, for its creak): as many as it has buckets. |
+
+**Signals** (Node dock > Signals, to connect): `started()`, `stopped()`, `stepped()` (one of its `steps` further, for a sound)
+
+### 35l. `MDSTippingBasin`
+
+**Is a:** `MDSTippingBasin` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_tipping_basin.gd`
+
+A basin on an axle that fills, and tips over when it is full. What it held runs along the floor as an `MDSWave`: put one under it. A blow tips it early, away from who struck it, once it holds enough (`tips_from`), so the player says when, and to which side. Its rim can be stood on until it tips.
+
+The node is the axle and the middle of its rim; `size` is the rim's width and thickness. In MDS 2.5D give it, its `water` and its `pours` an `MDS25DObject` each, with a `part` of the room's 3D scene.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSTippingBasin`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Over a hall where enemies walk. With a long `full_time` it waits for the player's blow; with a short one it tips by itself, again and again. Keep the wave's `run` short of a door, or it carries the player through.
+
+**Inspector properties** (and those of `MDSPlatform`):
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `fill_time` | float (range) | `9.0` | Seconds until it is full. |
+| `starts_at` | float (range) | `0.5` | How full it is at first (0 to 1). |
+| `fills_when` | PackedStringArray | `[]` | Conditions to fill (empty: always). |
+| `full_time` | float (range) | `1.2` | Seconds it trembles, full, before it tips by itself. |
+| `tips` | Tips | `Tips.AWAY` | Which side it tips to. AWAY: away from the blow; by itself to the side it tipped to last. |
+| `tip_angle` | float (range) | `100.0` | How far it tips (degrees). |
+| `tip_time` | float (range) | `0.45` | Seconds it tips. |
+| `tips_from` | float (range) | `0.3` | A blow tips it from this full on (0 to 1). |
+| `pour_time` | float (range) | `1.1` | Seconds it stays over. |
+| `bowl` | float | `64.0` | How deep it is under its rim (px): there it can be struck. |
+| `water` | NodePath | `NodePath()` | What rises in it as it fills, placed where it is when it is full. |
+| `water_rise` | float | `40.0` | How far that rises (px). |
+| `pours` | NodePath | `NodePath()` | What is seen only while it runs out, over its right lip as made. |
+
+**Signals** (Node dock > Signals, to connect): `filled()`, `tipped(side: int)`, `righted()`
+
+### 35m. `MDSWave`
+
+**Is a:** `MDSWave` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_wave.gd`
+
+A wave that runs along the floor when it is sent, as far as `run` or to the first wall. It knocks enemies off their feet, hurts and dazes them, and carries the player along unhurt, faster than they run. Bosses are not moved by it. An `MDSTippingBasin` sends the one under it; other game code calls `send(from, side)`.
+
+Until it is sent, and after, it isn't there. In MDS 2.5D an `MDS25DObject` under it names the `part` that is seen of it: made running to the right, where the node is placed, its foot on the floor.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSWave`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Under an `MDSTippingBasin`, on the floor below it.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `size` | Vector2 | `Vector2(112, 72)` | Its length and height (px). |
+| `run` | float (range) | `480.0` | How far it runs (px). |
+| `speed` | float (range) | `430.0` | How fast (px/s). |
+| `climbs` | float (range) | `20.0` | The highest step it runs over (px); a higher one stops it. |
+| `enemy_damage` | int | `3` | Damage to an enemy it knocks over (0: only dazed). |
+| `stun` | float | `1.6` | Seconds an enemy it knocked over is dazed. |
+| `throw_height` | float | `56.0` | How high it throws an enemy (px). |
+| `carries_player` | bool | `true` | It takes the player along. |
+
+**Signals** (Node dock > Signals, to connect): `sent(side: int)`, `ended()`, `knocked_over(enemy: MDSEnemy)`
+
+### 35n. `MDSSwingGate`
+
+**Is a:** `MDSSwingGate` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_swing_gate.gd`
+
+A gate on a post between two planes of the room (`MDSPlane`): it shuts the way in one of them and leaves it open in the other. A blow swings it round its post into the other plane, away from who struck it: what was shut is open. On its way it knocks enemies aside and pushes the player out of its way unhurt. Shut, it stops what charges, and it can be stood on.
+
+The node is the foot of its post. One of its two planes is always open, so it never shuts anybody in. With a `flag` the save keeps which. In MDS 2.5D an `MDS25DObject` under it turns its `part` about the upright: make it shut in the plane it starts in, its origin at the post's foot.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSSwingGate`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** In a room with planes, with an enemy behind it: the blow that opens the way strikes the enemy too.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `planes` | Vector2i | `Vector2i(0, 1)` | The two planes it swings between: the one in front, and the one behind. |
+| `starts` | int | `0` | Which of them it shuts at first: the first or the second. |
+| `size` | Vector2 | `Vector2(24, 256)` | How thick it is, and how high (px). |
+| `leaf` | float | `128.0` | How long its leaf is (px): so far to the side it reaches as it swings by. |
+| `swing_time` | float (range) | `0.6` | Seconds it swings. |
+| `sweeps` | Sweeps | `Sweeps.AWAY` | The side it sweeps. AWAY: away from the blow. |
+| `swings_when` | PackedStringArray | `[]` | Conditions to swing (empty: always). |
+| `flag` | String | `""` | The story flag that keeps which of its planes it shuts, 0 or 1 (empty: it isn't kept). |
+| `enemy_damage` | int | `3` | Damage to an enemy it hits (0: only dazed and pushed). |
+| `stun` | float | `1.0` | Seconds an enemy it hit is dazed. |
+| `push` | float | `520.0` | How fast it knocks what is in its way aside (px/s). |
+
+**Signals** (Node dock > Signals, to connect): `struck(side: int)`, `shut(plane: int)`, `shoved(enemy: MDSEnemy)`
+
+### 35o. `MDSTurntable`
+
+**Is a:** `MDSTurntable` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_turntable.gd`
+
+Turns what is under it flat, about its upright, out of the play plane and back into it on the other side: the hand of a great dial, a crane's arm, a bridge on a pivot. Its platforms (`MDSPlatform`) carry who stands on them from one gallery to the other and wait there to be stepped on and off. On the way nobody in the play plane can step on them.
+
+Place it at its axle, and its children on one side of it, where they are when it waits there. What is placed at the axle itself (the hand as it is seen) turns in place. With an `MDSAnchorable` under it the player can hold it still. In an area that is a ring (area value `ring`) it turns in a true circle there.
+
+In MDS 2.5D an `MDS25DObject` (kind `none`) under a child turns the `part` of the room's 3D scene it names: make it as it is when it waits on the side the children are placed on, its origin at the axle.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSTurntable`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Between two galleries of the same height. Keep solid ground out of the way between them: that still stops a rider.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `way` | Way | `Way.BEHIND` | How it goes over to the other side. BEHIND: behind the play plane, and back the same way. BEFORE: in front of it, and back. ROUND: over behind it, and on round before it. |
+| `turn_time` | float (range) | `7.0` | Seconds from one side to the other. |
+| `wait_time` | float (range) | `2.5` | Seconds it waits on each side. |
+| `axle_depth` | float | `0.0` | How deep its axle is (px; - behind the play plane, + before it). |
+| `reach` | float (range) | `72.0` | How far out of the play plane (px) its platforms can still be stepped on. |
+| `lift` | float (range) | `8.0` | How far (px) it lifts itself as it sets off, and sets itself down again at the end: who rides stands on it then, and not on the edge of the gallery beside it too, which would keep them there. |
+| `turns_when` | PackedStringArray | `[]` | Conditions to turn (empty: always). Unmet, it goes on to the side it is on its way to, and waits. |
+
+**Signals** (Node dock > Signals, to connect): `set_off(side: int)`, `arrived(side: int)` (-1 left, 1 right)
+
+### 35p. `MDSGeyser`
+
+**Is a:** `MDSGeyser` → `MDSCurrent` → `Area2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_geyser.gd`
+
+A column of water, steam or air that shoots up when it is struck, stands for a while and goes down again. It lifts the player to its top, where they can jump as from the ground, and throws enemies off their feet as it comes. With `every` it also comes by itself. A geyser that is a child of another comes along with it: the other jets of the same fountain.
+
+`size` is the column at its full height, centred on the node; its bottom is the ground it comes out of. `runs_when` are its conditions to come. See `MDSCurrent` for what it has from there (`flow`, `strength`...).
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSGeyser`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Under a ledge that is too high to jump to, or where enemies walk. What strikes it is the box `strike_size` at `strike_at`; a `strike_size` of 0 can't be struck.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `warn_time` | float (range) | `0.35` | Seconds from the blow until it comes. |
+| `rise_time` | float (range) | `0.35` | Seconds it takes to its full height. |
+| `stands` | float (range) | `3.2` | Seconds it stands. |
+| `rest_time` | float (range) | `1.5` | Seconds until it can be struck again. |
+| `every` | float (range) | `0.0` | It comes by itself this many seconds after the last time (0: only when it is struck). |
+| `strike_at` | Vector2 | `Vector2(0, 144)` | Where it can be struck: the middle of that from the node (px). |
+| `strike_size` | Vector2 | `Vector2(96, 96)` | How big that is (px; 0: it can't be struck). |
+| `enemy_damage` | int | `3` | Damage to an enemy it throws (0: it isn't hurt). |
+| `stun` | float | `1.8` | Seconds an enemy it threw is dazed. |
+| `throw_height` | float | `200.0` | How high it throws an enemy (px). |
+
+**Signals** (Node dock > Signals, to connect): `struck()`, `erupted()`, `ended()`, `threw(enemy: MDSEnemy)`, and `started()`, `stopped()` of `MDSCurrent`
+
+### 35q. `MDSSpringboard`
+
+**Is a:** `MDSSpringboard` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_springboard.gd`
+
+A bough, a plank or a diving board: it bends under who comes onto it and throws them up. Enemies too, and they are hurt and dazed by it. Holding down keeps the player on it.
+
+`fixed_at` is where it is held (px from its middle, + to the right); it bends about that point. The room check counts the height it throws to.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSSpringboard`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Below a ledge, `throw_height` a little more than the way up. With `throw_aside` it throws to one side as well.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `throw_height` | float (range) | `320.0` | How high it throws (px). |
+| `throw_aside` | float | `0.0` | How fast it throws to the side (px/s; + right, 0: straight up). |
+| `fixed_at` | float | `-96.0` | Where it is fixed: this far from its middle (px; - left). |
+| `bends` | float (range) | `11.0` | How far it bends (degrees). |
+| `bend_time` | float (range) | `0.4` | Seconds it takes to bend. |
+| `swing_time` | float (range) | `1.1` | Seconds it swings after a throw, less and less. |
+| `throw_damage` | int | `2` | Damage to an enemy it throws. |
+| `throw_stun` | float | `1.2` | Seconds an enemy it threw is dazed. |
+
+**Signals** (Node dock > Signals, to connect): `bent()`, `threw(body: Node2D)`
+
+### 35r. `MDSBellJar`
+
+**Is a:** `MDSBellJar` → `Node2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_bell_jar.gd`
+
+A great glass bell, a cage or a bucket that hangs by a cord. The player cuts the cord, or strikes the thing itself, and it drops: over an enemy it is a cage, over the player it is cover from shots, and the player walks out of it freely. A blow on it with somebody inside bursts it, and that hurts them. After a while it goes up again. What is too big for it (a boss, for one) bursts it at once.
+
+The node is the middle of its rim, where it hangs. `cord_at` is where its cord can be struck, from there: a post beside it, for one.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSBellJar`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** Over a spot where enemies walk or shoot, its cord a few steps away. It never shuts the player in or out.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `size` | Vector2 | `Vector2(144, 160)` | How wide and high it is inside (px). |
+| `delay` | float (range) | `0.15` | Seconds from the blow until it drops. |
+| `falls` | float (range) | `2200.0` | How fast it falls (px/s²). |
+| `stands` | float (range) | `9.0` | Seconds it stands, before it is drawn up again. |
+| `rise_time` | float (range) | `2.2` | Seconds it takes to be drawn up. |
+| `mends_after` | float (range) | `12.0` | Seconds until a new one hangs there when it has burst. |
+| `drops_when` | PackedStringArray | `[]` | Conditions to drop (empty: always). |
+| `cord_at` | Vector2 | `Vector2.ZERO` | Where its cord is tied down, and can be cut too (px from the node; 0, 0: nowhere). |
+| `cord_size` | Vector2 | `Vector2(48, 96)` | How big that is (px). |
+| `landing_damage` | int | `1` | Damage to an enemy it catches (0: none). |
+| `burst_damage` | int | `6` | Damage to who is in it, or to what broke it, as it bursts. |
+| `burst_particles` | String | `"crystal_shards"` | The particles that fly as it bursts ([constant MDSHitParticles.PARTICLES]). |
+
+**Signals** (Node dock > Signals, to connect): `cut()`, `landed(caught: int)`, `burst()`, `hung()`
+
+### 35s. `MDSRoller`
+
+**Is a:** `MDSRoller` → `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_roller.gd`
+
+A garden roller, a barrel or a millstone: a blow sends it rolling away from who struck it. It runs enemies over, dazes them, and stops by itself, at a wall or before an edge. Then it stands there as cover and as a step. The player is pushed along by it, unhurt. It never moves by itself.
+
+`rolls` is the child that turns as it goes (the drum); what is under the roller itself (a frame, a handle) stays upright.
+
+**Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSRoller`. Also on the Room view's **Effects > Gameplay Objects** menu.
+
+**Use it in your game:** On a floor where enemies come from both sides. Low enough to be jumped over, so that it never stands in the way.
+
+**Inspector properties**:
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `speed` | float (range) | `620.0` | How fast it sets off (px/s). |
+| `slows` | float (range) | `330.0` | How soon it runs out (px/s²). |
+| `rolls` | NodePath | `NodePath()` | What turns as it rolls. |
+| `moves_when` | PackedStringArray | `[]` | Conditions to be moved (empty: always). |
+| `enemy_damage` | int | `5` | Damage to an enemy it runs into. |
+| `stun` | float | `1.6` | Seconds an enemy it hit is dazed. |
+| `throw_height` | float | `90.0` | How high it throws an enemy (px). |
+
+**Signals** (Node dock > Signals, to connect): `struck(side: int)`, `stopped()`, `ran_over(enemy: MDSEnemy)`
 
 ### 36. `MDSTimeLoop`
 
@@ -1683,6 +2031,8 @@ A conveyor belt: solid ground of `size` (centred on the node) that carries what 
 **Is a:** `MDSPlatform` → `AnimatableBody2D` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/world/mds_platform.gd`
 
 A platform the player stands on: a body of `size`, centred on the node, on the world layer. `one_way`: jumped through from below and dropped through with down + jump; otherwise solid. Placed as it is, it is a still platform; `MDSMovingPlatform`, `MDSCrumblingPlatform`, `MDSTimedPlatform`, `MDSFallingPlatform` and `MDSElevator` build on it. It moves as an `AnimatableBody2D` synced to physics, so a player standing on it rides along. The room check asks `room_check_floors` where it can be stood on.
+
+Under an `MDSPendulum` that swings in DEPTH it is solid only while it is near the play plane, or while it carries somebody (`riders`): they go out and in with it.
 
 **Add it in Godot:** In a room scene: Scene dock > **Add Child Node** (Ctrl+A) > search `MDSPlatform`.
 
@@ -6609,6 +6959,8 @@ A 3D look for an MDS gameplay object, under it: pickups (a spinning gem, a coin,
 
 In a room with a 3D scene of its own (`scene_3d`) the object can be made there: give it an `MDS25DObject` whose `part` names that part. It moves as the object moves (a platform), or stretches with it (`MDSRisingGround`: the part as made is the ground at its highest, its origin on its bottom). Kind `none` gives an object no look at all: the room's scene shows it.
 
+What swings out of the play plane (an `MDSPendulum` in DEPTH) is drawn out there, leaning as it swings. Its shadow on the floor (`floor_shadow`) grows as it comes, and it is see-through while it hangs between the camera and the player (`covering_alpha`), but not while they ride on it.
+
 **Add it in Godot:** **Add Child Node** under a pickup, a door, a switch... > search `MDS25DObject`. Without one the view adds its own.
 
 **Use it in your game:** Set `scene` for a model of your own, or `part` when the object is made in the room's 3D scene.
@@ -6622,6 +6974,10 @@ In a room with a 3D scene of its own (`scene_3d`) the object can be made there: 
 | `part` | String | `""` | The part of the room's own 3D scene that is this object, by node name (`*` for any ending, for several), instead of a shape of its own. |
 | `depth` | float (range) | `0.0` | How far in front of (+) or behind (-) the play plane it stands (m). |
 | `hide_2d` | bool | `true` | Hides the object's 2D drawing while the 3D shows. |
+| **In depth** | | | |
+| `floor_shadow` | float (range) | `0.0` | How wide its soft shadow is on the floor under it (m; 0: none), when it moves out of the play plane. |
+| `floor_edges` | Vector2 | `Vector2(-3, 1.4)` | Where that floor ends, away from the camera (x, m) and toward it (y): the shadow stays on it. |
+| `covering_alpha` | float (range) | `0.38` | How much of it shows while it is between the camera and the player (1: all of it). |
 
 ### 241. `MDS25DProp`
 
@@ -6706,6 +7062,7 @@ It goes on while the player is in a room next door (`MDSWorldGame.stream_rooms`)
 | Property | Type | Default | What it does |
 |---|---|---|---|
 | `clip` | String | `"Traps"` | The clip of the room's 3D scene that moves them. |
+| `follow` | bool | `false` | They follow the clip as the room's own animations play it (`scene_3d_animations`: by a story flag, for one) instead of playing it themselves; `speed`, `speeds` and `parts` do nothing then. For footboards on a wheel that a puzzle turns. |
 | `speed` | float (range) | `1.0` | How fast it plays (1 as made), platforms and hazards alike. |
 | `speeds` | Dictionary | `{}` | Speeds of single parts, by name (`*` for any ending), times `speed`: `{"Saw1": 2.0, "Crusher*": 0.5}`. A name of its own wins over one with a `*`. |
 | `parts` | Dictionary | `{}` | Settings of single parts, by name (`*` for any ending; a name of its own wins): `{"Mover1": {"speed": 0.5, "reverse": true, "offset": 1.5}, "Lift*": {"flag": "lift_lever"}}`. Keys: `PART_KEYS`. |
@@ -7165,6 +7522,7 @@ Plain classes (`RefCounted`) you call from your own scripts or tools. A few usef
 - `MDSMoveRecipes`: Whole fights built from moves, each a starting point to change or copy.
 - `MDSAttackFX`: An attack's effect, played once: a blade's arc as the player swings, a flash and sparks where a blow lands, fire, ice or lightning for a hit of that type, a...
 - `MDSHitParticles`: Particles flying off whoever is hurt, player or enemy: blood or ink thrown the way the blow went, sparks off armour, embers from a burn, ice chips, feathers...
+- `MDSInDepth`: Moves a 2D object out of the play plane, toward the camera or away from it, and back (what an `MDSPendulum` in DEPTH does): make one for the object and call `put()` every physics frame. Platforms, hazards and what can be held go by it, and MDS 2.5D draws it there.
 - `MDSHazardSounds`: Built-in sounds for `MDSHazard`s, made in code (no sound files): for each look a sound as it turns on, a sound while it is on (looped), a warning before it...
 - `MDSAsepriteImport`: Reads what Aseprite exports (File > Export Sprite Sheet, or its command line): a picture and a .json with each frame's place and length and the tags.
 - `MDSParallaxImport`: Builds an `MDSParallaxBackground` from a folder of numbered pictures (`1.png`, `2.png` ... `44.png`): one picture layer per image, the lowest number farthest...

@@ -16,6 +16,9 @@ extends StaticBody2D
 ## it needs no number flag: it stands one level higher for each of those conditions that is met (each
 ## leak that is stopped lifts the water, in any order).
 ##
+## With [member drops] it doesn't sink but falls, and strikes who is under it, enemies most: a float whose
+## water is turned off.
+##
 ## The node stands on the floor: its origin is the middle of its bottom. [MDSRoomCheck] counts it as
 ## a floor at each height.
 
@@ -23,6 +26,8 @@ extends StaticBody2D
 signal settled(level: int)
 ## It began to rise or sink toward a level.
 signal started(level: int)
+## It has fallen onto a lower level ([member drops]).
+signal dropped
 
 ## The story flag that holds the level (0, 1, 2...). Several with the same flag move together.
 @export var flag := "ground_level"
@@ -52,6 +57,12 @@ signal started(level: int)
 		_apply(height)
 ## How fast it rises and sinks, px/s.
 @export var speed := 120.0
+## With a [member thickness]: going down it falls, and hurts who is under it.
+@export var drops := false
+## Damage to an enemy it falls on (0: none).
+@export var enemy_damage := 5
+## Damage to the player it falls on (0: none).
+@export var damage := 1
 ## What it is made of, for the player's steps on it ([constant MDSSoundBank.DEFAULT_EVENTS]): sand,
 ## mud, snow... Empty: nothing special.
 @export var surface: StringName = &""
@@ -65,6 +76,13 @@ var height := 0.0
 var _shape: CollisionShape2D
 var _kit: MDSGameplay
 var _moving := false
+var _falls := 0.0 ## how fast it falls (px/s)
+var _hitbox: MDSHitbox
+
+## How fast it falls faster (px/s²): less than the player, who falls with it.
+const DROP := 1400.0
+## It strikes from this fast on (px/s).
+const STRIKES := 160.0
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
@@ -76,6 +94,17 @@ func _ready() -> void:
 	_shape.shape = RectangleShape2D.new()
 	add_child(_shape)
 	_kit = MDSGameplay.find_from(self)
+	if drops and thickness > 0.0:
+		var a := MDSAttackData.make("drop", damage)
+		a.knockback = Vector2(300, -200)
+		_hitbox = MDSHitbox.make(MDSHitbox.Team.HAZARD, Vector2(width, 40.0), a)
+		_hitbox.name = "Drops"
+		_hitbox.hits_enemies = enemy_damage > 0
+		_hitbox.enemy_damage = enemy_damage
+		_hitbox.strikes_objects = true
+		_hitbox.pogo = false
+		_hitbox.active = false
+		add_child(_hitbox)
 	_apply(_target())
 
 ## The level it stands at, or is on its way to.
@@ -102,12 +131,23 @@ func _physics_process(delta: float) -> void:
 		if not _moving:
 			_moving = true
 			started.emit(get_level())
-		var next := move_toward(height, to, speed * delta)
+		var falling := _hitbox != null and to < height
+		_falls = minf(_falls + DROP * delta, 900.0) if falling else 0.0
+		if _hitbox:
+			if falling and not _hitbox.active and _falls > STRIKES:
+				_hitbox.reset_hits()
+			_hitbox.active = falling and _falls > STRIKES
+		var next := move_toward(height, to, (_falls if falling else speed) * delta)
 		if next < height or _lift(next, true):
 			_apply(next)
 		return
 	if _moving:
 		_moving = false
+		if _hitbox:
+			_hitbox.active = false
+			if _falls > STRIKES:
+				dropped.emit()
+			_falls = 0.0
 		settled.emit(get_level())
 	# Someone put inside it (coming back to a room that filled up since): onto its surface.
 	_lift(height, false)
@@ -162,6 +202,8 @@ func _apply(h: float) -> void:
 		_shape.one_way_collision = thickness > 0.0 and one_way
 		(_shape.shape as RectangleShape2D).size = Vector2(width, deep)
 		_shape.position = Vector2(0, -maxf(h, 1.0) + deep * 0.5)
+	if _hitbox:
+		_hitbox.position = Vector2(0, -maxf(h, 1.0) + thickness + 20.0)
 	queue_redraw()
 
 ## Its area at its highest (node-local), for the Room view's handles.

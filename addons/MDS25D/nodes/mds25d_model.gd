@@ -27,7 +27,9 @@ extends Node
 ## else the move's kind: "strike", "dash", "beam"...), mapped in [member animations] or found by
 ## name, plays for as long as the move runs, sped up or slowed so its hit marker lands with the
 ## move's blow (its windup or telegraph). A move the model has no animation for keeps the state's.
-## A knight or boss creature swings in time with it. [member attachments] hang things from the
+## A knight or boss creature swings in time with it. Who stands on a platform that goes out of the play
+## plane ([MDSInDepth]: a pendulum swinging toward the camera) is carried out and in with it, leaning as it
+## does, and comes back on leaving it ([member leave_time]). [member attachments] hang things from the
 ## model's bones or the figure's hands (a sword, a lantern).
 
 ## The 3D scene shown. Empty: the built-in figure.
@@ -85,6 +87,9 @@ extends Node
 ## Seconds the model takes from one plane of the room to another ([MDSPlane]): the player's, or that of
 ## an enemy that comes after them ([member MDSEnemy.follows_planes]).
 @export_range(0.0, 1.0, 0.01) var plane_time := 0.2
+## Seconds it takes to come back to the play plane from a platform that had carried it out of it; on the
+## ground it is there three times as soon.
+@export_range(0.0, 3.0, 0.01) var leave_time := 0.55
 ## Hides the body's 2D drawing (its Visual) while the model shows.
 @export var hide_2d_visual := true
 ## Off: the model art faces left (-x) in its own scene.
@@ -112,6 +117,12 @@ var _plane_to := 0.0
 var _plane_at := 0.0
 var _plane_known := false
 var _alpha := 1.0
+## The platform that carries it in depth (its id; 0: none), how deep it is now (x, m) and how it leans with
+## it (y, rad), and how far that is from where it should be as it gets on or off.
+var _ride_by := 0
+var _ride_at := Vector2.ZERO
+var _ride_off := Vector2.ZERO
+var _ride_left := 0.0 ## 1 .. 0
 ## The state shown last.
 var shown_state: StringName = &""
 var _body: Node2D
@@ -702,6 +713,34 @@ func _plane_depth(dt: float) -> float:
 	_plane_at = move_toward(_plane_at, to, maxf(absf(to - _plane_at), 0.5) * clampf(dt / maxf(plane_time, 0.001) * 3.0, 0.0, 1.0))
 	return _plane_at
 
+## How deep a platform that carries the body has it ([MDSInDepth]; x, m), and how it leans (y, rad): along
+## with the platform, but for a moment as it gets on, and coming back as it gets off.
+func _ride(dt: float) -> Vector2:
+	var to := Vector2(MDSInDepth.depth_of(_body) / _ppm(), MDSInDepth.lean_of(_body))
+	var by := MDSInDepth.carrier_of(_body)
+	if by != _ride_by:
+		_ride_by = by
+		_ride_off = _ride_at - to
+		_ride_left = 1.0
+	if _ride_left > 0.0:
+		var whole := 0.12 if by != 0 else leave_time
+		if by == 0 and _body is CharacterBody2D and (_body as CharacterBody2D).is_on_floor():
+			whole /= 3.0
+		_ride_left = maxf(_ride_left - dt / maxf(whole, 0.001), 0.0)
+	_ride_at = to + _ride_off * smoothstep(0.0, 1.0, _ride_left)
+	return _ride_at
+
+## How deep it is drawn now (m; + in front of the play plane).
+func get_depth() -> float:
+	return depth + _plane_at + _ride_at.x
+
+## How deep [param body] is drawn (m): its model's depth, else its own ([MDSInDepth]).
+static func depth_of(body: Node2D, ppm: float) -> float:
+	for c in body.get_children():
+		if c is MDS25DModel:
+			return (c as MDS25DModel).get_depth()
+	return MDSInDepth.depth_of(body) / ppm
+
 func _on_pre_draw() -> void:
 	if not Engine.is_editor_hint():
 		sync()
@@ -719,11 +758,12 @@ func sync(delta := -1.0) -> void:
 	else:
 		_yaw = lerp_angle(_yaw, target, clampf(dt / turn_time * 3.0, 0.0, 1.0))
 	var at := feet() + Vector2(offset.x * _facing(), offset.y)
-	var deep := depth + _plane_depth(dt)
+	var ride := _ride(dt)
+	var deep := depth + _plane_depth(dt) + ride.x
 	var where := view.to_world(at, deep) if view else MDS25DSpace.to_3d(at, ppm, deep)
 	var b := view.basis_at(at.x) if view else Basis.IDENTITY
 	var turned := _yaw - signf(sin(_yaw)) * deg_to_rad(toward_camera) * absf(sin(_yaw))
-	instance.transform = Transform3D(b * Basis(Vector3.UP, turned), where)
+	instance.transform = Transform3D(b * Basis(Vector3.RIGHT, ride.y) * Basis(Vector3.UP, turned), where)
 	_show_flash(maxf(dt, 0.0))
 	# A player on a swing hangs from the hands, tilted with the swing.
 	var swing := (_body as MDSPlayer).machine.current as MDSPlayerSwingState if _body is MDSPlayer and (_body as MDSPlayer).machine else null

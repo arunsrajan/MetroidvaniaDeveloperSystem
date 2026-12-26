@@ -199,6 +199,7 @@ var lights: MDS25DLights
 var effects: MDS25DEffects
 var _time := 0.0
 var _player: Node2D
+var _watched: Node2D ## whose moves [member effects] shows
 var _settings_read := false
 var _pipeline: MDSPipeline
 var _pipe_cameras: Dictionary = {} ## layer name -> MDS25DCamera
@@ -341,6 +342,12 @@ func set_projection(p_projection: ViewProjection, p_tilt := -1.0) -> void:
 func to_world(p: Vector2, depth := 0.0) -> Vector3:
 	return mapping.to_world(p, depth)
 
+## The player it shows (null: none yet).
+func get_player() -> Node2D:
+	if not is_instance_valid(_player) and is_inside_tree():
+		_player = get_tree().get_first_node_in_group(&"player") as Node2D
+	return _player if is_instance_valid(_player) else null
+
 ## The basis of a thing standing at 2D x [param x] (turned with a depth path, stretched with a tilt).
 func basis_at(x: float) -> Basis:
 	return mapping.basis_at(x)
@@ -442,11 +449,11 @@ func _process(delta: float) -> void:
 		lights.prune()
 		lights.sync(self, _time)
 	if effects and effects_3d:
-		if not _player or not is_instance_valid(_player):
-			_player = get_tree().get_first_node_in_group(&"player") as Node2D
-			if _player:
-				effects.watch_player(_player)
-		effects.tick(_player, delta)
+		var who := get_player()
+		if who != _watched:
+			_watched = who
+			effects.watch_player(who)
+		effects.tick(who, delta)
 
 ## Keeps a shake from leaving the view beside the player. The room camera puts back the offset the
 ## camera had when the shake began; begun while the camera director holds the view (a boss off
@@ -511,12 +518,8 @@ func _tick_place(delta: float) -> void:
 	if _look_at < 1.0:
 		_look_at = minf(_look_at + delta / _look_time, 1.0)
 		_apply_look()
-	if not _player or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group(&"player") as Node2D
-		if _player and effects and effects_3d:
-			effects.watch_player(_player)
-	if _player:
-		var at := to_world(_player.global_position)
+	if get_player():
+		var at := to_world(_player.global_position, MDS25DModel.depth_of(_player, pixels_per_metre))
 		MDS25DWind.set_player(at + Vector3(0, -0.3, 0))
 		if _by_player:
 			_by_player.global_position = at + Vector3(0.0, 0.7, 1.7)

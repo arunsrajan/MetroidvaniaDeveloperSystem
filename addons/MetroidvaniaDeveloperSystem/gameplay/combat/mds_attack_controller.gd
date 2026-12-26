@@ -313,7 +313,8 @@ func _hits_hazard() -> bool:
 	if _bounced or not current or current.direction != MDSAttackData.Direction.DOWN or not hitbox.monitoring:
 		return false
 	for a in hitbox.get_overlapping_areas():
-		if a is MDSHitbox and (a as MDSHitbox).team == MDSHitbox.Team.HAZARD:
+		var h := a as MDSHitbox
+		if h and h.team == MDSHitbox.Team.HAZARD and h.pogo and not MDSInDepth.apart(_player(), h):
 			return true
 	return false
 

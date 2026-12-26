@@ -10,6 +10,9 @@ extends AnimatableBody2D
 ## It moves as an [AnimatableBody2D] synced to physics, so a player standing on it rides along
 ## ([CharacterBody2D]'s moving floors). [MDSRoomCheck] asks [method room_check_floors] where it can
 ## be stood on, so a ledge reached only by a platform isn't reported as out of reach.
+##
+## One that something moves out of the play plane ([MDSInDepth]: an [MDSPendulum] that swings in DEPTH) is
+## solid only while it is near it, or while it carries somebody ([member riders]).
 
 ## Its size (px), centred on the node.
 @export var size := Vector2(96, 16):
@@ -39,12 +42,21 @@ extends AnimatableBody2D
 
 ## Whether it can be stood on now (a crumbled or vanished platform can't).
 var solid := true
+## How far out of the play plane it is (px; + toward the camera).
+var depth := 0.0
+## Who goes with it out of the play plane: who stands on it, or jumped straight up from it.
+var riders: Array[CharacterBody2D] = []
 ## Drawn this far off its place (px): a shake before it breaks or falls.
 var shake := Vector2.ZERO:
 	set(v):
 		shake = v
 		queue_redraw()
 var _shape: CollisionShape2D
+var _away := false ## too far out of the play plane to be stepped on
+var _in_depth := false
+
+## States of a player who holds on to something else.
+const HOLDS_ON: Array[StringName] = [&"LedgeGrab", &"LedgeClimb", &"WallSlide", &"WallCling", &"WallRun", &"WallJump", &"Climb", &"Swing", &"Grapple", &"Rest"]
 
 func _ready() -> void:
 	_fit_shape()
@@ -93,16 +105,89 @@ func _fit_shape() -> void:
 		_shape.shape = RectangleShape2D.new()
 	(_shape.shape as RectangleShape2D).size = size
 	_shape.one_way_collision = one_way
-	_shape.disabled = not solid
+	_shape.disabled = not is_there()
 
 ## Turns its collision on or off (and dims its look while off).
 func set_solid(on: bool) -> void:
 	if solid == on:
 		return
 	solid = on
+	_fit_solid()
+
+## Whether there is anything to stand on now: it is solid, and not out of the play plane (but for who
+## rides on it).
+func is_there() -> bool:
+	return solid and (not _away or not riders.is_empty())
+
+func _fit_solid() -> void:
 	if is_instance_valid(_shape):
-		_shape.set_deferred(&"disabled", not on)
+		_shape.set_deferred(&"disabled", not is_there())
 	queue_redraw()
+
+## Whether it is out of the play plane, where nothing in it touches it.
+func is_away() -> bool:
+	return _away
+
+## [MDSInDepth] says every physics frame how far out of the play plane it is (px), and whether that is too
+## far to be stepped on.
+func set_depth(to: float, away: bool) -> void:
+	depth = to
+	if not _in_depth and is_inside_tree():
+		# Not its own _physics_process: it goes on while the platform is held still.
+		_in_depth = true
+		get_tree().physics_frame.connect(_take_riders)
+		tree_exiting.connect(_leave_depth)
+	if not away and _away and not one_way and solid and _player_in_way():
+		away = true
+	if away != _away:
+		_away = away
+		_fit_solid()
+	for b in riders:
+		if is_instance_valid(b):
+			MDSInDepth.carry(b, self)
+
+func _take_riders() -> void:
+	if not is_inside_tree() or get_tree().paused:
+		return
+	var now: Array[CharacterBody2D] = []
+	for g: StringName in [&"player", &"enemy"]:
+		for n in get_tree().get_nodes_in_group(g):
+			var b := n as CharacterBody2D
+			if b and _has_rider(b):
+				now.append(b)
+				MDSInDepth.carry(b, self)
+	var had := not riders.is_empty()
+	for b in riders:
+		if is_instance_valid(b) and not now.has(b):
+			MDSInDepth.let_go(b, self)
+	riders = now
+	if had == riders.is_empty():
+		_fit_solid()
+
+func _has_rider(b: CharacterBody2D) -> bool:
+	if not solid:
+		return false
+	if b.is_on_floor():
+		for i in b.get_slide_collision_count():
+			var c := b.get_slide_collision(i)
+			if c.get_normal().y < -0.5:
+				return c.get_collider() == self
+	if not riders.has(b) or b is MDSPlayer and (b as MDSPlayer).machine and HOLDS_ON.has((b as MDSPlayer).machine.get_state()):
+		return false
+	# Jumped from it and still over it, or snapped to it.
+	var r := MDSRisingGround.body_rect(b)
+	var top := global_position.y - size.y * 0.5
+	return absf(r.get_center().x - global_position.x) <= size.x * 0.5 + r.size.x * 0.25 and r.end.y <= top + 14.0
+
+func _leave_depth() -> void:
+	if get_tree().physics_frame.is_connected(_take_riders):
+		get_tree().physics_frame.disconnect(_take_riders)
+	tree_exiting.disconnect(_leave_depth)
+	_in_depth = false
+	for b in riders:
+		if is_instance_valid(b):
+			MDSInDepth.let_go(b, self)
+	riders.clear()
 
 ## Its area (node-local), for the Room view's handles.
 func get_effect_rect() -> Rect2:
@@ -143,8 +228,9 @@ func player_inside() -> bool:
 func _draw() -> void:
 	var r := get_effect_rect()
 	r.position += shake
-	var c := color if solid else Color(color, 0.18)
-	if not solid and not Engine.is_editor_hint():
+	var there := is_there()
+	var c := color if there else Color(color, 0.18)
+	if not there and not Engine.is_editor_hint():
 		draw_rect(r, c, false, 1.0)
 		return
 	draw_rect(r, c)

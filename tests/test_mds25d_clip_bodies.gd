@@ -166,6 +166,7 @@ func _in_game() -> void:
 	check(spike_part and absf(spike_part.position.y - -8.0) < 0.05, "...and their part follows the clip again (%s)" % [spike_part.position if spike_part else null])
 	await _others_switched(view, bodies)
 	await _platform_settings(game, view, bodies)
+	await _follows(view, bodies, spikes)
 	for i in 120:
 		if game.streamed.has("Garden_02"):
 			break
@@ -257,6 +258,25 @@ func _platform_settings(game: MDSWorldGame, view: MDS25DView, bodies: MDS25DClip
 		await get_tree().physics_frame
 	check(kit != null and not is_equal_approx(bodies.time_of(mover), was), "...and moves once the flag is set (a lever starts a lift) (%s %.3f %.3f)" % [kit, was, bodies.time_of(mover)])
 	bodies.set_part("Mover1", {"flag": "", "reverse": false})
+
+## With follow the bodies go where the room's animations have the clip.
+func _follows(view: MDS25DView, bodies: MDS25DClipBodies, spikes: MDSHazard) -> void:
+	var mover := bodies.get_node("Mover1") as MDSPlatform
+	var part := view.rooms["Garden_01"].find_child("Mover1", true, false) as Node3D
+	var played := view.animations("Garden_01")
+	bodies.follow = true
+	for at: float in [1.0, 2.0, 2.5]:
+		played.seek("Traps", at)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		var want := bodies._clip.position_track_interpolate(bodies._tracks[mover], at)
+		check(is_equal_approx(bodies.time, at) and mover.position.distance_to(Vector2(want.x, 6.0) * PPM) < 1.0 and absf(part.position.x - want.x) < 0.01, "a body that follows the clip is where the room's animations have its part, at %.1f s (%s)" % [at, mover.position])
+	check(spikes.hitbox.active, "...and spikes hurt as it has them out")
+	for i in 5:
+		await get_tree().physics_frame
+	check(is_equal_approx(bodies.time, 2.5), "...and wait while it stands")
+	bodies.follow = false
 
 func _until(bodies: MDS25DClipBodies, seconds: float) -> void:
 	for i in 600:

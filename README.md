@@ -1669,7 +1669,7 @@ Room objects:
 - **`MDSAbilityPickup`** (`ability`: an `MDSAbilityData`): grants it, shows `MDSAbilityPopup`, and stays gone (`store_object()`).
 - **`MDSPickup`** (`item`: an `MDSItemData`, `amount`), and `MDSHealthUpgrade` (fragments), `MDSManaUpgrade`, `MDSSlotUpgrade`, `MDSCurrencyPickup`.
 - **`MDSBreakable`** (`kind`: `wall`, `cracked_floor`, `reinforced` or your own; `hits`; `requires`) and **`MDSSwitch`** (sets a flag; ONE_SHOT, TOGGLE, TIMED or CYCLE, which counts it through several values, or SET, which gives it one; on a hit, an interact or a step; `requires`).
-- **`MDSHazard`** (spikes, thorns, a pit, a saw, a laser, a fire jet, a crusher or an electric fence; DAMAGE or RESPAWN; on always, on a timer, by a story flag or from game code, travelling, with built-in sounds) and **`MDSCheckpoint`** (where RESPAWN hazards send the player in that room).
+- **`MDSHazard`** (spikes, thorns, a pit, a saw, a laser, a fire jet, a crusher or an electric fence; DAMAGE or RESPAWN; on always, on a timer, by a story flag or from game code, travelling, with built-in sounds; with `hurts_enemies` enemies can be lured into it) and **`MDSCheckpoint`** (where RESPAWN hazards send the player in that room).
 - **`MDSPuzzle`**: a puzzle and its autosave. Once every condition of `solved_when` is met it is solved for good and the game saves; dying or loading brings the player back to it with it done. `reset_flags` start an unsolved one afresh as its room is entered.
 - **`MDSRisingGround`**: sand, mud or a floor that rises and sinks between its `heights` with a story flag, lifting whoever stands on it. An `MDSSwitch` in Mode CYCLE (`steps`) turns it, and `flag:<name>=2` is met at that level. With a `thickness` it is a raft on the water, and with `counts` it stands one level higher for each condition that is met (each leak that is stopped).
 - **`MDSSequence`**: its `MDSSwitch` children are to be used in the right `order` (a tune on pipes, tiles, levers); it sets a flag. **`MDSSequenceHint`** plays the order, or a part of it, to the player.
@@ -1678,7 +1678,18 @@ Room objects:
 - **`MDSPour`**: a switch that pours from one vessel into another, as much as fits (a jar of five, a jar of three, and exactly four are wanted); how much is in each is a flag.
 - **`MDSRewindable`**, under an object: the player puts it back as it was with the `rewind` ability (Y, gamepad right stick press), for good or for `hold_time` seconds, or plays a moving body's last seconds backward.
 - **`MDSAnchorable`**, under an object: the player holds it still in time for a few seconds with the `time_anchor` ability (the `anchor` action: N, a gamepad's second paddle), one thing at a time. Held, it hurts nobody and is solid, so what was in the way is a step. Every enemy can be held without one (`MDSEnemy.can_be_held`; bosses can't); `flag` is set while it holds.
-- **`MDSPendulum`**: swings what is under it about itself (`angle`, `period`, `phase`): a great bell, a blade, a platform to ride on, which stays level. `swings_when` stops and starts it.
+- **`MDSPendulum`**: swings what is under it about itself (`angle`, `period`, `phase`): a great bell, a blade, a platform to ride on, which stays level. `swings_when` stops and starts it. With `swing` DEPTH it swings out toward the camera and back in through the play plane (for MDS 2.5D): it hits only as it goes by, and carries who boards it out and up. With `when_struck` it hangs still until it is struck.
+- **`MDSToppling`**: a cracked column that comes down across the way when it is struck, hits who is under it, and lies there as a wall and a step until it is rewound.
+- **`MDSSeesaw`**: a slab on a pivot that tips under who stands on it; a blow or a hard landing on its high end throws what is on the other.
+- **`MDSWheel`**: a wheel whose platforms stay level and carry the player up and over; `turns_when` its stream runs.
+- **`MDSTippingBasin`** with an **`MDSWave`** under it: it fills and tips, or a blow tips it; the wave knocks enemies over and carries the player.
+- **`MDSSwingGate`**: a gate between two planes that a blow swings from one into the other, shoving enemies aside.
+- **`MDSTurntable`**: an arm that turns flat, out of the play plane and in again on the other side, with who stands on it.
+- **`MDSGeyser`**: struck, a column of water shoots up, lifts the player and throws enemies.
+- **`MDSSpringboard`**: a bough or board that bends under who comes onto it, and throws them up.
+- **`MDSBellJar`**: a glass bell on a cord; cut, it is a cage over an enemy and cover from shots over the player.
+- **`MDSRoller`**: a stone roller; a blow sends it over enemies, and then it stands as cover.
+- **Floats**: an `MDSRisingGround` with a `thickness` and `drops` falls on what is under it when its level goes down.
 - **`MDSAppears`**, under any object: it is only there while its conditions (`when`) are met. A reward that lies there once the fight is won, a traveller who has moved on.
 - **`MDSGong`**: struck by an attack it sends out a ring that stuns every enemy it reaches; then it has to come to rest (`time`).
 - **`MDSTimeLoop`**: someone or something stuck in the same few seconds, freed by rewinding at the right moment, in one or more stages, with or without having to be hit while it hangs open. Story flags tell clips, hazards and barriers where it is.

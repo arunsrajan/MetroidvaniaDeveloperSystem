@@ -23,6 +23,9 @@ extends Area2D
 ## ([signal turned_on], [signal turned_off], [signal warned]), so its look (MDS 2.5D's 3D) follows.
 ## Pop-up spikes animated in a room's 3D scene ([code]MDS25DClipBodies[/code], [method set_out])
 ## follow the switch too: off, they stay in.
+##
+## With [member hurts_enemies] it hurts enemies as well: a bell, a falling column, a rolling stone the
+## player can lure them under. One that swings out of the play plane ([MDSInDepth]) hurts only near it.
 
 ## It came on (it hurts from now).
 signal turned_on
@@ -55,6 +58,21 @@ enum Travel { SMOOTH, CRUSH }
 		look = v
 		queue_redraw()
 @export var color := Color(0.78, 0.78, 0.82)
+## The player's down attack in the air bounces off it. Off for what must not be a step up.
+@export var pogo := true
+## It hurts enemies too, each at most once in [constant MDSHitbox.ENEMY_EVERY] seconds.
+@export var hurts_enemies := false:
+	set(v):
+		hurts_enemies = v
+		notify_property_list_changed()
+## Its damage to enemies (0: as much as to the player).
+@export_range(0, 100, 1, "or_greater") var enemy_damage := 0
+## It also strikes what an attack would set off, as an attack does, each at most once in that time: a switch,
+## a gong, a column that topples ([MDSToppling]), a boss caught in its loop ([MDSTimeLoop]).
+@export var strikes_objects := false
+## One that something moves out of the play plane ([MDSInDepth]) hurts only this near to it (px; 0: as near
+## as what moves it says). Less than half of what is swung leaves time to slide under it.
+@export_range(0.0, 400.0, 1.0, "or_greater", "suffix:px") var depth_reach := 0.0
 
 @export_group("Control")
 ## ALWAYS: always on. TIMED: on for [member on_time], off for [member off_time]. FLAG: on while
@@ -110,6 +128,7 @@ var _on := true
 ## For a pop-up hazard moved by a clip of MDS 2.5D's 3D scene ([method set_out]): whether its part is out.
 var clip_out := true
 var _pops := false
+var _away := false ## out of the play plane
 var _warning := false
 var _manual_on := true
 var _manual_warn_left := -1.0
@@ -127,6 +146,8 @@ func _validate_property(p: Dictionary) -> void:
 		p.usage = PROPERTY_USAGE_NO_EDITOR
 	elif p.name == "start_on" and control != Switching.MANUAL:
 		p.usage = PROPERTY_USAGE_NO_EDITOR
+	elif p.name == "enemy_damage" and not hurts_enemies:
+		p.usage = PROPERTY_USAGE_NO_EDITOR
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
@@ -142,6 +163,10 @@ func _ready() -> void:
 	hitbox.name = "Hitbox"
 	hitbox.one_hit_per_target = false
 	hitbox.respawn = mode == Mode.RESPAWN
+	hitbox.pogo = pogo
+	hitbox.hits_enemies = hurts_enemies
+	hitbox.enemy_damage = enemy_damage
+	hitbox.strikes_objects = strikes_objects
 	add_child(hitbox)
 	# The player's down attack finds it (a pogo off the spikes, see MDSAttackController).
 	hitbox.monitorable = true
@@ -307,7 +332,17 @@ func _set_warning(w: bool) -> void:
 
 func _set_hurting(on: bool) -> void:
 	if hitbox:
-		hitbox.active = on and (clip_out or not _pops)
+		hitbox.active = on and (clip_out or not _pops) and not _away
+
+## Out of the play plane it hurts nobody ([MDSInDepth] says so every physics frame).
+func set_away(value: bool) -> void:
+	if value != _away:
+		_away = value
+		_set_hurting(_on)
+
+## Whether it is out of the play plane.
+func is_away() -> bool:
+	return _away
 
 ## Called every physics frame by an [code]MDS25DClipBodies[/code] for a pop-up hazard (pop-up
 ## spikes animated in the room's 3D scene): whether its part is out now. It hurts only while it is

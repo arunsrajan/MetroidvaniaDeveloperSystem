@@ -122,6 +122,7 @@ static func is_a(obj: Object, types: String) -> bool:
 	return false
 
 ## The properties of [param obj] that can be set. [param native]: Godot's own as well as its exports.
+## An export that shows only with other settings of the object is there too, with [code]hidden[/code].
 static func properties(obj: Object, native := true) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var group := ""
@@ -129,7 +130,7 @@ static func properties(obj: Object, native := true) -> Array[Dictionary]:
 	var script := obj.get_script() as Script
 	if script:
 		for p: Dictionary in script.get_script_property_list():
-			own[String(p["name"])] = true
+			own[String(p["name"])] = int(p["usage"])
 	for p: Dictionary in obj.get_property_list():
 		var usage := int(p["usage"])
 		if usage & PROPERTY_USAGE_CATEGORY:
@@ -137,14 +138,16 @@ static func properties(obj: Object, native := true) -> Array[Dictionary]:
 		if usage & (PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP):
 			group = String(p["name"])
 			continue
-		if not usage & PROPERTY_USAGE_EDITOR or String(p["name"]) in NEVER_SET or String(p["name"]).contains("/"):
-			continue
 		var mine := own.has(String(p["name"]))
+		var hidden: bool = not usage & PROPERTY_USAGE_EDITOR and mine and int(own[String(p["name"])]) & PROPERTY_USAGE_EDITOR != 0
+		if not usage & PROPERTY_USAGE_EDITOR and not hidden or String(p["name"]) in NEVER_SET or String(p["name"]).contains("/"):
+			continue
 		if not native and not mine:
 			continue
 		var entry := p.duplicate()
 		entry["script"] = mine
 		entry["group"] = group if mine else ""
+		entry["hidden"] = hidden
 		out.append(entry)
 	return out
 
@@ -160,7 +163,8 @@ static func type_of(info: Dictionary) -> String:
 		return "Array[%s]" % type_of(each) if int(each["type"]) != TYPE_NIL else "Array"
 	return type_string(type)
 
-## What a class is made of: {class, base, kind, properties: [{name, type, default, group, enum, min, max, node}]}.
+## What a class is made of: {class, base, kind, properties: [{name, type, default, group, enum, min, max, node,
+## hidden}]}. hidden: the Inspector shows it only with other settings (it can be set along with them).
 static func describe(class_id: String, native := false) -> Dictionary:
 	var made := make(class_id)
 	if not made:
@@ -184,6 +188,8 @@ static func describe(class_id: String, native := false) -> Dictionary:
 				entry["max"] = range_of[1].to_float()
 		if int(p["hint"]) == PROPERTY_HINT_NODE_TYPE:
 			entry["node"] = true
+		if p["hidden"]:
+			entry["hidden"] = true
 		entry["default"] = defaults.encode(made.get(p["name"]))
 		props.append(entry)
 	var out := {"class": class_id, "base": c["base"] if c.has("base") else ClassDB.get_parent_class(class_id), "kind": c.get("kind", "node" if class_id in NATIVE_NODES else "resource"), "properties": props}
@@ -471,7 +477,8 @@ func _decode_inline(value: Dictionary, types: String, at: String) -> Variant:
 	return res
 
 ## Sets properties of [param obj] from JSON. Returns whether it could; nothing is set if any can't
-## be read, since each is checked before the first is set.
+## be read, since each is checked before the first is set. One that shows only with other settings needs
+## those, set before or along with it.
 func set_all(obj: Object, values: Dictionary) -> bool:
 	var infos := {}
 	for p in properties(obj):
@@ -482,17 +489,35 @@ func set_all(obj: Object, values: Dictionary) -> bool:
 			error = "%s can't be set." % key
 			return false
 		if not infos.has(key):
-			var names := PackedStringArray()
-			for p in properties(obj, false):
-				names.append(String(p["name"]))
-			error = "%s has no property %s. It has: %s." % [class_of(obj), key, ", ".join(names)]
+			error = _no_property(obj, key)
 			return false
 		decoded[key] = decode(values[key], infos[key], obj.get(key))
 		if not error.is_empty():
 			return false
-	for key: String in decoded:
-		obj.set(key, decoded[key])
+	var before := {}
+	var left := decoded.keys()
+	while not left.is_empty():
+		var now := left.filter(func(key: String) -> bool: return not infos[key]["hidden"])
+		if now.is_empty():
+			error = _no_property(obj, left[0]) + " %s shows only with other settings." % left[0]
+			for key: String in before:
+				obj.set(key, before[key])
+			return false
+		for key: String in now:
+			before[key] = obj.get(key)
+			obj.set(key, decoded[key])
+			left.erase(key)
+		if not left.is_empty():
+			for p in properties(obj):
+				infos[String(p["name"])] = p
 	return true
+
+static func _no_property(obj: Object, key: String) -> String:
+	var names := PackedStringArray()
+	for p in properties(obj, false):
+		if not p["hidden"]:
+			names.append(String(p["name"]))
+	return "%s has no property %s. It has: %s." % [class_of(obj), key, ", ".join(names)]
 
 # --- To JSON ---------------------------------------------------------------------------------
 
