@@ -219,6 +219,22 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   enemies stand their plane's `depth` metres from the play plane and walk there in `MDS25DModel.plane_time` seconds.
   An `MDS25DObject` under a plane whose `part` names pieces of the room's 3D scene makes them see-through
   (`away_alpha`) while the player is behind them, and so is an enemy in front of the player (`MDS25DModel.away_alpha`).
+- **Columns that fall, slabs that tip:** an `MDSToppling` or `MDSSeesaw` with an `MDS25DObject` (kind `none`, `part`) under it
+  turns that part of the room's 3D scene. The column is made standing, its origin at the front of its foot; the slab level,
+  its origin at its pivot.
+- **Wheels, basins, waves and swinging gates:** an `MDS25DObject` (kind `none`, `part`) under an `MDSTippingBasin`, `MDSWave` or
+  `MDSSwingGate`, or under what an `MDSWheel` turns, moves that part of the room's 3D scene. Origins: a wheel's and a basin's at the
+  axle, a gate's at the foot of its post (made shut in the plane it starts in), a wave's on the floor under it, running right.
+- **Turning arms, boards, glass bells and rollers:** the same under an `MDSTurntable`'s children, an `MDSSpringboard`,
+  `MDSBellJar` or `MDSRoller`. Origins: an arm's at the axle, a board's at the middle of its top, a glass bell's at the middle
+  of its rim, a roller's at its centre. An `MDSGeyser` is seen as water by itself (kind `current`), as high as it is.
+- **Platforms on a wheel that a flag turns:** `MDS25DClipBodies.follow` takes its clip's time from the room's own animations.
+- **Things that swing through the depth:** an `MDSPendulum` with `swing` DEPTH swings what hangs from it out toward
+  the camera and back in. An `MDS25DObject` (kind `none`, `part` the bell in the room's 3D scene) under what hangs
+  from it draws it out there, leaning; its `floor_shadow` grows as it comes, and it is see-through
+  (`covering_alpha`) while it hangs between the camera and the player. Who rides on a platform of it goes out with
+  it, and comes back to the play plane in `MDS25DModel.leave_time` seconds after jumping off. Where the play plane
+  is bent (`ring`) it swings straight out from the bend.
 - **Areas that go round a tower:** an area with `ring` closes on itself (`MDSWorld.get_area_ring()`): its rooms
   stand on the outside of a circle whose middle is behind the play plane, `width / ppm / 2 pi` metres away, and
   walking on past the last room comes round to the first with no cut. Its rooms' own 3D scenes are modelled bent to

@@ -16,6 +16,9 @@ extends Node2D
 ##   thrown crate, a ball that rolled off. For bodies that move by themselves ([RigidBody2D],
 ##   [CharacterBody2D]). Where it ends up is not saved.
 ##
+## An object that knows itself how to go back ([MDSToppling]: it has [code]mds_can_rewind()[/code] and
+## [code]mds_rewind(seconds)[/code]) is only told to, whatever the mode; nothing of it is saved.
+##
 ## For PLACED solids use an [AnimatableBody2D] (an [MDSPlatform]), so whoever stands on it rides along.
 
 ## It began going back.
@@ -85,6 +88,7 @@ var _play := 0.0
 var _was_frozen := false
 var _was_processing := false
 var _marked := false
+var _by_itself := false ## the object goes back by itself
 var _game: MDSWorldGame
 var _kit: MDSGameplay
 
@@ -109,9 +113,10 @@ func _ready() -> void:
 		push_warning("MDSRewindable '%s' has no object to rewind." % name)
 		return
 	_present = _object.transform
+	_by_itself = _object.has_method(&"mds_can_rewind") and _object.has_method(&"mds_rewind")
 	_kit = MDSGameplay.find_from(self)
 	_game = _kit.get_game() if _kit else MDSWorldGame.instance
-	if mode != Mode.PLACED:
+	if mode != Mode.PLACED or _by_itself:
 		return
 	if _is_kept():
 		_object.transform = _past()
@@ -154,6 +159,8 @@ func _set_solid(on: bool) -> void:
 
 ## Whether it could be rewound now, were the player near enough.
 func can_rewind() -> bool:
+	if _by_itself:
+		return is_instance_valid(_object) and _object.call(&"mds_can_rewind") and (requires.is_empty() or (_kit != null and _kit.are_met(requires)))
 	if state != State.STILL or not is_instance_valid(_object) or (mode == Mode.MOTION and _track.size() < 2):
 		return false
 	return requires.is_empty() or (_kit != null and _kit.are_met(requires))
@@ -162,6 +169,11 @@ func can_rewind() -> bool:
 func rewind() -> bool:
 	if not can_rewind():
 		return false
+	if _by_itself:
+		_object.call(&"mds_rewind", rewind_time)
+		rewinding.emit()
+		get_tree().create_timer(maxf(rewind_time, 0.01), false, true).timeout.connect(rewound.emit)
+		return true
 	state = State.REWINDING
 	if mode == Mode.PLACED:
 		_move_to(_past(), rewind_time, _arrived)
@@ -246,7 +258,9 @@ func _on_flag_changed(f: String, v: Variant) -> void:
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint() or not is_instance_valid(_object):
 		return
-	if state == State.STANDING:
+	if _by_itself:
+		pass
+	elif state == State.STANDING:
 		if _kit and _kit.are_met(falls_when) and not _player_under():
 			_fall(fell.emit)
 	elif state == State.HOLDING:

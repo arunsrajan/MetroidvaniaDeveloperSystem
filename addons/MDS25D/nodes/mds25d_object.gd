@@ -18,6 +18,10 @@ extends Node
 ## no look at all: the room's scene shows it. Kind [code]current[/code] is running water ([MDSCurrent]) and [code]wind[/code] a stream of air (thin lines that run its way);
 ## on a raft it is the column of water that carries it, beside a [member part] for the raft. Under an [MDSPlane] the parts are what stands in that
 ## plane of the room: they are see-through while the player is behind them ([member away_alpha]).
+## What goes out of the play plane ([MDSInDepth]: a pendulum that swings toward the camera) is drawn there,
+## leaning as it swings, and what turns about its upright (a gate on its post) turned: it can cast a soft shadow on the floor that grows as it comes
+## ([member floor_shadow]), and is see-through while it hangs in front of the player
+## ([member covering_alpha]).
 ##
 ## A [member scene] with an AnimationPlayer (a .glb from Blender) shows the object's state with its own
 ## animations, found by name in any case, with or without "-loop": [code]Idle[/code] all the time,
@@ -55,6 +59,14 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 @export_range(0.05, 20.0, 0.01, "or_greater") var scene_scale := 1.0
 ## Hides the object's 2D drawing while the 3D shows.
 @export var hide_2d := true
+@export_group("In depth")
+## How wide its shadow is on the floor under it (m; 0: none), when it moves out of the play plane. It is
+## soft, and grows and darkens as the object comes, so the player sees where it will pass, and when.
+@export_range(0.0, 20.0, 0.05, "or_greater") var floor_shadow := 0.0
+## Where the floor under it ends, away from the camera (x, m) and toward it (y): the shadow stays on it.
+@export var floor_edges := Vector2(-3.0, 1.4)
+## How much of it shows while it is between the camera and the player (1: all of it).
+@export_range(0.05, 1.0, 0.01) var covering_alpha := 0.38
 
 ## The 3D shown (top level in the 3D world).
 var instance: Node3D
@@ -75,6 +87,11 @@ var _placed_angle := 0.0
 var _parts: Array = [] ## [Node3D, its position, rotation and scale as made]
 var _hidden: Array = [] ## [CanvasItem, what it was, whole]
 var _shown := -1.0 ## how much of an MDSPlane's parts shows
+var _shadow: MeshInstance3D ## its shadow on the floor
+var _floor_y := INF ## where that floor is (2D world px)
+var _floor_at := -1 ## the physics frame it was looked for
+var _box := AABB() ## its parts, round the first one of them
+var _covers := 1.0 ## how much of them shows
 
 ## The built-in kind for [param n] ("" when it isn't an object MDS 2.5D knows).
 static func kind_of(n: Node) -> String:
@@ -146,9 +163,19 @@ func _ready() -> void:
 	# Before the object's own _ready, which may move it on (this is its child).
 	var o := get_parent() as Node2D
 	if o:
-		_placed = o.position
-		_placed_angle = o.rotation
+		var at := _in_room(o)
+		_placed = at.origin
+		_placed_angle = at.get_rotation()
 	rebuild()
+
+## Where [param o] is in its room: with what moves it moving too (the wave under a basin that tips).
+static func _in_room(o: Node2D) -> Transform2D:
+	var at := o.transform
+	var over := o.get_parent()
+	while over is Node2D and over != o.owner:
+		at = (over as Node2D).transform * at
+		over = over.get_parent()
+	return at
 
 ## The kind shown: [member kind], else the object's.
 func get_kind() -> String:
@@ -501,11 +528,12 @@ func sync(delta := -1.0) -> void:
 	var ppm := view.pixels_per_metre if view else MDS25DSpace.DEFAULT_PPM
 	var at := anchor_of(_kind, _object, ppm)
 	var plane := MDSPlane.of(_object)
-	var deep := depth + (plane.depth if plane else 0.0)
+	var deep := depth + (plane.depth if plane else 0.0) + MDSInDepth.depth_of(_object) / ppm
 	var where := view.to_world(at, deep) if view else MDS25DSpace.to_3d(at, ppm, deep)
 	var b := view.basis_at(at.x) if view else Basis.IDENTITY
-	instance.transform = Transform3D(b, where)
+	instance.transform = Transform3D(b * Basis(Vector3.RIGHT, MDSInDepth.lean_of(_object)) * Basis(Vector3.UP, MDSInDepth.turn_of(_object)), where)
 	instance.visible = _object.is_visible_in_tree()
+	_go_deep(view, dt)
 	var spin := instance.get_child(0).get_node_or_null(^"Spin") as Node3D if instance.get_child_count() > 0 else null
 	if spin:
 		spin.rotation.y = _time * 2.0
@@ -601,8 +629,12 @@ func _sync_parts() -> void:
 	if _object is MDSPlane:
 		_fade_plane(_object as MDSPlane)
 		return
+	var deep := MDSInDepth.depth_of(_object) / view.pixels_per_metre
+	var lean := MDSInDepth.lean_of(_object)
+	var turned := MDSInDepth.turn_of(_object)
 	if view.mapping.has_bends() and not _object is MDSRisingGround:
-		_sync_bent(view.mapping)
+		_sync_bent(view.mapping, deep, lean)
+		_go_deep(view, get_process_delta_time())
 		return
 	var ground := _object as MDSRisingGround
 	if ground and ground.thickness > 0.0:
@@ -610,26 +642,156 @@ func _sync_parts() -> void:
 			(q[0] as Node3D).position = q[1] + Vector3(0.0, (ground.height - ground.get_effect_rect().size.y) / view.pixels_per_metre, 0.0)
 		return
 	var up := ground.height / maxf(ground.get_effect_rect().size.y, 1.0) if ground else 1.0
-	var off := (_object.position - _placed) / view.pixels_per_metre
+	var at := _in_room(_object)
+	var off := (at.origin - _placed) / view.pixels_per_metre
+	var angle := at.get_rotation()
 	for q: Array in _parts:
 		var p := q[0] as Node3D
 		p.visible = _object.is_visible_in_tree() and up > 0.002
 		if ground:
 			p.scale = Vector3(q[3].x, q[3].y * maxf(up, 0.002), q[3].z)
 		else:
-			p.position = q[1] + Vector3(off.x, -off.y, 0.0)
-			p.rotation = q[2] + Vector3(0, 0, _placed_angle - _object.rotation)
+			p.position = q[1] + Vector3(off.x, -off.y, deep)
+			p.rotation = q[2] + Vector3(0, 0, _placed_angle - angle)
+			if not is_zero_approx(lean):
+				p.basis = Basis(Vector3.RIGHT, lean) * p.basis
+			if not is_zero_approx(turned):
+				p.basis = Basis(Vector3.UP, turned) * p.basis
+	_go_deep(view, get_process_delta_time())
 
 ## Where the play plane bends, the parts go along the bend and turn with it.
-func _sync_bent(map: MDS25DMapping) -> void:
-	var by := _object.position - _placed
+func _sync_bent(map: MDS25DMapping, deep := 0.0, lean := 0.0) -> void:
+	var at := _in_room(_object)
+	var by := at.origin - _placed
 	var from := map.place_at(_object.global_position - by)
-	var go := map.place_at(_object.global_position) * from.affine_inverse()
+	var go := map.place_at(_object.global_position, deep) * from.affine_inverse()
+	var tip := Basis(map.basis_at(_object.global_position.x).x.normalized(), lean)
 	for q: Array in _parts:
 		var p := q[0] as Node3D
 		p.visible = _object.is_visible_in_tree()
 		p.global_transform = go * (q[4] as Node3D).global_transform * (q[5] as Transform3D)
-		p.rotate_object_local(Vector3.BACK, _placed_angle - _object.rotation)
+		p.rotate_object_local(Vector3.BACK, _placed_angle - at.get_rotation())
+		if not is_zero_approx(lean):
+			p.global_basis = tip * p.global_basis
+		if not is_zero_approx(MDSInDepth.turn_of(_object)):
+			p.global_basis = Basis(Vector3.UP, MDSInDepth.turn_of(_object)) * p.global_basis
+
+## What goes with moving out of the play plane ([MDSInDepth]): its shadow on the floor under it, and that
+## it is see-through while it hangs in front of the player.
+func _go_deep(view: MDS25DView, dt: float) -> void:
+	if not view or not _object.is_inside_tree() or not MDSInDepth.moves(_object):
+		return
+	var deep := MDSInDepth.depth_of(_object) / view.pixels_per_metre
+	if floor_shadow > 0.0:
+		_cast_shadow(view, deep)
+	var shown: Array = [instance] if part.is_empty() else _parts.map(func(q: Array) -> Node3D: return q[0])
+	if covering_alpha >= 1.0 or shown.is_empty() or not is_instance_valid(shown[0]):
+		return
+	var to := covering_alpha if _is_covering(view, shown[0] as Node3D, deep) else 1.0
+	if is_equal_approx(_covers, to):
+		return
+	_covers = move_toward(_covers, to, dt * 5.0)
+	for n: Node3D in shown:
+		for g: GeometryInstance3D in _drawn(n):
+			g.transparency = 1.0 - _covers
+
+static func _drawn(n: Node3D) -> Array:
+	var all: Array = n.find_children("*", "GeometryInstance3D", true, false)
+	if n is GeometryInstance3D:
+		all.append(n)
+	return all
+
+## Whether [param shown], [param deep] m in front of the play plane, hides the player from the camera. What
+## they ride on doesn't: they are on top of it.
+func _is_covering(view: MDS25DView, shown: Node3D, deep: float) -> bool:
+	var who := view.get_player()
+	var cam := view.camera
+	if not who or not cam or not cam.is_inside_tree() or deep - _player_deep(view, who) < 0.4:
+		return false
+	if MDSInDepth.rides_on(who, _object):
+		return false
+	if _box.size == Vector3.ZERO:
+		_box = MDS25DModel._aabb(shown)
+		if shown is VisualInstance3D:
+			_box = (shown as VisualInstance3D).get_aabb() if _box.size == Vector3.ZERO else _box.merge((shown as VisualInstance3D).get_aabb())
+	var its := Rect2()
+	for i in 8:
+		var at := shown.global_transform * _box.get_endpoint(i)
+		if cam.is_position_behind(at):
+			return true
+		var on := cam.unproject_position(at)
+		its = Rect2(on, Vector2.ZERO) if i == 0 else its.expand(on)
+	var body := MDSRisingGround.body_rect(who)
+	var there := _player_deep(view, who)
+	var theirs := Rect2(cam.unproject_position(view.to_world(body.position, there)), Vector2.ZERO).expand(cam.unproject_position(view.to_world(body.end, there)))
+	return its.intersects(theirs)
+
+## How deep the player is (m): their plane of the room, and what carries them out of it.
+static func _player_deep(view: MDS25DView, who: Node2D) -> float:
+	var out := MDSInDepth.depth_of(who) / view.pixels_per_metre
+	var p := who as MDSPlayer
+	if p:
+		var room: Node = p.game.room_node if p.game and is_instance_valid(p.game.room_node) else p.get_parent()
+		out += MDSPlane.depth_of(room, MDSPlane.current(p.gameplay))
+	return out
+
+## A soft round shadow on the floor under it. Out past the floor's edge it waits there, small and faint.
+func _cast_shadow(view: MDS25DView, deep: float) -> void:
+	var now := Engine.get_physics_frames()
+	if _floor_at < 0 or now - _floor_at >= 20:
+		_floor_at = now
+		var q := PhysicsRayQueryParameters2D.create(_object.global_position, _object.global_position + Vector2(0, 4000), MDSGameplaySetup.bit("world"))
+		# Past itself, and all that moves with it.
+		var whole := MDSInDepth.whole_of(_object)
+		var skip: Array[RID] = []
+		for n: Node in [whole] + whole.find_children("*", "CollisionObject2D", true, false):
+			if n is CollisionObject2D:
+				skip.append((n as CollisionObject2D).get_rid())
+		q.exclude = skip
+		var hit := _object.get_world_2d().direct_space_state.intersect_ray(q)
+		_floor_y = (hit.position as Vector2).y if not hit.is_empty() else INF
+	if not _shadow:
+		_shadow = MeshInstance3D.new()
+		_shadow.name = "FloorShadow"
+		_shadow.mesh = QuadMesh.new()
+		(_shadow.mesh as QuadMesh).orientation = PlaneMesh.FACE_Y
+		_shadow.material_override = shadow_material()
+		_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_shadow, false, Node.INTERNAL_MODE_FRONT)
+	_shadow.visible = _floor_y != INF and _object.is_visible_in_tree()
+	if not _shadow.visible:
+		return
+	var r := minf(floor_shadow * 0.5, (floor_edges.y - floor_edges.x) * 0.5)
+	var on := clampf(deep, floor_edges.x + r, floor_edges.y - r)
+	var near := clampf(1.0 - absf(deep - on) / maxf(floor_shadow * 1.5, 2.0), 0.0, 1.0)
+	var at := Vector2(_object.global_position.x, _floor_y)
+	var wide := floor_shadow * lerpf(0.45, 1.0, near)
+	_shadow.global_transform = Transform3D(view.basis_at(at.x) * Basis.from_scale(Vector3(wide, 1.0, wide)), view.to_world(at, on) + Vector3(0.0, 0.05, 0.0))
+	_shadow.transparency = 1.0 - lerpf(0.25, 1.0, near)
+
+static var _shadow_mat: StandardMaterial3D
+
+## Black, and gone toward the edge.
+static func shadow_material() -> StandardMaterial3D:
+	if not _shadow_mat:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.78))
+		g.add_point(0.45, Color(0, 0, 0, 0.6))
+		g.set_color(g.get_point_count() - 1, Color(0, 0, 0, 0))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.width = 128
+		t.height = 128
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		_shadow_mat = StandardMaterial3D.new()
+		_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_shadow_mat.albedo_texture = t
+		_shadow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_shadow_mat.disable_receive_shadows = true
+	return _shadow_mat
 
 ## Shows the parts of [param plane] whole, or see-through while the player is behind them.
 func _fade_plane(plane: MDSPlane) -> void:
@@ -639,10 +801,7 @@ func _fade_plane(plane: MDSPlane) -> void:
 		return
 	_shown = move_toward(_shown, to, get_process_delta_time() * 4.0) if _shown >= 0.0 else to
 	for q: Array in _parts:
-		var all: Array = (q[0] as Node3D).find_children("*", "GeometryInstance3D", true, false)
-		if q[0] is GeometryInstance3D:
-			all.append(q[0])
-		for g: GeometryInstance3D in all:
+		for g: GeometryInstance3D in _drawn(q[0] as Node3D):
 			g.transparency = 1.0 - _shown
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shown > 0.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -708,6 +867,8 @@ func _show_state(ppm: float, dt: float) -> void:
 			var ground := _object as MDSRisingGround
 			if ground:
 				moving.scale.y = clampf((ground.height - ground.thickness) / maxf(ground.get_effect_rect().size.y, 1.0), 0.001, 1.0)
+			elif _object is MDSGeyser:
+				moving.scale.y = maxf((_object as MDSGeyser).grown, 0.001)
 			else:
 				moving.scale.y = maxf(move_toward(moving.scale.y, 1.0 if bool(_object.get(&"running")) else 0.0, dt * 2.2), 0.001)
 			moving.visible = moving.scale.y > 0.01

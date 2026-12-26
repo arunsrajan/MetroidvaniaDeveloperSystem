@@ -75,7 +75,7 @@ func sync(view: MDS25DView, time: float) -> void:
 		o.omni_range = light.radius * maxf(s.x, s.y) / ppm
 		o.light_energy = light.energy_at(time) * energy_scale
 		o.light_color = light.color
-		o.position = view.to_world(light.global_position, depth)
+		o.position = view.to_world(light.global_position, depth + MDSInDepth.depth_of(light) / view.pixels_per_metre)
 		o.visible = light.is_visible_in_tree()
 
 func clear() -> void:

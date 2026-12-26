@@ -15,7 +15,7 @@ func _register() -> void:
 	var where := _where_schema()
 	_add("mds_class_list", "The classes that resources and nodes can be made of, with what each extends. kind: node or resource. base: only those extending this class. contains: only names with this in them.", READ,
 		{"kind": S.choice(["node", "resource"]), "base": S.text(), "contains": S.text()}, [], _class_list)
-	_add("mds_class_info", "A class's properties: name, type, default, and the choices of an enum. native adds what Godot's own class has, such as a node's position.", READ,
+	_add("mds_class_info", "A class's properties: name, type, default, and the choices of an enum. hidden: it only counts with other settings, set it along with them. native adds what Godot's own class has, such as a node's position.", READ,
 		{"class": S.text(), "native": S.boolean("Default false")}, ["class"], _class_info)
 	_add("mds_resource_create", "Makes a resource file of a class: an item, ability, enemy data, dialogue, shop, movement config, move, style...", AUTHOR,
 		{"path": S.text("res://....tres"), "class": S.text(), "set": S.any_object(SET_HELP), "overwrite": S.boolean("Default false")}, ["path", "class"], _resource_create)

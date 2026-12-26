@@ -34,6 +34,10 @@ extends Node2D
 ## say in 2D and 3D alike. [member speeds] is the short way to give only speeds. From game code:
 ## [method set_part], [method part_settings].
 ##
+## With [member follow] it is the other way round: the clip goes as the room's animations have it (with a
+## flag, as a dial with [code]steps[/code]), and the bodies go where their parts are: a rung on a great
+## wheel that a switch turns, a drawbridge that carries who stands on it.
+##
 ## It goes on while the player is in a room next door ([member MDSWorldGame.stream_rooms]). Nothing
 ## moves in the editor.
 
@@ -41,6 +45,9 @@ const GROUP := &"mds25d_clip_bodies"
 
 ## The clip of the room's 3D scene that moves them.
 @export var clip := "Traps"
+## The bodies follow the clip as the room's own animations play it ([code]scene_3d_animations[/code]),
+## instead of playing it themselves. [member speed], [member speeds] and [member parts] do nothing then.
+@export var follow := false
 ## How fast it plays (1 as made), platforms and hazards alike.
 @export_range(0.0, 4.0, 0.05, "or_greater") var speed := 1.0
 ## Speeds of single parts, by name ([code]*[/code] for any ending), times [member speed]:
@@ -106,14 +113,19 @@ func _ready() -> void:
 			if n is MDSHazard and _pops_up(n.name):
 				_popping[n] = true
 				_in_place[n] = _furthest_in(n, t)
-			if n is MDSHazard or _has_own(String(n.name)):
+			if not follow and (n is MDSHazard or _has_own(String(n.name))):
 				_own[n] = fposmod(time + float(part_settings(String(n.name)).offset), _clip.length)
 	for n: Node2D in _own:
 		_part_tracks[n] = _tracks_of(String(n.name))
 	_move()
 
 func _physics_process(delta: float) -> void:
-	if _clip:
+	if _clip and follow:
+		var played := _view.animations(_room_id()) if _find_view() else null
+		if played:
+			time = played.position(clip)
+		_move()
+	elif _clip:
 		time = fposmod(time + delta * speed, _clip.length)
 		for n: Node in _own:
 			if is_instance_valid(n) and not _still(n):
@@ -128,6 +140,8 @@ func _process(_delta: float) -> void:
 		return
 	if hide_2d:
 		visible = false
+	if follow:
+		return
 	if shown.is_playing(clip):
 		shown.pause(clip)
 	shown.seek(clip, time)
@@ -276,7 +290,7 @@ func _furthest_in(n: Node2D, t: int) -> Vector3:
 func place_of(n: Node2D, ahead := 0.0) -> Vector2:
 	if not _clip or not _tracks.has(n):
 		return n.position
-	var at := _clip.position_track_interpolate(_tracks[n], fposmod(time_of(n) + (0.0 if _still(n) else ahead * speed_of(n)), _clip.length))
+	var at := _clip.position_track_interpolate(_tracks[n], clampf(time, 0.0, _clip.length) if follow else fposmod(time_of(n) + (0.0 if _still(n) else ahead * speed_of(n)), _clip.length))
 	return Vector2(at.x, -at.y) * _ppm - position
 
 func _move() -> void:

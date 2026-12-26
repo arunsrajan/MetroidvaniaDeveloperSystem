@@ -9,6 +9,8 @@ extends RefCounted
 
 ## Seconds between dust puffs while running.
 const RUN_DUST_EVERY := 0.22
+## The dust's color.
+const DUST := Color(0.78, 0.72, 0.62, 0.9)
 
 const BODY := preload("res://addons/MDS25D/shaders/mds25d_body.gdshader")
 const ZONE := preload("res://addons/MDS25D/shaders/mds25d_zone.gdshader")
@@ -25,7 +27,8 @@ func _init(p_view: MDS25DView = null, p_parent: Node3D = null) -> void:
 	view = p_view
 	parent = p_parent
 
-## A 3D burst like [param p] (an [MDSHitParticles]): hides [param p] and returns the 3D one.
+## A 3D burst like [param p] (an [MDSHitParticles]): hides [param p] and returns the 3D one. Soft kinds (dust,
+## smoke, mist) are soft here too, facing the camera; the rest are grains.
 func from_2d(p: CPUParticles2D) -> CPUParticles3D:
 	if not view or not parent or not is_instance_valid(p):
 		return null
@@ -47,20 +50,30 @@ func from_2d(p: CPUParticles2D) -> CPUParticles3D:
 	b.color = p.color
 	b.color_ramp = p.color_ramp
 	b.color_initial_ramp = p.color_initial_ramp
-	var size := maxf(p.scale_amount_max, 1.0) * 4.0 / ppm
-	var q := SphereMesh.new()
-	q.radius = size * 0.5
-	q.height = size
-	q.radial_segments = 6
-	q.rings = 3
-	b.mesh = q
 	var m := StandardMaterial3D.new()
+	if p is MDSHitParticles and str(MDSHitParticles.PARTICLES.get((p as MDSHitParticles).particles, {}).get("tex", "")) == "soft" and p.texture:
+		var soft := QuadMesh.new()
+		soft.size = p.texture.get_size() / ppm
+		b.mesh = soft
+		b.scale_amount_curve = p.scale_amount_curve
+		m.albedo_texture = p.texture
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+	else:
+		var size := maxf(p.scale_amount_max, 1.0) * 4.0 / ppm
+		var q := SphereMesh.new()
+		q.radius = size * 0.5
+		q.height = size
+		q.radial_segments = 6
+		q.rings = 3
+		b.mesh = q
 	m.vertex_color_use_as_albedo = true
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	b.material_override = m
 	b.scale_amount_min = p.scale_amount_min
 	b.scale_amount_max = p.scale_amount_max
-	b.position = view.to_world(p.global_position, 0.0)
+	b.position = view.to_world(p.global_position, MDSInDepth.depth_of(p) / ppm)
 	if p.material is CanvasItemMaterial and (p.material as CanvasItemMaterial).blend_mode == CanvasItemMaterial.BLEND_MODE_ADD or p.get_meta(&"glow", 0.0) > 0.0:
 		MDS25DGlow.mark(b, p.color, 2.0)
 	_launch(b)
@@ -148,8 +161,9 @@ func zone_from_2d(z: MDSCombatZone) -> Polygon2D:
 	tw.tween_method(going, 0.2, 0.9, clampf(z.active_time, 0.01, 0.25))
 	return quad
 
-## A puff of dust at [param at] (2D world px), [param amount] grains.
-func dust(at: Vector2, amount := 10, color := Color(0.78, 0.72, 0.62, 0.9)) -> CPUParticles3D:
+## A puff of dust at [param at] (2D world px), [param amount] grains, [param deep] m in front of the play
+## plane.
+func dust(at: Vector2, amount := 10, color := DUST, deep := 0.0) -> CPUParticles3D:
 	if not view or not parent:
 		return null
 	var b := CPUParticles3D.new()
@@ -182,7 +196,7 @@ func dust(at: Vector2, amount := 10, color := Color(0.78, 0.72, 0.62, 0.9)) -> C
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	b.material_override = m
-	b.position = view.to_world(at, 0.0)
+	b.position = view.to_world(at, deep)
 	_launch(b)
 	return b
 
@@ -210,7 +224,7 @@ func watch_player(p: Node) -> void:
 func _on_move(p: Node2D, what: StringName) -> void:
 	if not is_instance_valid(p):
 		return
-	dust(_feet(p), 14 if what == &"landed" else 8)
+	dust(_feet(p), 14 if what == &"landed" else 8, DUST, _deep(p))
 
 ## Dust while the player runs on the ground, now and then.
 func tick(p: Node2D, delta: float) -> void:
@@ -221,9 +235,13 @@ func tick(p: Node2D, delta: float) -> void:
 		_run_left -= delta
 		if _run_left <= 0.0:
 			_run_left = RUN_DUST_EVERY
-			dust(_feet(p), 4)
+			dust(_feet(p), 4, DUST, _deep(p))
 	else:
 		_run_left = 0.0
+
+## How deep [param p] is drawn (m).
+func _deep(p: Node2D) -> float:
+	return MDS25DModel.depth_of(p, view.pixels_per_metre) if view else 0.0
 
 static func _feet(p: Node2D) -> Vector2:
 	for c in p.get_children():

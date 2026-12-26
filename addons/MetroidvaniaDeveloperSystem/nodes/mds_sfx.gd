@@ -297,6 +297,28 @@ static func _simple(n: Node) -> Dictionary:
 		return {&"held": &"anchor", &"released": &"anchor_ends"}
 	if n is MDSPendulum:
 		return {&"passed": &"pendulum"}
+	if n is MDSToppling:
+		return {&"struck": &"cracks", &"toppled": &"topples"}
+	if n is MDSSeesaw:
+		return {&"tipped": &"seesaw"}
+	if n is MDSWheel:
+		return {&"stepped": &"wheel"}
+	if n is MDSTippingBasin:
+		return {&"tipped": &"basin_tips"}
+	if n is MDSWave:
+		return {&"sent": &"wave"}
+	if n is MDSSwingGate:
+		return {&"struck": &"gate_swings", &"shut": &"gate_shuts"}
+	if n is MDSTurntable:
+		return {&"set_off": &"turntable", &"arrived": &"turntable_stops"}
+	if n is MDSGeyser:
+		return {&"entered": &"current_enter", &"struck": &"geyser_struck", &"erupted": &"geyser"}
+	if n is MDSSpringboard:
+		return {&"bent": &"board_bends", &"threw": &"board_throws"}
+	if n is MDSBellJar:
+		return {&"cut": &"jar_cut", &"landed": &"jar_lands", &"burst": &"jar_bursts"}
+	if n is MDSRoller:
+		return {&"struck": &"roller", &"ran_over": &"roller_hits", &"stopped": &"roller_stops"}
 	if n is MDSWaveArena:
 		return {&"wave_started": &"arena_wave", &"fight_won": &"arena_won"}
 	if n is MDSCurrent:
@@ -448,6 +470,7 @@ func _on_surface(event: StringName, p: MDSPlayer) -> StringName:
 	return own if not surface.is_empty() and has_sound(own) else event
 
 func _hook_ground(g: MDSRisingGround) -> void:
+	g.dropped.connect(func() -> void: play_event(&"object_falls", g))
 	var on: Array[Loop] = [null]
 	g.started.connect(func(_level: int) -> void:
 		if on[0]:

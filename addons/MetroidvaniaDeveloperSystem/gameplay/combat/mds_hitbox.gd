@@ -7,7 +7,9 @@ extends Area2D
 ## ENEMY or HAZARD one (a claw, an enemy's touch, spikes) is on [code]enemy_hitbox[/code] and finds
 ## the [code]player_hurtbox[/code]. A team never hurts itself. With
 ## [member one_hit_per_target] each target is hit once until [method reset_hits] (a new swing);
-## without it (an enemy's touch), a target is hit again as soon as its invulnerability ends.
+## without it (an enemy's touch), a target is hit again as soon as its invulnerability ends. A HAZARD
+## one with [member hits_enemies] hits enemies too. Nothing is hit in another plane of the room
+## ([MDSPlane]) or at another depth ([MDSInDepth]).
 
 signal hit_landed(target: Node, info: MDSDamageInfo)
 
@@ -28,8 +30,20 @@ var damage_bonus := 0
 var extra_breaks: PackedStringArray = []
 ## Its hits send the player back to safe ground ([MDSHazard] RESPAWN).
 var respawn := false
+## A HAZARD's: the player's down attack bounces off it.
+var pogo := true
+## A HAZARD's: it hits enemies too, each at most once in [constant ENEMY_EVERY] seconds...
+var hits_enemies := false
+## ...for this much (0: what the attack says).
+var enemy_damage := 0
+## A HAZARD's: it strikes switches, gongs and the like too, as often.
+var strikes_objects := false
+
+## Seconds between two hits of a hazard on the same enemy.
+const ENEMY_EVERY := 1.0
 
 var _hit: Dictionary = {}
+var _enemy_hit: Dictionary = {} ## hurtbox id -> when a hazard hit it last (s of physics time)
 
 func _init() -> void:
 	add_to_group(GROUP)
@@ -37,6 +51,8 @@ func _init() -> void:
 func _ready() -> void:
 	collision_layer = MDSGameplaySetup.bit("player_hitbox") if team == Team.PLAYER else MDSGameplaySetup.bit("enemy_hitbox")
 	collision_mask = MDSGameplaySetup.bit("enemy_hurtbox") if team == Team.PLAYER else MDSGameplaySetup.bit("player_hurtbox")
+	if (hits_enemies or strikes_objects) and team == Team.HAZARD:
+		collision_mask |= MDSGameplaySetup.bit("enemy_hurtbox")
 	monitoring = true
 	monitorable = false
 	if not attack:
@@ -79,6 +95,8 @@ func hits_team(other: int) -> bool:
 	match team:
 		Team.PLAYER:
 			return other == MDSHurtbox.Team.ENEMY or other == MDSHurtbox.Team.NEUTRAL
+		Team.HAZARD:
+			return other == MDSHurtbox.Team.PLAYER or hits_enemies and other == MDSHurtbox.Team.ENEMY or strikes_objects and other == MDSHurtbox.Team.NEUTRAL
 		_:
 			return other == MDSHurtbox.Team.PLAYER
 	return false
@@ -94,15 +112,23 @@ func try_hit(area: Area2D) -> int:
 	if not area is MDSHurtbox:
 		return 0
 	var hb := area as MDSHurtbox
-	if not hits_team(hb.team) or hb.get_body() == get_source() or MDSPlane.apart(get_source(), hb.get_body()):
+	if not hits_team(hb.team) or hb.get_body() == get_source() or MDSPlane.apart(get_source(), hb.get_body()) or MDSInDepth.apart(get_source(), hb.get_body()):
 		return 0
 	var key := hb.get_instance_id()
 	if one_hit_per_target and _hit.has(key):
+		return 0
+	var falls_on_enemy := team == Team.HAZARD and hb.team != MDSHurtbox.Team.PLAYER
+	if falls_on_enemy and hb.get_body().is_ancestor_of(self):
+		return 0 # what it hangs from
+	var now := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
+	if falls_on_enemy and now - float(_enemy_hit.get(key, -INF)) < ENEMY_EVERY:
 		return 0
 	var info := make_info(hb)
 	var dmg := hb.receive(info)
 	if dmg > 0:
 		_hit[key] = true
+		if falls_on_enemy:
+			_enemy_hit[key] = now
 		MDSAttackFX.on_hit(self, hb.get_body(), info, hb)
 		hit_landed.emit(hb.get_body(), info)
 	return dmg
@@ -112,7 +138,10 @@ func try_hit(area: Area2D) -> int:
 func make_info(target: Node2D) -> MDSDamageInfo:
 	var a := attack if attack else MDSAttackData.make("touch")
 	var src := get_source()
-	var info := MDSDamageInfo.make(a.damage + damage_bonus, a.damage_type, src)
+	var amount := a.damage + damage_bonus
+	if enemy_damage > 0 and team == Team.HAZARD and target is MDSHurtbox and (target as MDSHurtbox).team == MDSHurtbox.Team.ENEMY:
+		amount = enemy_damage
+	var info := MDSDamageInfo.make(amount, a.damage_type, src)
 	var from: Vector2 = (src as Node2D).global_position if src is Node2D else global_position
 	info.origin = from
 	var dir := signf(target.global_position.x - from.x)

@@ -214,6 +214,16 @@ func _round() -> void:
 	part.sync()
 	check(shown.global_position.distance_to(view.to_world(lift.global_position)) < 0.02, "and goes with it round the bend (%.3f m off)" % shown.global_position.distance_to(view.to_world(lift.global_position)))
 	check(shown.global_basis.z.normalized().dot(view.mapping.normal_at(lift.global_position.x)) > 0.999, "turning")
+	# Out of the play plane too, leaning (a pendulum that swings toward the camera).
+	var deep := MDSInDepth.new(lift)
+	deep.put(192.0, -0.4)
+	part.sync()
+	var out := view.mapping.normal_at(lift.global_position.x)
+	check(shown.global_position.distance_to(view.to_world(lift.global_position, 3.0)) < 0.02, "and out of the play plane, straight toward the camera there (%.3f m off)" % shown.global_position.distance_to(view.to_world(lift.global_position, 3.0)))
+	check(absf(shown.global_basis.y.normalized().dot(out) - sin(-0.4)) < 0.001 and absf(shown.global_basis.y.normalized().dot(Vector3.UP) - cos(0.4)) < 0.001, "leaning away from it")
+	deep.put(0.0)
+	part.sync()
+	check(shown.global_position.distance_to(view.to_world(lift.global_position)) < 0.02 and shown.global_basis.y.normalized().dot(Vector3.UP) > 0.999, "and back")
 	# Out of the ring again.
 	game.load_room("Under", "", Vector2(LEFT + 500, 1100))
 	await _until_ready()

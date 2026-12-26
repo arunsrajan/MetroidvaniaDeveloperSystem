@@ -11,6 +11,9 @@ extends Node2D
 ## Enemies need none of these: each of them can be held ([member MDSEnemy.can_be_held]), and is solid
 ## while it is.
 ##
+## What is out of the play plane ([MDSInDepth]: a bell that swings toward the camera and back) can be held
+## as it goes by, or while the player rides on it.
+##
 ## With [member flag] a story flag is set while it is held, for what comes and goes with it: an
 ## [MDSPlatform] that is only there then ([member MDSPlatform.solid_when]), a door that jams.
 
@@ -92,11 +95,23 @@ func get_object() -> Node2D:
 func can_hold() -> bool:
 	if is_held() or not is_instance_valid(_object) or not _object.is_visible_in_tree() or not _object.can_process():
 		return false
+	if MDSInDepth.is_out(_object):
+		return false
 	var en := _object as MDSEnemy
 	if en and (not en.can_be_held or en.dying):
 		return false
 	var kit := MDSGameplay.find_from(self)
 	return requires.is_empty() or (kit != null and kit.are_met(requires))
+
+## Whether the player stands on it: on a platform that is the object, or a part of it.
+func is_stood_on() -> bool:
+	if not is_instance_valid(_object):
+		return false
+	for n: Node in [_object] + _object.find_children("*", "AnimatableBody2D", true, false):
+		var on := n as MDSPlatform
+		if on and (on.is_stood_on() or on.riders.any(func(b: Variant) -> bool: return is_instance_valid(b) and (b as Node).is_in_group(&"player"))):
+			return true
+	return false
 
 ## Holds it still for [param seconds] ([member hold_time], when that is set). Returns whether it does.
 func hold(seconds: float) -> bool:
@@ -148,8 +163,8 @@ func release() -> void:
 	released.emit()
 
 ## What a player at [param from], looking to [param facing] (-1, 1; 0: either way), would hold: the
-## nearest one in reach, enemies ([param enemy_reach] px) too; what is behind them counts as further.
-## Null: nothing.
+## nearest one in reach, enemies ([param enemy_reach] px) too; what is behind them counts as further, and
+## so does what they stand on (from one swinging bell they reach for the next). Null: nothing.
 static func nearest(tree: SceneTree, from: Vector2, enemy_reach := 320.0, facing := 0) -> MDSAnchorable:
 	var best: MDSAnchorable = null
 	var best_enemy: MDSEnemy = null
@@ -158,7 +173,7 @@ static func nearest(tree: SceneTree, from: Vector2, enemy_reach := 320.0, facing
 		var a := n as MDSAnchorable
 		if not a or not is_instance_valid(a._object) or a._object is MDSEnemy or not a.can_hold():
 			continue
-		var d := _far(from, a.global_position, facing)
+		var d := _far(from, a.global_position, facing) * (1.6 if a.is_stood_on() else 1.0)
 		if from.distance_to(a.global_position) <= a.reach and d < best_d:
 			best = a
 			best_d = d

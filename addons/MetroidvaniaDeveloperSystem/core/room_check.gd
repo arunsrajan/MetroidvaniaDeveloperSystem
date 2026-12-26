@@ -280,7 +280,8 @@ func _add_node(node: Node, root: Node, skip_painted: bool, painter: MDSRoomPaint
 		var xf := MDSRoomObjects.local_transform(node, root)
 		for f: Dictionary in _spaced_floors(node.room_check_floors(), xf):
 			_add_polygon(f.outline, bool(f.get("one_way", true)))
-		return
+		if not node.has_method(&"room_check_launch"):
+			return
 	if node.has_method(&"room_check_launch") and node.process_mode != Node.PROCESS_MODE_DISABLED:
 		var l: Dictionary = node.room_check_launch()
 		launchers.append({"feet": MDSRoomObjects.local_transform(node, root) * (l.feet as Vector2), "height": float(l.height)})

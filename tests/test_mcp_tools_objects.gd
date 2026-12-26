@@ -28,6 +28,16 @@ func _classes() -> void:
 	var native: Dictionary = await ok("mds_class_info", {"class": "MDSCheckpoint", "native": true})
 	check(native.properties.size() > info.properties.size(), "native adds Godot's own")
 	await refused("mds_class_info", {"class": "OS"}, "bad_class")
+	var swings: Dictionary = await ok("mds_class_info", {"class": "MDSPendulum"})
+	var reach: Array = swings.properties.filter(func(p: Dictionary) -> bool: return p.name == "reach")
+	check(reach.size() == 1 and reach[0].get("hidden", false) and not swings.properties[0].has("hidden"), "it says too what shows only with other settings")
+	var values := MDSMcpValues.new()
+	var bell := MDSPendulum.new()
+	check(not values.set_all(bell, {"reach": 150.0, "angle": 12.0}) and values.error.contains("only with other settings") and bell.angle == 45.0 and bell.reach == 96.0, "it can't be set without them, and nothing else is then")
+	values.error = ""
+	check(values.set_all(bell, {"reach": 150.0, "swing": "Depth"}) and bell.reach == 150.0 and bell.swing == MDSPendulum.Swing.DEPTH, "it can along with them (%s)" % values.error)
+	check(not values.set_all(bell, {"clock": 3.0}) and values.error.contains("no property clock"), "but not what isn't a setting")
+	bell.free()
 
 ## Every class can be made and described, and what it holds by default reads back in.
 func _every_class_round_trips() -> void:
