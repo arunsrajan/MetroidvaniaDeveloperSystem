@@ -11,10 +11,13 @@ func apply(ctx: MDS25DBuildContext) -> void:
 		ctx.add_count(&"ledges", kit._ledges(ctx.root, ctx.solids, ctx.style, ctx.mapping, ctx.cuts, ctx.stone_material, ctx.rng))
 
 ## The ledges as one mesh, "Ledges", or as pieces; how many there are.
-static func build(kit: MDS25DRoomKit, root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
+static func build(ctx: MDS25DBuildContext, mat: Material, rng: RandomNumberGenerator) -> int:
+	var kit := ctx.kit
+	var mapping := ctx.mapping
+	var cuts := ctx.cuts
 	var st := MDS25DRoomKit._tool()
 	var n := 0
-	for e: Dictionary in MDS25DRoomKit.top_edges(solids, style):
+	for e: Dictionary in ctx.top_edges():
 		var a: Vector2 = e.a
 		var b: Vector2 = e.b
 		var z: float = e.z
@@ -24,7 +27,7 @@ static func build(kit: MDS25DRoomKit, root: Node3D, solids: Array, style: MDS25D
 			for i in count:
 				var p0 := a.lerp(b, float(i) / count)
 				var p1 := a.lerp(b, float(i + 1) / count)
-				kit._place(root, kit.ledge_scene, Rect2(p0.x, minf(p0.y, p1.y), p1.x - p0.x, kit.ledge_height), z - 0.3, z + kit.ledge_out, mapping, atan2(p1.y - p0.y, p1.x - p0.x))
+				kit._place(ctx.root, kit.ledge_scene, Rect2(p0.x, minf(p0.y, p1.y), p1.x - p0.x, kit.ledge_height), z - 0.3, z + kit.ledge_out, mapping, atan2(p1.y - p0.y, p1.x - p0.x))
 				n += 1
 			continue
 		var down := Vector2(0.0, kit.ledge_height)
@@ -44,5 +47,5 @@ static func build(kit: MDS25DRoomKit, root: Node3D, solids: Array, style: MDS25D
 			MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(Rect2(p, Vector2(block, under))), mapping, z - 0.25, z + kit.ledge_out * 0.7, kit.ledge_color.darkened(0.12), kit.ledge_color, true, cuts)
 			t += gap
 		n += 1
-	MDS25DRoomKit._commit(root, st, "Ledges", mat)
+	MDS25DRoomKit._commit(ctx.root, st, "Ledges", mat)
 	return n

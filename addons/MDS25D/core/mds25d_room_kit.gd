@@ -201,9 +201,12 @@ func dress(solids: Array, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25D
 	ctx.lit_material.disable_receive_shadows = true
 	ctx.rock_material = rock_material(style)
 	ctx.rock_material.disable_receive_shadows = true
+	var outer := _dressing
+	_dressing = ctx
 	for rule in (built_in_rules() if rules.is_empty() else rules):
 		if rule and rule.enabled:
 			rule.apply(ctx)
+	_dressing = outer
 	ctx.root.set_meta(&"mds25d_kit", ctx.counts)
 	return ctx.root
 
@@ -422,20 +425,44 @@ func arches(bounds: Rect2) -> Array:
 # What each built-in rule builds, each in its rule's own file. The rules build through these, so a
 # script that extends the kit can still override one, or call it with super.
 
+## The context of the room being dressed ([method dress]), else null.
+var _dressing: MDS25DBuildContext
+
+## The context for a step called with these: the room's own, so what is known of it isn't looked for
+## again. A script may call a step with something else, or outside [method dress]: that gets one of
+## its own, sharing what the rules tell each other. Ground steps give no bounds, far ones no solids.
+func _context(root: Node3D, solids: Array, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array) -> MDS25DBuildContext:
+	var d := _dressing
+	if d and root == d.root and style == d.style and mapping == d.mapping and cuts == d.cuts \
+			and (is_same(solids, d.solids) if not bounds.has_area() else bounds == d.bounds):
+		return d
+	var ctx := MDS25DBuildContext.new()
+	ctx.kit = self
+	ctx.root = root
+	ctx.solids = solids
+	ctx.bounds = bounds
+	ctx.style = style
+	ctx.mapping = mapping
+	ctx.cuts = cuts
+	if d:
+		ctx.results = d.results
+		ctx.reserved = d.reserved
+	return ctx
+
 func _borders(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
-	return MDS25DBordersRule.build(self, root, solids, style, mapping, cuts, mat)
+	return MDS25DBordersRule.build(_context(root, solids, Rect2(), style, mapping, cuts), mat)
 
 func _ledges(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
-	return MDS25DLedgesRule.build(self, root, solids, style, mapping, cuts, mat, rng)
+	return MDS25DLedgesRule.build(_context(root, solids, Rect2(), style, mapping, cuts), mat, rng)
 
 func _supports(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, wall_mat: Material) -> int:
-	return MDS25DSupportsRule.build(self, root, solids, style, mapping, cuts, mat, wall_mat)
+	return MDS25DSupportsRule.build(_context(root, solids, Rect2(), style, mapping, cuts), mat, wall_mat)
 
 func _arcade(root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
-	return MDS25DArcadeRule.build(self, root, bounds, style, mapping, cuts, mat)
+	return MDS25DArcadeRule.build(_context(root, [], bounds, style, mapping, cuts), mat)
 
 func _ruins(root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
-	return MDS25DRuinsRule.build(self, root, bounds, style, mapping, cuts, mat, rng)
+	return MDS25DRuinsRule.build(_context(root, [], bounds, style, mapping, cuts), mat, rng)
 
 # --- Pieces -----------------------------------------------------------------------------------------
 

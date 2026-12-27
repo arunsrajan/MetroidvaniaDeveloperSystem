@@ -4,6 +4,7 @@ extends "res://tests/test_case.gd"
 ## - sandstone borders along the ground's edges (floors' tops the whole depth), none against other ground;
 ## - deep one-way platforms, held up by pillars at their edges, with room to walk under and above them;
 ## - its rules (MDS25DRule): the built-in ones run when it has none, a list of its own runs in order;
+## - what the rules share (MDS25DBuildContext): the room's edges found once, results, reserved places;
 ## - the builder: cave rock inside the ground, stone on the platforms, the kit's pieces and its haze.
 
 func _run() -> void:
@@ -12,6 +13,7 @@ func _run() -> void:
 	_frames()
 	_builder()
 	_rules()
+	_context()
 
 ## A test room: a floor, a wall on the right, a one-way platform over the floor and a second one
 ## stacked over it.
@@ -222,4 +224,75 @@ func _rules() -> void:
 	check(counts.arches > 1000 and _names(listed).has("Arcade"), "...and one that adds to it")
 	listed.free()
 	plain.free()
+	room.free()
+
+## A kit that counts how often the room is looked through.
+class CountKit extends MDS25DRoomKit:
+	var looks := {"borders": 0, "frames": 0}
+	func borders(solids: Array) -> Array:
+		looks.borders += 1
+		return super(solids)
+	func frames(solids: Array, style: MDS25DRoomStyle) -> Array:
+		looks.frames += 1
+		return super(solids, style)
+
+## A kit whose script gives a step less ground than there is, and takes the steps in its own hands.
+class PickyKit extends MDS25DRoomKit:
+	func _ledges(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
+		return super(root, solids.slice(0, 1), style, mapping, cuts, mat, rng)
+
+func _context() -> void:
+	var room := _room()
+	var solids := MDS25DRoomBuilder.collect(room)
+	var style := MDS25DRoomStyle.new()
+	style.kit = MDS25DRoomKit.preset("sandstone")
+	var ctx := MDS25DBuildContext.new()
+	ctx.kit = style.kit
+	ctx.style = style
+	ctx.solids = solids
+	check(ctx.top_edges() == MDS25DRoomKit.top_edges(solids, style) and is_same(ctx.top_edges(), ctx.top_edges()), "the tops of the floors, found once")
+	# The wall (1500..1920, y 380..640) stands on the floor (0..1920, y 640..1080).
+	var solid := func(e: Dictionary) -> bool: return e.kind == MDS25DRoomBuilder.SOLID
+	var walls := ctx.wall_edges().filter(solid)
+	check(walls.size() == 4, "the ground's four sides (%d)" % walls.size())
+	check(walls.any(func(e: Dictionary) -> bool: return is_equal_approx(e.a.x, 1500.0) and e.out.is_equal_approx(Vector2.LEFT) and is_equal_approx(absf(e.b.y - e.a.y), 260.0)), "...each facing out of the ground (%s)" % [walls])
+	var under := ctx.ceiling_edges().filter(solid)
+	check(under.size() == 1 and is_equal_approx(under[0].a.y, 1080.0) and under[0].out.is_equal_approx(Vector2.DOWN), "only the floor's underside is open: the wall stands on it (%s)" % [under])
+	var slabs := ctx.ceiling_edges().filter(func(e: Dictionary) -> bool: return e.kind == MDS25DRoomBuilder.PLATFORM)
+	check(slabs.size() == 3 and slabs.all(func(e: Dictionary) -> bool: return is_equal_approx(e.z, style.kit.platform_depth * 0.5)), "each platform has an underside, as deep as it is built")
+	var open := ctx.open_parts(Vector2(0, 640), Vector2(1920, 640), Vector2.UP)
+	check(open.size() == 1 and open[0][0].is_equal_approx(Vector2(0, 640)) and open[0][1].is_equal_approx(Vector2(1500, 640)), "a floor is open up to the wall on it (%s)" % [open])
+	open = ctx.open_parts(Vector2(1920, 640), Vector2(0, 640), Vector2.UP)
+	check(open.size() == 1 and open[0][0].is_equal_approx(Vector2(1500, 640)), "...in the order it is asked for (%s)" % [open])
+
+	check(ctx.result(&"lamps") == null and ctx.result(&"lamps", []) == [], "nothing published")
+	ctx.publish(&"lamps", [1, 2])
+	check(ctx.result(&"lamps") == [1, 2], "...then a rule publishes")
+	ctx.reserve(Rect2(100, 100, 50, 50), Vector2(-2.0, -1.0))
+	check(not ctx.is_free(Rect2(120, 120, 5, 5)) and ctx.is_free(Rect2(150, 100, 20, 20)), "a reserved place is taken, the one beside it free")
+	check(ctx.is_free(Rect2(120, 120, 5, 5), Vector2(-12.0, -9.0)) and not ctx.is_free(Rect2(120, 120, 5, 5), Vector2(-1.5, 0.0)), "...only at its depth")
+
+	# In a room being dressed.
+	var kit := CountKit.new()
+	var note := NoteRule.new()
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	kit.rules.append(note)
+	var dressed := _dress(kit, room)
+	ctx = note.seen[0]
+	ctx.borders()
+	ctx.frames()
+	check(kit.looks == {"borders": 1, "frames": 1}, "the room is looked through once for all rules (%s)" % kit.looks)
+	var pillars: Array = ctx.result(&"pillars", [])
+	check(pillars.size() == int(dressed.get_meta(&"mds25d_kit").supports) and not pillars.is_empty(), "the supports publish their pillars (%d)" % pillars.size())
+	check(pillars.all(func(p: Dictionary) -> bool: return not ctx.is_free(p.rect, p.depth) and p.rect.size.y > 0.0), "...and reserve their places")
+	check(ctx.is_free(Rect2(0, 0, 1920, 1080), Vector2(-20.0, -9.0)), "...but not the far distance")
+	dressed.free()
+
+	# A step called with other things than the room's own builds from those.
+	dressed = _dress(PickyKit.new(), room)
+	check(int(dressed.get_meta(&"mds25d_kit").ledges) == 1, "a script that gives a step less ground gets less (%s)" % [dressed.get_meta(&"mds25d_kit")])
+	dressed.free()
+	var alone := Node3D.new()
+	check(kit._ledges(alone, solids, style, MDS25DMapping.new(64.0), PackedFloat64Array(), null, RandomNumberGenerator.new()) == 5 and alone.get_child_count() == 1, "a step runs outside dress() too")
+	alone.free()
 	room.free()

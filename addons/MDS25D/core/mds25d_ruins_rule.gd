@@ -11,7 +11,12 @@ func apply(ctx: MDS25DBuildContext) -> void:
 		ctx.add_count(&"ruins", kit._ruins(ctx.root, ctx.bounds, ctx.style, ctx.mapping, ctx.cuts, ctx.far_material, ctx.rng))
 
 ## The ruins as one mesh, "Ruins", or as pieces; how many there are.
-static func build(kit: MDS25DRoomKit, root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
+static func build(ctx: MDS25DBuildContext, mat: Material, rng: RandomNumberGenerator) -> int:
+	var kit := ctx.kit
+	var bounds := ctx.bounds
+	var style := ctx.style
+	var mapping := ctx.mapping
+	var cuts := ctx.cuts
 	var st := MDS25DRoomKit._tool()
 	var count := roundi(bounds.size.x / 1000.0 * kit.ruin_density)
 	var near := -style.depth_back - kit.arcade_depth - kit.arcade_thickness - kit.ruin_depth
@@ -27,7 +32,7 @@ static func build(kit: MDS25DRoomKit, root: Node3D, bounds: Rect2, style: MDS25D
 		if not kit.ruin_scenes.is_empty():
 			var scene: PackedScene = kit.ruin_scenes[rng.randi() % kit.ruin_scenes.size()]
 			if scene:
-				kit._place(root, scene, Rect2(x - size.x * 0.5, y - size.y, size.x, size.y), depth - thick, depth, mapping, rng.randf_range(-0.4, 0.4))
+				kit._place(ctx.root, scene, Rect2(x - size.x * 0.5, y - size.y, size.x, size.y), depth - thick, depth, mapping, rng.randf_range(-0.4, 0.4))
 			continue
 		var poly: PackedVector2Array
 		match rng.randi() % 3:
@@ -50,5 +55,5 @@ static func build(kit: MDS25DRoomKit, root: Node3D, bounds: Rect2, style: MDS25D
 					var t := turn + PI * k / 8.0 * 0.6
 					poly.append(c + Vector2(cos(t), -sin(t)) * r * 0.62)
 		MDS25DRoomBuilder.add_prism(st, poly, mapping, depth - thick, depth, color, color.lightened(0.08), true, cuts)
-	MDS25DRoomKit._commit(root, st, "Ruins", mat, false)
+	MDS25DRoomKit._commit(ctx.root, st, "Ruins", mat, false)
 	return count

@@ -174,11 +174,18 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   @export var lantern: PackedScene
 
   func apply(ctx: MDS25DBuildContext) -> void:
-  	for edge: Dictionary in MDS25DRoomKit.top_edges(ctx.solids, ctx.style):
+  	for edge: Dictionary in ctx.top_edges():
   		var piece := lantern.instantiate() as Node3D
   		piece.position = ctx.mapping.to_world((edge.a + edge.b) * 0.5, -0.5)
   		ctx.root.add_child(piece)
   ```
+
+  The `MDS25DBuildContext` a rule gets knows the room: `top_edges()`, `wall_edges()` and
+  `ceiling_edges()` (each found once for all rules), `open_parts()` of an edge other ground lies
+  against, `bounds`, `style`, `mapping`, `cuts` and the kit's materials. Rules can work together: one
+  leaves what it built with `publish()` and a later one reads it with `result()` (the supports
+  publish `pillars`), and `reserve()` keeps a place that later rules check with `is_free()` (the
+  supports reserve their pillars). The built-in rules don't check: they build what they always have.
 
   `MDS25DRoomKit.built_in_rules()` gives the five, to start a list from in code. A script that
   extends `MDS25DRoomKit` and overrides `dress()` works as before.

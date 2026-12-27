@@ -11,17 +11,21 @@ func apply(ctx: MDS25DBuildContext) -> void:
 		ctx.add_count(&"arches", kit._arcade(ctx.root, ctx.bounds, ctx.style, ctx.mapping, ctx.cuts, ctx.far_material))
 
 ## The arches as one mesh, "Arcade", or as pieces; how many there are.
-static func build(kit: MDS25DRoomKit, root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
+static func build(ctx: MDS25DBuildContext, mat: Material) -> int:
+	var kit := ctx.kit
+	var style := ctx.style
+	var mapping := ctx.mapping
+	var cuts := ctx.cuts
 	var st := MDS25DRoomKit._tool()
 	var z1 := -style.depth_back - kit.arcade_depth
 	var z0 := z1 - kit.arcade_thickness
 	var color := kit.arcade_color.lerp(kit.haze_color, kit.haze * 0.5)
 	var trim := color.darkened(0.15)
-	var list := kit.arches(bounds)
+	var list := kit.arches(ctx.bounds)
 	for a: Dictionary in list:
 		var r: Rect2 = a.rect
 		if kit.arch_scene:
-			kit._place(root, kit.arch_scene, r, z0, z1, mapping)
+			kit._place(ctx.root, kit.arch_scene, r, z0, z1, mapping)
 			continue
 		var band := clampf(kit.arch_height * 0.08, 6.0, 40.0)
 		var o: Rect2 = a.opening
@@ -47,5 +51,5 @@ static func build(kit: MDS25DRoomKit, root: Node3D, bounds: Rect2, style: MDS25D
 			var r: Rect2 = a.rect
 			if is_equal_approx(r.end.x, right):
 				MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(Rect2(r.end.x, r.position.y, kit.pier_width, r.size.y)), mapping, z0, z1, color, color, true, cuts)
-	MDS25DRoomKit._commit(root, st, "Arcade", mat, false)
+	MDS25DRoomKit._commit(ctx.root, st, "Arcade", mat, false)
 	return list.size()

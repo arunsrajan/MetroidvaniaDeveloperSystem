@@ -11,15 +11,20 @@ func apply(ctx: MDS25DBuildContext) -> void:
 		ctx.add_count(&"supports", kit._supports(ctx.root, ctx.solids, ctx.style, ctx.mapping, ctx.cuts, ctx.lit_material, ctx.rock_material if kit.cave_inside else ctx.far_material))
 
 ## The pillars and arches as one mesh, "Supports", and the walls as another, "InnerWalls"; how many
-## pillars there are.
-static func build(kit: MDS25DRoomKit, root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, wall_mat: Material) -> int:
+## pillars there are. Later rules find the pillars as the result [code]pillars[/code], their places
+## reserved.
+static func build(ctx: MDS25DBuildContext, mat: Material, wall_mat: Material) -> int:
+	var kit := ctx.kit
+	var root := ctx.root
+	var mapping := ctx.mapping
+	var cuts := ctx.cuts
 	var st := MDS25DRoomKit._tool()
 	var walls := MDS25DRoomKit._tool()
-	var count := 0
-	var z := kit.pillar_depths(style)
+	var pillars: Array = []
+	var z := kit.pillar_depths(ctx.style)
 	var w := kit.support_width
 	var band := clampf(w * 0.6, 8.0, 28.0)
-	for f: Dictionary in kit.frames(solids, style):
+	for f: Dictionary in ctx.frames():
 		var r: Rect2 = f.rect
 		var xs: PackedFloat64Array = f.xs
 		var bottoms: PackedFloat64Array = f.bottoms
@@ -27,7 +32,7 @@ static func build(kit: MDS25DRoomKit, root: Node3D, solids: Array, style: MDS25D
 		for k in xs.size():
 			if bottoms[k] > under + 4.0:
 				kit._pillar(root, st, xs[k], under, bottoms[k], z, mapping, cuts)
-				count += 1
+				pillars.append(Rect2(xs[k] - w * 0.5, under, w, bottoms[k] - under))
 		# The wall at the back of the room under the platform.
 		var xl := xs[0]
 		var xr := xs[xs.size() - 1]
@@ -49,9 +54,14 @@ static func build(kit: MDS25DRoomKit, root: Node3D, solids: Array, style: MDS25D
 		var lintel := Rect2(xl - w * 0.8, top, xr - xl + w * 1.6, band)
 		kit._pillar(root, st, xl, lintel.end.y, r.position.y, z, mapping, cuts)
 		kit._pillar(root, st, xr, lintel.end.y, r.position.y, z, mapping, cuts)
-		count += 2
+		for x: float in [xl, xr]:
+			pillars.append(Rect2(x - w * 0.5, lintel.end.y, w, r.position.y - lintel.end.y))
 		MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(lintel), mapping, z.x - 0.05, z.y + 0.05, kit.ledge_color, kit.top_color, true, cuts)
 		kit._arch(st, Rect2(xl + w * 0.5, lintel.end.y, xr - xl - w, r.position.y - lintel.end.y), z, mapping, cuts)
 	MDS25DRoomKit._commit(root, st, "Supports", mat)
 	MDS25DRoomKit._commit(root, walls, "InnerWalls", wall_mat)
-	return count
+	var built: Array = pillars.map(func(p: Rect2) -> Dictionary: return {"rect": p, "depth": z})
+	ctx.publish(&"pillars", ctx.result(&"pillars", []) + built)
+	for p: Rect2 in pillars:
+		ctx.reserve(p, z)
+	return pillars.size()
