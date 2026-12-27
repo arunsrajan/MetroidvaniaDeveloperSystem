@@ -63,6 +63,45 @@ from built-in shapes: **Sandstone**, **Castle**, **Temple** (the room kit's pres
 In code, `MDS25DBiome.make("forest")` gives the `MDS25DRoomStyle`, and `MDS25DRoomChecks.check()` the lines about a
 room. The gallery's pictures are taken by `tools/make_biome_icons.tscn`.
 
+## Changing single pieces
+
+Most of a room can come from its biome while one pillar or tree is as you want it. In the 2.5D dock, click a piece
+in the picture: a frame shows it, and its controls appear under the biome's.
+
+- **Move, turn, lean, size:** type or drag the numbers. **Show** puts another thing in its place, a built-in prop or
+  a 3D scene of yours. **Hide** leaves it out.
+- **Lock** keeps it as it looks now, where it is, whatever **Shuffle**, another seed or another biome make. What they
+  scatter keeps off it.
+- **Reset piece** puts it back as it was made. Ctrl+Z takes back each step.
+
+A change stays on its piece when the room is built again. The piece is known by the rule that makes it and where it
+stands on which 2D node, so changing the room elsewhere, or moving the whole platform, keeps it. When the ground under
+it goes, or the biome makes nothing there any more, the change is **lost, not deleted**: the dock lists it and says
+why, the game prints a warning, and it works again when its piece is back. Shuffle moves scattered pieces, so
+lock the ones you changed first.
+
+The changes are in a file for each room, `pieces/<world>_<room>.tres` (`MDS25DRoomEdits`), named by the room value
+`pieces_3d`. Like the rest, they never collide: the 2D room keeps the physics. A rule of your own can
+offer its pieces with `MDS25DBuildContext.piece()`; a kit that replaces `dress()` has none.
+
+## Baking a room
+
+**Bake** in the 2.5D dock saves the room's 3D to `baked/<world>_<room>.tscn` and sets the room value `scene_3d` to
+it, so the game loads it instead of building it. It looks the same. **Unbake** builds the room again and keeps the file.
+
+- **When it is out of date:** change the room, its biome, its pieces or the pixels per metre, and the dock says the bake
+  is out of date. The game goes on showing the old one until you click **Bake again**.
+- **To change a baked room,** Unbake it, or untick **Room's 3D scene** to see it live, then bake again.
+- **Your own files are safe.** A 3D scene you made is never written, and a room that shows one can't be baked. A
+  baked file you edited by hand counts as yours: the next bake goes in a new file beside it.
+- **What is in it:** the ground, the kit's pieces and the back wall. Props, objects, lights and water are added by the
+  view, as they are for every room.
+- **Tilt, rings and depth paths** come out right: the camera's tilt isn't baked in, the ring or path is. Where a bake can't be
+  right (shown at other pixels per metre, or bent another way as the neighbour of a room with a path), the
+  view builds the room from its 2D.
+- **It says no** to a room that isn't in the world, has no ground or size there, or has no biome or `room_style_3d` of
+  its own, its area's or the world's: a style set only on the game's `MDS25DView` isn't known in the editor.
+
 ## Use it in a game
 
 - **One game scene:** add an `MDS25DView` node as a child of your `MDSWorldGame`.
@@ -496,6 +535,9 @@ the editor, `godot --headless --path . --script res://addons/MDS25D/mcp/mds25d_m
 - `mds25d_room_style`: how rooms are built from collision; `reset`, `use` and `save_as`.
 - `mds25d_biome`: a starter biome for a room, an area or the world, with the dock's controls (`density`,
   `ruins`, `haze`, `main_color`, `shuffle`, `seed`, `play_3d`); for a room it replies with what to know about it.
+- `mds25d_room_pieces`: the pieces a room's biome or kit makes, and changes to single ones (`move`, `move_depth`, `turn`,
+  `lean`, `scale`, `hidden`, `locked`, `swap`, `reset`); it lists the changes that found no piece, too.
+- `mds25d_room_bake`: bakes a room (`bake: true`), unbakes it (`false`), or tells whether its bake is out of date.
 - `mds25d_room_kit`: the room kit on the room style: a preset (`sandstone`, `castle`, `temple`, or
   `off`), each of its colors, sizes and switches, and your own 3D scenes or textures for its pieces
   (`""` for the built-in one); `rules` sets its steps (`[{"rule": "arcade"}, {"rule":

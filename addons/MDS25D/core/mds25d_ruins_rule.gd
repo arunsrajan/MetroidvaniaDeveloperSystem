@@ -35,7 +35,11 @@ static func build(ctx: MDS25DBuildContext, mat: Material, rng: RandomNumberGener
 		if not kit.ruin_scenes.is_empty():
 			var scene: PackedScene = kit.ruin_scenes[rng.randi() % kit.ruin_scenes.size()]
 			if scene:
-				kit._place(ctx.root, scene, Rect2(x - size.x * 0.5, y - size.y, size.x, size.y), depth - thick, depth, mapping, rng.randf_range(-0.4, 0.4))
+				var place := Rect2(x - size.x * 0.5, y - size.y, size.x, size.y)
+				var made := ctx.piece("ruins", null, Vector2(x, y), Vector2(x, y), depth - thick * 0.5, place, Vector2(depth - thick, depth), true, "ruin")
+				var had := ctx.root.get_child_count()
+				kit._place(ctx.root, scene, place, depth - thick, depth, mapping, rng.randf_range(-0.4, 0.4))
+				ctx.keep(made, had)
 			continue
 		var poly: PackedVector2Array
 		match rng.randi() % 3:
@@ -57,6 +61,8 @@ static func build(ctx: MDS25DBuildContext, mat: Material, rng: RandomNumberGener
 				for k in range(8, -1, -1):
 					var t := turn + PI * k / 8.0 * 0.6
 					poly.append(c + Vector2(cos(t), -sin(t)) * r * 0.62)
-		MDS25DRoomBuilder.add_prism(st, poly, mapping, depth - thick, depth, color, color.lightened(0.08), true, cuts)
+		var box := MDS25DRoomBuilder._rect(poly)
+		var p := ctx.piece("ruins", null, Vector2(x, y), Vector2(box.get_center().x, box.end.y), depth - thick * 0.5, box, Vector2(depth - thick, depth), true, "ruin")
+		MDS25DRoomBuilder.add_prism(ctx.tool(p, st, mat, false), poly, mapping, depth - thick, depth, color, color.lightened(0.08), true, cuts)
 	MDS25DRoomKit._commit(ctx.root, st, "Ruins", mat, false)
 	return count

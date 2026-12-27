@@ -19,7 +19,9 @@ extends VBoxContainer
 ## What is set is saved in the world file at once, so the game plays it so too.
 ## [br][br]
 ## Under the bar is the biome gallery ([MDS25DBiomePanel], [b]Biome[/b] folds it away): a look for the
-## room shown, its area or the whole world with one click, and simple controls for it.
+## room shown, its area or the whole world with one click, and simple controls for it. Under those a click on
+## a piece in the picture picks it, to move, hide or change it, and the room is baked
+## ([MDS25DPiecePanel]).
 
 ## The colors of the collision drawn over a room's own 3D scene: solid ground, one-way platforms.
 const SOLID_COLOR := Color(0.35, 0.95, 1.0)
@@ -33,6 +35,12 @@ var biomes: MDS25DBiomePanel
 var shown_style: MDS25DRoomStyle
 ## How many pieces the kit strewed about the room shown.
 var shown_pieces := 0
+## The pieces the kit made of the room shown ([member MDS25DPieceBook.pieces]), and the changes by hand that
+## found none ([member MDS25DPieceBook.orphans]). None while a baked room is shown.
+var pieces: Array = []
+var orphans: Array = []
+## Whether what is shown is the room's bake ([MDS25DBakedRoom]).
+var shown_baked := false
 var viewport: SubViewport
 var camera: MDS25DCamera
 var mapping := MDS25DMapping.new()
@@ -135,6 +143,7 @@ func _init() -> void:
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.custom_minimum_size.y = 120
 	split.add_child(box)
+	box.gui_input.connect(_on_picture_input)
 	viewport = SubViewport.new()
 	viewport.own_world_3d = true
 	viewport.size = Vector2i(480, 270)
@@ -615,19 +624,36 @@ func rebuild() -> void:
 	room_scene_path = ""
 	shown_style = style
 	shown_pieces = 0
+	shown_baked = false
+	pieces = []
+	orphans = []
 	var wanted := scene_of_room() if _own.button_pressed else ""
 	var built: Node3D
 	var note := ""
 	if not wanted.is_empty():
 		built = MDS25DView.room_scene(wanted, _room as Node2D, mapping)
-		if built:
+		if built is MDS25DBakedRoom:
+			if MDS25DRoomBake.fits(built, mapping, (_room as Node2D).global_position):
+				shown_baked = true
+				note = ", baked"
+				var own := MDS25DView.place_style(world, room_id())
+				shown_style = own if own else style
+				var kit := built.get_node_or_null(^"Kit")
+				shown_pieces = int((kit.get_meta(&"mds25d_kit", {}) as Dictionary).get("scatter", 0)) if kit else 0
+			else:
+				built.free()
+				built = null
+				note = ", its bake doesn't fit any more"
+		elif built:
 			room_scene_path = wanted
 			built.name = "RoomScene"
 		else:
 			note = ", built from collision: its 3D scene %s %s" % [wanted.get_file(), "is not a 3D scene" if ResourceLoader.exists(wanted) else "is missing"]
 	var overlay: MeshInstance3D
 	animations = null
-	if built:
+	if shown_baked:
+		_content.add_child(built)
+	elif built:
 		_content.add_child(built)
 		animations = MDS25DSceneAnimations.attach(built, animation_settings())
 		if _ghost.button_pressed:
@@ -638,13 +664,20 @@ func rebuild() -> void:
 		var bad: Array = []
 		var own := MDS25DView.place_style(world, room_id(), bad) if not room_id().is_empty() else null
 		shown_style = own if own else style
-		built = MDS25DRoomBuilder.build(_room, shown_style, mapping.ppm, _world_bounds() if own else Rect2(), mapping)
+		var bad_edits: Array = []
+		var book := MDS25DPieceBook.new(MDS25DView.edits_in(world, room_id(), bad_edits))
+		book.listing = true
+		built = MDS25DRoomBuilder.build(_room, shown_style, mapping.ppm, _world_bounds() if own else Rect2(), mapping, book)
+		pieces = book.pieces
+		orphans = book.orphans
 		var kit := built.get_node_or_null(^"Kit")
 		shown_pieces = int((kit.get_meta(&"mds25d_kit", {}) as Dictionary).get("scatter", 0)) if kit else 0
 		if own:
 			note += ", style %s" % (own.resource_path.get_file() if not own.resource_path.is_empty() else "of its own")
 		for file: String in bad:
 			note += ", %s is not a room style" % file.get_file()
+		for file: String in bad_edits:
+			note += ", %s has no changes to pieces" % file.get_file()
 		_content.add_child(built)
 	var props := MDS25DView.make_props(_room, mapping)
 	if props:
@@ -674,7 +707,7 @@ func rebuild() -> void:
 			overlay.material_override = _overlay_material()
 	_world.add_child(_content)
 	_bounds = _room_bounds(built)
-	if room_scene_path:
+	if room_scene_path or shown_baked:
 		_bounds = _collision_bounds(_room)
 		if _bounds.size == Vector2.ZERO:
 			_bounds = _scene_bounds(built)
@@ -777,6 +810,77 @@ static func _overlay_material() -> StandardMaterial3D:
 	m.no_depth_test = true
 	m.render_priority = 10
 	return m
+
+var _mark: MeshInstance3D
+
+## Draws a frame round the piece [param p] (one of [member pieces]; {}: none).
+func mark_piece(p: Dictionary) -> void:
+	if _mark and is_instance_valid(_mark):
+		_mark.queue_free()
+	_mark = null
+	if p.is_empty() or not _content:
+		return
+	var c := piece_corners(p)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_LINES)
+	st.set_color(PLATFORM_COLOR)
+	for i in 8:
+		for bit: int in [1, 2, 4]:
+			if i & bit == 0:
+				st.add_vertex(c[i])
+				st.add_vertex(c[i | bit])
+	_mark = MeshInstance3D.new()
+	_mark.name = "Chosen"
+	_mark.mesh = st.commit()
+	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mark.material_override = _overlay_material()
+	_content.add_child(_mark)
+
+## The corners of the box round piece [param p] in 3D, where its change put it.
+func piece_corners(p: Dictionary) -> PackedVector3Array:
+	var r: Rect2 = p.rect
+	var span: Vector2 = p.span
+	var out := PackedVector3Array()
+	for i in 8:
+		var at := Vector2(r.end.x if i & 1 else r.position.x, r.end.y if i & 2 else r.position.y)
+		out.append((p.delta as Transform3D) * mapping.to_world(at, span.y if i & 4 else span.x))
+	return out
+
+## The piece drawn at [param at] in the picture, the nearest one ({}: none).
+func piece_at(at: Vector2) -> Dictionary:
+	var best := {}
+	var near := -INF
+	var small := INF
+	for p: Dictionary in pieces:
+		if p.edit and (p.edit as MDS25DPieceEdit).hidden:
+			continue
+		var corners := piece_corners(p)
+		var pts := PackedVector2Array()
+		var front := -INF
+		for c in corners:
+			if camera.is_position_behind(c):
+				pts.clear()
+				break
+			pts.append(camera.unproject_position(c))
+			front = maxf(front, (camera.global_transform.affine_inverse() * c).z)
+		if pts.is_empty() or not Geometry2D.is_point_in_polygon(at, Geometry2D.convex_hull(pts)):
+			continue
+		var area := MDS25DRoomBuilder._rect(pts).get_area()
+		if front > near + 0.01 or (front > near - 0.01 and area < small):
+			best = p
+			near = maxf(front, near)
+			small = area
+	return best
+
+func _on_picture_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if not mb or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if shown_baked:
+		biomes._say("This room is baked: Unbake it, or untick Room's 3D scene, to change its pieces.")
+		return
+	var p := piece_at(mb.position)
+	biomes.pieces.pick(str(p.get("id", "")))
 
 ## The room's place in 2D px from a 3D scene's bounds.
 func _scene_bounds(n: Node3D) -> Rect2:

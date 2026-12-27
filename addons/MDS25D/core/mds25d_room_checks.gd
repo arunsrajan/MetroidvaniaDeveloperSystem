@@ -21,7 +21,11 @@ static func check(room: Node, style: MDS25DRoomStyle, world: Object = null, id :
 		for path: String in bad:
 			out.append("The file %s is missing or isn't a room style, so the next one that is set is used." % path.get_file())
 		var own := str(world.call(&"get_room_value", id, MDS25DView.ROOM_SCENE_KEY, ""))
-		if not own.is_empty():
+		var baked := MDS25DRoomBake.status(world as MDSWorld, id, room) if world is MDSWorld else {"baked": false}
+		if baked.baked:
+			if baked.old:
+				out.append("This room was baked before it was last changed, so the game shows it as it was then. Bake it again, or unbake it.")
+		elif not own.is_empty():
 			out.append("This room has a 3D scene of its own (%s), so its biome doesn't show." % own.get_file())
 			return out
 	if not style:

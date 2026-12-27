@@ -201,6 +201,7 @@ func dress(solids: Array, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25D
 	ctx.root = Node3D.new()
 	ctx.root.name = "Kit"
 	ctx.room = MDS25DRoomBuilder._room
+	ctx._book = MDS25DRoomBuilder._book
 	ctx.solids = solids
 	ctx.bounds = bounds
 	ctx.style = style
@@ -224,6 +225,8 @@ func dress(solids: Array, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25D
 			if separate_seeds:
 				ctx.rng = rule.make_rng(seed)
 			rule.apply(ctx)
+			if ctx._book:
+				ctx._book._finish(ctx.root)
 	_dressing = outer
 	ctx.root.set_meta(&"mds25d_kit", ctx.counts)
 	return ctx.root
@@ -255,16 +258,20 @@ func rock_material(style: MDS25DRoomStyle) -> StandardMaterial3D:
 # --- Borders ----------------------------------------------------------------------------------------
 
 ## The dressed stone strips (px) along the edges of the ground in [param solids], each lying
-## [member border_width] in from its edge: {polygon, top (true: a floor's top edge, built the
+## [member border_width] in from its edge: {polygon, node (the 2D node of the ground), at (its corner the strip starts
+## at), top (true: a floor's top edge, built the
 ## ground's whole depth so the floor is dressed stone; false: built only at the front, so the
 ## ground's sides show cave rock behind a rim)}. Edges against other ground are left bare.
 func borders(solids: Array) -> Array:
 	var out: Array = []
 	var ground: Array = []
+	var nodes: Array = []
 	for s: Dictionary in solids:
 		if s.kind == MDS25DRoomBuilder.SOLID:
 			ground.append(s.polygon)
-	for poly: PackedVector2Array in ground:
+			nodes.append(s.get("node"))
+	for g in ground.size():
+		var poly: PackedVector2Array = ground[g]
 		var sgn := 1.0 if MDSGeometry.signed_area(poly) > 0.0 else -1.0
 		# Each strip is cut to the ground, so a thin or curved piece gets no spikes out of it.
 		var grown := Geometry2D.offset_polygon(poly, 1.5)
@@ -295,12 +302,12 @@ func borders(solids: Array) -> Array:
 			var strip := PackedVector2Array([outer[i], outer[j], inner[j], inner[i]])
 			for piece: PackedVector2Array in Geometry2D.intersect_polygons(strip, clip):
 				if piece.size() >= 3 and absf(MDSGeometry.signed_area(piece)) > 1.0:
-					out.append({"polygon": piece, "top": n_out.y < -0.5})
+					out.append({"polygon": piece, "top": n_out.y < -0.5, "node": nodes[g], "at": poly[i]})
 	return out
 
 # --- Ledges -----------------------------------------------------------------------------------------
 
-## Top edges (px) of the floors in [param solids]: {a, b, z (front, m), kind}.
+## Top edges (px) of the floors in [param solids]: {a, b, z (front, m), kind, node}.
 static func top_edges(solids: Array, style: MDS25DRoomStyle) -> Array:
 	var out: Array = []
 	var ground: Array = []
@@ -331,7 +338,7 @@ static func top_edges(solids: Array, style: MDS25DRoomStyle) -> Array:
 				# Not an edge under more ground (tile layers are merged into stacked rectangles).
 				if _covered(ground, (a + b) * 0.5 + Vector2(0.0, -3.0), poly):
 					continue
-				out.append({"a": a, "b": b, "z": z, "kind": s.kind})
+				out.append({"a": a, "b": b, "z": z, "kind": s.kind, "node": s.get("node")})
 	return out
 
 static func _covered(ground: Array, p: Vector2, own: PackedVector2Array) -> bool:
@@ -345,7 +352,7 @@ static func _covered(ground: Array, p: Vector2, own: PackedVector2Array) -> bool
 ## The pillar frames of the one-way platforms in [param solids], one for each platform wide enough:
 ## {rect: the platform's slab (px), xs: where its pillars stand, bottoms: what each stands on (y, px;
 ## -INF: nothing within [member support_max]), top: the lintel's top above it (y; -INF: no pillars
-## above, as something lies over it)}.
+## above, as something lies over it), node: the platform's 2D node}.
 func frames(solids: Array, style: MDS25DRoomStyle) -> Array:
 	var out: Array = []
 	var slabs: Array = []
@@ -382,7 +389,7 @@ func frames(solids: Array, style: MDS25DRoomStyle) -> Array:
 					break
 			if clear:
 				top = r.position.y - above_height
-		out.append({"rect": r, "xs": xs, "bottoms": bottoms, "top": top})
+		out.append({"rect": r, "xs": xs, "bottoms": bottoms, "top": top, "node": (solids[i] as Dictionary).get("node")})
 	return out
 
 ## The nearest top of [param ground] under ([param x], [param y]) within [param reach] px, or -INF.

@@ -49,6 +49,7 @@ var results := {}
 ## The places kept so far ([method reserve]): {rect (px), depth (m, back to front)}.
 var reserved: Array = []
 
+var _book: MDS25DPieceBook ## names the pieces, or null
 var _found := {} ## what was asked for before: name -> list
 var _ground: Array = [] ## the outlines of the solid ground
 
@@ -64,7 +65,7 @@ func top_edges() -> Array:
 	return _once(&"top_edges", func() -> Array: return MDS25DRoomKit.top_edges(solids, style))
 
 ## The sides of the ground and the platforms that face open space: {a, b (px), out (the way they
-## face: a unit vector), z (their front, m), kind}.
+## face: a unit vector), z (their front, m), kind, node (the 2D node they are of)}.
 func wall_edges() -> Array:
 	return _once(&"wall_edges", func() -> Array: return _edges(func(out: Vector2) -> bool: return absf(out.y) <= 0.7))
 
@@ -170,13 +171,38 @@ func _edges(wanted: Callable) -> Array:
 			var out := Vector2(b.y - a.y, a.x - b.x).normalized() * sgn
 			if wanted.call(out):
 				for part: PackedVector2Array in open_parts(a, b, out):
-					list.append({"a": part[0], "b": part[1], "out": out, "z": z, "kind": s.kind})
+					list.append({"a": part[0], "b": part[1], "out": out, "z": z, "kind": s.kind, "node": s.get("node")})
 	return list
 
 func _once(what: StringName, find: Callable) -> Array:
 	if not _found.has(what):
 		_found[what] = find.call()
 	return _found[what]
+
+# --- Pieces -----------------------------------------------------------------------------------------
+
+## Names a piece the rule is about to build, so that it can be picked in the 2.5D dock and changed by
+## hand, and the change found again when the room is built anew. [param what]: the rule and which of
+## its pieces ([code]supports/pillar[/code]); [param on]: the 2D node it stands on (null: the room);
+## [param stand]: where on that (px, in the 2D world: a point that stays put when other ground is
+## painted); [param foot] and [param z]: the middle of its foot (px, and m deep), which it turns about;
+## [param rect] (px) and [param span] (m, back to front): how big it is. [param by_depth]: several can
+## stand on one point, at different depths. Give the answer to [method tool] or [method keep]; it is
+## empty when nothing is to be changed.
+func piece(what: String, on: Node, stand: Vector2, foot: Vector2, z: float, rect: Rect2, span: Vector2, by_depth := false, label := "") -> Dictionary:
+	return _book.piece(what, on, stand, foot, z, rect, span, by_depth, label) if _book else {}
+
+## What to build the piece [param p] with ([method piece]): [param shared], the one all of the rule's
+## pieces go in, or one of its own when it was changed by hand. [param mat] and [param shadows]: how that is drawn.
+func tool(p: Dictionary, shared: SurfaceTool, mat: Material, shadows := true) -> SurfaceTool:
+	return _book._tool(p, shared, mat, shadows) if _book else shared
+
+## For a piece made of nodes: the children of [member root] from number [param first] on are the piece
+## [param p] ([method piece]).
+func keep(p: Dictionary, first: int) -> void:
+	if _book and not p.is_empty():
+		for i in range(first, root.get_child_count()):
+			_book._keep(p, root.get_child(i) as Node3D)
 
 # --- Between rules ----------------------------------------------------------------------------------
 

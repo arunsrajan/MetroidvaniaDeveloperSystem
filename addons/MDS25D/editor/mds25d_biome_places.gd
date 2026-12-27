@@ -167,6 +167,7 @@ static func _text(file: String) -> Variant:
 ## [param file] was written or removed: what is loaded from now on is what it says, and the editor
 ## knows of it.
 static func _written(file: String) -> void:
+	MDS25DRoomBake.forget(file)
 	if FileAccess.file_exists(file):
 		# A new resource, not the loaded one read again: that would keep what the file leaves out.
 		var fresh := ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE)

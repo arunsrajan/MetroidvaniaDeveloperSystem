@@ -26,7 +26,7 @@ func _run() -> void:
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_place_style", "mds25d_biome", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_pieces", "mds25d_room_bake", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_place_style", "mds25d_biome", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -421,6 +421,51 @@ func _biome_tool() -> void:
 	await refused("mds25d_biome", {"world": WORLD, "area": "Nope", "biome": "cave"}, "area_not_found")
 	await refused("mds25d_biome", {"world": WORLD, "biome": "", "haze": 0.5}, "bad_arguments")
 
+func _pieces_and_bake_tools() -> void:
+	var scene := MDSWorld.load_world(WORLD).get_scene_path("R1")
+	var before := load_fresh(scene) as PackedScene
+	await refused("mds25d_room_pieces", {"world": WORLD, "room": "R1"}, "no_biome")
+	await refused("mds25d_room_bake", {"world": WORLD, "room": "R1", "bake": true}, "cant_bake")
+	var root := before.instantiate()
+	var body := StaticBody2D.new()
+	body.name = "Slab"
+	body.position = Vector2(400, 500)
+	var cs := CollisionShape2D.new()
+	cs.shape = RectangleShape2D.new()
+	(cs.shape as RectangleShape2D).size = Vector2(600, 80)
+	body.add_child(cs)
+	root.add_child(body)
+	body.owner = root
+	cs.owner = root
+	var with_ground := PackedScene.new()
+	with_ground.pack(root)
+	root.free()
+	ResourceSaver.save(with_ground, scene)
+	with_ground.take_over_path(scene)
+	await ok("mds25d_biome", {"world": WORLD, "room": "R1", "biome": "forest"})
+	var r: Dictionary = await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "of": "Slab", "near": {"x": 400, "y": 460}, "limit": 3})
+	check(r.pieces.size() == 3 and r.count > 3 and r.lost.is_empty(), "a room's pieces, the nearest first (%s)" % [r.pieces])
+	var id := str(r.pieces[0].id)
+	r = await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id, "move": {"x": 30, "y": 0}, "turn": 45, "locked": true})
+	check(r.pieces.size() == 1 and r.pieces[0].change.move.x == 30.0 and r.pieces[0].change.locked == true, "one is moved and locked (%s)" % [r.pieces])
+	r = await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id, "scale": 2})
+	check(r.pieces[0].change.turn == 45.0 and r.pieces[0].change.scale == 2.0, "changing one value keeps the others")
+	await refused("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": "supports/pillar:Nope@0,0", "scale": 2}, "piece_not_found")
+	await refused("mds25d_room_pieces", {"world": WORLD, "room": "R1", "scale": 2}, "bad_arguments")
+	await refused("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id, "swap": "prop:frog"}, "bad_arguments")
+	r = await ok("mds25d_room_bake", {"world": WORLD, "room": "R1", "bake": true})
+	var file := str(r.path)
+	check(r.baked == true and r.old == false and FileAccess.file_exists(file), "the room is baked (%s)" % r)
+	await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id, "reset": true})
+	r = await ok("mds25d_room_bake", {"world": WORLD, "room": "R1"})
+	check(r.baked == true and r.old == true, "a piece reset: the bake is out of date")
+	r = await ok("mds25d_room_bake", {"world": WORLD, "room": "R1", "bake": false})
+	check(r.baked == false and FileAccess.file_exists(file), "unbaked, its file kept")
+	r = await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id})
+	check(r.pieces.size() == 1 and not r.pieces[0].has("change"), "the piece is as it was made")
+	await ok("mds25d_biome", {"world": WORLD, "room": "R1", "biome": ""})
+	ResourceSaver.save(before, scene)
+
 func _open_air_tools() -> void:
 	var path := WORK + "/dusk.tres"
 	var r: Dictionary = await ok("mds25d_atmosphere", {"world": WORLD, "path": path, "set": {"sky_high": "#203050", "sun_angles": [12, 140], "drift": "embers"}, "area": "A", "use": path})
@@ -435,6 +480,7 @@ func _open_air_tools() -> void:
 	await refused("mds25d_atmosphere", {"world": WORLD, "area": "A", "use": "res://nope.tres"}, "not_found")
 	await _place_style_tool()
 	await _biome_tool()
+	await _pieces_and_bake_tools()
 	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "flag": "bell", "rise_time": 3})
 	check(r.value.flag == "bell" and r.value.rise_time == 3.0, "an area's wind waits for its flag (%s)" % r)
 	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "clear": true})

@@ -26,6 +26,8 @@ static func build(ctx: MDS25DBuildContext, mat: Material) -> int:
 	var rim := minf(kit.border_width / mapping.ppm, style.depth_back + style.depth_front)
 	for b: Dictionary in list:
 		var z0 := -style.depth_back if b.top else style.depth_front - rim
-		MDS25DRoomBuilder.add_prism(st, b.polygon, mapping, z0, front, kit.stone_color, kit.top_color, true, cuts)
+		var r := MDS25DRoomBuilder._rect(b.polygon)
+		var p := ctx.piece("borders", b.get("node"), b.get("at", r.position), Vector2(r.get_center().x, r.end.y), front, r, Vector2(z0, front), false, "stone border")
+		MDS25DRoomBuilder.add_prism(ctx.tool(p, st, mat), b.polygon, mapping, z0, front, kit.stone_color, kit.top_color, true, cuts)
 	MDS25DRoomKit._commit(ctx.root, st, "Borders", mat)
 	return list.size()

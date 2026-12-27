@@ -76,7 +76,7 @@ func apply(ctx: MDS25DBuildContext) -> void:
 	else:
 		for edge: Dictionary in _edges(ctx):
 			_scatter_edge(ctx, edge, kinds, rng, placed)
-	_build(ctx, placed)
+	_build(ctx, _changed(ctx, placed) if ctx._book else placed)
 	for k: Dictionary in kinds:
 		for v: Variant in (k.models as Dictionary).values():
 			(v.node as Node).free()
@@ -103,11 +103,11 @@ func _edges(ctx: MDS25DBuildContext) -> Array:
 				var d: Vector2 = e.b - e.a
 				var out := Vector2(d.y, -d.x).normalized()
 				for part: PackedVector2Array in ctx.open_parts(e.a, e.b, out):
-					list.append({"a": part[0], "b": part[1], "out": out, "kind": e.kind})
+					list.append({"a": part[0], "b": part[1], "out": out, "kind": e.kind, "node": e.get("node")})
 	var half := MDS25DRoomBuilder.platform_depth(ctx.style) * 0.5
 	return list.map(func(e: Dictionary) -> Dictionary:
 		var thin: bool = e.kind == MDS25DRoomBuilder.PLATFORM
-		return {"a": e.a, "b": e.b, "out": e.out, "back": -half if thin else -ctx.style.depth_back, "front": half if thin else ctx.style.depth_front})
+		return {"a": e.a, "b": e.b, "out": e.out, "back": -half if thin else -ctx.style.depth_back, "front": half if thin else ctx.style.depth_front, "node": e.get("node")})
 
 func _how_many(length: float, amount: float, rng: RandomNumberGenerator) -> int:
 	var n := length / 1000.0 * density * amount
@@ -138,6 +138,7 @@ func _scatter_edge(ctx: MDS25DBuildContext, edge: Dictionary, kinds: Array, rng:
 				continue
 			_stand(ctx, p, at, up, lerpf(back, front, at_z))
 			if _fits(ctx, p, here, edge.out):
+				p.on = edge.node
 				_note(p, here)
 				placed.append(p)
 				break
@@ -160,6 +161,7 @@ func _scatter_background(ctx: MDS25DBuildContext, kinds: Array, rng: RandomNumbe
 				y = lerpf(e.a.y, e.b.y, (x - e.a.x) / (e.b.x - e.a.x))
 			_stand(ctx, p, Vector2(x, y), Vector2.UP, -ctx.style.depth_back - maxf(deep, 0.0) - p.wide)
 			if _apart(p, grid, ctx.mapping.ppm) and ctx.is_free(p.rect, p.depth):
+				p.on = null
 				_note(p, grid)
 				placed.append(p)
 				break
@@ -322,6 +324,58 @@ static func _merged(parts: Array) -> Array:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
 	return [{"mesh": mesh, "at": Transform3D.IDENTITY, "from": parts[0].from, "over": null}]
 
+## [param placed] as it was changed by hand: pieces only moved are drawn with the others, those put in another way
+## are made nodes of their own here and left out.
+func _changed(ctx: MDS25DBuildContext, placed: Array) -> Array:
+	# Two rules on one surface are told apart as their picks are.
+	var what := get_id() + ("~%d" % seed_offset if seed_offset != 0 else "")
+	var out: Array = []
+	for p: Dictionary in placed:
+		var piece: MDS25DScatterPiece = p.piece
+		var label := piece.scene.resource_path.get_file().get_basename().replace("_", " ") if piece.scene else piece.prop.replace("_", " ")
+		var made := ctx.piece(what, p.on, p.at, p.at, p.z, p.rect, p.depth, true, label)
+		if made.is_empty() or not made.own:
+			out.append(p)
+		elif MDS25DPieceBook.only_moved(made):
+			out.append(p.merged({"transform": made.delta * p.transform, "own": true}, true))
+		else:
+			var had := ctx.root.get_child_count()
+			ctx.root.add_child(_single(p), true)
+			ctx.keep(made, had)
+	# What Shuffle puts where a locked piece stayed would grow into it.
+	var kept := ctx._book._locked_alone(what)
+	if not kept.is_empty():
+		out = out.filter(func(p: Dictionary) -> bool:
+			return p.has("own") or not kept.any(func(k: Dictionary) -> bool:
+				var d: Vector2 = p.at - k.at
+				return Vector3(d.x, d.y, (p.z - k.z) * ctx.mapping.ppm).length() < maxf(spacing, 24.0)))
+	return out
+
+## The piece [param p] as a node of its own.
+func _single(p: Dictionary) -> Node3D:
+	var model: Dictionary = p.model
+	if (model.parts as Array).is_empty():
+		var own := (p.piece as MDS25DScatterPiece).scene.instantiate() as Node3D if (p.piece as MDS25DScatterPiece).scene else (model.node as Node3D).duplicate() as Node3D
+		if not own:
+			own = Node3D.new()
+		own.transform = p.transform * own.transform
+		return own
+	var holder := Node3D.new()
+	holder.name = "Piece"
+	holder.transform = p.transform
+	for part: Dictionary in model.parts:
+		var from: MeshInstance3D = part.from
+		var mi := MeshInstance3D.new()
+		mi.name = "Mesh"
+		mi.mesh = part.mesh
+		mi.transform = part.at
+		mi.material_override = part.over
+		mi.material_overlay = from.material_overlay
+		mi.layers = from.layers
+		mi.cast_shadow = from.cast_shadow if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mi, true)
+	return holder
+
 # --- Building -----------------------------------------------------------------------------------------
 
 func _build(ctx: MDS25DBuildContext, placed: Array) -> void:
@@ -335,10 +389,7 @@ func _build(ctx: MDS25DBuildContext, placed: Array) -> void:
 	for p: Dictionary in placed:
 		var model: Dictionary = p.model
 		if (model.parts as Array).is_empty():
-			var own := (p.piece as MDS25DScatterPiece).scene.instantiate() as Node3D if (p.piece as MDS25DScatterPiece).scene else (model.node as Node3D).duplicate() as Node3D
-			if own:
-				own.transform = p.transform * own.transform
-				holder.add_child(own, true)
+			holder.add_child(_single(p), true)
 			continue
 		var id: int = (model.node as Node).get_instance_id()
 		if not numbers.has(id):

@@ -39,6 +39,8 @@ var _switches := {} ## kit property -> CheckBox
 var _play: CheckBox
 var _said: Label
 var _checks: Label
+## Baking and the changes to single pieces.
+var pieces: MDS25DPiecePanel
 
 func _init(preview: MDS25DPreview = null) -> void:
 	_preview = preview
@@ -85,6 +87,8 @@ func _init(preview: MDS25DPreview = null) -> void:
 	_simple = VBoxContainer.new()
 	_body.add_child(_simple)
 	_build_controls()
+	pieces = MDS25DPiecePanel.new(self, preview)
+	_body.add_child(pieces)
 	_checks = _note()
 	_body.add_child(_checks)
 	refresh()
@@ -233,6 +237,7 @@ func refresh() -> void:
 		_room = ""
 		_simple.visible = false
 		_checks.text = ""
+		pieces.refresh()
 		_say("Open a room of your world to give it a biome: double-click it on the map in the MetDevSys tab.")
 		return
 	var area := world.get_room_area(id)
@@ -269,6 +274,7 @@ func refresh() -> void:
 		for key: String in _switches:
 			(_switches[key] as CheckBox).set_pressed_no_signal(bool(style.kit.get(key)))
 	_fill = false
+	pieces.refresh()
 	_checks.text = "\n".join(notes())
 
 ## Tells what a click did; an empty line takes no room.
@@ -294,6 +300,7 @@ func notes() -> PackedStringArray:
 	if not from.is_empty() and not MDS25DBiomePlaces.plays_3d(world):
 		out.append("The game still shows this world flat. Tick Play in 3D to change that.")
 	out.append_array(MDS25DRoomChecks.check(_preview.room(), _preview.shown_style, world, _room, _preview.shown_pieces))
+	out.append_array(pieces.notes())
 	return out
 
 # --- What is changed ----------------------------------------------------------------------------------
