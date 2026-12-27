@@ -194,6 +194,14 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   moves the ruins and ledge blocks once; a kit saved without it looks as it did. A rule of your own
   draws from `ctx.rng`.
 
+  **A kit for each area:** save a room style with its kit as a `.tres` and name it with the value
+  `room_style_3d` on a room, an area or the world (`"room_style_3d": "res://areas/fen_style.tres"`,
+  or the `mds25d_place_style` MCP tool). A room's wins over its area's, that over the world's, and
+  that over the view's `room_style`. It goes for the room's water too. The 2.5D dock shows the room in
+  it, and names it under the picture. A file that isn't a room style gives a warning, and the next one
+  in that order is used. In code: `world.set_area_value("Fen", "room_style_3d", path)`, then
+  `MDS25DView.rebuild_rooms()`; `room_style_of(id)` says which one a room has.
+
   `MDS25DRoomKit.built_in_rules()` gives the five, to start a list from in code. A script that
   extends `MDS25DRoomKit` and overrides `dress()` works as before.
 - **Large rooms:** the ground is merged into chunks (`MDS25DRoomStyle.chunk_size`, 2048 px), each
@@ -380,7 +388,9 @@ view, and **Toon** tries the art style. When the room has its own 3D scene (the 
 `scene_3d`), the dock shows that scene, with the room's 2D collision drawn over it on the play plane
 (solid ground in cyan, one-way platforms in yellow) so you can line the model up with where the
 player walks. **Room's 3D scene** switches back to the ground built from collision, and
-**Collision** hides the outline. **Make collision** makes the room's collision from its 3D scene
+**Collision** hides the outline. A room built from its collision shows in the style and kit its
+place names (`room_style_3d`); one set only on the game's `MDS25DView` isn't known here, so such a
+room shows as plain blocks. **Make collision** makes the room's collision from its 3D scene
 (see Collision from the 3D scene above; Ctrl+Z takes it back). A missing file, or a scene that isn't 3D, falls back to the built
 ground with a note. `MDS25DPath`, `MDS25DProp` and `MDS25DObject` have their own
 icons, and paths and props draw where they are in the 2D editor.
@@ -411,6 +421,8 @@ the editor, `godot --headless --path . --script res://addons/MDS25D/mcp/mds25d_m
   collision or meshes; `depth`: where the play plane is cut).
 - `mds25d_area`: an area as a ring (`ring`), the 3D scene behind its rooms (`backdrop`) and its own light
   (`look`), or a room's `look`.
+- `mds25d_place_style`: makes a room style (`path`, `set`, `kit`: a preset or a kit `.tres`) and gives
+  it to a room, an area or the world (`use`).
 - `mds25d_background`: the animated 3D background preset of a room, an area or the world
   (`auto`, `none`, or a preset), and what a room shows.
 - `mds25d_add_hazard`: a hazard in a room: its look, size, control (always, timed, flag, manual)

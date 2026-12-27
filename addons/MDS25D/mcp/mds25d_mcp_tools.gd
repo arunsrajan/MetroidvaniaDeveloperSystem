@@ -113,6 +113,9 @@ func _register() -> void:
 	_add("mds25d_atmosphere", "The light and air of a place (MDS25DAtmosphere, a .tres): makes or changes one at path (set: its properties, such as sky_high, sky_mid, sky_low, sun_color, sun_energy, sun_angles [down, side], fill_color, ambient_color, player_light, haze_color, haze_begin, haze_end, haze, exposure, saturation, contrast, glow, drift (%s), drift_amount, shafts, gusts; from: start from another), and gives it to a room, an area or the whole world (use: a path, \"\" for none, or a list [{when: MDS conditions, use: path}, {use: path}] of which the first met counts). The game blends from one to the next." % ", ".join(MDS25DAtmosphere.DRIFTS), AUTHOR,
 		{"path": S.text("res://....tres to make or change"), "from": S.text("res://....tres to start from"), "set": S.any_object("{property: value}"),
 			"world": _world_schema(), "room": S.text(), "area": S.text(), "use": {"description": "A path, \"\" or a list of {when, use}"}}, [], _atmosphere)
+	_add("mds25d_place_style", "The room style and kit of a place, so areas can look different (the value room_style_3d: an MDS25DRoomStyle .tres): makes or changes one at path (set: its properties, such as depth_back, depth_front, platform_depth, back_wall; kit: a preset (%s), an MDS25DRoomKit .tres as mds25d_room_kit's save_as makes, or off; from: start from another), and gives it to a room, an area or the whole world (use: its path, \"\" takes it away). A room's wins over its area's, that over the world's, that over the view's own (mds25d_room_style). Replies with the place's own value, and for a room what is shown." % ", ".join(MDS25DRoomKit.PRESETS), AUTHOR,
+		{"path": S.text("res://....tres to make or change"), "from": S.text("res://....tres to start from"), "set": S.any_object("{property: value}"), "kit": S.text("A preset, a .tres or off"),
+			"world": _world_schema(), "room": S.text(), "area": S.text(), "use": S.text("A path, or \"\"")}, [], _place_style)
 	_add("mds25d_wind", "How the wind blows in a room, an area or the whole world (the value wind_25d): strength 0 to 1; with flag (MDS conditions, commas for several) it is still until they are met, then rises over rise_time s, delay s later. Painted grass, leaves, clouds and drifting seeds follow it. clear: takes the value away.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "area": S.text(), "strength": S.number("", 0.0, 1.0), "still": S.number("", 0.0, 1.0), "flag": S.text(), "rise_time": S.number("", 0.0, 60.0), "delay": S.number("", 0.0, 60.0), "clear": S.boolean()}, [], _wind)
 	_add("mds25d_hushed", "Holds an enemy of a room in glass (MDS25DHushed round it): grey in 3D, cracking as it is hit, and free, alive and in colour once beaten. set: its properties: model and height (the freed creature), after (WANDER, RUN_OFF, FLY_OFF, STAND), stays, wander, speed, flag, counter, glass_color, light_color, glass_size, free_depth. The enemy's respawn is set to NEVER (keep_respawn: true leaves it).", AUTHOR,
@@ -1055,6 +1058,63 @@ func _atmosphere(args: Dictionary, _report: Callable) -> Dictionary:
 		out.merge(_place_info(args, MDS25DAtmosphere.ROOM_KEY))
 	return out
 
+func _place_style(args: Dictionary, _report: Callable) -> Dictionary:
+	var out := {}
+	if _has_any(args, ["set", "kit", "from"]) and not args.has("path"):
+		return ctx.fail("bad_arguments", "set, kit and from change a style: give its path.")
+	if args.has("path"):
+		var path := MDSMcpGuard.normalize(str(args.path))
+		if path.is_empty() or path.get_extension() != "tres":
+			return ctx.fail("bad_arguments", "path must be a .tres path inside res://.")
+		var from := str(args.get("from", path))
+		var style: MDS25DRoomStyle
+		if args.has("from") or ResourceLoader.exists(path):
+			style = _resource(from, "MDS25DRoomStyle") as MDS25DRoomStyle
+			if not style:
+				return ctx.error
+		style = style.duplicate() as MDS25DRoomStyle if style else MDS25DRoomStyle.new()
+		var values := MDSMcpValues.new()
+		if not values.set_all(style, args.get("set", {})):
+			return ctx.fail("bad_value", values.error)
+		if args.has("kit"):
+			var name := str(args.kit)
+			if name == "off":
+				style.kit = null
+			elif MDS25DRoomKit.PRESETS.has(name):
+				style.kit = MDS25DRoomKit.preset(name)
+			else:
+				style.kit = _resource(name, "MDS25DRoomKit") as MDS25DRoomKit
+				if not style.kit:
+					return ctx.error
+		style = _save_as(style, path) as MDS25DRoomStyle
+		if not style:
+			return ctx.error
+		out.path = path
+		out.style = _room_info(style)
+	if args.has("use"):
+		var use := str(args.use)
+		if not use.is_empty():
+			if not _resource(use, "MDS25DRoomStyle"):
+				return ctx.error
+			use = MDSMcpGuard.normalize(use)
+		var bad := _set_place_value(args, MDS25DView.ROOM_STYLE_KEY, use if not use.is_empty() else null)
+		if not bad.is_empty():
+			return bad
+	if out.is_empty() or args.has("use"):
+		var world := ctx.read_world(args)
+		if not world:
+			return ctx.error
+		var room := str(args.get("room", ""))
+		if not room.is_empty() and not ctx.has_room(world, room):
+			return ctx.error
+		if room.is_empty() and args.has("area") and not world.get_areas().has(str(args.area)):
+			return ctx.fail("area_not_found", "The world has no area %s." % args.area, "mds_world_get lists the areas.")
+		out.merge(_place_info(args, MDS25DView.ROOM_STYLE_KEY))
+		if not room.is_empty():
+			var shown := MDS25DView.place_style(world, room)
+			out.shown = _file_of(shown) if shown else "the view's own"
+	return out
+
 func _wind(args: Dictionary, _report: Callable) -> Dictionary:
 	if bool(args.get("clear", false)):
 		var gone := _set_place_value(args, MDS25DWind.ROOM_KEY, null)
@@ -1390,6 +1450,7 @@ func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
 					var av: Variant = world.get_room_value(str(args.room), MDS25DView.ROOM_ANIM_KEY, {})
 					room.animations = MDS25DSceneAnimations.describe(inst, av if av is Dictionary else {})
 					inst.free()
+			room.room_style_3d = str(world.get_room_value(str(args.room), MDS25DView.ROOM_STYLE_KEY, ""))
 			room.background_3d = str(world.get_room_value(str(args.room), MDS25DView.ROOM_BACKGROUND_KEY, ""))
 			p = world.get_scene_path(str(args.room))
 		else:

@@ -26,7 +26,7 @@ func _run() -> void:
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_place_style", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -381,6 +381,24 @@ func _game_view_then(test: Callable) -> bool:
 	_free_owner(v)
 	return r
 
+func _place_style_tool() -> void:
+	var path := WORK + "/fen_style.tres"
+	var r: Dictionary = await ok("mds25d_place_style", {"world": WORLD, "path": path, "set": {"depth_back": 5}, "kit": "temple", "area": "A", "use": path})
+	var style := load_fresh(path) as MDS25DRoomStyle
+	check(style and is_equal_approx(style.depth_back, 5.0) and style.kit and style.kit.stone_color == MDS25DRoomKit.preset("temple").stone_color, "a room style with a kit is made (%s)" % r)
+	check(r.value == path and MDSWorld.load_world(WORLD).get_areas().A.get(MDS25DView.ROOM_STYLE_KEY) == path, "...and given to an area, in the world file")
+	r = await ok("mds25d_place_style", {"path": path, "set": {"depth_front": 1}, "kit": WORK + "/kit.tres"})
+	style = load_fresh(path) as MDS25DRoomStyle
+	check(is_equal_approx(style.depth_back, 5.0) and is_equal_approx(style.depth_front, 1.0) and r.style.kit.file == WORK + "/kit.tres", "changing one keeps the rest, and shares a saved kit (%s)" % r.style.kit.file)
+	r = await ok("mds25d_place_style", {"world": WORLD, "room": "R1"})
+	check(r.value == null and r.shown == path, "a room with none shows its area's (%s)" % r)
+	await refused("mds25d_place_style", {"world": WORLD, "area": "A", "use": WORK + "/kit.tres"}, "not_found")
+	await refused("mds25d_place_style", {"world": WORLD, "area": "Nope", "use": path}, "area_not_found")
+	await refused("mds25d_place_style", {"path": path, "kit": "marzipan"}, "not_found")
+	await refused("mds25d_place_style", {"kit": "temple"}, "bad_arguments")
+	r = await ok("mds25d_place_style", {"world": WORLD, "area": "A", "use": ""})
+	check(r.value == null, "\"\" takes it away")
+
 func _open_air_tools() -> void:
 	var path := WORK + "/dusk.tres"
 	var r: Dictionary = await ok("mds25d_atmosphere", {"world": WORLD, "path": path, "set": {"sky_high": "#203050", "sun_angles": [12, 140], "drift": "embers"}, "area": "A", "use": path})
@@ -393,6 +411,7 @@ func _open_air_tools() -> void:
 	check(r.value is Array and r.value.size() == 2, "a room can have one for each time of its story")
 	await refused("mds25d_atmosphere", {"path": path, "set": {"drift": "frogs"}}, "bad_value")
 	await refused("mds25d_atmosphere", {"world": WORLD, "area": "A", "use": "res://nope.tres"}, "not_found")
+	await _place_style_tool()
 	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "flag": "bell", "rise_time": 3})
 	check(r.value.flag == "bell" and r.value.rise_time == 3.0, "an area's wind waits for its flag (%s)" % r)
 	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "clear": true})

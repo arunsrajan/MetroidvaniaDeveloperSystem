@@ -46,6 +46,9 @@ const ROOM_ANIM_KEY := "scene_3d_animations"
 const ROOM_BACKGROUND_KEY := "background_3d"
 ## The area's, or the room's, own light: see [MDS25DLook].
 const LOOK_KEY := "look_3d"
+## The room, area or world value naming an [MDS25DRoomStyle] of its own (a path), with its kit: a
+## room's wins over its area's, that over the world's, and that over [member room_style].
+const ROOM_STYLE_KEY := "room_style_3d"
 ## The area's 3D scene that stands behind all its rooms while the player is in one of them (the far side
 ## of a tower's hollow, mountains): [code]{"scene": "res://....glb", "at": [x, y], "depth": m,
 ## "animations": {...}, "shadows": false}[/code]. Its origin is at [code]at[/code] (px on the map;
@@ -73,7 +76,8 @@ enum ViewProjection { PERSPECTIVE, ORTHOGRAPHIC }
 @export_range(0.0, 60.0, 0.5) var tilt := 0.0
 ## One look for all the 3D: toon bands of light and an outline. Empty: Godot's own shading.
 @export var art_style: MDS25DArtStyle
-## How rooms without a 3D scene are built.
+## How rooms without a 3D scene are built. A room, its area or the world can have its own (the value
+## [code]room_style_3d[/code]).
 @export var room_style: MDS25DRoomStyle
 ## Hide the room's flat ground (it still collides).
 @export var hide_2d_ground := true
@@ -232,8 +236,9 @@ var _by_player: OmniLight3D
 var _room_nodes: Dictionary = {} ## room id -> the 2D room node it was built from
 var _backgrounds: Dictionary = {} ## room id -> MDS25DBackground
 var _warm_bg: Dictionary = {} ## room id -> its MDS25DBackground made ahead, unseen
-var _open_style: MDS25DRoomStyle ## room_style without its back wall, for rooms with a 3D background
-var _open_style_of: MDS25DRoomStyle
+var _open_styles := {} ## MDS25DRoomStyle -> it without its back wall, for rooms with a 3D background
+var _place_styles := {} ## path -> MDS25DRoomStyle: those of places, kept loaded once used
+var _bad_styles := {} ## the paths of styles warned of
 var _warm: Dictionary = {} ## room id -> {path, node}: a gate room's 3D scene, ready and unseen
 var _warming: Dictionary = {} ## room id -> MDSBackgroundLoad of its 3D scene
 var _enemy_rooms: Array = [] ## room ids whose enemies' 3D bodies are still to make ahead
@@ -471,14 +476,56 @@ func _steady() -> void:
 
 ## The value [param key] of room [param id], else its area's, else the world's (null: none has it).
 func place_value(id: String, key: String) -> Variant:
-	if not game or not game.world:
-		return null
-	var v: Variant = game.world.get_room_value(id, key, null)
-	if v == null:
-		var area := game.world.get_room_area(id)
+	var all := place_values(game.world if game else null, id, key)
+	return all[0] if not all.is_empty() else null
+
+## The values [param key] that count for room [param id] of [param world] (an [MDSWorld], or null),
+## the one that wins first: its own, its area's, the world's, without those not set.
+static func place_values(world: Object, id: String, key: String) -> Array:
+	var out: Array = []
+	if not world:
+		return out
+	if world.has_method(&"get_room_value"):
+		out.append(world.call(&"get_room_value", id, key, null))
+	if world.has_method(&"get_room_area") and world.has_method(&"get_areas"):
+		var area := str(world.call(&"get_room_area", id))
 		if not area.is_empty():
-			v = (game.world.get_areas().get(area, {}) as Dictionary).get(key)
-	return v if v != null else game.world.get_setting(key, null)
+			out.append(((world.call(&"get_areas") as Dictionary).get(area, {}) as Dictionary).get(key))
+	if world.has_method(&"get_setting"):
+		out.append(world.call(&"get_setting", key, null))
+	return out.filter(func(v: Variant) -> bool: return v != null)
+
+## The room style the places of room [param id] of [param world] name ([constant ROOM_STYLE_KEY]), or
+## null: none does. One that can't be loaded is passed over for the next, and its path added to
+## [param bad]. The game and the editor's preview both ask here, so they agree.
+static func place_style(world: Object, id: String, bad: Array = []) -> MDS25DRoomStyle:
+	for v: Variant in place_values(world, id, ROOM_STYLE_KEY):
+		if v is MDS25DRoomStyle:
+			return v
+		var path := str(v)
+		if path.is_empty():
+			continue
+		var style := load(path) as MDS25DRoomStyle if ResourceLoader.exists(path) else null
+		if style:
+			return style
+		bad.append(path)
+	return null
+
+## How room [param id] is built from its collision: the style its places name ([constant
+## ROOM_STYLE_KEY]), else [member room_style]. After changing one while the game runs, call
+## [method rebuild_rooms].
+func room_style_of(id: String) -> MDS25DRoomStyle:
+	var bad: Array = []
+	var style := place_style(game.world if game else null, id, bad)
+	for path: String in bad:
+		if not _bad_styles.has(path):
+			_bad_styles[path] = true
+			push_warning("MDS25DView: %s (%s of room %s) is not an MDS25DRoomStyle; the next one is used." % [path, ROOM_STYLE_KEY, id])
+	if not style:
+		return room_style
+	if not style.resource_path.is_empty():
+		_place_styles[style.resource_path] = style
+	return style
 
 ## The atmosphere of room [param id] as things stand (null: none).
 func atmosphere_of(id: String) -> MDS25DAtmosphere:
@@ -813,13 +860,18 @@ func warm_rooms(ids: Array) -> void:
 	if not _warming.is_empty():
 		_pump_warm()
 
-## The files room [param id] needs loaded before it is put in around the player: its 3D scene, and what
-## stands behind its area.
+## The files room [param id] needs loaded before it is put in around the player: its 3D scene, what
+## stands behind its area and the room styles its places name.
 func _stream_files_of(id: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for path: String in [scene_path_of(id), backdrop_of(id).get("scene", "")]:
 		if not path.is_empty():
 			out.append(path)
+	for v: Variant in place_values(game.world if game else null, id, ROOM_STYLE_KEY):
+		if v is String and not v.is_empty():
+			out.append(v)
+			if ResourceLoader.exists(v):
+				break
 	return out
 
 ## The 3D scene room [param id] names ([constant ROOM_SCENE_KEY]), or "".
@@ -1015,13 +1067,13 @@ func build_room(id: String, room: Node2D) -> Node3D:
 			return n3
 		push_warning("MDS25DView: %s of room %s is not a 3D scene; the room is built from its collision." % [path, id])
 	var bounds := game.world.get_room_bounds(id) if game and game.world else Rect2()
-	var style := room_style
+	var style := room_style_of(id)
 	if background_3d and background_replaces_wall and style and style.back_wall and background_preset_of(id) != "none":
-		if not _open_style or _open_style_of != style:
-			_open_style = style.duplicate() as MDS25DRoomStyle
-			_open_style.back_wall = false
-			_open_style_of = style
-		style = _open_style
+		if not _open_styles.has(style):
+			var open := style.duplicate() as MDS25DRoomStyle
+			open.back_wall = false
+			_open_styles[style] = open
+		style = _open_styles[style]
 	var built := MDS25DRoomBuilder.build(room, style, pixels_per_metre, bounds, mapping)
 	built.name = "Room3D_%s" % id
 	return built
@@ -1074,8 +1126,10 @@ static func make_props(room: Node, map: MDS25DMapping) -> Node3D:
 
 ## The room's water in 3D under [param built] ([MDS25DWater]); how many pools and falls.
 func _add_water(room: Node, built: Node3D) -> int:
-	var back := water_depth_back if water_depth_back >= 0.0 else (room_style.depth_back if room_style else 3.0)
-	var front := water_depth_front if water_depth_front >= 0.0 else (room_style.depth_front if room_style else 0.6)
+	var id: Variant = _room_nodes.find_key(room)
+	var style := room_style_of(id) if id is String else room_style
+	var back := water_depth_back if water_depth_back >= 0.0 else (style.depth_back if style else 3.0)
+	var front := water_depth_front if water_depth_front >= 0.0 else (style.depth_front if style else 0.6)
 	var holder := MDS25DWater.make(room, mapping, back, front, waterfall_depth)
 	if not holder:
 		return 0

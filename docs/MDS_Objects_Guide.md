@@ -6846,7 +6846,7 @@ With MDS-SRP running (`MDSPipeline`), the 3D world is drawn inside the pipeline'
 | `view_angle` | float (range) | `30.0` | The camera's perspective, top to bottom (degrees): small is flat, large is deep. |
 | `tilt` | float (range) | `0.0` | With ORTHOGRAPHIC: how far the camera looks down (degrees; 0 straight on). The 3D world is stretched up to match (`MDS25DMapping`), so the play plane still lines up with the 2D game. |
 | `art_style` | MDS25DArtStyle |  | One look for all the 3D: toon bands of light and an outline. Empty: Godot's own shading. |
-| `room_style` | MDS25DRoomStyle |  | How rooms without a 3D scene are built. |
+| `room_style` | MDS25DRoomStyle |  | How rooms without a 3D scene are built. A room, its area or the world can have its own (the value `room_style_3d`). |
 | `hide_2d_ground` | bool | `true` | Hide the room's flat ground (it still collides). |
 | `hide_2d_backgrounds` | bool | `true` | Hide the 2D backgrounds (parallax, animated backgrounds, backdrops): they would be drawn over the 3D world. The room's animated background comes back in 3D as the far sky of `background_3d`. |
 | `auto_models` | PackedStringArray | `["player", "enemy", "boss"]` | Bodies in these groups get an `MDS25DModel` (the built-in figure) if they have none. |

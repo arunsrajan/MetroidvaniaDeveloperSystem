@@ -3,7 +3,7 @@ class_name MDS25DPreview
 extends VBoxContainer
 ## The 2.5D preview dock: the room open in the 2D editor, shown in 3D as the game will show it
 ## (its own 3D scene when the world names one, [constant MDS25DView.ROOM_SCENE_KEY], else its ground
-## built from collision; its props, depth path, objects and lights; curved where its area is a ring,
+## built from collision in the style its places name, [constant MDS25DView.ROOM_STYLE_KEY]; its props, depth path, objects and lights; curved where its area is a ring,
 ## [method MDSWorld.get_area_ring]), from the 2D
 ## editor's own view or framing the whole room. Perspective or orthographic with a tilt, as the
 ## world sets them; changing them here is only for looking (the world's settings: Project >
@@ -27,6 +27,7 @@ const REBUILD_DELAY := 0.4
 var viewport: SubViewport
 var camera: MDS25DCamera
 var mapping := MDS25DMapping.new()
+## How rooms are built where the world names no style of its own ([constant MDS25DView.ROOM_STYLE_KEY]).
 var style := MDS25DRoomStyle.new()
 var art_style: MDS25DArtStyle
 ## The world of the room shown (an [MDSWorld], or null): where its 3D scene is named.
@@ -210,6 +211,16 @@ func ring_width() -> float:
 	if id.is_empty() or not world.has_method(&"get_area_ring"):
 		return 0.0
 	return (world.call(&"get_area_ring", str(world.call(&"get_room_area", id))) as Vector2).y
+
+## The room shown in the world's own size, where it stands in the editor (px): what the game builds it
+## by, so a kit's arches and ruins stand where they will. Empty when the world has none.
+func _world_bounds() -> Rect2:
+	var id := room_id()
+	if id.is_empty() or not world.has_method(&"get_room_bounds"):
+		return Rect2()
+	var r: Rect2 = world.call(&"get_room_bounds", id)
+	r.position += (_room as Node2D).global_position - (world.call(&"get_origin", id) as Vector2)
+	return r
 
 ## How the room's 3D scene animates, from the world ([constant MDS25DView.ROOM_ANIM_KEY]; {} when unset).
 func animation_settings() -> Dictionary:
@@ -602,7 +613,13 @@ func rebuild() -> void:
 			if overlay:
 				_content.add_child(overlay)
 	else:
-		built = MDS25DRoomBuilder.build(_room, style, mapping.ppm, Rect2(), mapping)
+		var bad: Array = []
+		var own := MDS25DView.place_style(world, room_id(), bad) if not room_id().is_empty() else null
+		built = MDS25DRoomBuilder.build(_room, own if own else style, mapping.ppm, _world_bounds() if own else Rect2(), mapping)
+		if own:
+			note += ", style %s" % (own.resource_path.get_file() if not own.resource_path.is_empty() else "of its own")
+		for file: String in bad:
+			note += ", %s is not a room style" % file.get_file()
 		_content.add_child(built)
 	var props := MDS25DView.make_props(_room, mapping)
 	if props:
