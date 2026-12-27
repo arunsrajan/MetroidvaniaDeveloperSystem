@@ -187,6 +187,34 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   publish `pillars`), and `reserve()` keeps a place that later rules check with `is_free()` (the
   supports reserve their pillars). The built-in rules don't check: they build what they always have.
 
+  **Scattering pieces:** `MDS25DScatterRule` strews rocks, grass, crystals, trees or your own scenes over
+  a room's floors, walls or ceilings, or behind it (`surface`). No kit has it by itself. Start a kit's
+  `rules` with the built-in ones and add one after them for each surface or kind of thing:
+
+  ```gdscript
+  kit.rules = MDS25DRoomKit.built_in_rules()
+  var rocks := MDS25DScatterRule.new()
+  var rock := MDS25DScatterPiece.new()
+  rock.prop = "rock" # or rock.scene = preload("res://...")
+  rock.size = 0.6
+  rocks.pieces = [rock]
+  rocks.density = 8.0 # per 1000 px
+  kit.rules.append(rocks)
+  ```
+
+  Each `MDS25DScatterPiece` has a `weight`, how often it is picked next to the others. The rule sets how
+  many there are (`density`), how far apart (`spacing`) and from the ends of the floor
+  (`edge_distance`), how deep (`depth_near`, `depth_far`), and their size, turn and lean at random
+  (`scale_min`, `scale_max`, `turn`, `lean`). They stay behind where the player walks unless
+  `in_front` is on, keep off doors, benches, hazards and pickups (`keep_clear`) and the kit's pillars,
+  and never poke into other ground. They always pick on their own, so adding a rule moves nothing
+  else; give a second one on the same surface another `seed_offset`. Pieces made only of meshes are
+  drawn many at once (`MultiMesh`, one for each `chunk_size` square); those with scripts, animations or
+  lights are nodes of their own, so keep them few. Built-in props come in `variants`, each drawn on
+  its own. In a rule of your own, `ctx.objects()` lists the places of doors and the like,
+  `ctx.in_ground()` says whether a shape would poke into the ground, and `result(&"scatter")` has what
+  was strewn.
+
   **A seed for each rule:** by default the steps share one row of random picks, so taking the ledges
   away also moves the ruins. Turn on the kit's `separate_seeds` and each rule picks on its own, from
   the kit's `seed`, what kind of rule it is and its `seed_offset`: changing or reordering the others
@@ -414,7 +442,8 @@ the editor, `godot --headless --path . --script res://addons/MDS25D/mcp/mds25d_m
 - `mds25d_room_kit`: the room kit on the room style: a preset (`sandstone`, `castle`, `temple`, or
   `off`), each of its colors, sizes and switches, and your own 3D scenes or textures for its pieces
   (`""` for the built-in one); `rules` sets its steps (`[{"rule": "arcade"}, {"rule":
-  "res://lantern_rule.tres"}]`; `[]`: the built-in ones); `separate_seeds` gives each its own
+  "res://lantern_rule.tres"}]`; `[]`: the built-in ones; `{"rule": "scatter", "surface": "floor", "pieces": [{"prop": "rock"}],
+  "density": 8}` strews pieces); `separate_seeds` gives each its own
   random picks; `use` and `save_as` share a `.tres`.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_room_collision`: a room's 2D collision made from its own 3D scene (`source`: auto,

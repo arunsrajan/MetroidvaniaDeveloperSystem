@@ -42,6 +42,8 @@ static func build(ctx: MDS25DBuildContext, mat: Material, wall_mat: Material) ->
 		# Only where both edge pillars stand on the same floor: a room, not a slanted sheet.
 		if kit.inner_walls and bottoms[0] > under and bottoms[xs.size() - 1] > under and absf(bottoms[0] - bottoms[xs.size() - 1]) <= kit.support_width:
 			var wall := PackedVector2Array([Vector2(xl, under), Vector2(xr, under), Vector2(xr, bottoms[xs.size() - 1]), Vector2(xl, bottoms[0])])
+			# What stands on the floor behind it would not show.
+			ctx.reserve(MDS25DRoomBuilder._rect(wall), Vector2(minf(-ctx.style.depth_back, z.x - 0.15), z.x))
 			MDS25DRoomBuilder.add_prism(walls, wall, mapping, z.x - 0.15, z.x, kit.inner_color, kit.inner_color, true, cuts)
 		# Arches between the pillars under the platform, as an arcade holding it up.
 		for k in xs.size() - 1:

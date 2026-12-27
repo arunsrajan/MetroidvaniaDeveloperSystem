@@ -37,7 +37,23 @@ func apply(node: Node, room := false) -> int:
 	for mi in MDS25DShapes.meshes_of(node):
 		_style(mi, room)
 		n += 1
+	for c in node.find_children("*", "MultiMeshInstance3D", true, false):
+		if c.has_meta(MDS25DScatterRule.META):
+			_style_many(c as MultiMeshInstance3D, room)
+			n += 1
 	return n
+
+## Styles what an [MDS25DScatterRule] draws many at once.
+func _style_many(mi: MultiMeshInstance3D, room: bool) -> void:
+	var with_outline := outline and outline_width > 0.0 and (outline_rooms or not room)
+	if mi.material_override:
+		mi.material_override = to_style(mi.material_override, with_outline)
+		return
+	var mesh := mi.multimesh.mesh.duplicate() as Mesh
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i)
+		mesh.surface_set_material(i, to_style(m if m else StandardMaterial3D.new(), with_outline))
+	mi.multimesh.mesh = mesh
 
 func _style(mi: MeshInstance3D, room: bool) -> void:
 	if not mi.mesh:

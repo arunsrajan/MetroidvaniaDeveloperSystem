@@ -193,6 +193,14 @@ func _view_tools() -> void:
 	check(r.room_style.kit.separate_seeds == true and (load(WORK + "/kit.tres") as MDS25DRoomKit).separate_seeds, "...or each has its own")
 	r = await ok("mds25d_room_kit", {"game": GAME, "rules": []})
 	check(r.room_style.kit.rules == [], "[] goes back to the built-in rules")
+	r = await ok("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "borders"}, {"rule": "scatter", "surface": "ceiling", "density": 12, "lean": 10, "pieces": [{"prop": "stalagmite", "size": 0.6, "weight": 3}, {"scene": HERO}]}]})
+	var strewn := (load(WORK + "/kit.tres") as MDS25DRoomKit).rules[1] as MDS25DScatterRule
+	check(strewn and strewn.surface == MDS25DScatterRule.Surface.CEILING and is_equal_approx(strewn.density, 12.0) and strewn.pieces.size() == 2 and strewn.pieces[0].prop == "stalagmite" and strewn.pieces[1].scene.resource_path == HERO, "a scatter rule is set with its pieces")
+	var told: Dictionary = r.room_style.kit.rules[1]
+	check(told.rule == "scatter" and told.surface == "ceiling" and told.pieces[0].weight == 3.0 and told.pieces[1].scene == HERO, "...and read back (%s)" % told)
+	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "ledges", "density": 3}]}, "bad_arguments")
+	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "scatter", "pieces": [{"prop": "gargoyle"}]}]}, "bad_arguments")
+	await ok("mds25d_room_kit", {"game": GAME, "rules": []})
 	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "gargoyles"}]}, "not_found")
 	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": WORK + "/kit.tres"}]}, "not_found")
 	await refused("mds25d_room_kit", {"game": GAME, "preset": "off", "rules": []}, "bad_arguments")

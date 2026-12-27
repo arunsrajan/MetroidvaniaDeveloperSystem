@@ -157,7 +157,8 @@ static func preset(name: String) -> MDS25DRoomKit:
 			k.rock_color = Color("#80695a")
 	return k
 
-## The built-in rule called [param name] (one of [constant BUILT_IN_RULES]), or null.
+## The built-in rule called [param name] (one of [constant BUILT_IN_RULES], or [code]scatter[/code], which
+## no kit runs by itself: [MDS25DScatterRule]), or null.
 static func built_in_rule(name: String) -> MDS25DRule:
 	match name:
 		"borders":
@@ -170,6 +171,8 @@ static func built_in_rule(name: String) -> MDS25DRule:
 			return MDS25DArcadeRule.new()
 		"ruins":
 			return MDS25DRuinsRule.new()
+		"scatter":
+			return MDS25DScatterRule.new()
 	return null
 
 ## The rules a kit without [member rules] of its own runs: every built-in one, in order. Start from
@@ -189,6 +192,7 @@ func dress(solids: Array, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25D
 	ctx.kit = self
 	ctx.root = Node3D.new()
 	ctx.root.name = "Kit"
+	ctx.room = MDS25DRoomBuilder._room
 	ctx.solids = solids
 	ctx.bounds = bounds
 	ctx.style = style

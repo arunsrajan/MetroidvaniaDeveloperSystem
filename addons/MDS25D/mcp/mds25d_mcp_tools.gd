@@ -76,7 +76,12 @@ func _register() -> void:
 			"ruins": S.boolean(), "ruin_density": S.number("per 1000 px", 0.0, 64.0), "ruin_depth": S.number("", 0.0, 200.0), "ruin_depth_far": S.number("", 0.0, 200.0),
 			"ruin_color": S.text(), "ruin_scenes": S.array(S.text()),
 			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(), "separate_seeds": S.boolean("Each rule picks at random on its own, so changing one leaves the others where they were"),
-			"rules": S.array(S.object({"rule": S.text("%s, or an MDS25DRule .tres" % ", ".join(MDS25DRoomKit.BUILT_IN_RULES)), "enabled": S.boolean(), "seed_offset": S.integer()}, ["rule"])),
+			"rules": S.array(S.object({"rule": S.text("%s, scatter, or an MDS25DRule .tres" % ", ".join(MDS25DRoomKit.BUILT_IN_RULES)), "enabled": S.boolean(), "seed_offset": S.integer(),
+				"pieces": S.array(S.object({"prop": S.choice(MDS25DShapes.PROPS), "scene": S.text("res://... a 3D scene, in place of prop"), "size": S.number("Height, m", 0.0, 50.0), "color": S.text(), "weight": S.number("", 0.0, 100.0), "variants": S.integer("", 1, 8)})),
+				"surface": S.choice(SCATTER_SURFACES), "density": S.number("per 1000 px", 0.0, 500.0), "spacing": S.number("px", 0.0, 2048.0), "edge_distance": S.number("px", 0.0, 1024.0),
+				"depth_near": S.number("m behind the play plane", -10.0, 200.0), "depth_far": S.number("", -10.0, 200.0), "in_front": S.boolean(), "scale_min": S.number("", 0.05, 10.0), "scale_max": S.number("", 0.05, 10.0),
+				"turn": S.number("degrees", 0.0, 180.0), "lean": S.number("degrees", 0.0, 90.0), "follow_slope": S.boolean(), "sink": S.number("px", 0.0, 512.0), "shadows": S.boolean(),
+				"keep_clear": S.number("px, -1: off", -1.0, 1024.0), "keep_place": S.boolean()}, ["rule"], "The settings after seed_offset are the scatter rule's (MDS25DScatterRule): pieces strewn over a surface")),
 			"use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_kit)
 	_add("mds25d_model", "Gives the player, an enemy, a boss or any 2D body a 3D look (MDS25DModel under it), or changes it: model (a 3D scene; \"\" for the built-in figure), animations (a state, attack id or fight move's animation name, as it reports states and fight_moves -> the model's animation, one embedded in its .fbx, .glb, .gltf or .blend, as it reports model_animations; replaces the map), loop_moves (movement states loop even when the file's animation doesn't), animation_fps (frames a second the animation shows at, 0: smooth; 8 to 12 holds poses as hand-drawn animation does), animation_fps_by_state (state -> its own frames a second, Attack for every attack, 0 or left out: animation_fps; replaces the map), animation_speed (1: as made), height px, offset px, depth m, turn_time s, hide_2d_visual, model_faces_right, the built-in figure's color, limb_color and glow, and attachments (things held or worn; replaces the list). Checks the model and says which animation each state plays. Body: node in a room (mds_room_items) or in a scene (default its root).", AUTHOR,
 		where.merged({"node": S.text("The body, a node path; default the root"), "model": S.text(SCENE_3D_HELP + ", or \"\""), "animations": S.any_object("{state: animation name}"),
@@ -429,6 +434,13 @@ const KIT_KEYS := {"stone_color": ["stone_color", "color"], "top_color": ["top_c
 	"ruin_depth": ["ruin_depth", "float"], "ruin_depth_far": ["ruin_depth_far", "float"], "ruin_color": ["ruin_color", "color"],
 	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"], "separate_seeds": ["separate_seeds", "bool"]}
 const RULE_KEYS := {"enabled": ["enabled", "bool"], "seed_offset": ["seed_offset", "int"]}
+const SCATTER_SURFACES := ["floor", "wall", "ceiling", "background"]
+## The settings of an [MDS25DScatterRule], next to its pieces and surface.
+const SCATTER_KEYS := {"density": ["density", "float"], "spacing": ["spacing", "float"], "edge_distance": ["edge_distance", "float"],
+	"depth_near": ["depth_near", "float"], "depth_far": ["depth_far", "float"], "in_front": ["in_front", "bool"],
+	"scale_min": ["scale_min", "float"], "scale_max": ["scale_max", "float"], "turn": ["turn", "float"], "lean": ["lean", "float"],
+	"follow_slope": ["follow_slope", "bool"], "sink": ["sink", "float"], "shadows": ["shadows", "bool"], "keep_clear": ["keep_clear", "float"], "keep_place": ["keep_place", "bool"]}
+const PIECE_KEYS := {"prop": ["prop", "text"], "size": ["size", "float"], "color": ["color", "color"], "weight": ["weight", "float"], "variants": ["variants", "int"]}
 ## The kit's own 3D scenes and textures: {argument: is a texture}.
 const KIT_FILES := {"ledge_scene": false, "support_scene": false, "arch_scene": false, "stone_texture": true, "rock_texture": true}
 
@@ -480,14 +492,49 @@ static func _kit_info(k: MDS25DRoomKit) -> Dictionary:
 		var r: Resource = k.get(key)
 		out[key] = r.resource_path if r else ""
 	out.rules = k.rules.filter(func(r: MDS25DRule) -> bool: return r != null).map(func(r: MDS25DRule) -> Dictionary:
-		return {"rule": _rule_name(r), "enabled": r.enabled, "seed_offset": r.seed_offset})
+		var one := {"rule": _rule_name(r), "enabled": r.enabled, "seed_offset": r.seed_offset}
+		if r is MDS25DScatterRule:
+			one.merge(_scatter_info(r as MDS25DScatterRule))
+		return one)
 	return out
+
+static func _scatter_info(r: MDS25DScatterRule) -> Dictionary:
+	var out := {"surface": SCATTER_SURFACES[r.surface]}
+	for k: String in SCATTER_KEYS:
+		out[k] = r.get(k)
+	out.pieces = r.pieces.filter(func(p: MDS25DScatterPiece) -> bool: return p != null).map(func(p: MDS25DScatterPiece) -> Dictionary:
+		var one := {"scene": p.scene.resource_path} if p.scene else {"prop": p.prop, "color": p.color.to_html(true), "variants": p.variants}
+		one.merge({"size": p.size, "weight": p.weight})
+		return one)
+	return out
+
+## Sets [param r]'s settings from [param args]. Returns a failure, or {}.
+func _set_scatter(r: MDS25DScatterRule, args: Dictionary) -> Dictionary:
+	var bad := _set_all(r, args, SCATTER_KEYS)
+	if not bad.is_empty():
+		return bad
+	if args.has("surface"):
+		r.surface = SCATTER_SURFACES.find(str(args.surface)) as MDS25DScatterRule.Surface
+	if args.has("pieces"):
+		var list: Array[MDS25DScatterPiece] = []
+		for given: Dictionary in args.pieces:
+			var p := MDS25DScatterPiece.new()
+			bad = _set_all(p, given, PIECE_KEYS)
+			if not bad.is_empty():
+				return bad
+			if not str(given.get("scene", "")).is_empty():
+				p.scene = _scene_3d(str(given.scene))
+				if not p.scene:
+					return ctx.error
+			list.append(p)
+		r.pieces = list
+	return {}
 
 ## What the tool calls [param r]: its file, else a built-in rule's name, else its script.
 static func _rule_name(r: MDS25DRule) -> String:
 	if not _file_of(r).is_empty():
 		return _file_of(r)
-	for name: String in MDS25DRoomKit.BUILT_IN_RULES:
+	for name: String in MDS25DRoomKit.BUILT_IN_RULES + ["scatter"]:
 		if MDS25DRoomKit.built_in_rule(name).get_script() == r.get_script():
 			return name
 	return (r.get_script() as Script).resource_path
@@ -664,7 +711,12 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 			var file := MDSMcpGuard.normalize(str(given.rule))
 			rule = load(file) as MDS25DRule if not file.is_empty() and ResourceLoader.exists(file) else null
 			if not rule:
-				return ctx.fail("not_found", "%s isn't a built-in rule (%s) or an MDS25DRule .tres in the project." % [given.rule, ", ".join(MDS25DRoomKit.BUILT_IN_RULES)])
+				return ctx.fail("not_found", "%s isn't a built-in rule (%s, scatter) or an MDS25DRule .tres in the project." % [given.rule, ", ".join(MDS25DRoomKit.BUILT_IN_RULES)])
+		var wrong := _set_scatter(rule as MDS25DScatterRule, given) if rule is MDS25DScatterRule else {}
+		if not wrong.is_empty():
+			return wrong
+		if not rule is MDS25DScatterRule and _has_any(given, SCATTER_KEYS.keys() + ["pieces", "surface"]):
+			return ctx.fail("bad_arguments", "Only a scatter rule has pieces and the settings with them, not %s." % given.rule)
 		rules.append(rule)
 	var changes := KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes", "rules"]
 	var changing := _has_any(args, changes + ["preset", "use", "save_as"])
@@ -688,7 +740,7 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 			if args.has("rules"):
 				for i in rules.size():
 					bad = _set_all(rules[i], args.rules[i], RULE_KEYS)
-					if bad.is_empty() and _has_any(args.rules[i], RULE_KEYS.keys()):
+					if bad.is_empty() and _has_any(args.rules[i], RULE_KEYS.keys() + SCATTER_KEYS.keys() + ["pieces", "surface"]):
 						bad = _save_shared(rules[i])
 					if not bad.is_empty():
 						return bad

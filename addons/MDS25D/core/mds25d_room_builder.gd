@@ -11,6 +11,8 @@ extends RefCounted
 const SOLID := "solid"
 const PLATFORM := "platform"
 
+static var _room: Node ## the room whose kit is dressing it now
+
 ## What collides in [param room], in the 2D world's pixels (global): a list of
 ## {node, polygon: PackedVector2Array, kind: SOLID or PLATFORM, side: Color, top: Color, texture}.
 ## A room outside the tree is read with its own transform.
@@ -207,7 +209,10 @@ static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.
 		root.add_child(mi)
 	var room_rect := bounds if bounds.has_area() else all
 	if kit:
+		# Not an argument: a kit of your own may override dress() as it was.
+		_room = room
 		root.add_child(kit.dress(solids, room_rect, style, mapping, cuts))
+		_room = null
 	if style.back_wall:
 		var wall := room_rect
 		if wall.has_area():

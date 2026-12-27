@@ -17,6 +17,8 @@ const MIN_EDGE := 4.0
 var kit: MDS25DRoomKit
 ## Where the pieces go.
 var root: Node3D
+## The room's 2D node, or null when only its [member solids] are known (a kit dressed on its own).
+var room: Node
 ## What collides in the room (px): [method MDS25DRoomBuilder.collect]'s list.
 var solids: Array = []
 ## The room (px).
@@ -103,6 +105,52 @@ func open_parts(a: Vector2, b: Vector2, out: Vector2) -> Array:
 			open.append(PackedVector2Array([p, q]) if (q - p).dot(along) > 0.0 else PackedVector2Array([q, p]))
 	open.sort_custom(func(m: PackedVector2Array, n: PackedVector2Array) -> bool: return (m[0] - a).dot(along) < (n[0] - a).dot(along))
 	return open
+
+## Whether any of [param shape] (px, convex) lies in the ground or a platform, as they are built.
+func in_ground(shape: PackedVector2Array) -> bool:
+	var box := MDS25DRoomBuilder._rect(shape)
+	for g: Dictionary in _once(&"blocks", _blocks):
+		if (g.box as Rect2).intersects(box) and not Geometry2D.intersect_polygons(shape, g.polygon).is_empty():
+			return true
+	return false
+
+func _blocks() -> Array:
+	return solids.map(func(s: Dictionary) -> Dictionary:
+		var poly: PackedVector2Array = s.polygon
+		if s.kind == MDS25DRoomBuilder.PLATFORM:
+			poly = MDS25DRoomBuilder._platform_slab(poly, MDS25DRoomBuilder.platform_thickness(style))
+		return {"polygon": poly, "box": MDS25DRoomBuilder._rect(poly)})
+
+## The places (Rect2, px) of the room's doors, gates, benches, hazards, pickups and other objects
+## ([method MDS25DObject.kind_of]), a hazard's with where it travels: what to keep pieces off.
+## Empty without a [member room].
+func objects() -> Array:
+	return _once(&"objects", func() -> Array:
+		var out: Array = []
+		if not room:
+			return out
+		for n: Node2D in room.find_children("*", "Node2D", true, false):
+			var kind := MDS25DObject.kind_of(n)
+			if (kind.is_empty() and not n is MDSGate and not n is MDSHazard) or kind in ["current", "shadow", "blade"]:
+				continue
+			out.append(_place_of(n, kind))
+		return out)
+
+func _place_of(n: Node2D, kind: String) -> Rect2:
+	var box := Rect2()
+	if not n.get(&"size") is Vector2 and not n.get(&"radius") is float:
+		for c in n.get_children():
+			if c is CollisionShape2D and (c as CollisionShape2D).shape:
+				var r := (c as Node2D).transform * (c as CollisionShape2D).shape.get_rect()
+				box = box.merge(r) if box.has_area() else r
+	if not box.has_area():
+		var size := MDS25DObject.size_of(n)
+		# A bench's origin is at its foot, the others' in their middle.
+		box = Rect2(-size * (Vector2(0.5, 1.0) if kind == "bench" else Vector2(0.5, 0.5)), size)
+	box = MDS25DRoomBuilder._xf(n, room) * box
+	if n is MDSHazard:
+		box = box.merge(Rect2(box.position + (n as MDSHazard).travel, box.size))
+	return box
 
 func _edges(wanted: Callable) -> Array:
 	var list: Array = []
