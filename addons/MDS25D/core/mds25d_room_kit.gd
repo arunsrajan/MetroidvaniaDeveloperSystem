@@ -22,6 +22,9 @@ const BUILT_IN_RULES := ["borders", "ledges", "supports", "arcade", "ruins"]
 @export var stone_texture: Texture2D
 ## Metres the stone texture repeats over.
 @export_range(0.25, 32.0, 0.05) var texture_metres := 2.5
+## Built-in rough rock in place of the built-in stone blocks, where [member stone_texture] is empty:
+## earth and cave rather than masonry.
+@export var rough_stone := false
 ## The sides and fronts of the ground and platforms.
 @export var stone_color := Color("#b39878")
 ## The tops of the ground and platforms.
@@ -57,6 +60,8 @@ const BUILT_IN_RULES := ["borders", "ledges", "supports", "arcade", "ruins"]
 @export_range(2.0, 128.0, 1.0) var ledge_height := 14.0
 ## How far a ledge stands out in front of the ground (m).
 @export_range(0.0, 2.0, 0.01) var ledge_out := 0.2
+## Blocks under the built-in ledge, like the ends of beams.
+@export var ledge_blocks := true
 @export var ledge_color := Color("#8d7559")
 ## A second color stripe under the ledge (the painted band of a temple). Transparent: none.
 @export var band_color := Color(0, 0, 0, 0)
@@ -123,6 +128,9 @@ const BUILT_IN_RULES := ["borders", "ledges", "supports", "arcade", "ruins"]
 ## ruins) where they were. Off: the steps share one row of random picks, as kits always have; turning
 ## it on moves the ruins and ledge blocks of a room once.
 @export var separate_seeds := false
+## How many pieces the kit's scatter rules ([MDS25DScatterRule]) place: this times their own density
+## (0: none).
+@export_range(0.0, 5.0, 0.01) var scatter_amount := 1.0
 @export_group("Rules")
 ## The steps that dress a room, run from first to last ([MDS25DRule]). Empty: the built-in ones
 ## (borders, ledges, supports, arcade, ruins). Give your own list to leave steps out, change their
@@ -228,7 +236,7 @@ func material(style: MDS25DRoomStyle) -> StandardMaterial3D:
 	m.vertex_color_is_srgb = true
 	m.roughness = style.roughness if style else 0.9
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = stone_texture if stone_texture else builtin_stone()
+	m.albedo_texture = stone_texture if stone_texture else builtin_rock() if rough_stone else builtin_stone()
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / maxf(texture_metres, 0.01)

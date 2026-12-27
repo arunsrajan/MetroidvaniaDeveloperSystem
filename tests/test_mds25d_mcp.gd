@@ -26,7 +26,7 @@ func _run() -> void:
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_place_style", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_place_style", "mds25d_biome", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -407,6 +407,20 @@ func _place_style_tool() -> void:
 	r = await ok("mds25d_place_style", {"world": WORLD, "area": "A", "use": ""})
 	check(r.value == null, "\"\" takes it away")
 
+func _biome_tool() -> void:
+	var r: Dictionary = await ok("mds25d_biome", {"world": WORLD, "area": "A", "biome": "forest", "density": 2, "play_3d": true})
+	check(r.biome == "forest" and r.own and is_equal_approx(r.density, 2.0) and r.play_3d == true and FileAccess.file_exists(r.file), "an area gets a biome in a file of its own (%s)" % r)
+	var file: String = r.file
+	r = await ok("mds25d_biome", {"world": WORLD, "room": "R1"})
+	check(r.biome == "forest" and not r.own and r.checks is Array, "its room shows it, with checks (%s)" % r)
+	r = await ok("mds25d_biome", {"world": WORLD, "area": "A", "haze": 0.1, "main_color": "#ff8800", "seed": 7})
+	check(r.file == file and is_equal_approx(r.haze, 0.1) and r.main_color == "#ff8800" and r.seed == 7 and is_equal_approx(r.density, 2.0), "the controls change that file and keep the rest (%s)" % r)
+	r = await ok("mds25d_biome", {"world": WORLD, "area": "A", "biome": "", "play_3d": false})
+	check(not r.own and r.biome == "" and r.play_3d == false, "\"\" takes it away")
+	await refused("mds25d_biome", {"world": WORLD, "area": "A", "haze": 0.5}, "bad_arguments")
+	await refused("mds25d_biome", {"world": WORLD, "area": "Nope", "biome": "cave"}, "area_not_found")
+	await refused("mds25d_biome", {"world": WORLD, "biome": "", "haze": 0.5}, "bad_arguments")
+
 func _open_air_tools() -> void:
 	var path := WORK + "/dusk.tres"
 	var r: Dictionary = await ok("mds25d_atmosphere", {"world": WORLD, "path": path, "set": {"sky_high": "#203050", "sun_angles": [12, 140], "drift": "embers"}, "area": "A", "use": path})
@@ -420,6 +434,7 @@ func _open_air_tools() -> void:
 	await refused("mds25d_atmosphere", {"path": path, "set": {"drift": "frogs"}}, "bad_value")
 	await refused("mds25d_atmosphere", {"world": WORLD, "area": "A", "use": "res://nope.tres"}, "not_found")
 	await _place_style_tool()
+	await _biome_tool()
 	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "flag": "bell", "rise_time": 3})
 	check(r.value.flag == "bell" and r.value.rise_time == 3.0, "an area's wind waits for its flag (%s)" % r)
 	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "clear": true})

@@ -17,6 +17,9 @@ extends VBoxContainer
 ## to set which play as the room loads, which loop, how fast, backwards or not, from when, and a story
 ## flag that plays one, and under each clip every object it moves (a gear, an hourglass) on its own.
 ## What is set is saved in the world file at once, so the game plays it so too.
+## [br][br]
+## Under the bar is the biome gallery ([MDS25DBiomePanel], [b]Biome[/b] folds it away): a look for the
+## room shown, its area or the whole world with one click, and simple controls for it.
 
 ## The colors of the collision drawn over a room's own 3D scene: solid ground, one-way platforms.
 const SOLID_COLOR := Color(0.35, 0.95, 1.0)
@@ -24,6 +27,12 @@ const PLATFORM_COLOR := Color(1.0, 0.85, 0.3)
 
 const REBUILD_DELAY := 0.4
 
+## The biome gallery and its controls.
+var biomes: MDS25DBiomePanel
+## The style the room shown is built with (the one its places name, else [member style]).
+var shown_style: MDS25DRoomStyle
+## How many pieces the kit strewed about the room shown.
+var shown_pieces := 0
 var viewport: SubViewport
 var camera: MDS25DCamera
 var mapping := MDS25DMapping.new()
@@ -116,10 +125,16 @@ func _init() -> void:
 	refresh.text = "Rebuild"
 	refresh.pressed.connect(rebuild)
 	bar.add_child(refresh)
+	var split := VSplitContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(split)
+	biomes = MDS25DBiomePanel.new(self)
+	split.add_child(biomes)
 	var box := SubViewportContainer.new()
 	box.stretch = true
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(box)
+	box.custom_minimum_size.y = 120
+	split.add_child(box)
 	viewport = SubViewport.new()
 	viewport.own_world_3d = true
 	viewport.size = Vector2i(480, 270)
@@ -564,6 +579,10 @@ func _retune() -> void:
 	else:
 		_place_camera()
 
+## The room shown (null: none).
+func room() -> Node:
+	return _room if _room and is_instance_valid(_room) else null
+
 ## Shows [param room] (the edited scene's root, or null), rebuilt a moment later.
 func show_room(room: Node) -> void:
 	_room = room
@@ -582,6 +601,7 @@ func rebuild() -> void:
 		_content = null
 	if not _room or not is_instance_valid(_room) or not _room is Node2D:
 		_info.text = "Open a room (a 2D scene) to see it in 3D."
+		biomes.refresh()
 		return
 	art_style = MDS25DArtStyle.new() if _toon.button_pressed else null
 	var path := MDS25DPath.find_in(_room)
@@ -593,6 +613,8 @@ func rebuild() -> void:
 	_content = Node3D.new()
 	_content.name = "Preview"
 	room_scene_path = ""
+	shown_style = style
+	shown_pieces = 0
 	var wanted := scene_of_room() if _own.button_pressed else ""
 	var built: Node3D
 	var note := ""
@@ -615,7 +637,10 @@ func rebuild() -> void:
 	else:
 		var bad: Array = []
 		var own := MDS25DView.place_style(world, room_id(), bad) if not room_id().is_empty() else null
-		built = MDS25DRoomBuilder.build(_room, own if own else style, mapping.ppm, _world_bounds() if own else Rect2(), mapping)
+		shown_style = own if own else style
+		built = MDS25DRoomBuilder.build(_room, shown_style, mapping.ppm, _world_bounds() if own else Rect2(), mapping)
+		var kit := built.get_node_or_null(^"Kit")
+		shown_pieces = int((kit.get_meta(&"mds25d_kit", {}) as Dictionary).get("scatter", 0)) if kit else 0
 		if own:
 			note += ", style %s" % (own.resource_path.get_file() if not own.resource_path.is_empty() else "of its own")
 		for file: String in bad:
@@ -661,6 +686,7 @@ func rebuild() -> void:
 	_info.text = "%s, %d props, %d objects, %d lights%s%s%s" % [what,
 		props.get_child_count() if props else 0, objects, lights, ", on a ring" if ring > 0.0 else ", a depth path" if mapping.has_bends() else "",
 		", %d animations" % clip_count if clip_count > 0 else "", note]
+	biomes.refresh()
 	_retune()
 
 ## Makes the shown room's 2D collision from its own 3D scene ([method MDS25DMeshCollision.polygons]),

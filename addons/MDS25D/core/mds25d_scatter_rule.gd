@@ -68,7 +68,7 @@ func get_id() -> String:
 func apply(ctx: MDS25DBuildContext) -> void:
 	var rng := make_rng(ctx.kit.seed)
 	var kinds := _kinds()
-	if kinds.is_empty() or density <= 0.0:
+	if kinds.is_empty() or density * ctx.kit.scatter_amount <= 0.0:
 		return
 	var placed: Array = []
 	if surface == Surface.BACKGROUND:
@@ -109,8 +109,8 @@ func _edges(ctx: MDS25DBuildContext) -> Array:
 		var thin: bool = e.kind == MDS25DRoomBuilder.PLATFORM
 		return {"a": e.a, "b": e.b, "out": e.out, "back": -half if thin else -ctx.style.depth_back, "front": half if thin else ctx.style.depth_front})
 
-func _how_many(length: float, rng: RandomNumberGenerator) -> int:
-	var n := length / 1000.0 * density
+func _how_many(length: float, amount: float, rng: RandomNumberGenerator) -> int:
+	var n := length / 1000.0 * density * amount
 	return floori(n) + (1 if rng.randf() < n - floorf(n) else 0)
 
 func _scatter_edge(ctx: MDS25DBuildContext, edge: Dictionary, kinds: Array, rng: RandomNumberGenerator, placed: Array) -> void:
@@ -121,7 +121,7 @@ func _scatter_edge(ctx: MDS25DBuildContext, edge: Dictionary, kinds: Array, rng:
 	var up: Vector2 = edge.out if surface != Surface.FLOOR or follow_slope else Vector2.UP
 	var ppm := ctx.mapping.ppm
 	var here := {}
-	for i in _how_many(length, rng):
+	for i in _how_many(length, ctx.kit.scatter_amount, rng):
 		for t in TRIES:
 			var p := _pick(kinds, rng)
 			var at_x := rng.randf()
@@ -146,14 +146,14 @@ func _scatter_background(ctx: MDS25DBuildContext, kinds: Array, rng: RandomNumbe
 	if not ctx.bounds.has_area():
 		return
 	var grid := {}
-	for i in _how_many(ctx.bounds.size.x, rng):
+	for i in _how_many(ctx.bounds.size.x, ctx.kit.scatter_amount, rng):
 		for t in TRIES:
 			var p := _pick(kinds, rng)
 			var x := lerpf(ctx.bounds.position.x, ctx.bounds.end.x, rng.randf())
 			var deep := lerpf(depth_near, maxf(depth_far, depth_near), rng.randf())
 			var which := rng.randf()
 			var floors := ctx.top_edges().filter(func(e: Dictionary) -> bool:
-				return e.kind == MDS25DRoomBuilder.SOLID and x >= e.a.x and x <= e.b.x)
+				return e.kind == MDS25DRoomBuilder.SOLID and x >= e.a.x and x <= e.b.x and minf(e.a.y, e.b.y) > ctx.bounds.position.y + 4.0) # not on the ceiling
 			var y := ctx.bounds.end.y
 			if not floors.is_empty():
 				var e: Dictionary = floors[mini(int(which * floors.size()), floors.size() - 1)]

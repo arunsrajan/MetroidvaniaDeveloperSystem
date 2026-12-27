@@ -1,0 +1,147 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_world_game.gd" id="1_2iimt"]
+[ext_resource type="PackedScene" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/player/mds_player.tscn" id="2_2mcjn"]
+[ext_resource type="Script" path="res://addons/MDS25D/nodes/mds25d_view.gd" id="17_qemhm"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/mds_gameplay.gd" id="38_qrrmj"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_room_camera.gd" id="39_wn7ca"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_camera_director.gd" id="40_trsyv"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_music.gd" id="41_kda5t"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_sfx.gd" id="42_mppri"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/ui/world_map_view.gd" id="43_c0t2j"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_area_title.gd" id="44_i6nkd"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_objective_banner.gd" id="45_pj0pb"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_hud.gd" id="46_nrche"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_toast.gd" id="47_r6dab"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_ability_popup.gd" id="48_8bfcj"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_pause_menu.gd" id="49_uliof"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_dialogue_box.gd" id="50_iaf3m"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_shop_screen.gd" id="51_1wgw5"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1qrpi"]
+size = Vector2(28, 60)
+
+[node name="BiomesDemoGame" type="Node2D" unique_id=1044480534 node_paths=PackedStringArray("player", "camera", "map_view", "room_camera")]
+script = ExtResource("1_2iimt")
+world_file = "res://examples/biomes_demo/biomes_demo.mdsworld.json"
+starting_room = "Wood_Clearing"
+player = NodePath("Player")
+camera = NodePath("Player/Camera2D")
+map_view = NodePath("UI/Map")
+room_camera = NodePath("RoomCamera")
+enforce_requirements = true
+light_groups = PackedStringArray("player", "enemy", "lantern")
+save_file = "user://biomes_demo_save.json"
+exploration_file = "user://biomes_demo_exploration.json"
+
+[node name="Player" parent="." unique_id=1769360487 instance=ExtResource("2_2mcjn")]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player" unique_id=1413310692]
+shape = SubResource("RectangleShape2D_1qrpi")
+
+[node name="Gameplay" type="Node" parent="." unique_id=860265702]
+script = ExtResource("38_qrrmj")
+
+[node name="RoomCamera" type="Node2D" parent="." unique_id=1117042655 node_paths=PackedStringArray("camera", "target")]
+script = ExtResource("39_wn7ca")
+camera = NodePath("../Player/Camera2D")
+target = NodePath("../Player")
+
+[node name="Director" type="Node" parent="RoomCamera" unique_id=2066240457]
+script = ExtResource("40_trsyv")
+quiet_states = PackedStringArray("IDLE", "PATROL", "PASSIVE", "INTRO", "INACTIVE", "DEAD", "WANDER", "REST", "SLEEP")
+
+[node name="Music" type="Node" parent="." unique_id=890822224]
+script = ExtResource("41_kda5t")
+
+[node name="Sfx" type="Node" parent="." unique_id=1854620635]
+script = ExtResource("42_mppri")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=1845472048]
+
+[node name="Map" type="Control" parent="UI" unique_id=751076716]
+clip_contents = true
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -320.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 220.0
+grow_horizontal = 0
+script = ExtResource("43_c0t2j")
+world_file = "res://examples/biomes_demo/biomes_demo.mdsworld.json"
+show_item_marks = true
+follow_player = true
+
+[node name="AreaTitle" type="Control" parent="UI" unique_id=1348345213]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("44_i6nkd")
+
+[node name="ObjectiveBanner" type="Control" parent="UI" unique_id=1440576798]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("45_pj0pb")
+
+[node name="Hud" type="Control" parent="UI" unique_id=248538899]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("46_nrche")
+
+[node name="Toast" type="Control" parent="UI" unique_id=1043010795]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("47_r6dab")
+
+[node name="AbilityPopup" type="Control" parent="UI" unique_id=806415653]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("48_8bfcj")
+confirm_actions = PackedStringArray("ui_accept", "jump", "attack", "interact")
+
+[node name="PauseMenu" type="Control" parent="UI" unique_id=1551336506]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("49_uliof")
+close_actions = PackedStringArray("ui_cancel", "pause")
+
+[node name="DialogueBox" type="Control" parent="UI" unique_id=428601801]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("50_iaf3m")
+advance_actions = PackedStringArray("ui_accept", "interact", "jump", "attack")
+close_actions = PackedStringArray()
+
+[node name="ShopScreen" type="Control" parent="UI" unique_id=1695192426]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("51_1wgw5")
+close_actions = PackedStringArray("ui_cancel")
+
+[node name="View25D" type="Node" parent="." unique_id=1922228365]
+script = ExtResource("17_qemhm")
+auto_models = PackedStringArray("player", "enemy", "boss")

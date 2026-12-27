@@ -76,6 +76,7 @@ func _register() -> void:
 			"ruins": S.boolean(), "ruin_density": S.number("per 1000 px", 0.0, 64.0), "ruin_depth": S.number("", 0.0, 200.0), "ruin_depth_far": S.number("", 0.0, 200.0),
 			"ruin_color": S.text(), "ruin_scenes": S.array(S.text()),
 			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(), "separate_seeds": S.boolean("Each rule picks at random on its own, so changing one leaves the others where they were"),
+			"scatter_amount": S.number("How many pieces the scatter rules place, times their own density", 0.0, 5.0), "rough_stone": S.boolean("Built-in rough rock in place of the built-in stone blocks"), "ledge_blocks": S.boolean("Blocks under the built-in ledges"),
 			"rules": S.array(S.object({"rule": S.text("%s, scatter, or an MDS25DRule .tres" % ", ".join(MDS25DRoomKit.BUILT_IN_RULES)), "enabled": S.boolean(), "seed_offset": S.integer(),
 				"pieces": S.array(S.object({"prop": S.choice(MDS25DShapes.PROPS), "scene": S.text("res://... a 3D scene, in place of prop"), "size": S.number("Height, m", 0.0, 50.0), "color": S.text(), "weight": S.number("", 0.0, 100.0), "variants": S.integer("", 1, 8)})),
 				"surface": S.choice(SCATTER_SURFACES), "density": S.number("per 1000 px", 0.0, 500.0), "spacing": S.number("px", 0.0, 2048.0), "edge_distance": S.number("px", 0.0, 1024.0),
@@ -121,6 +122,9 @@ func _register() -> void:
 	_add("mds25d_place_style", "The room style and kit of a place, so areas can look different (the value room_style_3d: an MDS25DRoomStyle .tres): makes or changes one at path (set: its properties, such as depth_back, depth_front, platform_depth, back_wall; kit: a preset (%s), an MDS25DRoomKit .tres as mds25d_room_kit's save_as makes, or off; from: start from another), and gives it to a room, an area or the whole world (use: its path, \"\" takes it away). A room's wins over its area's, that over the world's, that over the view's own (mds25d_room_style). Replies with the place's own value, and for a room what is shown." % ", ".join(MDS25DRoomKit.PRESETS), AUTHOR,
 		{"path": S.text("res://....tres to make or change"), "from": S.text("res://....tres to start from"), "set": S.any_object("{property: value}"), "kit": S.text("A preset, a .tres or off"),
 			"world": _world_schema(), "room": S.text(), "area": S.text(), "use": S.text("A path, or \"\"")}, [], _place_style)
+	_add("mds25d_biome", "Gives a room, an area or the whole world a starter biome, a complete look made from built-in shapes, as the 2.5D dock's gallery does: %s; \"\" takes the place's own away. Then the dock's simple controls: density (how much grows and lies about, 1 as made), ruins (broken stone far behind, per 1000 px), haze, main_color (the other shades go with it) and shuffle (picks again where things stand) or seed. Each place gets a file of its own in a biomes folder beside the world; a room style of your own is never written, the change goes to a copy. play_3d: the game shows the world in 3D however it is started (view_25d and view_25d_from_start). A room's biome wins over its area's, that over the world's. With nothing to change it reads. With room it replies with checks: what to know about the room, in plain words (platforms with no pillars, a model too heavy, a 3D scene that hides the biome)." % ", ".join(MDS25DBiome.NAMES), AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "area": S.text(), "biome": S.choice([""] + MDS25DBiome.NAMES), "density": S.number("", 0.0, MDS25DBiome.MAX_DENSITY), "ruins": S.number("", 0.0, MDS25DBiome.MAX_RUINS),
+			"haze": S.number("", 0.0, 1.0), "main_color": S.text("#rrggbb"), "shuffle": S.boolean(), "seed": S.integer(), "play_3d": S.boolean()}, [], _biome)
 	_add("mds25d_wind", "How the wind blows in a room, an area or the whole world (the value wind_25d): strength 0 to 1; with flag (MDS conditions, commas for several) it is still until they are met, then rises over rise_time s, delay s later. Painted grass, leaves, clouds and drifting seeds follow it. clear: takes the value away.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "area": S.text(), "strength": S.number("", 0.0, 1.0), "still": S.number("", 0.0, 1.0), "flag": S.text(), "rise_time": S.number("", 0.0, 60.0), "delay": S.number("", 0.0, 60.0), "clear": S.boolean()}, [], _wind)
 	_add("mds25d_hushed", "Holds an enemy of a room in glass (MDS25DHushed round it): grey in 3D, cracking as it is hit, and free, alive and in colour once beaten. set: its properties: model and height (the freed creature), after (WANDER, RUN_OFF, FLY_OFF, STAND), stays, wander, speed, flag, counter, glass_color, light_color, glass_size, free_depth. The enemy's respawn is set to NEVER (keep_respawn: true leaves it).", AUTHOR,
@@ -432,7 +436,8 @@ const KIT_KEYS := {"stone_color": ["stone_color", "color"], "top_color": ["top_c
 	"pier_width": ["pier_width", "float"], "arcade_depth": ["arcade_depth", "float"], "arcade_thickness": ["arcade_thickness", "float"],
 	"arcade_color": ["arcade_color", "color"], "ruins": ["ruins", "bool"], "ruin_density": ["ruin_density", "float"],
 	"ruin_depth": ["ruin_depth", "float"], "ruin_depth_far": ["ruin_depth_far", "float"], "ruin_color": ["ruin_color", "color"],
-	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"], "separate_seeds": ["separate_seeds", "bool"]}
+	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"], "separate_seeds": ["separate_seeds", "bool"],
+	"scatter_amount": ["scatter_amount", "float"], "rough_stone": ["rough_stone", "bool"], "ledge_blocks": ["ledge_blocks", "bool"]}
 const RULE_KEYS := {"enabled": ["enabled", "bool"], "seed_offset": ["seed_offset", "int"]}
 const SCATTER_SURFACES := ["floor", "wall", "ceiling", "background"]
 ## The settings of an [MDS25DScatterRule], next to its pieces and surface.
@@ -1165,6 +1170,84 @@ func _place_style(args: Dictionary, _report: Callable) -> Dictionary:
 		if not room.is_empty():
 			var shown := MDS25DView.place_style(world, room)
 			out.shown = _file_of(shown) if shown else "the view's own"
+	return out
+
+const BIOME_CONTROLS := ["density", "ruins", "haze", "main_color", "shuffle", "seed"]
+
+func _biome(args: Dictionary, _report: Callable) -> Dictionary:
+	var changing := _has_any(args, BIOME_CONTROLS + ["biome", "play_3d"])
+	if args.get("biome") is String and str(args.biome).is_empty() and _has_any(args, BIOME_CONTROLS):
+		return ctx.fail("bad_arguments", "biome \"\" takes the biome away: give no controls with it.")
+	var color := Color.WHITE
+	if args.has("main_color"):
+		if not Color.html_is_valid(str(args.main_color)):
+			return ctx.fail("bad_arguments", "main_color is #rrggbb.")
+		color = Color.html(str(args.main_color))
+	var world := ctx.read_world(args)
+	if not world:
+		return ctx.error
+	var room := str(args.get("room", ""))
+	var area := str(args.get("area", ""))
+	var place := MDS25DBiomePlaces.whole_world()
+	if not room.is_empty():
+		if not ctx.has_room(world, room):
+			return ctx.error
+		place = MDS25DBiomePlaces.room(room)
+	elif not area.is_empty():
+		if not world.get_areas().has(area):
+			return ctx.fail("area_not_found", "The world has no area %s." % area, "mds_world_get lists the areas.")
+		place = MDS25DBiomePlaces.area(area)
+	if changing:
+		var style: MDS25DRoomStyle = null
+		if args.has("biome"):
+			style = MDS25DBiome.make(str(args.biome))
+		elif _has_any(args, BIOME_CONTROLS):
+			style = MDS25DBiomePlaces.style_at(world, place)
+			if not style or not style.kit:
+				return ctx.fail("bad_arguments", "This place shows no biome: give biome too.")
+			style = MDS25DBiome.copy(style)
+		if style:
+			if args.has("density"):
+				MDS25DBiome.set_density(style, float(args.density))
+			if args.has("ruins"):
+				MDS25DBiome.set_ruins(style, float(args.ruins))
+			if args.has("haze"):
+				MDS25DBiome.set_haze(style, float(args.haze))
+			if args.has("main_color"):
+				MDS25DBiome.set_main_color(style, color)
+			if args.get("shuffle", false):
+				MDS25DBiome.shuffle(style)
+			if args.has("seed"):
+				style.kit.seed = int(args.seed)
+		world = ctx.edit_world(args)
+		if not world:
+			return ctx.error
+		if style:
+			if not ctx.touch(MDS25DBiomePlaces.file_for(world, place)):
+				return ctx.error
+			if MDS25DBiomePlaces.give(world, place, style).is_empty():
+				return ctx.fail("save_failed", "Could not save the biome's file.")
+		elif args.has("biome"):
+			MDS25DBiomePlaces.put(world, place, null)
+		if args.has("play_3d"):
+			MDS25DBiomePlaces.put_play_3d(world, bool(args.play_3d))
+		var bad := ctx.save_world(world)
+		if not bad.is_empty():
+			return bad
+	var own := MDS25DBiomePlaces.own_style(world, place)
+	var shown := MDS25DBiomePlaces.style_at(world, place)
+	var out := {"place": place, "own": own != null, "file": _file_of(own), "play_3d": MDS25DBiomePlaces.is_play_3d(world), "biome": MDS25DBiome.name_of(shown)}
+	if shown and shown.kit:
+		out.merge({"density": MDS25DBiome.density(shown), "ruins": MDS25DBiome.ruins(shown), "haze": MDS25DBiome.haze(shown), "main_color": _hex(MDS25DBiome.main_color(shown)), "seed": shown.kit.seed})
+	if not room.is_empty():
+		var scene := world.get_scene_path(room)
+		var packed := load(scene) as PackedScene if ResourceLoader.exists(scene) else null
+		if packed:
+			var root := packed.instantiate()
+			out.checks = Array(MDS25DRoomChecks.check(root, shown, world, room))
+			root.free()
+		else:
+			out.checks = ["This room has no scene yet."]
 	return out
 
 func _wind(args: Dictionary, _report: Callable) -> Dictionary:

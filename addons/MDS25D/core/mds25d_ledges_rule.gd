@@ -45,7 +45,7 @@ static func build(ctx: MDS25DBuildContext, mat: Material, rng: RandomNumberGener
 		var gap := block * 2.2
 		var length := a.distance_to(b)
 		var t := gap * 0.5 + rng.randf() * gap * 0.3
-		while t + block < length - 2.0:
+		while kit.ledge_blocks and t + block < length - 2.0:
 			var p := a.lerp(b, t / length) + down + (Vector2(0, under) if kit.band_color.a > 0.0 else Vector2.ZERO)
 			MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(Rect2(p, Vector2(block, under))), mapping, z - 0.25, z + kit.ledge_out * 0.7, kit.ledge_color.darkened(0.12), kit.ledge_color, true, cuts)
 			t += gap
