@@ -5,6 +5,9 @@ extends MDS25DRule
 ## [member MDS25DRoomKit.ruin_scenes]. It builds nothing where the kit has
 ## [member MDS25DRoomKit.ruins] off, or for a room of no size.
 
+func get_id() -> String:
+	return "ruins"
+
 func apply(ctx: MDS25DBuildContext) -> void:
 	var kit := ctx.kit
 	if kit.ruins and ctx.bounds.has_area():

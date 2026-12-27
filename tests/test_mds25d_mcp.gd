@@ -188,6 +188,9 @@ func _view_tools() -> void:
 	var want := [{"rule": "arcade", "enabled": true, "seed_offset": 0}, {"rule": "ruins", "enabled": false, "seed_offset": 0}, {"rule": WORK + "/ledges_rule.tres", "enabled": true, "seed_offset": 3}]
 	check(r.room_style.kit.rules == want, "its rules are set: built-in ones and a file (%s)" % [r.room_style.kit.rules])
 	check((load(WORK + "/kit.tres") as MDS25DRoomKit).rules.size() == 3, "...in the shared kit")
+	check(r.room_style.kit.separate_seeds == false, "the rules share their random picks at first")
+	r = await ok("mds25d_room_kit", {"game": GAME, "separate_seeds": true})
+	check(r.room_style.kit.separate_seeds == true and (load(WORK + "/kit.tres") as MDS25DRoomKit).separate_seeds, "...or each has its own")
 	r = await ok("mds25d_room_kit", {"game": GAME, "rules": []})
 	check(r.room_style.kit.rules == [], "[] goes back to the built-in rules")
 	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "gargoyles"}]}, "not_found")

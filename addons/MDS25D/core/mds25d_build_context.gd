@@ -27,7 +27,8 @@ var mapping: MDS25DMapping
 ## Where pieces are cut to follow a bending path (2D x, px, sorted; empty: nowhere), for
 ## [method MDS25DRoomBuilder.add_prism].
 var cuts := PackedFloat64Array()
-## The random generator the rules share, from the kit's seed.
+## The random generator to pick with: the rule's own in a kit with
+## [member MDS25DRoomKit.separate_seeds] on, else one that all the rules share, from the kit's seed.
 var rng: RandomNumberGenerator
 ## The kit's stone.
 var stone_material: StandardMaterial3D

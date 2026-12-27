@@ -5,6 +5,9 @@ extends MDS25DRule
 ## under and above it ([method MDS25DRoomKit.frames]), arches between them and a wall behind. It
 ## builds nothing where the kit has [member MDS25DRoomKit.supports] off.
 
+func get_id() -> String:
+	return "supports"
+
 func apply(ctx: MDS25DBuildContext) -> void:
 	var kit := ctx.kit
 	if kit.supports:

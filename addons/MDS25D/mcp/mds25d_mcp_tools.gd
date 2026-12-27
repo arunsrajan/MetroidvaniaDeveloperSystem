@@ -75,7 +75,7 @@ func _register() -> void:
 			"arcade_depth": S.number("", 0.0, 60.0), "arcade_thickness": S.number("", 0.05, 10.0), "arcade_color": S.text(), "arch_scene": S.text(),
 			"ruins": S.boolean(), "ruin_density": S.number("per 1000 px", 0.0, 64.0), "ruin_depth": S.number("", 0.0, 200.0), "ruin_depth_far": S.number("", 0.0, 200.0),
 			"ruin_color": S.text(), "ruin_scenes": S.array(S.text()),
-			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(),
+			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(), "separate_seeds": S.boolean("Each rule picks at random on its own, so changing one leaves the others where they were"),
 			"rules": S.array(S.object({"rule": S.text("%s, or an MDS25DRule .tres" % ", ".join(MDS25DRoomKit.BUILT_IN_RULES)), "enabled": S.boolean(), "seed_offset": S.integer()}, ["rule"])),
 			"use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_kit)
 	_add("mds25d_model", "Gives the player, an enemy, a boss or any 2D body a 3D look (MDS25DModel under it), or changes it: model (a 3D scene; \"\" for the built-in figure), animations (a state, attack id or fight move's animation name, as it reports states and fight_moves -> the model's animation, one embedded in its .fbx, .glb, .gltf or .blend, as it reports model_animations; replaces the map), loop_moves (movement states loop even when the file's animation doesn't), animation_fps (frames a second the animation shows at, 0: smooth; 8 to 12 holds poses as hand-drawn animation does), animation_fps_by_state (state -> its own frames a second, Attack for every attack, 0 or left out: animation_fps; replaces the map), animation_speed (1: as made), height px, offset px, depth m, turn_time s, hide_2d_visual, model_faces_right, the built-in figure's color, limb_color and glow, and attachments (things held or worn; replaces the list). Checks the model and says which animation each state plays. Body: node in a room (mds_room_items) or in a scene (default its root).", AUTHOR,
@@ -424,7 +424,7 @@ const KIT_KEYS := {"stone_color": ["stone_color", "color"], "top_color": ["top_c
 	"pier_width": ["pier_width", "float"], "arcade_depth": ["arcade_depth", "float"], "arcade_thickness": ["arcade_thickness", "float"],
 	"arcade_color": ["arcade_color", "color"], "ruins": ["ruins", "bool"], "ruin_density": ["ruin_density", "float"],
 	"ruin_depth": ["ruin_depth", "float"], "ruin_depth_far": ["ruin_depth_far", "float"], "ruin_color": ["ruin_color", "color"],
-	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"]}
+	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"], "separate_seeds": ["separate_seeds", "bool"]}
 const RULE_KEYS := {"enabled": ["enabled", "bool"], "seed_offset": ["seed_offset", "int"]}
 ## The kit's own 3D scenes and textures: {argument: is a texture}.
 const KIT_FILES := {"ledge_scene": false, "support_scene": false, "arch_scene": false, "stone_texture": true, "rock_texture": true}

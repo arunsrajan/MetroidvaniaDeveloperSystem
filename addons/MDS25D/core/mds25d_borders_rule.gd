@@ -5,6 +5,9 @@ extends MDS25DRule
 ## ([method MDS25DRoomKit.borders]). It builds nothing where the kit has
 ## [member MDS25DRoomKit.cave_inside] off or no [member MDS25DRoomKit.border_width].
 
+func get_id() -> String:
+	return "borders"
+
 func apply(ctx: MDS25DBuildContext) -> void:
 	var kit := ctx.kit
 	if kit.cave_inside and kit.border_width > 0.0:

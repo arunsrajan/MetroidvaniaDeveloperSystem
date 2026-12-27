@@ -5,6 +5,9 @@ extends MDS25DRule
 ## platform ([method MDS25DRoomKit.top_edges]), or repeats [member MDS25DRoomKit.ledge_scene] along
 ## it. It builds nothing where the kit has [member MDS25DRoomKit.ledges] off.
 
+func get_id() -> String:
+	return "ledges"
+
 func apply(ctx: MDS25DBuildContext) -> void:
 	var kit := ctx.kit
 	if kit.ledges:

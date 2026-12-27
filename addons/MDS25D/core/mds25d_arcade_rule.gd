@@ -5,6 +5,9 @@ extends MDS25DRule
 ## ([method MDS25DRoomKit.arches]). It builds nothing where the kit has
 ## [member MDS25DRoomKit.arcade] off, or for a room of no size.
 
+func get_id() -> String:
+	return "arcade"
+
 func apply(ctx: MDS25DBuildContext) -> void:
 	var kit := ctx.kit
 	if kit.arcade and ctx.bounds.has_area():

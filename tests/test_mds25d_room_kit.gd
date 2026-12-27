@@ -5,7 +5,11 @@ extends "res://tests/test_case.gd"
 ## - deep one-way platforms, held up by pillars at their edges, with room to walk under and above them;
 ## - its rules (MDS25DRule): the built-in ones run when it has none, a list of its own runs in order;
 ## - what the rules share (MDS25DBuildContext): the room's edges found once, results, reserved places;
+## - a seed for each rule (separate_seeds), and the shared one without it;
 ## - the builder: cave rock inside the ground, stone on the platforms, the kit's pieces and its haze.
+
+## What the ruins of a kit with seed 1 and separate_seeds pick with.
+const RUINS_SEED := 676149687951548328
 
 func _run() -> void:
 	_presets_and_textures()
@@ -14,6 +18,7 @@ func _run() -> void:
 	_builder()
 	_rules()
 	_context()
+	_seeds()
 
 ## A test room: a floor, a wall on the right, a one-way platform over the floor and a second one
 ## stacked over it.
@@ -295,4 +300,56 @@ func _context() -> void:
 	var alone := Node3D.new()
 	check(kit._ledges(alone, solids, style, MDS25DMapping.new(64.0), PackedFloat64Array(), null, RandomNumberGenerator.new()) == 5 and alone.get_child_count() == 1, "a step runs outside dress() too")
 	alone.free()
+	room.free()
+
+func _seeds() -> void:
+	var room := _room()
+	var picks := func(kit: MDS25DRoomKit) -> Dictionary:
+		var dressed := _dress(kit, room)
+		var v := _vertices(dressed)
+		dressed.free()
+		return v
+	var kit := MDS25DRoomKit.preset("sandstone")
+	check(not kit.separate_seeds, "the rules share one generator by default")
+	var shared: Dictionary = picks.call(kit)
+	kit.ledges = false
+	check(picks.call(kit).Ruins != shared.Ruins, "...so a kit without ledges has its ruins elsewhere, as ever")
+	kit.ledges = true
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	kit.rules[4].seed_offset = 5
+	check(picks.call(kit) == shared, "...and seed_offset counts for nothing")
+
+	kit.rules = [] as Array[MDS25DRule]
+	kit.separate_seeds = true
+	var own: Dictionary = picks.call(kit)
+	check(picks.call(kit) == own, "separate_seeds: the same seed gives the same room twice")
+	check(own.Ruins != shared.Ruins and own.Ledges != shared.Ledges, "...other than the shared one")
+	kit.ledges = false
+	check(picks.call(kit).Ruins == own.Ruins, "turning the ledges off leaves the ruins where they were")
+	kit.ledges = true
+	kit.ledge_height = 30.0
+	check(picks.call(kit).Ruins == own.Ruins, "...and so does changing them")
+	kit.ledge_height = 14.0
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	kit.rules.reverse()
+	check(picks.call(kit) == own, "the order of the rules makes no difference")
+	kit.rules.append(NoteRule.new())
+	kit.rules[0].seed_offset = 5
+	var dressed := _dress(kit, room)
+	var note: NoteRule = kit.rules[5]
+	check((dressed.get_node(^"Ruins") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != own.Ruins, "a rule's seed_offset shuffles it")
+	check((dressed.get_node(^"Ledges") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == own.Ledges, "...alone")
+	check(note.seen[0].rng.seed == note.make_rng(kit.seed).seed, "a rule of your own gets its generator too")
+	dressed.free()
+	kit.rules = [] as Array[MDS25DRule]
+	kit.seed = 2
+	check(picks.call(kit).Ruins != own.Ruins and picks.call(kit).Ledges != own.Ledges, "the kit's seed shuffles them all")
+
+	var seeds := {}
+	for rule in MDS25DRoomKit.built_in_rules():
+		check(rule.get_id() == MDS25DRoomKit.BUILT_IN_RULES[seeds.size()], "rule %s is known by its name" % rule.get_id())
+		seeds[rule.make_rng(1).seed] = true
+	check(seeds.size() == 5, "each rule has a seed of its own")
+	# Written down, so no change (or Godot version) moves the pieces of rooms already made.
+	check(MDS25DRuinsRule.new().make_rng(1).seed == RUINS_SEED, "the ruins' seed stays what it was (%d)" % MDS25DRuinsRule.new().make_rng(1).seed)
 	room.free()

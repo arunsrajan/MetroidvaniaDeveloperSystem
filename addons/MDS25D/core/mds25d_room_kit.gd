@@ -119,6 +119,10 @@ const BUILT_IN_RULES := ["borders", "ledges", "supports", "arcade", "ruins"]
 @export_range(0.5, 400.0, 0.1) var back_depth := 22.0
 ## Picks the ruins and the ledge blocks; the same seed builds the same room.
 @export var seed := 1
+## Each rule picks at random on its own, so changing one step (its ledges, say) leaves the others (the
+## ruins) where they were. Off: the steps share one row of random picks, as kits always have; turning
+## it on moves the ruins and ledge blocks of a room once.
+@export var separate_seeds := false
 @export_group("Rules")
 ## The steps that dress a room, run from first to last ([MDS25DRule]). Empty: the built-in ones
 ## (borders, ledges, supports, arcade, ruins). Give your own list to leave steps out, change their
@@ -205,6 +209,8 @@ func dress(solids: Array, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25D
 	_dressing = ctx
 	for rule in (built_in_rules() if rules.is_empty() else rules):
 		if rule and rule.enabled:
+			if separate_seeds:
+				ctx.rng = rule.make_rng(seed)
 			rule.apply(ctx)
 	_dressing = outer
 	ctx.root.set_meta(&"mds25d_kit", ctx.counts)

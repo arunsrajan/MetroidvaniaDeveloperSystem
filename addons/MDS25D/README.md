@@ -187,6 +187,13 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   publish `pillars`), and `reserve()` keeps a place that later rules check with `is_free()` (the
   supports reserve their pillars). The built-in rules don't check: they build what they always have.
 
+  **A seed for each rule:** by default the steps share one row of random picks, so taking the ledges
+  away also moves the ruins. Turn on the kit's `separate_seeds` and each rule picks on its own, from
+  the kit's `seed`, what kind of rule it is and its `seed_offset`: changing or reordering the others
+  leaves it as it was. Give one rule another `seed_offset` to shuffle only that one. Turning it on
+  moves the ruins and ledge blocks once; a kit saved without it looks as it did. A rule of your own
+  draws from `ctx.rng`.
+
   `MDS25DRoomKit.built_in_rules()` gives the five, to start a list from in code. A script that
   extends `MDS25DRoomKit` and overrides `dress()` works as before.
 - **Large rooms:** the ground is merged into chunks (`MDS25DRoomStyle.chunk_size`, 2048 px), each
@@ -397,7 +404,8 @@ the editor, `godot --headless --path . --script res://addons/MDS25D/mcp/mds25d_m
 - `mds25d_room_kit`: the room kit on the room style: a preset (`sandstone`, `castle`, `temple`, or
   `off`), each of its colors, sizes and switches, and your own 3D scenes or textures for its pieces
   (`""` for the built-in one); `rules` sets its steps (`[{"rule": "arcade"}, {"rule":
-  "res://lantern_rule.tres"}]`; `[]`: the built-in ones); `use` and `save_as` share a `.tres`.
+  "res://lantern_rule.tres"}]`; `[]`: the built-in ones); `separate_seeds` gives each its own
+  random picks; `use` and `save_as` share a `.tres`.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_room_collision`: a room's 2D collision made from its own 3D scene (`source`: auto,
   collision or meshes; `depth`: where the play plane is cut).
