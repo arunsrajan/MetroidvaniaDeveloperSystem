@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_world_game.gd" id="1_jrlne"]
+[ext_resource type="Script" path="res://addons/MDS25D/nodes/mds25d_view.gd" id="2_s6wd0"]
+[ext_resource type="Resource" path="res://tests/fixtures/mds25d_3_7_0/scripted_kit.tres" id="3_7oatj"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_room_style.gd" id="4_1tolo"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_77mt7"]
+radius = 16.0
+height = 64.0
+
+[sub_resource type="Resource" id="Resource_jiy4f"]
+script = ExtResource("4_1tolo")
+kit = ExtResource("3_7oatj")
+
+[node name="Game" type="Node2D" unique_id=722077464 node_paths=PackedStringArray("player", "camera")]
+script = ExtResource("1_jrlne")
+world_file = "res://tests/fixtures/mds25d_3_7_0/old.mdsworld.json"
+player = NodePath("Player")
+camera = NodePath("Player/Camera")
+fade_time = 0.0
+light_groups = PackedStringArray("player", "enemy", "lantern")
+save_file = ""
+exploration_file = ""
+
+[node name="Player" type="CharacterBody2D" parent="." unique_id=462921214 groups=["player"]]
+position = Vector2(200, 600)
+
+[node name="Shape" type="CollisionShape2D" parent="Player" unique_id=1500593256]
+shape = SubResource("CapsuleShape2D_77mt7")
+
+[node name="Camera" type="Camera2D" parent="Player" unique_id=1673021740]
+zoom = Vector2(0.6, 0.6)
+
+[node name="View25D" type="Node" parent="." unique_id=1556319402]
+script = ExtResource("2_s6wd0")
+room_style = SubResource("Resource_jiy4f")
+auto_models = PackedStringArray("player", "enemy", "boss")

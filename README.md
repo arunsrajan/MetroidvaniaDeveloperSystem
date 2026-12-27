@@ -2461,6 +2461,13 @@ xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 res://tes
 xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 --fixed-fps 60 res://tests/gpu/run_gpu.tscn -- boss_fight
 ```
 
+A small project made with 3.7.0 is kept in `tests/fixtures/mds25d_3_7_0`, to see that old projects go on working: `test_mds25d_old_project` compares its 3D rooms with what 3.7.0 built, the first line below compares their pictures, and the second opens it in the editor and runs it as a project of its own:
+
+```sh
+xvfb-run godot --path . --rendering-driver vulkan --resolution 640x360 --fixed-fps 60 res://tests/gpu/mds25d_rooms.tscn
+tests/fixtures/mds25d_3_7_0/open_project.sh path/to/godot
+```
+
 The boss fight runs on its own, with every frame a sixtieth of a second, so it takes the same steps on each run; the first command skips it.
 
 The plugin:

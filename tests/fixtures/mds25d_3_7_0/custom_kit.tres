@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MDS25DRoomKit" format=3]
+
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_room_kit.gd" id="1_ekvlh"]
+[ext_resource type="PackedScene" path="res://tests/fixtures/mds25d_3_7_0/post.tscn" id="2_wvjmu"]
+
+[resource]
+script = ExtResource("1_ekvlh")
+stone_color = Color(0.43529412, 0.44705883, 0.4627451, 1)
+top_color = Color(0.56078434, 0.5764706, 0.5882353, 1)
+rock_color = Color(0.30980393, 0.32156864, 0.34117648, 1)
+border_width = 30.0
+ledge_height = 18.0
+ledge_color = Color(0.33333334, 0.34509805, 0.36078432, 1)
+band_color = Color(0.56078434, 0.41568628, 0.22745098, 1)
+support_scene = ExtResource("2_wvjmu")
+inner_color = Color(0.27450982, 0.28627452, 0.30588236, 1)
+arch_width = 360.0
+arcade_color = Color(0.3647059, 0.3882353, 0.41960785, 1)
+ruin_density = 9.0
+ruin_color = Color(0.42745098, 0.47058824, 0.52156866, 1)
+haze_color = Color(0.4, 0.45490196, 0.5411765, 1)
+haze = 0.5
+seed = 42
