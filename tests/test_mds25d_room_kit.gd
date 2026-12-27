@@ -3,6 +3,7 @@ extends "res://tests/test_case.gd"
 ## - the presets and the built-in stone and rock textures;
 ## - sandstone borders along the ground's edges (floors' tops the whole depth), none against other ground;
 ## - deep one-way platforms, held up by pillars at their edges, with room to walk under and above them;
+## - its rules (MDS25DRule): the built-in ones run when it has none, a list of its own runs in order;
 ## - the builder: cave rock inside the ground, stone on the platforms, the kit's pieces and its haze.
 
 func _run() -> void:
@@ -10,6 +11,7 @@ func _run() -> void:
 	_borders()
 	_frames()
 	_builder()
+	_rules()
 
 ## A test room: a floor, a wall on the right, a one-way platform over the floor and a second one
 ## stacked over it.
@@ -140,4 +142,84 @@ func _builder() -> void:
 	check(not no_cave.has("borders"), "cave_inside off: plain stone, no borders")
 	built.free()
 	plain_built.free()
+	room.free()
+
+## A rule that writes down what it was given, and builds one piece.
+class NoteRule extends MDS25DRule:
+	var seen: Array = []
+	func apply(ctx: MDS25DBuildContext) -> void:
+		seen.append(ctx)
+		ctx.root.add_child(Marker3D.new())
+		ctx.add_count(&"notes", 1)
+
+## A kit whose script replaces one step and adds to another, as a game's own could before rules.
+class OldKit extends MDS25DRoomKit:
+	var ledge_calls := 0
+	func _ledges(_root: Node3D, _solids: Array, _style: MDS25DRoomStyle, _mapping: MDS25DMapping, _cuts: PackedFloat64Array, _mat: Material, _rng: RandomNumberGenerator) -> int:
+		ledge_calls += 1
+		return 99
+	func _arcade(root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
+		return super(root, bounds, style, mapping, cuts, mat) + 1000
+
+func _dress(kit: MDS25DRoomKit, room: Node2D) -> Node3D:
+	var style := MDS25DRoomStyle.new()
+	style.kit = kit
+	return kit.dress(MDS25DRoomBuilder.collect(room), Rect2(0, 0, 1920, 1080), style, MDS25DMapping.new(64.0))
+
+static func _names(dressed: Node3D) -> Array:
+	return dressed.get_children().map(func(c: Node) -> String: return String(c.name))
+
+## The vertices of every mesh of [param dressed], by name.
+static func _vertices(dressed: Node3D) -> Dictionary:
+	var out := {}
+	for c in dressed.get_children():
+		out[String(c.name)] = (c as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	return out
+
+func _rules() -> void:
+	var room := _room()
+	var kit := MDS25DRoomKit.preset("temple")
+	check(kit.rules.is_empty(), "a kit has no rules of its own by default")
+	var plain := _dress(kit, room)
+	check(_names(plain) == ["Borders", "Ledges", "Supports", "InnerWalls", "Arcade", "Ruins"], "...and runs the built-in ones in order (%s)" % [_names(plain)])
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	check(kit.rules.size() == MDS25DRoomKit.BUILT_IN_RULES.size() and not kit.rules.has(null), "every built-in rule by name")
+	var listed := _dress(kit, room)
+	check(_vertices(listed) == _vertices(plain) and listed.get_meta(&"mds25d_kit") == plain.get_meta(&"mds25d_kit"), "the built-in rules listed build the very same room")
+	listed.free()
+
+	kit.rules[1].enabled = false
+	listed = _dress(kit, room)
+	check(not _names(listed).has("Ledges") and _names(listed).size() == 5, "a rule that is off is skipped")
+	listed.free()
+	kit.rules[1].enabled = true
+	kit.arcade = false
+	listed = _dress(kit, room)
+	check(not _names(listed).has("Arcade") and _names(listed).has("Ledges"), "a step switched off on the kit stays off in its rules")
+	listed.free()
+	kit.arcade = true
+
+	var note := NoteRule.new()
+	kit.rules = [MDS25DRoomKit.built_in_rule("ruins"), null, note, MDS25DRoomKit.built_in_rule("borders")] as Array[MDS25DRule]
+	listed = _dress(kit, room)
+	check(listed.get_child_count() == 3 and listed.get_child(0).name == &"Ruins" and listed.get_child(1) is Marker3D and listed.get_child(2).name == &"Borders", "a kit's own rules run in their order, an empty place skipped (%s)" % [_names(listed)])
+	check(int(listed.get_meta(&"mds25d_kit").get("notes", 0)) == 1, "...and are counted")
+	var ctx: MDS25DBuildContext = note.seen[0]
+	check(ctx.kit == kit and ctx.root == listed and ctx.solids.size() == 5 and ctx.bounds == Rect2(0, 0, 1920, 1080), "a rule sees the room it dresses")
+	listed.free()
+
+	var path := TMP + "/kit_rules.tres"
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	kit.rules[4].seed_offset = 7
+	check(ResourceSaver.save(kit, path) == OK, "a kit with rules saves")
+	var again := load_fresh(path) as MDS25DRoomKit
+	check(again.rules.size() == 5 and again.rules[4] is MDS25DRuinsRule and again.rules[4].seed_offset == 7, "...and loads")
+
+	var old := OldKit.new()
+	listed = _dress(old, room)
+	var counts: Dictionary = listed.get_meta(&"mds25d_kit")
+	check(old.ledge_calls == 1 and counts.ledges == 99, "a kit's script that replaces a step is still called")
+	check(counts.arches > 1000 and _names(listed).has("Arcade"), "...and one that adds to it")
+	listed.free()
+	plain.free()
 	room.free()

@@ -158,7 +158,7 @@ The add-on adds these while it is enabled. Each has a node or resource behind it
 | The sun, 3D lights from MDS's 2D lights, the world's Environment | `mds25d_light` |
 | Toon bands and outline for all the 3D | `mds25d_art_style` |
 | How rooms are built in 3D from their collision: depth, back wall, colors, textures, chunks | `mds25d_room_style` |
-| Dressing those rooms with a stone kit: sandstone edges around cave rock, deep platforms on pillars, ledges, an arcade, ruins and haze; presets and your own pieces | `mds25d_room_kit` |
+| Dressing those rooms with a stone kit: sandstone edges around cave rock, deep platforms on pillars, ledges, an arcade, ruins and haze; presets, your own pieces, and the rules (steps) that build it all | `mds25d_room_kit` |
 | A room's own 3D scene in place of the built one | `mds25d_room_scene` |
 | A room's 2D collision made from its own 3D scene | `mds25d_room_collision` |
 | An area that closes on itself round a hollow, the 3D scene behind all its rooms, and the light of an area or a room | `mds25d_area` |

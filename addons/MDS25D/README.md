@@ -160,6 +160,28 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   texture, or your own 3D scene or texture (`ledge_scene`, `support_scene`, `arch_scene`,
   `ruin_scenes`, `stone_texture`, `rock_texture`). Nothing in the kit collides: the 2D room still
   does the physics.
+- **A kit's rules:** a kit dresses a room in steps, each an `MDS25DRule`: borders, ledges, supports,
+  arcade and ruins. A kit whose `rules` list is empty, as every kit made before is, runs those five
+  from its own settings. Give it a list to leave steps out, change their order or add your own; the
+  built-in ones still read the kit's settings, and each rule has an `enabled` box. A step of your
+  own is a script that extends `MDS25DRule` and adds its pieces in `apply()`:
+
+  ```gdscript
+  @tool # so the 2.5D dock runs it too
+  class_name LanternRule
+  extends MDS25DRule
+
+  @export var lantern: PackedScene
+
+  func apply(ctx: MDS25DBuildContext) -> void:
+  	for edge: Dictionary in MDS25DRoomKit.top_edges(ctx.solids, ctx.style):
+  		var piece := lantern.instantiate() as Node3D
+  		piece.position = ctx.mapping.to_world((edge.a + edge.b) * 0.5, -0.5)
+  		ctx.root.add_child(piece)
+  ```
+
+  `MDS25DRoomKit.built_in_rules()` gives the five, to start a list from in code. A script that
+  extends `MDS25DRoomKit` and overrides `dress()` works as before.
 - **Large rooms:** the ground is merged into chunks (`MDS25DRoomStyle.chunk_size`, 2048 px), each
   one mesh, so Godot can skip the chunks off screen; `draw_distance` (on the view or the style, m)
   stops drawing what is further from the camera than that.
@@ -367,7 +389,8 @@ the editor, `godot --headless --path . --script res://addons/MDS25D/mcp/mds25d_m
 - `mds25d_room_style`: how rooms are built from collision; `reset`, `use` and `save_as`.
 - `mds25d_room_kit`: the room kit on the room style: a preset (`sandstone`, `castle`, `temple`, or
   `off`), each of its colors, sizes and switches, and your own 3D scenes or textures for its pieces
-  (`""` for the built-in one); `use` and `save_as` share a `.tres`.
+  (`""` for the built-in one); `rules` sets its steps (`[{"rule": "arcade"}, {"rule":
+  "res://lantern_rule.tres"}]`; `[]`: the built-in ones); `use` and `save_as` share a `.tres`.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_room_collision`: a room's 2D collision made from its own 3D scene (`source`: auto,
   collision or meshes; `depth`: where the play plane is cut).

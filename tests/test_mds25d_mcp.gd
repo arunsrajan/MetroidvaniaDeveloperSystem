@@ -182,6 +182,17 @@ func _view_tools() -> void:
 	check(r.room_style.kit.preset == "off" and _game_view_then(func(v: MDS25DView) -> bool: return v.room_style.kit == null), "off takes the kit away")
 	r = await ok("mds25d_room_kit", {"game": GAME, "use": WORK + "/kit.tres"})
 	check(r.room_style.kit.file == WORK + "/kit.tres" and r.room_style.kit.stone_color == "#6f7276", "use shares a saved kit")
+	check(r.room_style.kit.rules == [], "a kit has no rules of its own at first")
+	ResourceSaver.save(MDS25DLedgesRule.new(), WORK + "/ledges_rule.tres")
+	r = await ok("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "arcade"}, {"rule": "ruins", "enabled": false}, {"rule": WORK + "/ledges_rule.tres", "seed_offset": 3}]})
+	var want := [{"rule": "arcade", "enabled": true, "seed_offset": 0}, {"rule": "ruins", "enabled": false, "seed_offset": 0}, {"rule": WORK + "/ledges_rule.tres", "enabled": true, "seed_offset": 3}]
+	check(r.room_style.kit.rules == want, "its rules are set: built-in ones and a file (%s)" % [r.room_style.kit.rules])
+	check((load(WORK + "/kit.tres") as MDS25DRoomKit).rules.size() == 3, "...in the shared kit")
+	r = await ok("mds25d_room_kit", {"game": GAME, "rules": []})
+	check(r.room_style.kit.rules == [], "[] goes back to the built-in rules")
+	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "gargoyles"}]}, "not_found")
+	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": WORK + "/kit.tres"}]}, "not_found")
+	await refused("mds25d_room_kit", {"game": GAME, "preset": "off", "rules": []}, "bad_arguments")
 
 func _model_tools() -> void:
 	var body := WORK + "/g/knight.tscn"

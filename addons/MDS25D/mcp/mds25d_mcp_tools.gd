@@ -60,7 +60,7 @@ func _register() -> void:
 			"back_wall_margin": S.number("px", 0.0, 4096.0), "plain_side": S.text("#rrggbb"), "plain_top": S.text("#rrggbb"), "top_lighten": S.number("", 0.0, 1.0),
 			"use_textures": S.boolean(), "texture_metres": S.number("", 0.25, 32.0), "roughness": S.number("", 0.0, 1.0), "chunk_size": S.number("px, 0: one mesh", 0.0, 16384.0),
 			"draw_distance": S.number("m, 0: always", 0.0, 1000.0), "use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_style)
-	_add("mds25d_room_kit", "Dresses the rooms built from collision with a kit of 3D stone pieces (MDS25DRoomKit on the room style): preset sandstone, castle or temple (or off: none), sandstone edges with cave rock inside (cave_inside, border_width px, border_out m), deep platforms, ledges, pillars holding up the platforms with room to walk inside and above them, an arcade of arches behind and ruins in the haze. Colors are #rrggbb, widths and heights px, depths m. Your own 3D scenes or textures for each piece (res://..., \"\" for the built-in one). use / save_as: a room kit .tres.", AUTHOR,
+	_add("mds25d_room_kit", "Dresses the rooms built from collision with a kit of 3D stone pieces (MDS25DRoomKit on the room style): preset sandstone, castle or temple (or off: none), sandstone edges with cave rock inside (cave_inside, border_width px, border_out m), deep platforms, ledges, pillars holding up the platforms with room to walk inside and above them, an arcade of arches behind and ruins in the haze. Colors are #rrggbb, widths and heights px, depths m. Your own 3D scenes or textures for each piece (res://..., \"\" for the built-in one). rules: the steps that dress a room, first to last, to leave some out, reorder them or add your own (MDS25DRule); [] for the built-in ones. use / save_as: a room kit .tres.", AUTHOR,
 		game.merged({"preset": S.choice(MDS25DRoomKit.PRESETS + ["off"]),
 			"stone_color": S.text(), "top_color": S.text(), "texture_metres": S.number("", 0.25, 32.0), "stone_texture": S.text(),
 			"cave_inside": S.boolean(), "rock_color": S.text(), "rock_metres": S.number("", 0.25, 32.0), "rock_texture": S.text(),
@@ -76,6 +76,7 @@ func _register() -> void:
 			"ruins": S.boolean(), "ruin_density": S.number("per 1000 px", 0.0, 64.0), "ruin_depth": S.number("", 0.0, 200.0), "ruin_depth_far": S.number("", 0.0, 200.0),
 			"ruin_color": S.text(), "ruin_scenes": S.array(S.text()),
 			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(),
+			"rules": S.array(S.object({"rule": S.text("%s, or an MDS25DRule .tres" % ", ".join(MDS25DRoomKit.BUILT_IN_RULES)), "enabled": S.boolean(), "seed_offset": S.integer()}, ["rule"])),
 			"use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_kit)
 	_add("mds25d_model", "Gives the player, an enemy, a boss or any 2D body a 3D look (MDS25DModel under it), or changes it: model (a 3D scene; \"\" for the built-in figure), animations (a state, attack id or fight move's animation name, as it reports states and fight_moves -> the model's animation, one embedded in its .fbx, .glb, .gltf or .blend, as it reports model_animations; replaces the map), loop_moves (movement states loop even when the file's animation doesn't), animation_fps (frames a second the animation shows at, 0: smooth; 8 to 12 holds poses as hand-drawn animation does), animation_fps_by_state (state -> its own frames a second, Attack for every attack, 0 or left out: animation_fps; replaces the map), animation_speed (1: as made), height px, offset px, depth m, turn_time s, hide_2d_visual, model_faces_right, the built-in figure's color, limb_color and glow, and attachments (things held or worn; replaces the list). Checks the model and says which animation each state plays. Body: node in a room (mds_room_items) or in a scene (default its root).", AUTHOR,
 		where.merged({"node": S.text("The body, a node path; default the root"), "model": S.text(SCENE_3D_HELP + ", or \"\""), "animations": S.any_object("{state: animation name}"),
@@ -424,6 +425,7 @@ const KIT_KEYS := {"stone_color": ["stone_color", "color"], "top_color": ["top_c
 	"arcade_color": ["arcade_color", "color"], "ruins": ["ruins", "bool"], "ruin_density": ["ruin_density", "float"],
 	"ruin_depth": ["ruin_depth", "float"], "ruin_depth_far": ["ruin_depth_far", "float"], "ruin_color": ["ruin_color", "color"],
 	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"]}
+const RULE_KEYS := {"enabled": ["enabled", "bool"], "seed_offset": ["seed_offset", "int"]}
 ## The kit's own 3D scenes and textures: {argument: is a texture}.
 const KIT_FILES := {"ledge_scene": false, "support_scene": false, "arch_scene": false, "stone_texture": true, "rock_texture": true}
 
@@ -474,7 +476,18 @@ static func _kit_info(k: MDS25DRoomKit) -> Dictionary:
 	for key: String in KIT_FILES:
 		var r: Resource = k.get(key)
 		out[key] = r.resource_path if r else ""
+	out.rules = k.rules.filter(func(r: MDS25DRule) -> bool: return r != null).map(func(r: MDS25DRule) -> Dictionary:
+		return {"rule": _rule_name(r), "enabled": r.enabled, "seed_offset": r.seed_offset})
 	return out
+
+## What the tool calls [param r]: its file, else a built-in rule's name, else its script.
+static func _rule_name(r: MDS25DRule) -> String:
+	if not _file_of(r).is_empty():
+		return _file_of(r)
+	for name: String in MDS25DRoomKit.BUILT_IN_RULES:
+		if MDS25DRoomKit.built_in_rule(name).get_script() == r.get_script():
+			return name
+	return (r.get_script() as Script).resource_path
 
 ## Opens the game scene, calls [param change] (view, opened) -> failure or {} when the arguments
 ## change something, saves, and replies with the view.
@@ -612,7 +625,7 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 		used = _resource(str(args.use), "MDS25DRoomKit") as MDS25DRoomKit
 		if not used:
 			return ctx.error
-	if args.get("preset", "") == "off" and _has_any(args, KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes", "use", "save_as"]):
+	if args.get("preset", "") == "off" and _has_any(args, KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes", "rules", "use", "save_as"]):
 		return ctx.fail("bad_arguments", "preset off takes the room kit away: give nothing else with it.")
 	var files := {}
 	for k: String in KIT_FILES:
@@ -640,7 +653,17 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 			if not scene:
 				return ctx.error
 			ruins.append(scene)
-	var changes := KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes"]
+	var rules: Array[MDS25DRule] = []
+	for given: Dictionary in args.get("rules", []):
+		var rule := MDS25DRoomKit.built_in_rule(str(given.rule))
+		if not rule:
+			# Any script that extends MDS25DRule will do, so not _resource(), which wants the class itself.
+			var file := MDSMcpGuard.normalize(str(given.rule))
+			rule = load(file) as MDS25DRule if not file.is_empty() and ResourceLoader.exists(file) else null
+			if not rule:
+				return ctx.fail("not_found", "%s isn't a built-in rule (%s) or an MDS25DRule .tres in the project." % [given.rule, ", ".join(MDS25DRoomKit.BUILT_IN_RULES)])
+		rules.append(rule)
+	var changes := KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes", "rules"]
 	var changing := _has_any(args, changes + ["preset", "use", "save_as"])
 	return _with_view(args, changing, func(v: MDS25DView, _o: Dictionary) -> Dictionary:
 		var room: MDS25DRoomStyle = v.room_style if v.room_style else MDS25DRoomStyle.new()
@@ -659,6 +682,14 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 				kit.set(k, files[k])
 			if args.has("ruin_scenes"):
 				kit.ruin_scenes = ruins
+			if args.has("rules"):
+				for i in rules.size():
+					bad = _set_all(rules[i], args.rules[i], RULE_KEYS)
+					if bad.is_empty() and _has_any(args.rules[i], RULE_KEYS.keys()):
+						bad = _save_shared(rules[i])
+					if not bad.is_empty():
+						return bad
+				kit.rules = rules
 			if args.has("save_as"):
 				kit = _save_as(kit, str(args.save_as)) as MDS25DRoomKit
 				if not kit:
