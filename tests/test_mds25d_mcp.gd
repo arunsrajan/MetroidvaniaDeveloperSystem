@@ -26,7 +26,7 @@ func _run() -> void:
 func _listed() -> void:
 	var names := server.list_tools().map(func(t: Dictionary) -> String: return t.name)
 	for n in ["mds25d_settings", "mds25d_add_prop", "mds25d_add_path", "mds25d_check_model", "mds25d_match_attack",
-			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
+			"mds25d_view", "mds25d_light", "mds25d_art_style", "mds25d_room_style", "mds25d_room_kit", "mds25d_model", "mds25d_object", "mds25d_room_scene", "mds25d_room_pieces", "mds25d_room_bake", "mds25d_room_collision", "mds25d_area", "mds25d_room_animations", "mds25d_atmosphere", "mds25d_place_style", "mds25d_biome", "mds25d_wind", "mds25d_hushed", "mds25d_wind_run", "mds25d_background", "mds25d_add_hazard", "mds25d_get"]:
 		check(names.has(n), "the MCP server has %s while MDS 2.5D is on" % n)
 
 func _settings() -> void:
@@ -182,6 +182,28 @@ func _view_tools() -> void:
 	check(r.room_style.kit.preset == "off" and _game_view_then(func(v: MDS25DView) -> bool: return v.room_style.kit == null), "off takes the kit away")
 	r = await ok("mds25d_room_kit", {"game": GAME, "use": WORK + "/kit.tres"})
 	check(r.room_style.kit.file == WORK + "/kit.tres" and r.room_style.kit.stone_color == "#6f7276", "use shares a saved kit")
+	check(r.room_style.kit.rules == [], "a kit has no rules of its own at first")
+	ResourceSaver.save(MDS25DLedgesRule.new(), WORK + "/ledges_rule.tres")
+	r = await ok("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "arcade"}, {"rule": "ruins", "enabled": false}, {"rule": WORK + "/ledges_rule.tres", "seed_offset": 3}]})
+	var want := [{"rule": "arcade", "enabled": true, "seed_offset": 0}, {"rule": "ruins", "enabled": false, "seed_offset": 0}, {"rule": WORK + "/ledges_rule.tres", "enabled": true, "seed_offset": 3}]
+	check(r.room_style.kit.rules == want, "its rules are set: built-in ones and a file (%s)" % [r.room_style.kit.rules])
+	check((load(WORK + "/kit.tres") as MDS25DRoomKit).rules.size() == 3, "...in the shared kit")
+	check(r.room_style.kit.separate_seeds == false, "the rules share their random picks at first")
+	r = await ok("mds25d_room_kit", {"game": GAME, "separate_seeds": true})
+	check(r.room_style.kit.separate_seeds == true and (load(WORK + "/kit.tres") as MDS25DRoomKit).separate_seeds, "...or each has its own")
+	r = await ok("mds25d_room_kit", {"game": GAME, "rules": []})
+	check(r.room_style.kit.rules == [], "[] goes back to the built-in rules")
+	r = await ok("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "borders"}, {"rule": "scatter", "surface": "ceiling", "density": 12, "lean": 10, "pieces": [{"prop": "stalagmite", "size": 0.6, "weight": 3}, {"scene": HERO}]}]})
+	var strewn := (load(WORK + "/kit.tres") as MDS25DRoomKit).rules[1] as MDS25DScatterRule
+	check(strewn and strewn.surface == MDS25DScatterRule.Surface.CEILING and is_equal_approx(strewn.density, 12.0) and strewn.pieces.size() == 2 and strewn.pieces[0].prop == "stalagmite" and strewn.pieces[1].scene.resource_path == HERO, "a scatter rule is set with its pieces")
+	var told: Dictionary = r.room_style.kit.rules[1]
+	check(told.rule == "scatter" and told.surface == "ceiling" and told.pieces[0].weight == 3.0 and told.pieces[1].scene == HERO, "...and read back (%s)" % told)
+	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "ledges", "density": 3}]}, "bad_arguments")
+	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "scatter", "pieces": [{"prop": "gargoyle"}]}]}, "bad_arguments")
+	await ok("mds25d_room_kit", {"game": GAME, "rules": []})
+	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": "gargoyles"}]}, "not_found")
+	await refused("mds25d_room_kit", {"game": GAME, "rules": [{"rule": WORK + "/kit.tres"}]}, "not_found")
+	await refused("mds25d_room_kit", {"game": GAME, "preset": "off", "rules": []}, "bad_arguments")
 
 func _model_tools() -> void:
 	var body := WORK + "/g/knight.tscn"
@@ -367,6 +389,83 @@ func _game_view_then(test: Callable) -> bool:
 	_free_owner(v)
 	return r
 
+func _place_style_tool() -> void:
+	var path := WORK + "/fen_style.tres"
+	var r: Dictionary = await ok("mds25d_place_style", {"world": WORLD, "path": path, "set": {"depth_back": 5}, "kit": "temple", "area": "A", "use": path})
+	var style := load_fresh(path) as MDS25DRoomStyle
+	check(style and is_equal_approx(style.depth_back, 5.0) and style.kit and style.kit.stone_color == MDS25DRoomKit.preset("temple").stone_color, "a room style with a kit is made (%s)" % r)
+	check(r.value == path and MDSWorld.load_world(WORLD).get_areas().A.get(MDS25DView.ROOM_STYLE_KEY) == path, "...and given to an area, in the world file")
+	r = await ok("mds25d_place_style", {"path": path, "set": {"depth_front": 1}, "kit": WORK + "/kit.tres"})
+	style = load_fresh(path) as MDS25DRoomStyle
+	check(is_equal_approx(style.depth_back, 5.0) and is_equal_approx(style.depth_front, 1.0) and r.style.kit.file == WORK + "/kit.tres", "changing one keeps the rest, and shares a saved kit (%s)" % r.style.kit.file)
+	r = await ok("mds25d_place_style", {"world": WORLD, "room": "R1"})
+	check(r.value == null and r.shown == path, "a room with none shows its area's (%s)" % r)
+	await refused("mds25d_place_style", {"world": WORLD, "area": "A", "use": WORK + "/kit.tres"}, "not_found")
+	await refused("mds25d_place_style", {"world": WORLD, "area": "Nope", "use": path}, "area_not_found")
+	await refused("mds25d_place_style", {"path": path, "kit": "marzipan"}, "not_found")
+	await refused("mds25d_place_style", {"kit": "temple"}, "bad_arguments")
+	r = await ok("mds25d_place_style", {"world": WORLD, "area": "A", "use": ""})
+	check(r.value == null, "\"\" takes it away")
+
+func _biome_tool() -> void:
+	var r: Dictionary = await ok("mds25d_biome", {"world": WORLD, "area": "A", "biome": "forest", "density": 2, "play_3d": true})
+	check(r.biome == "forest" and r.own and is_equal_approx(r.density, 2.0) and r.play_3d == true and FileAccess.file_exists(r.file), "an area gets a biome in a file of its own (%s)" % r)
+	var file: String = r.file
+	r = await ok("mds25d_biome", {"world": WORLD, "room": "R1"})
+	check(r.biome == "forest" and not r.own and r.checks is Array, "its room shows it, with checks (%s)" % r)
+	r = await ok("mds25d_biome", {"world": WORLD, "area": "A", "haze": 0.1, "main_color": "#ff8800", "seed": 7})
+	check(r.file == file and is_equal_approx(r.haze, 0.1) and r.main_color == "#ff8800" and r.seed == 7 and is_equal_approx(r.density, 2.0), "the controls change that file and keep the rest (%s)" % r)
+	r = await ok("mds25d_biome", {"world": WORLD, "area": "A", "biome": "", "play_3d": false})
+	check(not r.own and r.biome == "" and r.play_3d == false, "\"\" takes it away")
+	await refused("mds25d_biome", {"world": WORLD, "area": "A", "haze": 0.5}, "bad_arguments")
+	await refused("mds25d_biome", {"world": WORLD, "area": "Nope", "biome": "cave"}, "area_not_found")
+	await refused("mds25d_biome", {"world": WORLD, "biome": "", "haze": 0.5}, "bad_arguments")
+
+func _pieces_and_bake_tools() -> void:
+	var scene := MDSWorld.load_world(WORLD).get_scene_path("R1")
+	var before := load_fresh(scene) as PackedScene
+	await refused("mds25d_room_pieces", {"world": WORLD, "room": "R1"}, "no_biome")
+	await refused("mds25d_room_bake", {"world": WORLD, "room": "R1", "bake": true}, "cant_bake")
+	var root := before.instantiate()
+	var body := StaticBody2D.new()
+	body.name = "Slab"
+	body.position = Vector2(400, 500)
+	var cs := CollisionShape2D.new()
+	cs.shape = RectangleShape2D.new()
+	(cs.shape as RectangleShape2D).size = Vector2(600, 80)
+	body.add_child(cs)
+	root.add_child(body)
+	body.owner = root
+	cs.owner = root
+	var with_ground := PackedScene.new()
+	with_ground.pack(root)
+	root.free()
+	ResourceSaver.save(with_ground, scene)
+	with_ground.take_over_path(scene)
+	await ok("mds25d_biome", {"world": WORLD, "room": "R1", "biome": "forest"})
+	var r: Dictionary = await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "of": "Slab", "near": {"x": 400, "y": 460}, "limit": 3})
+	check(r.pieces.size() == 3 and r.count > 3 and r.lost.is_empty(), "a room's pieces, the nearest first (%s)" % [r.pieces])
+	var id := str(r.pieces[0].id)
+	r = await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id, "move": {"x": 30, "y": 0}, "turn": 45, "locked": true})
+	check(r.pieces.size() == 1 and r.pieces[0].change.move.x == 30.0 and r.pieces[0].change.locked == true, "one is moved and locked (%s)" % [r.pieces])
+	r = await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id, "scale": 2})
+	check(r.pieces[0].change.turn == 45.0 and r.pieces[0].change.scale == 2.0, "changing one value keeps the others")
+	await refused("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": "supports/pillar:Nope@0,0", "scale": 2}, "piece_not_found")
+	await refused("mds25d_room_pieces", {"world": WORLD, "room": "R1", "scale": 2}, "bad_arguments")
+	await refused("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id, "swap": "prop:frog"}, "bad_arguments")
+	r = await ok("mds25d_room_bake", {"world": WORLD, "room": "R1", "bake": true})
+	var file := str(r.path)
+	check(r.baked == true and r.old == false and FileAccess.file_exists(file), "the room is baked (%s)" % r)
+	await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id, "reset": true})
+	r = await ok("mds25d_room_bake", {"world": WORLD, "room": "R1"})
+	check(r.baked == true and r.old == true, "a piece reset: the bake is out of date")
+	r = await ok("mds25d_room_bake", {"world": WORLD, "room": "R1", "bake": false})
+	check(r.baked == false and FileAccess.file_exists(file), "unbaked, its file kept")
+	r = await ok("mds25d_room_pieces", {"world": WORLD, "room": "R1", "id": id})
+	check(r.pieces.size() == 1 and not r.pieces[0].has("change"), "the piece is as it was made")
+	await ok("mds25d_biome", {"world": WORLD, "room": "R1", "biome": ""})
+	ResourceSaver.save(before, scene)
+
 func _open_air_tools() -> void:
 	var path := WORK + "/dusk.tres"
 	var r: Dictionary = await ok("mds25d_atmosphere", {"world": WORLD, "path": path, "set": {"sky_high": "#203050", "sun_angles": [12, 140], "drift": "embers"}, "area": "A", "use": path})
@@ -379,6 +478,9 @@ func _open_air_tools() -> void:
 	check(r.value is Array and r.value.size() == 2, "a room can have one for each time of its story")
 	await refused("mds25d_atmosphere", {"path": path, "set": {"drift": "frogs"}}, "bad_value")
 	await refused("mds25d_atmosphere", {"world": WORLD, "area": "A", "use": "res://nope.tres"}, "not_found")
+	await _place_style_tool()
+	await _biome_tool()
+	await _pieces_and_bake_tools()
 	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "flag": "bell", "rise_time": 3})
 	check(r.value.flag == "bell" and r.value.rise_time == 3.0, "an area's wind waits for its flag (%s)" % r)
 	r = await ok("mds25d_wind", {"world": WORLD, "area": "A", "clear": true})

@@ -60,7 +60,7 @@ func _register() -> void:
 			"back_wall_margin": S.number("px", 0.0, 4096.0), "plain_side": S.text("#rrggbb"), "plain_top": S.text("#rrggbb"), "top_lighten": S.number("", 0.0, 1.0),
 			"use_textures": S.boolean(), "texture_metres": S.number("", 0.25, 32.0), "roughness": S.number("", 0.0, 1.0), "chunk_size": S.number("px, 0: one mesh", 0.0, 16384.0),
 			"draw_distance": S.number("m, 0: always", 0.0, 1000.0), "use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_style)
-	_add("mds25d_room_kit", "Dresses the rooms built from collision with a kit of 3D stone pieces (MDS25DRoomKit on the room style): preset sandstone, castle or temple (or off: none), sandstone edges with cave rock inside (cave_inside, border_width px, border_out m), deep platforms, ledges, pillars holding up the platforms with room to walk inside and above them, an arcade of arches behind and ruins in the haze. Colors are #rrggbb, widths and heights px, depths m. Your own 3D scenes or textures for each piece (res://..., \"\" for the built-in one). use / save_as: a room kit .tres.", AUTHOR,
+	_add("mds25d_room_kit", "Dresses the rooms built from collision with a kit of 3D stone pieces (MDS25DRoomKit on the room style): preset sandstone, castle or temple (or off: none), sandstone edges with cave rock inside (cave_inside, border_width px, border_out m), deep platforms, ledges, pillars holding up the platforms with room to walk inside and above them, an arcade of arches behind and ruins in the haze. Colors are #rrggbb, widths and heights px, depths m. Your own 3D scenes or textures for each piece (res://..., \"\" for the built-in one). rules: the steps that dress a room, first to last, to leave some out, reorder them or add your own (MDS25DRule); [] for the built-in ones. use / save_as: a room kit .tres.", AUTHOR,
 		game.merged({"preset": S.choice(MDS25DRoomKit.PRESETS + ["off"]),
 			"stone_color": S.text(), "top_color": S.text(), "texture_metres": S.number("", 0.25, 32.0), "stone_texture": S.text(),
 			"cave_inside": S.boolean(), "rock_color": S.text(), "rock_metres": S.number("", 0.25, 32.0), "rock_texture": S.text(),
@@ -75,7 +75,14 @@ func _register() -> void:
 			"arcade_depth": S.number("", 0.0, 60.0), "arcade_thickness": S.number("", 0.05, 10.0), "arcade_color": S.text(), "arch_scene": S.text(),
 			"ruins": S.boolean(), "ruin_density": S.number("per 1000 px", 0.0, 64.0), "ruin_depth": S.number("", 0.0, 200.0), "ruin_depth_far": S.number("", 0.0, 200.0),
 			"ruin_color": S.text(), "ruin_scenes": S.array(S.text()),
-			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(),
+			"haze_color": S.text(), "haze": S.number("", 0.0, 1.0), "back_depth": S.number("", 0.5, 400.0), "seed": S.integer(), "separate_seeds": S.boolean("Each rule picks at random on its own, so changing one leaves the others where they were"),
+			"scatter_amount": S.number("How many pieces the scatter rules place, times their own density", 0.0, 5.0), "rough_stone": S.boolean("Built-in rough rock in place of the built-in stone blocks"), "ledge_blocks": S.boolean("Blocks under the built-in ledges"),
+			"rules": S.array(S.object({"rule": S.text("%s, scatter, or an MDS25DRule .tres" % ", ".join(MDS25DRoomKit.BUILT_IN_RULES)), "enabled": S.boolean(), "seed_offset": S.integer(),
+				"pieces": S.array(S.object({"prop": S.choice(MDS25DShapes.PROPS), "scene": S.text("res://... a 3D scene, in place of prop"), "size": S.number("Height, m", 0.0, 50.0), "color": S.text(), "weight": S.number("", 0.0, 100.0), "variants": S.integer("", 1, 8)})),
+				"surface": S.choice(SCATTER_SURFACES), "density": S.number("per 1000 px", 0.0, 500.0), "spacing": S.number("px", 0.0, 2048.0), "edge_distance": S.number("px", 0.0, 1024.0),
+				"depth_near": S.number("m behind the play plane", -10.0, 200.0), "depth_far": S.number("", -10.0, 200.0), "in_front": S.boolean(), "scale_min": S.number("", 0.05, 10.0), "scale_max": S.number("", 0.05, 10.0),
+				"turn": S.number("degrees", 0.0, 180.0), "lean": S.number("degrees", 0.0, 90.0), "follow_slope": S.boolean(), "sink": S.number("px", 0.0, 512.0), "shadows": S.boolean(),
+				"keep_clear": S.number("px, -1: off", -1.0, 1024.0), "keep_place": S.boolean()}, ["rule"], "The settings after seed_offset are the scatter rule's (MDS25DScatterRule): pieces strewn over a surface")),
 			"use": S.text("res://....tres"), "save_as": S.text("res://....tres")}), [], _room_kit)
 	_add("mds25d_model", "Gives the player, an enemy, a boss or any 2D body a 3D look (MDS25DModel under it), or changes it: model (a 3D scene; \"\" for the built-in figure), animations (a state, attack id or fight move's animation name, as it reports states and fight_moves -> the model's animation, one embedded in its .fbx, .glb, .gltf or .blend, as it reports model_animations; replaces the map), loop_moves (movement states loop even when the file's animation doesn't), animation_fps (frames a second the animation shows at, 0: smooth; 8 to 12 holds poses as hand-drawn animation does), animation_fps_by_state (state -> its own frames a second, Attack for every attack, 0 or left out: animation_fps; replaces the map), animation_speed (1: as made), height px, offset px, depth m, turn_time s, hide_2d_visual, model_faces_right, the built-in figure's color, limb_color and glow, and attachments (things held or worn; replaces the list). Checks the model and says which animation each state plays. Body: node in a room (mds_room_items) or in a scene (default its root).", AUTHOR,
 		where.merged({"node": S.text("The body, a node path; default the root"), "model": S.text(SCENE_3D_HELP + ", or \"\""), "animations": S.any_object("{state: animation name}"),
@@ -112,6 +119,17 @@ func _register() -> void:
 	_add("mds25d_atmosphere", "The light and air of a place (MDS25DAtmosphere, a .tres): makes or changes one at path (set: its properties, such as sky_high, sky_mid, sky_low, sun_color, sun_energy, sun_angles [down, side], fill_color, ambient_color, player_light, haze_color, haze_begin, haze_end, haze, exposure, saturation, contrast, glow, drift (%s), drift_amount, shafts, gusts; from: start from another), and gives it to a room, an area or the whole world (use: a path, \"\" for none, or a list [{when: MDS conditions, use: path}, {use: path}] of which the first met counts). The game blends from one to the next." % ", ".join(MDS25DAtmosphere.DRIFTS), AUTHOR,
 		{"path": S.text("res://....tres to make or change"), "from": S.text("res://....tres to start from"), "set": S.any_object("{property: value}"),
 			"world": _world_schema(), "room": S.text(), "area": S.text(), "use": {"description": "A path, \"\" or a list of {when, use}"}}, [], _atmosphere)
+	_add("mds25d_place_style", "The room style and kit of a place, so areas can look different (the value room_style_3d: an MDS25DRoomStyle .tres): makes or changes one at path (set: its properties, such as depth_back, depth_front, platform_depth, back_wall; kit: a preset (%s), an MDS25DRoomKit .tres as mds25d_room_kit's save_as makes, or off; from: start from another), and gives it to a room, an area or the whole world (use: its path, \"\" takes it away). A room's wins over its area's, that over the world's, that over the view's own (mds25d_room_style). Replies with the place's own value, and for a room what is shown." % ", ".join(MDS25DRoomKit.PRESETS), AUTHOR,
+		{"path": S.text("res://....tres to make or change"), "from": S.text("res://....tres to start from"), "set": S.any_object("{property: value}"), "kit": S.text("A preset, a .tres or off"),
+			"world": _world_schema(), "room": S.text(), "area": S.text(), "use": S.text("A path, or \"\"")}, [], _place_style)
+	_add("mds25d_biome", "Gives a room, an area or the whole world a starter biome, a complete look made from built-in shapes, as the 2.5D dock's gallery does: %s; \"\" takes the place's own away. Then the dock's simple controls: density (how much grows and lies about, 1 as made), ruins (broken stone far behind, per 1000 px), haze, main_color (the other shades go with it) and shuffle (picks again where things stand) or seed. Each place gets a file of its own in a biomes folder beside the world; a room style of your own is never written, the change goes to a copy. play_3d: the game shows the world in 3D however it is started (view_25d and view_25d_from_start). A room's biome wins over its area's, that over the world's. With nothing to change it reads. With room it replies with checks: what to know about the room, in plain words (platforms with no pillars, a model too heavy, a 3D scene that hides the biome)." % ", ".join(MDS25DBiome.NAMES), AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "area": S.text(), "biome": S.choice([""] + MDS25DBiome.NAMES), "density": S.number("", 0.0, MDS25DBiome.MAX_DENSITY), "ruins": S.number("", 0.0, MDS25DBiome.MAX_RUINS),
+			"haze": S.number("", 0.0, 1.0), "main_color": S.text("#rrggbb"), "shuffle": S.boolean(), "seed": S.integer(), "play_3d": S.boolean()}, [], _biome)
+	_add("mds25d_room_pieces", "The pieces a room's kit or biome makes (pillars, ledges, arches, ruins, trees, stones), and the changes made to single ones by hand, as in the 2.5D dock. With only room it lists them: id, name, place {x, y} (its foot, px from the room's origin), depth m, size px, and its change if any; of (part of a name or id) and near {x, y} narrow the list, nearest first, limit of them; and lost: changes whose piece isn't made any more, and why (they are kept). With id it changes that piece: move {x (right), y (down)} px, move_depth m (toward the camera), turn and lean (degrees), scale, hidden, locked (stays as it is whatever the biome, its settings or shuffle do), swap (another thing in its place: prop:rock, or a 3D scene's path; \"\" for none). A value not given stays. reset: true puts the piece id back as it was made; with no id, all of them.", AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "id": S.text(), "of": S.text(), "near": S.point(), "limit": S.integer("", 1, 500), "move": S.point(), "move_depth": S.number("m", -60.0, 60.0), "turn": S.number("", -360.0, 360.0), "lean": S.number("", -180.0, 180.0),
+			"scale": S.number("", 0.05, 20.0), "hidden": S.boolean(), "locked": S.boolean(), "swap": S.text(), "reset": S.boolean()}, ["room"], _room_pieces)
+	_add("mds25d_room_bake", "Bakes a room's 3D, built from its collision and biome, to a scene the game loads instead (its scene_3d), in a baked folder beside the world. bake: true bakes it, again if it was; false builds it from its 2D again and keeps the file. A 3D scene of your own, or a baked file edited since, is never written. Without bake it tells how the room stands: baked, path, and old (the room, its biome or its pieces changed since).", AUTHOR,
+		{"world": _world_schema(), "room": S.text(), "bake": S.boolean()}, ["room"], _room_bake)
 	_add("mds25d_wind", "How the wind blows in a room, an area or the whole world (the value wind_25d): strength 0 to 1; with flag (MDS conditions, commas for several) it is still until they are met, then rises over rise_time s, delay s later. Painted grass, leaves, clouds and drifting seeds follow it. clear: takes the value away.", AUTHOR,
 		{"world": _world_schema(), "room": S.text(), "area": S.text(), "strength": S.number("", 0.0, 1.0), "still": S.number("", 0.0, 1.0), "flag": S.text(), "rise_time": S.number("", 0.0, 60.0), "delay": S.number("", 0.0, 60.0), "clear": S.boolean()}, [], _wind)
 	_add("mds25d_hushed", "Holds an enemy of a room in glass (MDS25DHushed round it): grey in 3D, cracking as it is hit, and free, alive and in colour once beaten. set: its properties: model and height (the freed creature), after (WANDER, RUN_OFF, FLY_OFF, STAND), stays, wander, speed, flag, counter, glass_color, light_color, glass_size, free_depth. The enemy's respawn is set to NEVER (keep_respawn: true leaves it).", AUTHOR,
@@ -423,7 +441,16 @@ const KIT_KEYS := {"stone_color": ["stone_color", "color"], "top_color": ["top_c
 	"pier_width": ["pier_width", "float"], "arcade_depth": ["arcade_depth", "float"], "arcade_thickness": ["arcade_thickness", "float"],
 	"arcade_color": ["arcade_color", "color"], "ruins": ["ruins", "bool"], "ruin_density": ["ruin_density", "float"],
 	"ruin_depth": ["ruin_depth", "float"], "ruin_depth_far": ["ruin_depth_far", "float"], "ruin_color": ["ruin_color", "color"],
-	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"]}
+	"haze_color": ["haze_color", "color"], "haze": ["haze", "float"], "back_depth": ["back_depth", "float"], "seed": ["seed", "int"], "separate_seeds": ["separate_seeds", "bool"],
+	"scatter_amount": ["scatter_amount", "float"], "rough_stone": ["rough_stone", "bool"], "ledge_blocks": ["ledge_blocks", "bool"]}
+const RULE_KEYS := {"enabled": ["enabled", "bool"], "seed_offset": ["seed_offset", "int"]}
+const SCATTER_SURFACES := ["floor", "wall", "ceiling", "background"]
+## The settings of an [MDS25DScatterRule], next to its pieces and surface.
+const SCATTER_KEYS := {"density": ["density", "float"], "spacing": ["spacing", "float"], "edge_distance": ["edge_distance", "float"],
+	"depth_near": ["depth_near", "float"], "depth_far": ["depth_far", "float"], "in_front": ["in_front", "bool"],
+	"scale_min": ["scale_min", "float"], "scale_max": ["scale_max", "float"], "turn": ["turn", "float"], "lean": ["lean", "float"],
+	"follow_slope": ["follow_slope", "bool"], "sink": ["sink", "float"], "shadows": ["shadows", "bool"], "keep_clear": ["keep_clear", "float"], "keep_place": ["keep_place", "bool"]}
+const PIECE_KEYS := {"prop": ["prop", "text"], "size": ["size", "float"], "color": ["color", "color"], "weight": ["weight", "float"], "variants": ["variants", "int"]}
 ## The kit's own 3D scenes and textures: {argument: is a texture}.
 const KIT_FILES := {"ledge_scene": false, "support_scene": false, "arch_scene": false, "stone_texture": true, "rock_texture": true}
 
@@ -474,7 +501,53 @@ static func _kit_info(k: MDS25DRoomKit) -> Dictionary:
 	for key: String in KIT_FILES:
 		var r: Resource = k.get(key)
 		out[key] = r.resource_path if r else ""
+	out.rules = k.rules.filter(func(r: MDS25DRule) -> bool: return r != null).map(func(r: MDS25DRule) -> Dictionary:
+		var one := {"rule": _rule_name(r), "enabled": r.enabled, "seed_offset": r.seed_offset}
+		if r is MDS25DScatterRule:
+			one.merge(_scatter_info(r as MDS25DScatterRule))
+		return one)
 	return out
+
+static func _scatter_info(r: MDS25DScatterRule) -> Dictionary:
+	var out := {"surface": SCATTER_SURFACES[r.surface]}
+	for k: String in SCATTER_KEYS:
+		out[k] = r.get(k)
+	out.pieces = r.pieces.filter(func(p: MDS25DScatterPiece) -> bool: return p != null).map(func(p: MDS25DScatterPiece) -> Dictionary:
+		var one := {"scene": p.scene.resource_path} if p.scene else {"prop": p.prop, "color": p.color.to_html(true), "variants": p.variants}
+		one.merge({"size": p.size, "weight": p.weight})
+		return one)
+	return out
+
+## Sets [param r]'s settings from [param args]. Returns a failure, or {}.
+func _set_scatter(r: MDS25DScatterRule, args: Dictionary) -> Dictionary:
+	var bad := _set_all(r, args, SCATTER_KEYS)
+	if not bad.is_empty():
+		return bad
+	if args.has("surface"):
+		r.surface = SCATTER_SURFACES.find(str(args.surface)) as MDS25DScatterRule.Surface
+	if args.has("pieces"):
+		var list: Array[MDS25DScatterPiece] = []
+		for given: Dictionary in args.pieces:
+			var p := MDS25DScatterPiece.new()
+			bad = _set_all(p, given, PIECE_KEYS)
+			if not bad.is_empty():
+				return bad
+			if not str(given.get("scene", "")).is_empty():
+				p.scene = _scene_3d(str(given.scene))
+				if not p.scene:
+					return ctx.error
+			list.append(p)
+		r.pieces = list
+	return {}
+
+## What the tool calls [param r]: its file, else a built-in rule's name, else its script.
+static func _rule_name(r: MDS25DRule) -> String:
+	if not _file_of(r).is_empty():
+		return _file_of(r)
+	for name: String in MDS25DRoomKit.BUILT_IN_RULES + ["scatter"]:
+		if MDS25DRoomKit.built_in_rule(name).get_script() == r.get_script():
+			return name
+	return (r.get_script() as Script).resource_path
 
 ## Opens the game scene, calls [param change] (view, opened) -> failure or {} when the arguments
 ## change something, saves, and replies with the view.
@@ -612,7 +685,7 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 		used = _resource(str(args.use), "MDS25DRoomKit") as MDS25DRoomKit
 		if not used:
 			return ctx.error
-	if args.get("preset", "") == "off" and _has_any(args, KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes", "use", "save_as"]):
+	if args.get("preset", "") == "off" and _has_any(args, KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes", "rules", "use", "save_as"]):
 		return ctx.fail("bad_arguments", "preset off takes the room kit away: give nothing else with it.")
 	var files := {}
 	for k: String in KIT_FILES:
@@ -640,7 +713,22 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 			if not scene:
 				return ctx.error
 			ruins.append(scene)
-	var changes := KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes"]
+	var rules: Array[MDS25DRule] = []
+	for given: Dictionary in args.get("rules", []):
+		var rule := MDS25DRoomKit.built_in_rule(str(given.rule))
+		if not rule:
+			# Any script that extends MDS25DRule will do, so not _resource(), which wants the class itself.
+			var file := MDSMcpGuard.normalize(str(given.rule))
+			rule = load(file) as MDS25DRule if not file.is_empty() and ResourceLoader.exists(file) else null
+			if not rule:
+				return ctx.fail("not_found", "%s isn't a built-in rule (%s, scatter) or an MDS25DRule .tres in the project." % [given.rule, ", ".join(MDS25DRoomKit.BUILT_IN_RULES)])
+		var wrong := _set_scatter(rule as MDS25DScatterRule, given) if rule is MDS25DScatterRule else {}
+		if not wrong.is_empty():
+			return wrong
+		if not rule is MDS25DScatterRule and _has_any(given, SCATTER_KEYS.keys() + ["pieces", "surface"]):
+			return ctx.fail("bad_arguments", "Only a scatter rule has pieces and the settings with them, not %s." % given.rule)
+		rules.append(rule)
+	var changes := KIT_KEYS.keys() + KIT_FILES.keys() + ["ruin_scenes", "rules"]
 	var changing := _has_any(args, changes + ["preset", "use", "save_as"])
 	return _with_view(args, changing, func(v: MDS25DView, _o: Dictionary) -> Dictionary:
 		var room: MDS25DRoomStyle = v.room_style if v.room_style else MDS25DRoomStyle.new()
@@ -659,6 +747,14 @@ func _room_kit(args: Dictionary, _report: Callable) -> Dictionary:
 				kit.set(k, files[k])
 			if args.has("ruin_scenes"):
 				kit.ruin_scenes = ruins
+			if args.has("rules"):
+				for i in rules.size():
+					bad = _set_all(rules[i], args.rules[i], RULE_KEYS)
+					if bad.is_empty() and _has_any(args.rules[i], RULE_KEYS.keys() + SCATTER_KEYS.keys() + ["pieces", "surface"]):
+						bad = _save_shared(rules[i])
+					if not bad.is_empty():
+						return bad
+				kit.rules = rules
 			if args.has("save_as"):
 				kit = _save_as(kit, str(args.save_as)) as MDS25DRoomKit
 				if not kit:
@@ -1024,6 +1120,290 @@ func _atmosphere(args: Dictionary, _report: Callable) -> Dictionary:
 		out.merge(_place_info(args, MDS25DAtmosphere.ROOM_KEY))
 	return out
 
+func _place_style(args: Dictionary, _report: Callable) -> Dictionary:
+	var out := {}
+	if _has_any(args, ["set", "kit", "from"]) and not args.has("path"):
+		return ctx.fail("bad_arguments", "set, kit and from change a style: give its path.")
+	if args.has("path"):
+		var path := MDSMcpGuard.normalize(str(args.path))
+		if path.is_empty() or path.get_extension() != "tres":
+			return ctx.fail("bad_arguments", "path must be a .tres path inside res://.")
+		var from := str(args.get("from", path))
+		var style: MDS25DRoomStyle
+		if args.has("from") or ResourceLoader.exists(path):
+			style = _resource(from, "MDS25DRoomStyle") as MDS25DRoomStyle
+			if not style:
+				return ctx.error
+		style = style.duplicate() as MDS25DRoomStyle if style else MDS25DRoomStyle.new()
+		var values := MDSMcpValues.new()
+		if not values.set_all(style, args.get("set", {})):
+			return ctx.fail("bad_value", values.error)
+		if args.has("kit"):
+			var name := str(args.kit)
+			if name == "off":
+				style.kit = null
+			elif MDS25DRoomKit.PRESETS.has(name):
+				style.kit = MDS25DRoomKit.preset(name)
+			else:
+				style.kit = _resource(name, "MDS25DRoomKit") as MDS25DRoomKit
+				if not style.kit:
+					return ctx.error
+		style = _save_as(style, path) as MDS25DRoomStyle
+		if not style:
+			return ctx.error
+		out.path = path
+		out.style = _room_info(style)
+	if args.has("use"):
+		var use := str(args.use)
+		if not use.is_empty():
+			if not _resource(use, "MDS25DRoomStyle"):
+				return ctx.error
+			use = MDSMcpGuard.normalize(use)
+		var bad := _set_place_value(args, MDS25DView.ROOM_STYLE_KEY, use if not use.is_empty() else null)
+		if not bad.is_empty():
+			return bad
+	if out.is_empty() or args.has("use"):
+		var world := ctx.read_world(args)
+		if not world:
+			return ctx.error
+		var room := str(args.get("room", ""))
+		if not room.is_empty() and not ctx.has_room(world, room):
+			return ctx.error
+		if room.is_empty() and args.has("area") and not world.get_areas().has(str(args.area)):
+			return ctx.fail("area_not_found", "The world has no area %s." % args.area, "mds_world_get lists the areas.")
+		out.merge(_place_info(args, MDS25DView.ROOM_STYLE_KEY))
+		if not room.is_empty():
+			var shown := MDS25DView.place_style(world, room)
+			out.shown = _file_of(shown) if shown else "the view's own"
+	return out
+
+const BIOME_CONTROLS := ["density", "ruins", "haze", "main_color", "shuffle", "seed"]
+
+func _biome(args: Dictionary, _report: Callable) -> Dictionary:
+	var changing := _has_any(args, BIOME_CONTROLS + ["biome", "play_3d"])
+	if args.get("biome") is String and str(args.biome).is_empty() and _has_any(args, BIOME_CONTROLS):
+		return ctx.fail("bad_arguments", "biome \"\" takes the biome away: give no controls with it.")
+	var color := Color.WHITE
+	if args.has("main_color"):
+		if not Color.html_is_valid(str(args.main_color)):
+			return ctx.fail("bad_arguments", "main_color is #rrggbb.")
+		color = Color.html(str(args.main_color))
+	var world := ctx.read_world(args)
+	if not world:
+		return ctx.error
+	var room := str(args.get("room", ""))
+	var area := str(args.get("area", ""))
+	var place := MDS25DBiomePlaces.whole_world()
+	if not room.is_empty():
+		if not ctx.has_room(world, room):
+			return ctx.error
+		place = MDS25DBiomePlaces.room(room)
+	elif not area.is_empty():
+		if not world.get_areas().has(area):
+			return ctx.fail("area_not_found", "The world has no area %s." % area, "mds_world_get lists the areas.")
+		place = MDS25DBiomePlaces.area(area)
+	if changing:
+		var style: MDS25DRoomStyle = null
+		if args.has("biome"):
+			style = MDS25DBiome.make(str(args.biome))
+		elif _has_any(args, BIOME_CONTROLS):
+			style = MDS25DBiomePlaces.style_at(world, place)
+			if not style or not style.kit:
+				return ctx.fail("bad_arguments", "This place shows no biome: give biome too.")
+			style = MDS25DBiome.copy(style)
+		if style:
+			if args.has("density"):
+				MDS25DBiome.set_density(style, float(args.density))
+			if args.has("ruins"):
+				MDS25DBiome.set_ruins(style, float(args.ruins))
+			if args.has("haze"):
+				MDS25DBiome.set_haze(style, float(args.haze))
+			if args.has("main_color"):
+				MDS25DBiome.set_main_color(style, color)
+			if args.get("shuffle", false):
+				MDS25DBiome.shuffle(style)
+			if args.has("seed"):
+				style.kit.seed = int(args.seed)
+		world = ctx.edit_world(args)
+		if not world:
+			return ctx.error
+		if style:
+			if not ctx.touch(MDS25DBiomePlaces.file_for(world, place)):
+				return ctx.error
+			if MDS25DBiomePlaces.give(world, place, style).is_empty():
+				return ctx.fail("save_failed", "Could not save the biome's file.")
+		elif args.has("biome"):
+			MDS25DBiomePlaces.put(world, place, null)
+		if args.has("play_3d"):
+			MDS25DBiomePlaces.put_play_3d(world, bool(args.play_3d))
+		var bad := ctx.save_world(world)
+		if not bad.is_empty():
+			return bad
+	var own := MDS25DBiomePlaces.own_style(world, place)
+	var shown := MDS25DBiomePlaces.style_at(world, place)
+	var out := {"place": place, "own": own != null, "file": _file_of(own), "play_3d": MDS25DBiomePlaces.is_play_3d(world), "biome": MDS25DBiome.name_of(shown)}
+	if shown and shown.kit:
+		out.merge({"density": MDS25DBiome.density(shown), "ruins": MDS25DBiome.ruins(shown), "haze": MDS25DBiome.haze(shown), "main_color": _hex(MDS25DBiome.main_color(shown)), "seed": shown.kit.seed})
+	if not room.is_empty():
+		var scene := world.get_scene_path(room)
+		var packed := load(scene) as PackedScene if ResourceLoader.exists(scene) else null
+		if packed:
+			var root := packed.instantiate()
+			out.checks = Array(MDS25DRoomChecks.check(root, shown, world, room))
+			root.free()
+		else:
+			out.checks = ["This room has no scene yet."]
+	return out
+
+const PIECE_VALUES := ["move", "move_depth", "turn", "lean", "scale", "hidden", "locked", "swap"]
+
+## Room [param id]'s 2D scene, to be freed; null, with the error set, when it has none.
+func _room_root(world: MDSWorld, id: String) -> Node2D:
+	var scene := world.get_scene_path(id)
+	var packed := load(scene) as PackedScene if ResourceLoader.exists(scene) else null
+	var root := packed.instantiate() if packed else null
+	if not root is Node2D:
+		if root:
+			root.free()
+		ctx.error = ctx.fail("no_scene", "Room %s has no 2D scene yet." % id)
+		return null
+	return root
+
+func _room_pieces(args: Dictionary, _report: Callable) -> Dictionary:
+	var id := str(args.room)
+	var piece := str(args.get("id", ""))
+	var setting := _has_any(args, PIECE_VALUES)
+	var changing: bool = setting or args.get("reset", false)
+	if setting and (piece.is_empty() or args.get("reset", false)):
+		return ctx.fail("bad_arguments", "Give id, a piece to change, and no reset with it.")
+	var world := ctx.read_world(args)
+	if not world or not ctx.has_room(world, id):
+		return ctx.error
+	if not MDS25DView.place_style(world, id):
+		return ctx.fail("no_biome", "Room %s has no biome or room style of its own, its area's or the world's, so no pieces are known." % id, "mds25d_biome gives it one.")
+	var swap := str(args.get("swap", ""))
+	if swap.begins_with("prop:"):
+		if not MDS25DShapes.PROPS.has(swap.trim_prefix("prop:")):
+			return ctx.fail("bad_arguments", "swap: prop: and one of %s, or a 3D scene's path." % ", ".join(MDS25DShapes.PROPS))
+	elif not swap.is_empty():
+		if not _scene_3d(swap):
+			return ctx.error
+		swap = MDSMcpGuard.normalize(swap)
+	var root := _room_root(world, id)
+	if not root:
+		return ctx.error
+	var out := _change_pieces(args, world, id, piece, swap, root) if changing else {}
+	if out.is_empty():
+		out = _list_pieces(args, MDS25DRoomFiles.book_of(ctx.read_world(args), id, root))
+		out.room = id
+	root.free()
+	return out
+
+## Does what [param args] ask; the error, or {}.
+func _change_pieces(args: Dictionary, world: MDSWorld, id: String, piece: String, swap: String, root: Node2D) -> Dictionary:
+	var had := MDS25DView.edits_in(world, id)
+	var edits := had.copy() if had else MDS25DRoomEdits.new()
+	var e := edits.find(piece)
+	if args.get("reset", false):
+		if piece.is_empty():
+			edits.edits.clear()
+		elif e:
+			edits.edits.erase(e)
+		else:
+			return ctx.fail("piece_not_found", "No change to a piece %s." % piece, "mds25d_room_pieces lists them.")
+	else:
+		if not e:
+			for p: Dictionary in MDS25DRoomFiles.book_of(world, id, root).pieces:
+				if p.id == piece or (p.edit and (p.edit as MDS25DPieceEdit).id == piece):
+					e = edits.edit_for(p)
+		if not e:
+			return ctx.fail("piece_not_found", "Room %s has no piece %s." % [id, piece], "mds25d_room_pieces lists them.")
+		for k: String in ["move_depth", "turn", "lean", "scale"]:
+			if args.has(k):
+				e.set(k, float(args[k]))
+		if args.has("move"):
+			e.move = _vec2(args.move)
+		if args.has("hidden"):
+			e.hidden = bool(args.hidden)
+		if args.has("swap"):
+			e.swap = swap
+		if args.has("locked"):
+			if not args.locked:
+				e.locked = false
+				e.kept = null
+				e.kept_key = ""
+			elif not e.locked and not MDS25DRoomFiles.lock(world, id, root, e, edits):
+				return ctx.fail("piece_not_found", "The piece isn't made any more, so it can't be locked.")
+		if e.is_plain():
+			edits.edits.erase(e)
+	world = ctx.edit_world(args)
+	if not world:
+		return ctx.error
+	if not ctx.touch(MDS25DRoomFiles.edits_file(world, id)):
+		return ctx.error
+	if MDS25DRoomFiles.give_edits(world, id, edits).is_empty():
+		return ctx.fail("save_failed", "Could not save the changes.")
+	return ctx.save_world(world)
+
+static func _list_pieces(args: Dictionary, book: MDS25DPieceBook) -> Dictionary:
+	var list := book.pieces
+	var of := str(args.get("of", args.get("id", ""))).to_lower()
+	if not of.is_empty():
+		list = list.filter(func(p: Dictionary) -> bool: return str(p.id).to_lower().contains(of) or str(p.label).contains(of) or (p.edit and (p.edit as MDS25DPieceEdit).id.to_lower().contains(of)))
+	if args.has("near"):
+		var at := _vec2(args.near)
+		list = list.duplicate()
+		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return at.distance_squared_to(a.place) < at.distance_squared_to(b.place))
+	var shown := list.slice(0, int(args.get("limit", 60))).map(func(p: Dictionary) -> Dictionary:
+		var e: MDS25DPieceEdit = p.edit
+		var one := {"id": e.id if e else p.id, "name": p.label, "place": {"x": snappedf(p.place.x, 0.1), "y": snappedf(p.place.y, 0.1)}, "depth": snappedf(p.depth, 0.01), "size": [roundi(p.size.x), roundi(p.size.y)]}
+		if e:
+			one.change = _change_info(e)
+		return one)
+	return {"pieces": shown, "count": list.size(), "lost": book.orphans.map(func(o: Dictionary) -> Dictionary:
+		var e: MDS25DPieceEdit = o.edit
+		return {"id": e.id, "name": e.label, "why": o.why, "change": _change_info(e)})}
+
+static func _change_info(e: MDS25DPieceEdit) -> Dictionary:
+	return {"move": {"x": e.move.x, "y": e.move.y}, "move_depth": e.move_depth, "turn": e.turn, "lean": e.lean, "scale": e.scale, "hidden": e.hidden, "locked": e.locked, "swap": e.swap}
+
+func _room_bake(args: Dictionary, _report: Callable) -> Dictionary:
+	var id := str(args.room)
+	var world := ctx.read_world(args)
+	if not world or not ctx.has_room(world, id):
+		return ctx.error
+	var root := _room_root(world, id)
+	if not root:
+		return ctx.error
+	var out := {}
+	if args.has("bake"):
+		out = _bake_room(args, id, root)
+	if out.is_empty():
+		out = MDS25DRoomBake.status(ctx.read_world(args), id, root)
+		out.room = id
+	root.free()
+	return out
+
+func _bake_room(args: Dictionary, id: String, root: Node2D) -> Dictionary:
+	var world := ctx.read_world(args)
+	if args.bake:
+		var why := MDS25DRoomBake.refusal(world, id, root)
+		if not why.is_empty():
+			return ctx.fail("cant_bake", why)
+	elif not MDS25DRoomBake.status(world, id, root).baked:
+		return {}
+	world = ctx.edit_world(args)
+	if not world:
+		return ctx.error
+	if args.bake:
+		if not ctx.touch(MDS25DRoomFiles.bake_file(world, id)):
+			return ctx.error
+		if MDS25DRoomFiles.bake(world, id, root).is_empty():
+			return ctx.fail("save_failed", "Could not save the bake.")
+	else:
+		MDS25DRoomFiles.unbake(world, id)
+	return ctx.save_world(world)
+
 func _wind(args: Dictionary, _report: Callable) -> Dictionary:
 	if bool(args.get("clear", false)):
 		var gone := _set_place_value(args, MDS25DWind.ROOM_KEY, null)
@@ -1359,6 +1739,7 @@ func _get_all(args: Dictionary, _report: Callable) -> Dictionary:
 					var av: Variant = world.get_room_value(str(args.room), MDS25DView.ROOM_ANIM_KEY, {})
 					room.animations = MDS25DSceneAnimations.describe(inst, av if av is Dictionary else {})
 					inst.free()
+			room.room_style_3d = str(world.get_room_value(str(args.room), MDS25DView.ROOM_STYLE_KEY, ""))
 			room.background_3d = str(world.get_room_value(str(args.room), MDS25DView.ROOM_BACKGROUND_KEY, ""))
 			p = world.get_scene_path(str(args.room))
 		else:

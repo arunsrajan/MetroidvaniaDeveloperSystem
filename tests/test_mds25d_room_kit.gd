@@ -3,13 +3,22 @@ extends "res://tests/test_case.gd"
 ## - the presets and the built-in stone and rock textures;
 ## - sandstone borders along the ground's edges (floors' tops the whole depth), none against other ground;
 ## - deep one-way platforms, held up by pillars at their edges, with room to walk under and above them;
+## - its rules (MDS25DRule): the built-in ones run when it has none, a list of its own runs in order;
+## - what the rules share (MDS25DBuildContext): the room's edges found once, results, reserved places;
+## - a seed for each rule (separate_seeds), and the shared one without it;
 ## - the builder: cave rock inside the ground, stone on the platforms, the kit's pieces and its haze.
+
+## What the ruins of a kit with seed 1 and separate_seeds pick with.
+const RUINS_SEED := 676149687951548328
 
 func _run() -> void:
 	_presets_and_textures()
 	_borders()
 	_frames()
 	_builder()
+	_rules()
+	_context()
+	_seeds()
 
 ## A test room: a floor, a wall on the right, a one-way platform over the floor and a second one
 ## stacked over it.
@@ -140,4 +149,207 @@ func _builder() -> void:
 	check(not no_cave.has("borders"), "cave_inside off: plain stone, no borders")
 	built.free()
 	plain_built.free()
+	room.free()
+
+## A rule that writes down what it was given, and builds one piece.
+class NoteRule extends MDS25DRule:
+	var seen: Array = []
+	func apply(ctx: MDS25DBuildContext) -> void:
+		seen.append(ctx)
+		ctx.root.add_child(Marker3D.new())
+		ctx.add_count(&"notes", 1)
+
+## A kit whose script replaces one step and adds to another, as a game's own could before rules.
+class OldKit extends MDS25DRoomKit:
+	var ledge_calls := 0
+	func _ledges(_root: Node3D, _solids: Array, _style: MDS25DRoomStyle, _mapping: MDS25DMapping, _cuts: PackedFloat64Array, _mat: Material, _rng: RandomNumberGenerator) -> int:
+		ledge_calls += 1
+		return 99
+	func _arcade(root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
+		return super(root, bounds, style, mapping, cuts, mat) + 1000
+
+func _dress(kit: MDS25DRoomKit, room: Node2D) -> Node3D:
+	var style := MDS25DRoomStyle.new()
+	style.kit = kit
+	return kit.dress(MDS25DRoomBuilder.collect(room), Rect2(0, 0, 1920, 1080), style, MDS25DMapping.new(64.0))
+
+static func _names(dressed: Node3D) -> Array:
+	return dressed.get_children().map(func(c: Node) -> String: return String(c.name))
+
+## The vertices of every mesh of [param dressed], by name.
+static func _vertices(dressed: Node3D) -> Dictionary:
+	var out := {}
+	for c in dressed.get_children():
+		out[String(c.name)] = (c as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	return out
+
+func _rules() -> void:
+	var room := _room()
+	var kit := MDS25DRoomKit.preset("temple")
+	check(kit.rules.is_empty(), "a kit has no rules of its own by default")
+	var plain := _dress(kit, room)
+	check(_names(plain) == ["Borders", "Ledges", "Supports", "InnerWalls", "Arcade", "Ruins"], "...and runs the built-in ones in order (%s)" % [_names(plain)])
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	check(kit.rules.size() == MDS25DRoomKit.BUILT_IN_RULES.size() and not kit.rules.has(null), "every built-in rule by name")
+	var listed := _dress(kit, room)
+	check(_vertices(listed) == _vertices(plain) and listed.get_meta(&"mds25d_kit") == plain.get_meta(&"mds25d_kit"), "the built-in rules listed build the very same room")
+	listed.free()
+
+	kit.rules[1].enabled = false
+	listed = _dress(kit, room)
+	check(not _names(listed).has("Ledges") and _names(listed).size() == 5, "a rule that is off is skipped")
+	listed.free()
+	kit.rules[1].enabled = true
+	kit.arcade = false
+	listed = _dress(kit, room)
+	check(not _names(listed).has("Arcade") and _names(listed).has("Ledges"), "a step switched off on the kit stays off in its rules")
+	listed.free()
+	kit.arcade = true
+
+	var note := NoteRule.new()
+	kit.rules = [MDS25DRoomKit.built_in_rule("ruins"), null, note, MDS25DRoomKit.built_in_rule("borders")] as Array[MDS25DRule]
+	listed = _dress(kit, room)
+	check(listed.get_child_count() == 3 and listed.get_child(0).name == &"Ruins" and listed.get_child(1) is Marker3D and listed.get_child(2).name == &"Borders", "a kit's own rules run in their order, an empty place skipped (%s)" % [_names(listed)])
+	check(int(listed.get_meta(&"mds25d_kit").get("notes", 0)) == 1, "...and are counted")
+	var ctx: MDS25DBuildContext = note.seen[0]
+	check(ctx.kit == kit and ctx.root == listed and ctx.solids.size() == 5 and ctx.bounds == Rect2(0, 0, 1920, 1080), "a rule sees the room it dresses")
+	listed.free()
+
+	var path := TMP + "/kit_rules.tres"
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	kit.rules[4].seed_offset = 7
+	check(ResourceSaver.save(kit, path) == OK, "a kit with rules saves")
+	var again := load_fresh(path) as MDS25DRoomKit
+	check(again.rules.size() == 5 and again.rules[4] is MDS25DRuinsRule and again.rules[4].seed_offset == 7, "...and loads")
+
+	var old := OldKit.new()
+	listed = _dress(old, room)
+	var counts: Dictionary = listed.get_meta(&"mds25d_kit")
+	check(old.ledge_calls == 1 and counts.ledges == 99, "a kit's script that replaces a step is still called")
+	check(counts.arches > 1000 and _names(listed).has("Arcade"), "...and one that adds to it")
+	listed.free()
+	plain.free()
+	room.free()
+
+## A kit that counts how often the room is looked through.
+class CountKit extends MDS25DRoomKit:
+	var looks := {"borders": 0, "frames": 0}
+	func borders(solids: Array) -> Array:
+		looks.borders += 1
+		return super(solids)
+	func frames(solids: Array, style: MDS25DRoomStyle) -> Array:
+		looks.frames += 1
+		return super(solids, style)
+
+## A kit whose script gives a step less ground than there is, and takes the steps in its own hands.
+class PickyKit extends MDS25DRoomKit:
+	func _ledges(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
+		return super(root, solids.slice(0, 1), style, mapping, cuts, mat, rng)
+
+func _context() -> void:
+	var room := _room()
+	var solids := MDS25DRoomBuilder.collect(room)
+	var style := MDS25DRoomStyle.new()
+	style.kit = MDS25DRoomKit.preset("sandstone")
+	var ctx := MDS25DBuildContext.new()
+	ctx.kit = style.kit
+	ctx.style = style
+	ctx.solids = solids
+	check(ctx.top_edges() == MDS25DRoomKit.top_edges(solids, style) and is_same(ctx.top_edges(), ctx.top_edges()), "the tops of the floors, found once")
+	# The wall (1500..1920, y 380..640) stands on the floor (0..1920, y 640..1080).
+	var solid := func(e: Dictionary) -> bool: return e.kind == MDS25DRoomBuilder.SOLID
+	var walls := ctx.wall_edges().filter(solid)
+	check(walls.size() == 4, "the ground's four sides (%d)" % walls.size())
+	check(walls.any(func(e: Dictionary) -> bool: return is_equal_approx(e.a.x, 1500.0) and e.out.is_equal_approx(Vector2.LEFT) and is_equal_approx(absf(e.b.y - e.a.y), 260.0)), "...each facing out of the ground (%s)" % [walls])
+	var under := ctx.ceiling_edges().filter(solid)
+	check(under.size() == 1 and is_equal_approx(under[0].a.y, 1080.0) and under[0].out.is_equal_approx(Vector2.DOWN), "only the floor's underside is open: the wall stands on it (%s)" % [under])
+	var slabs := ctx.ceiling_edges().filter(func(e: Dictionary) -> bool: return e.kind == MDS25DRoomBuilder.PLATFORM)
+	check(slabs.size() == 3 and slabs.all(func(e: Dictionary) -> bool: return is_equal_approx(e.z, style.kit.platform_depth * 0.5)), "each platform has an underside, as deep as it is built")
+	var open := ctx.open_parts(Vector2(0, 640), Vector2(1920, 640), Vector2.UP)
+	check(open.size() == 1 and open[0][0].is_equal_approx(Vector2(0, 640)) and open[0][1].is_equal_approx(Vector2(1500, 640)), "a floor is open up to the wall on it (%s)" % [open])
+	open = ctx.open_parts(Vector2(1920, 640), Vector2(0, 640), Vector2.UP)
+	check(open.size() == 1 and open[0][0].is_equal_approx(Vector2(1500, 640)), "...in the order it is asked for (%s)" % [open])
+
+	check(ctx.result(&"lamps") == null and ctx.result(&"lamps", []) == [], "nothing published")
+	ctx.publish(&"lamps", [1, 2])
+	check(ctx.result(&"lamps") == [1, 2], "...then a rule publishes")
+	ctx.reserve(Rect2(100, 100, 50, 50), Vector2(-2.0, -1.0))
+	check(not ctx.is_free(Rect2(120, 120, 5, 5)) and ctx.is_free(Rect2(150, 100, 20, 20)), "a reserved place is taken, the one beside it free")
+	check(ctx.is_free(Rect2(120, 120, 5, 5), Vector2(-12.0, -9.0)) and not ctx.is_free(Rect2(120, 120, 5, 5), Vector2(-1.5, 0.0)), "...only at its depth")
+
+	# In a room being dressed.
+	var kit := CountKit.new()
+	var note := NoteRule.new()
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	kit.rules.append(note)
+	var dressed := _dress(kit, room)
+	ctx = note.seen[0]
+	ctx.borders()
+	ctx.frames()
+	check(kit.looks == {"borders": 1, "frames": 1}, "the room is looked through once for all rules (%s)" % kit.looks)
+	var pillars: Array = ctx.result(&"pillars", [])
+	check(pillars.size() == int(dressed.get_meta(&"mds25d_kit").supports) and not pillars.is_empty(), "the supports publish their pillars (%d)" % pillars.size())
+	check(pillars.all(func(p: Dictionary) -> bool: return not ctx.is_free(p.rect, p.depth) and p.rect.size.y > 0.0), "...and reserve their places")
+	check(ctx.is_free(Rect2(0, 0, 1920, 1080), Vector2(-20.0, -9.0)), "...but not the far distance")
+	dressed.free()
+
+	# A step called with other things than the room's own builds from those.
+	dressed = _dress(PickyKit.new(), room)
+	check(int(dressed.get_meta(&"mds25d_kit").ledges) == 1, "a script that gives a step less ground gets less (%s)" % [dressed.get_meta(&"mds25d_kit")])
+	dressed.free()
+	var alone := Node3D.new()
+	check(kit._ledges(alone, solids, style, MDS25DMapping.new(64.0), PackedFloat64Array(), null, RandomNumberGenerator.new()) == 5 and alone.get_child_count() == 1, "a step runs outside dress() too")
+	alone.free()
+	room.free()
+
+func _seeds() -> void:
+	var room := _room()
+	var picks := func(kit: MDS25DRoomKit) -> Dictionary:
+		var dressed := _dress(kit, room)
+		var v := _vertices(dressed)
+		dressed.free()
+		return v
+	var kit := MDS25DRoomKit.preset("sandstone")
+	check(not kit.separate_seeds, "the rules share one generator by default")
+	var shared: Dictionary = picks.call(kit)
+	kit.ledges = false
+	check(picks.call(kit).Ruins != shared.Ruins, "...so a kit without ledges has its ruins elsewhere, as ever")
+	kit.ledges = true
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	kit.rules[4].seed_offset = 5
+	check(picks.call(kit) == shared, "...and seed_offset counts for nothing")
+
+	kit.rules = [] as Array[MDS25DRule]
+	kit.separate_seeds = true
+	var own: Dictionary = picks.call(kit)
+	check(picks.call(kit) == own, "separate_seeds: the same seed gives the same room twice")
+	check(own.Ruins != shared.Ruins and own.Ledges != shared.Ledges, "...other than the shared one")
+	kit.ledges = false
+	check(picks.call(kit).Ruins == own.Ruins, "turning the ledges off leaves the ruins where they were")
+	kit.ledges = true
+	kit.ledge_height = 30.0
+	check(picks.call(kit).Ruins == own.Ruins, "...and so does changing them")
+	kit.ledge_height = 14.0
+	kit.rules = MDS25DRoomKit.built_in_rules()
+	kit.rules.reverse()
+	check(picks.call(kit) == own, "the order of the rules makes no difference")
+	kit.rules.append(NoteRule.new())
+	kit.rules[0].seed_offset = 5
+	var dressed := _dress(kit, room)
+	var note: NoteRule = kit.rules[5]
+	check((dressed.get_node(^"Ruins") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != own.Ruins, "a rule's seed_offset shuffles it")
+	check((dressed.get_node(^"Ledges") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == own.Ledges, "...alone")
+	check(note.seen[0].rng.seed == note.make_rng(kit.seed).seed, "a rule of your own gets its generator too")
+	dressed.free()
+	kit.rules = [] as Array[MDS25DRule]
+	kit.seed = 2
+	check(picks.call(kit).Ruins != own.Ruins and picks.call(kit).Ledges != own.Ledges, "the kit's seed shuffles them all")
+
+	var seeds := {}
+	for rule in MDS25DRoomKit.built_in_rules():
+		check(rule.get_id() == MDS25DRoomKit.BUILT_IN_RULES[seeds.size()], "rule %s is known by its name" % rule.get_id())
+		seeds[rule.make_rng(1).seed] = true
+	check(seeds.size() == 5, "each rule has a seed of its own")
+	# Written down, so no change (or Godot version) moves the pieces of rooms already made.
+	check(MDS25DRuinsRule.new().make_rng(1).seed == RUINS_SEED, "the ruins' seed stays what it was (%d)" % MDS25DRuinsRule.new().make_rng(1).seed)
 	room.free()

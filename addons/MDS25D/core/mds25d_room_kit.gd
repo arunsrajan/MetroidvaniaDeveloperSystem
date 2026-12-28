@@ -13,6 +13,8 @@ extends Resource
 
 ## The built-in looks, for [method preset].
 const PRESETS := ["sandstone", "castle", "temple"]
+## The built-in rules, for [method built_in_rule], in the order they run.
+const BUILT_IN_RULES := ["borders", "ledges", "supports", "arcade", "ruins"]
 
 @export_group("Stone")
 ## The texture on the ground, the platforms and the built-in pieces, projected from the side, front
@@ -20,6 +22,9 @@ const PRESETS := ["sandstone", "castle", "temple"]
 @export var stone_texture: Texture2D
 ## Metres the stone texture repeats over.
 @export_range(0.25, 32.0, 0.05) var texture_metres := 2.5
+## Built-in rough rock in place of the built-in stone blocks, where [member stone_texture] is empty:
+## earth and cave rather than masonry.
+@export var rough_stone := false
 ## The sides and fronts of the ground and platforms.
 @export var stone_color := Color("#b39878")
 ## The tops of the ground and platforms.
@@ -55,6 +60,8 @@ const PRESETS := ["sandstone", "castle", "temple"]
 @export_range(2.0, 128.0, 1.0) var ledge_height := 14.0
 ## How far a ledge stands out in front of the ground (m).
 @export_range(0.0, 2.0, 0.01) var ledge_out := 0.2
+## Blocks under the built-in ledge, like the ends of beams.
+@export var ledge_blocks := true
 @export var ledge_color := Color("#8d7559")
 ## A second color stripe under the ledge (the painted band of a temple). Transparent: none.
 @export var band_color := Color(0, 0, 0, 0)
@@ -117,6 +124,19 @@ const PRESETS := ["sandstone", "castle", "temple"]
 @export_range(0.5, 400.0, 0.1) var back_depth := 22.0
 ## Picks the ruins and the ledge blocks; the same seed builds the same room.
 @export var seed := 1
+## Each rule picks at random on its own, so changing one step (its ledges, say) leaves the others (the
+## ruins) where they were. Off: the steps share one row of random picks, as kits always have; turning
+## it on moves the ruins and ledge blocks of a room once.
+@export var separate_seeds := false
+## How many pieces the kit's scatter rules ([MDS25DScatterRule]) place: this times their own density
+## (0: none).
+@export_range(0.0, 5.0, 0.01) var scatter_amount := 1.0
+@export_group("Rules")
+## The steps that dress a room, run from first to last ([MDS25DRule]). Empty: the built-in ones
+## (borders, ledges, supports, arcade, ruins). Give your own list to leave steps out, change their
+## order or add rules of your own. The built-in rules read the settings above, and a step switched
+## off there (such as [member ledges]) stays off here too.
+@export var rules: Array[MDS25DRule] = []
 
 ## A kit with a built-in look: sandstone (warm ruins in a pale haze), castle (grey stone in a blue
 ## dusk) or temple (sandstone with blue bands and tiles).
@@ -145,36 +165,71 @@ static func preset(name: String) -> MDS25DRoomKit:
 			k.rock_color = Color("#80695a")
 	return k
 
-## The room's dressing: one Node3D with the ledges, pillars, arcade and ruins, each kind one mesh
-## (its own scenes, where given, as children). [param solids]: [method MDS25DRoomBuilder.collect]'s
-## list; [param bounds]: the room (px).
+## The built-in rule called [param name] (one of [constant BUILT_IN_RULES], or [code]scatter[/code], which
+## no kit runs by itself: [MDS25DScatterRule]), or null.
+static func built_in_rule(name: String) -> MDS25DRule:
+	match name:
+		"borders":
+			return MDS25DBordersRule.new()
+		"ledges":
+			return MDS25DLedgesRule.new()
+		"supports":
+			return MDS25DSupportsRule.new()
+		"arcade":
+			return MDS25DArcadeRule.new()
+		"ruins":
+			return MDS25DRuinsRule.new()
+		"scatter":
+			return MDS25DScatterRule.new()
+	return null
+
+## The rules a kit without [member rules] of its own runs: every built-in one, in order. Start from
+## these to add one of your own: [code]kit.rules = MDS25DRoomKit.built_in_rules()[/code], then
+## [code]kit.rules.append(mine)[/code].
+static func built_in_rules() -> Array[MDS25DRule]:
+	var out: Array[MDS25DRule] = []
+	for name: String in BUILT_IN_RULES:
+		out.append(built_in_rule(name))
+	return out
+
+## The room's dressing: one Node3D with what each of the kit's [member rules] builds (the ledges,
+## pillars, arcade and ruins, each kind one mesh; its own scenes, where given, as children).
+## [param solids]: [method MDS25DRoomBuilder.collect]'s list; [param bounds]: the room (px).
 func dress(solids: Array, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts := PackedFloat64Array()) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Kit"
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	var mat := material(style)
+	var ctx := MDS25DBuildContext.new()
+	ctx.kit = self
+	ctx.root = Node3D.new()
+	ctx.root.name = "Kit"
+	ctx.room = MDS25DRoomBuilder._room
+	ctx._book = MDS25DRoomBuilder._book
+	ctx.solids = solids
+	ctx.bounds = bounds
+	ctx.style = style
+	ctx.mapping = mapping
+	ctx.cuts = cuts
+	ctx.rng = RandomNumberGenerator.new()
+	ctx.rng.seed = seed
+	ctx.stone_material = material(style)
 	# The arcade and ruins stand far behind: the ground's shadows on them would only darken them.
-	var far_mat := mat.duplicate() as StandardMaterial3D
-	far_mat.disable_receive_shadows = true
-	var counts := {}
-	var rock_mat := rock_material(style)
-	rock_mat.disable_receive_shadows = true
-	if cave_inside and border_width > 0.0:
-		counts.borders = _borders(root, solids, style, mapping, cuts, mat)
-	if ledges:
-		counts.ledges = _ledges(root, solids, style, mapping, cuts, mat, rng)
-	if supports:
-		# Under the platforms the pillars and arches would sit in the platforms' shadow, too dark.
-		var lit_mat := mat.duplicate() as StandardMaterial3D
-		lit_mat.disable_receive_shadows = true
-		counts.supports = _supports(root, solids, style, mapping, cuts, lit_mat, rock_mat if cave_inside else far_mat)
-	if arcade and bounds.has_area():
-		counts.arches = _arcade(root, bounds, style, mapping, cuts, far_mat)
-	if ruins and bounds.has_area():
-		counts.ruins = _ruins(root, bounds, style, mapping, cuts, far_mat, rng)
-	root.set_meta(&"mds25d_kit", counts)
-	return root
+	ctx.far_material = ctx.stone_material.duplicate() as StandardMaterial3D
+	ctx.far_material.disable_receive_shadows = true
+	# Under the platforms the pillars and arches would sit in the platforms' shadow, too dark.
+	ctx.lit_material = ctx.stone_material.duplicate() as StandardMaterial3D
+	ctx.lit_material.disable_receive_shadows = true
+	ctx.rock_material = rock_material(style)
+	ctx.rock_material.disable_receive_shadows = true
+	var outer := _dressing
+	_dressing = ctx
+	for rule in (built_in_rules() if rules.is_empty() else rules):
+		if rule and rule.enabled:
+			if separate_seeds:
+				ctx.rng = rule.make_rng(seed)
+			rule.apply(ctx)
+			if ctx._book:
+				ctx._book._finish(ctx.root)
+	_dressing = outer
+	ctx.root.set_meta(&"mds25d_kit", ctx.counts)
+	return ctx.root
 
 ## The stone material of the kit's pieces and the ground it dresses.
 func material(style: MDS25DRoomStyle) -> StandardMaterial3D:
@@ -184,7 +239,7 @@ func material(style: MDS25DRoomStyle) -> StandardMaterial3D:
 	m.vertex_color_is_srgb = true
 	m.roughness = style.roughness if style else 0.9
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = stone_texture if stone_texture else builtin_stone()
+	m.albedo_texture = stone_texture if stone_texture else builtin_rock() if rough_stone else builtin_stone()
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / maxf(texture_metres, 0.01)
@@ -203,16 +258,20 @@ func rock_material(style: MDS25DRoomStyle) -> StandardMaterial3D:
 # --- Borders ----------------------------------------------------------------------------------------
 
 ## The dressed stone strips (px) along the edges of the ground in [param solids], each lying
-## [member border_width] in from its edge: {polygon, top (true: a floor's top edge, built the
+## [member border_width] in from its edge: {polygon, node (the 2D node of the ground), at (its corner the strip starts
+## at), top (true: a floor's top edge, built the
 ## ground's whole depth so the floor is dressed stone; false: built only at the front, so the
 ## ground's sides show cave rock behind a rim)}. Edges against other ground are left bare.
 func borders(solids: Array) -> Array:
 	var out: Array = []
 	var ground: Array = []
+	var nodes: Array = []
 	for s: Dictionary in solids:
 		if s.kind == MDS25DRoomBuilder.SOLID:
 			ground.append(s.polygon)
-	for poly: PackedVector2Array in ground:
+			nodes.append(s.get("node"))
+	for g in ground.size():
+		var poly: PackedVector2Array = ground[g]
 		var sgn := 1.0 if MDSGeometry.signed_area(poly) > 0.0 else -1.0
 		# Each strip is cut to the ground, so a thin or curved piece gets no spikes out of it.
 		var grown := Geometry2D.offset_polygon(poly, 1.5)
@@ -243,24 +302,12 @@ func borders(solids: Array) -> Array:
 			var strip := PackedVector2Array([outer[i], outer[j], inner[j], inner[i]])
 			for piece: PackedVector2Array in Geometry2D.intersect_polygons(strip, clip):
 				if piece.size() >= 3 and absf(MDSGeometry.signed_area(piece)) > 1.0:
-					out.append({"polygon": piece, "top": n_out.y < -0.5})
+					out.append({"polygon": piece, "top": n_out.y < -0.5, "node": nodes[g], "at": poly[i]})
 	return out
-
-func _borders(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
-	var st := _tool()
-	var list := borders(solids)
-	var front := style.depth_front + border_out
-	# The rim on the ground's sides reaches as far back as the border is wide.
-	var rim := minf(border_width / mapping.ppm, style.depth_back + style.depth_front)
-	for b: Dictionary in list:
-		var z0 := -style.depth_back if b.top else style.depth_front - rim
-		MDS25DRoomBuilder.add_prism(st, b.polygon, mapping, z0, front, stone_color, top_color, true, cuts)
-	_commit(root, st, "Borders", mat)
-	return list.size()
 
 # --- Ledges -----------------------------------------------------------------------------------------
 
-## Top edges (px) of the floors in [param solids]: {a, b, z (front, m), kind}.
+## Top edges (px) of the floors in [param solids]: {a, b, z (front, m), kind, node}.
 static func top_edges(solids: Array, style: MDS25DRoomStyle) -> Array:
 	var out: Array = []
 	var ground: Array = []
@@ -291,7 +338,7 @@ static func top_edges(solids: Array, style: MDS25DRoomStyle) -> Array:
 				# Not an edge under more ground (tile layers are merged into stacked rectangles).
 				if _covered(ground, (a + b) * 0.5 + Vector2(0.0, -3.0), poly):
 					continue
-				out.append({"a": a, "b": b, "z": z, "kind": s.kind})
+				out.append({"a": a, "b": b, "z": z, "kind": s.kind, "node": s.get("node")})
 	return out
 
 static func _covered(ground: Array, p: Vector2, own: PackedVector2Array) -> bool:
@@ -300,48 +347,12 @@ static func _covered(ground: Array, p: Vector2, own: PackedVector2Array) -> bool
 			return true
 	return false
 
-func _ledges(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
-	var st := _tool()
-	var n := 0
-	for e: Dictionary in top_edges(solids, style):
-		var a: Vector2 = e.a
-		var b: Vector2 = e.b
-		var z: float = e.z
-		if ledge_scene:
-			var length := ledge_height * 6.0
-			var count := maxi(1, roundi(a.distance_to(b) / length))
-			for i in count:
-				var p0 := a.lerp(b, float(i) / count)
-				var p1 := a.lerp(b, float(i + 1) / count)
-				_place(root, ledge_scene, Rect2(p0.x, minf(p0.y, p1.y), p1.x - p0.x, ledge_height), z - 0.3, z + ledge_out, mapping, atan2(p1.y - p0.y, p1.x - p0.x))
-				n += 1
-			continue
-		var down := Vector2(0.0, ledge_height)
-		# The ledge: a strip under the edge, standing out in front, its top just over the floor.
-		var lip := Vector2(0.0, -2.0)
-		MDS25DRoomBuilder.add_prism(st, PackedVector2Array([a + lip, b + lip, b + down, a + down]), mapping, z - 0.35, z + ledge_out, ledge_color, ledge_color.lightened(0.15), true, cuts)
-		var under := ledge_height * 0.55
-		if band_color.a > 0.0:
-			MDS25DRoomBuilder.add_prism(st, PackedVector2Array([a + down, b + down, b + down + Vector2(0, under), a + down + Vector2(0, under)]), mapping, z - 0.3, z + ledge_out * 0.5, band_color, band_color, true, cuts)
-		# Blocks under the ledge, like the ends of beams.
-		var block := maxf(6.0, ledge_height * 0.7)
-		var gap := block * 2.2
-		var length := a.distance_to(b)
-		var t := gap * 0.5 + rng.randf() * gap * 0.3
-		while t + block < length - 2.0:
-			var p := a.lerp(b, t / length) + down + (Vector2(0, under) if band_color.a > 0.0 else Vector2.ZERO)
-			MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(Rect2(p, Vector2(block, under))), mapping, z - 0.25, z + ledge_out * 0.7, ledge_color.darkened(0.12), ledge_color, true, cuts)
-			t += gap
-		n += 1
-	_commit(root, st, "Ledges", mat)
-	return n
-
 # --- Supports ---------------------------------------------------------------------------------------
 
 ## The pillar frames of the one-way platforms in [param solids], one for each platform wide enough:
 ## {rect: the platform's slab (px), xs: where its pillars stand, bottoms: what each stands on (y, px;
 ## -INF: nothing within [member support_max]), top: the lintel's top above it (y; -INF: no pillars
-## above, as something lies over it)}.
+## above, as something lies over it), node: the platform's 2D node}.
 func frames(solids: Array, style: MDS25DRoomStyle) -> Array:
 	var out: Array = []
 	var slabs: Array = []
@@ -378,7 +389,7 @@ func frames(solids: Array, style: MDS25DRoomStyle) -> Array:
 					break
 			if clear:
 				top = r.position.y - above_height
-		out.append({"rect": r, "xs": xs, "bottoms": bottoms, "top": top})
+		out.append({"rect": r, "xs": xs, "bottoms": bottoms, "top": top, "node": (solids[i] as Dictionary).get("node")})
 	return out
 
 ## The nearest top of [param ground] under ([param x], [param y]) within [param reach] px, or -INF.
@@ -395,50 +406,6 @@ static func _ground_below(ground: Array, x: float, y: float, reach: float) -> fl
 func pillar_depths(style: MDS25DRoomStyle) -> Vector2:
 	var z1 := -walk_room
 	return Vector2(minf(-MDS25DRoomBuilder.platform_depth(style) * 0.5 - 0.3, z1 - 0.3), z1)
-
-func _supports(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, wall_mat: Material) -> int:
-	var st := _tool()
-	var walls := _tool()
-	var count := 0
-	var z := pillar_depths(style)
-	var w := support_width
-	var band := clampf(w * 0.6, 8.0, 28.0)
-	for f: Dictionary in frames(solids, style):
-		var r: Rect2 = f.rect
-		var xs: PackedFloat64Array = f.xs
-		var bottoms: PackedFloat64Array = f.bottoms
-		var under := r.end.y + (ledge_height if ledges else 0.0)
-		for k in xs.size():
-			if bottoms[k] > under + 4.0:
-				_pillar(root, st, xs[k], under, bottoms[k], z, mapping, cuts)
-				count += 1
-		# The wall at the back of the room under the platform.
-		var xl := xs[0]
-		var xr := xs[xs.size() - 1]
-		# Only where both edge pillars stand on the same floor: a room, not a slanted sheet.
-		if inner_walls and bottoms[0] > under and bottoms[xs.size() - 1] > under and absf(bottoms[0] - bottoms[xs.size() - 1]) <= support_width:
-			var wall := PackedVector2Array([Vector2(xl, under), Vector2(xr, under), Vector2(xr, bottoms[xs.size() - 1]), Vector2(xl, bottoms[0])])
-			MDS25DRoomBuilder.add_prism(walls, wall, mapping, z.x - 0.15, z.x, inner_color, inner_color, true, cuts)
-		# Arches between the pillars under the platform, as an arcade holding it up.
-		for k in xs.size() - 1:
-			if bottoms[k] <= under or bottoms[k + 1] <= under:
-				continue
-			var ua := Rect2(xs[k] + w * 0.5, under, xs[k + 1] - xs[k] - w, minf(bottoms[k], bottoms[k + 1]) - under)
-			if ua.size.x > w and ua.size.y > w * 2.0:
-				_arch(st, ua, z, mapping, cuts)
-		# Above: the two edge pillars, a lintel across them and an arch under it.
-		var top: float = f.top
-		if top == -INF:
-			continue
-		var lintel := Rect2(xl - w * 0.8, top, xr - xl + w * 1.6, band)
-		_pillar(root, st, xl, lintel.end.y, r.position.y, z, mapping, cuts)
-		_pillar(root, st, xr, lintel.end.y, r.position.y, z, mapping, cuts)
-		count += 2
-		MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(lintel), mapping, z.x - 0.05, z.y + 0.05, ledge_color, top_color, true, cuts)
-		_arch(st, Rect2(xl + w * 0.5, lintel.end.y, xr - xl - w, r.position.y - lintel.end.y), z, mapping, cuts)
-	_commit(root, st, "Supports", mat)
-	_commit(root, walls, "InnerWalls", wall_mat)
-	return count
 
 ## The stone over an arch filling the top of [param o] (px), its round opening below.
 func _arch(st: SurfaceTool, o: Rect2, z: Vector2, mapping: MDS25DMapping, cuts: PackedFloat64Array) -> void:
@@ -478,88 +445,49 @@ func arches(bounds: Rect2) -> Array:
 			out.append({"rect": r, "opening": Rect2(r.position.x + pier_width, r.position.y, ow, arch_height)})
 	return out
 
-func _arcade(root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
-	var st := _tool()
-	var z1 := -style.depth_back - arcade_depth
-	var z0 := z1 - arcade_thickness
-	var color := arcade_color.lerp(haze_color, haze * 0.5)
-	var trim := color.darkened(0.15)
-	var list := arches(bounds)
-	for a: Dictionary in list:
-		var r: Rect2 = a.rect
-		if arch_scene:
-			_place(root, arch_scene, r, z0, z1, mapping)
-			continue
-		var band := clampf(arch_height * 0.08, 6.0, 40.0)
-		var o: Rect2 = a.opening
-		var radius := minf(o.size.x * 0.5, r.size.y - band * 2.0)
-		var spring := r.position.y + band + radius
-		# The pier on the left, its capital, and the wall over the arch.
-		MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(Rect2(r.position.x, r.position.y, pier_width, r.size.y)), mapping, z0, z1, color, color, true, cuts)
-		MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(Rect2(r.position.x - band * 0.3, spring - band * 0.6, pier_width + band * 0.6, band * 0.6)), mapping, z0, z1 + 0.12, trim, trim, true, cuts)
-		var cx := o.position.x + o.size.x * 0.5
-		var over := PackedVector2Array([Vector2(o.position.x, spring), Vector2(o.position.x, r.position.y), Vector2(o.end.x, r.position.y), Vector2(o.end.x, spring)])
-		for i in range(1, 16):
-			var t := PI * float(i) / 16.0
-			over.append(Vector2(cx + cos(t) * o.size.x * 0.5, spring - sin(t) * radius))
-		MDS25DRoomBuilder.add_prism(st, over, mapping, z0, z1, color, color, true, cuts)
-		# The band along the top of the row.
-		MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(Rect2(r.position.x, r.position.y, r.size.x, band)), mapping, z0, z1 + 0.18, trim, trim.lightened(0.1), true, cuts)
-	# The last pier, on the right of the last arch of each row.
-	if not arch_scene:
-		var right := 0.0
-		for a: Dictionary in list:
-			right = maxf(right, (a.rect as Rect2).end.x)
-		for a: Dictionary in list:
-			var r: Rect2 = a.rect
-			if is_equal_approx(r.end.x, right):
-				MDS25DRoomBuilder.add_prism(st, MDSGeometry.rect_polygon(Rect2(r.end.x, r.position.y, pier_width, r.size.y)), mapping, z0, z1, color, color, true, cuts)
-	_commit(root, st, "Arcade", mat, false)
-	return list.size()
+# --- Steps ------------------------------------------------------------------------------------------
 
-# --- Ruins ------------------------------------------------------------------------------------------
+# What each built-in rule builds, each in its rule's own file. The rules build through these, so a
+# script that extends the kit can still override one, or call it with super.
+
+## The context of the room being dressed ([method dress]), else null.
+var _dressing: MDS25DBuildContext
+
+## The context for a step called with these: the room's own, so what is known of it isn't looked for
+## again. A script may call a step with something else, or outside [method dress]: that gets one of
+## its own, sharing what the rules tell each other. Ground steps give no bounds, far ones no solids.
+func _context(root: Node3D, solids: Array, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array) -> MDS25DBuildContext:
+	var d := _dressing
+	if d and root == d.root and style == d.style and mapping == d.mapping and cuts == d.cuts \
+			and (is_same(solids, d.solids) if not bounds.has_area() else bounds == d.bounds):
+		return d
+	var ctx := MDS25DBuildContext.new()
+	ctx.kit = self
+	ctx.root = root
+	ctx.solids = solids
+	ctx.bounds = bounds
+	ctx.style = style
+	ctx.mapping = mapping
+	ctx.cuts = cuts
+	if d:
+		ctx.results = d.results
+		ctx.reserved = d.reserved
+	return ctx
+
+func _borders(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
+	return MDS25DBordersRule.build(_context(root, solids, Rect2(), style, mapping, cuts), mat)
+
+func _ledges(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
+	return MDS25DLedgesRule.build(_context(root, solids, Rect2(), style, mapping, cuts), mat, rng)
+
+func _supports(root: Node3D, solids: Array, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, wall_mat: Material) -> int:
+	return MDS25DSupportsRule.build(_context(root, solids, Rect2(), style, mapping, cuts), mat, wall_mat)
+
+func _arcade(root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material) -> int:
+	return MDS25DArcadeRule.build(_context(root, [], bounds, style, mapping, cuts), mat)
 
 func _ruins(root: Node3D, bounds: Rect2, style: MDS25DRoomStyle, mapping: MDS25DMapping, cuts: PackedFloat64Array, mat: Material, rng: RandomNumberGenerator) -> int:
-	var st := _tool()
-	var count := roundi(bounds.size.x / 1000.0 * ruin_density)
-	var near := -style.depth_back - arcade_depth - arcade_thickness - ruin_depth
-	var span := maxf(ruin_depth_far - ruin_depth, 0.0)
-	for i in count:
-		var depth := near - rng.randf() * span
-		var far := (span > 0.0) and (near - depth) / span > 0.5
-		var color := ruin_color.lerp(haze_color, haze * (0.75 if far else 0.55))
-		var x := bounds.position.x + rng.randf() * bounds.size.x
-		var size := Vector2(rng.randf_range(80.0, 220.0), rng.randf_range(160.0, 640.0))
-		var y := bounds.end.y - rng.randf() * bounds.size.y * 0.6
-		var thick := rng.randf_range(0.8, 2.4)
-		if not ruin_scenes.is_empty():
-			var scene: PackedScene = ruin_scenes[rng.randi() % ruin_scenes.size()]
-			if scene:
-				_place(root, scene, Rect2(x - size.x * 0.5, y - size.y, size.x, size.y), depth - thick, depth, mapping, rng.randf_range(-0.4, 0.4))
-			continue
-		var poly: PackedVector2Array
-		match rng.randi() % 3:
-			0: # A broken column: its top snapped off at a slant.
-				var w := size.x * 0.45
-				var cut := rng.randf_range(0.1, 0.3) * size.y
-				poly = PackedVector2Array([Vector2(x - w, y), Vector2(x + w, y), Vector2(x + w, y - size.y + cut), Vector2(x + w * 0.2, y - size.y + cut * 0.4), Vector2(x - w * 0.3, y - size.y), Vector2(x - w, y - size.y + cut * 0.7)])
-			1: # A big block, tumbled.
-				var b := Rect2(-size.x * 0.6, -size.x * 0.45, size.x * 1.2, size.x * 0.9)
-				poly = Transform2D(rng.randf_range(-0.6, 0.6), Vector2(x, y - size.y * 0.4)) * MDSGeometry.rect_polygon(b)
-			_: # A piece of arch, hanging in the air.
-				poly = PackedVector2Array()
-				var r := size.x * 0.9
-				var c := Vector2(x, y - size.y * 0.5)
-				var turn := rng.randf_range(-0.8, 0.8)
-				for k in 9:
-					var t := turn + PI * k / 8.0 * 0.6
-					poly.append(c + Vector2(cos(t), -sin(t)) * r)
-				for k in range(8, -1, -1):
-					var t := turn + PI * k / 8.0 * 0.6
-					poly.append(c + Vector2(cos(t), -sin(t)) * r * 0.62)
-		MDS25DRoomBuilder.add_prism(st, poly, mapping, depth - thick, depth, color, color.lightened(0.08), true, cuts)
-	_commit(root, st, "Ruins", mat, false)
-	return count
+	return MDS25DRuinsRule.build(_context(root, [], bounds, style, mapping, cuts), mat, rng)
 
 # --- Pieces -----------------------------------------------------------------------------------------
 

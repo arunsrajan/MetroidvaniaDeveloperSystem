@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4cqhj"]
+albedo_color = Color(0.47843137, 0.5411765, 0.41568628, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_qqpax"]
+top_radius = 0.2
+bottom_radius = 0.3
+radial_segments = 12
+
+[node name="Post" type="Node3D" unique_id=509596048]
+
+[node name="Shaft" type="MeshInstance3D" parent="." unique_id=1218271301]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+material_override = SubResource("StandardMaterial3D_4cqhj")
+mesh = SubResource("CylinderMesh_qqpax")

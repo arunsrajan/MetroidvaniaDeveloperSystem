@@ -1,0 +1,120 @@
+[gd_resource type="Resource" script_class="MDS25DRoomStyle" format=3]
+
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_rule.gd" id="1_dabhy"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_borders_rule.gd" id="2_sreht"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_ledges_rule.gd" id="3_ca0x8"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_supports_rule.gd" id="4_j12su"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_arcade_rule.gd" id="5_ikete"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_ruins_rule.gd" id="6_e1u5r"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_scatter_piece.gd" id="7_mp8sg"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_scatter_rule.gd" id="8_kmldu"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_room_kit.gd" id="9_fjb5h"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_room_style.gd" id="10_hiwum"]
+
+[sub_resource type="Resource" id="Resource_7ukip"]
+script = ExtResource("2_sreht")
+
+[sub_resource type="Resource" id="Resource_qdhp1"]
+script = ExtResource("3_ca0x8")
+
+[sub_resource type="Resource" id="Resource_osn8g"]
+script = ExtResource("4_j12su")
+
+[sub_resource type="Resource" id="Resource_xqqcr"]
+script = ExtResource("5_ikete")
+
+[sub_resource type="Resource" id="Resource_n0ki3"]
+script = ExtResource("6_e1u5r")
+
+[sub_resource type="Resource" id="Resource_esod3"]
+script = ExtResource("7_mp8sg")
+prop = "stalagmite"
+size = 4.5
+color = Color(0.29803923, 0.3137255, 0.40784314, 1)
+
+[sub_resource type="Resource" id="Resource_uatwa"]
+script = ExtResource("7_mp8sg")
+size = 2.6
+color = Color(0.2627451, 0.27450982, 0.34901962, 1)
+
+[sub_resource type="Resource" id="Resource_mr8ju"]
+script = ExtResource("8_kmldu")
+pieces = Array[ExtResource("7_mp8sg")]([SubResource("Resource_esod3"), SubResource("Resource_uatwa")])
+density = 9.0
+spacing = 110.0
+depth_near = 3.2
+depth_far = 8.0
+sink = 24.0
+seed_offset = 2
+
+[sub_resource type="Resource" id="Resource_vfoc1"]
+script = ExtResource("7_mp8sg")
+prop = "stalagmite"
+size = 0.9
+color = Color(0.42745098, 0.41568628, 0.47843137, 1)
+weight = 2.0
+
+[sub_resource type="Resource" id="Resource_yohu0"]
+script = ExtResource("7_mp8sg")
+size = 0.5
+color = Color(0.39215687, 0.38431373, 0.43529412, 1)
+weight = 2.0
+
+[sub_resource type="Resource" id="Resource_60lma"]
+script = ExtResource("7_mp8sg")
+prop = "crystal"
+size = 0.9
+color = Color(0.43529412, 0.8156863, 1, 1)
+
+[sub_resource type="Resource" id="Resource_wd1ru"]
+script = ExtResource("7_mp8sg")
+prop = "mushroom"
+size = 0.5
+color = Color(0.5411765, 0.48235294, 1, 1)
+
+[sub_resource type="Resource" id="Resource_8jqf5"]
+script = ExtResource("8_kmldu")
+pieces = Array[ExtResource("7_mp8sg")]([SubResource("Resource_vfoc1"), SubResource("Resource_yohu0"), SubResource("Resource_60lma"), SubResource("Resource_wd1ru")])
+density = 7.0
+spacing = 70.0
+
+[sub_resource type="Resource" id="Resource_r7tcc"]
+script = ExtResource("7_mp8sg")
+prop = "stalagmite"
+size = 0.9
+color = Color(0.42745098, 0.41568628, 0.47843137, 1)
+
+[sub_resource type="Resource" id="Resource_j4ycx"]
+script = ExtResource("8_kmldu")
+pieces = Array[ExtResource("7_mp8sg")]([SubResource("Resource_r7tcc")])
+surface = 2
+density = 8.0
+spacing = 50.0
+depth_far = 7.0
+scale_min = 0.5
+scale_max = 1.5
+
+[sub_resource type="Resource" id="Resource_jvo4k"]
+script = ExtResource("9_fjb5h")
+rough_stone = true
+stone_color = Color(0.41568628, 0.40784314, 0.47058824, 1)
+top_color = Color(0.49019608, 0.48235294, 0.54901963, 1)
+rock_color = Color(0.3372549, 0.32941177, 0.39215687, 1)
+border_width = 0.0
+ledges = false
+ledge_color = Color(0.30980393, 0.3019608, 0.36078432, 1)
+supports = false
+inner_color = Color(0.23137255, 0.22745098, 0.2784314, 1)
+arcade = false
+ruins = false
+ruin_color = Color(0.29411766, 0.3137255, 0.39215687, 1)
+haze_color = Color(0.14509805, 0.16862746, 0.24705882, 1)
+haze = 0.5
+separate_seeds = true
+rules = Array[ExtResource("1_dabhy")]([SubResource("Resource_7ukip"), SubResource("Resource_qdhp1"), SubResource("Resource_osn8g"), SubResource("Resource_xqqcr"), SubResource("Resource_n0ki3"), SubResource("Resource_mr8ju"), SubResource("Resource_8jqf5"), SubResource("Resource_j4ycx")])
+
+[resource]
+script = ExtResource("10_hiwum")
+depth_back = 8.0
+kit = SubResource("Resource_jvo4k")
+metadata/mds25d_biome = "cave"

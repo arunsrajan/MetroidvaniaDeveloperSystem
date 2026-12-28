@@ -1,0 +1,113 @@
+[gd_resource type="Resource" script_class="MDS25DRoomStyle" format=3]
+
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_rule.gd" id="1_xmcuu"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_borders_rule.gd" id="2_d34v4"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_ledges_rule.gd" id="3_2vrbk"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_supports_rule.gd" id="4_kn7x1"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_arcade_rule.gd" id="5_2a0qr"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_ruins_rule.gd" id="6_vwojw"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_scatter_piece.gd" id="7_k5hcg"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_scatter_rule.gd" id="8_jvcjt"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_room_kit.gd" id="9_pq6ja"]
+[ext_resource type="Script" path="res://addons/MDS25D/core/mds25d_room_style.gd" id="10_uk0x6"]
+
+[sub_resource type="Resource" id="Resource_7hxx8"]
+script = ExtResource("2_d34v4")
+
+[sub_resource type="Resource" id="Resource_vslgu"]
+script = ExtResource("3_2vrbk")
+
+[sub_resource type="Resource" id="Resource_5y1me"]
+script = ExtResource("4_kn7x1")
+
+[sub_resource type="Resource" id="Resource_ttwai"]
+script = ExtResource("5_2a0qr")
+
+[sub_resource type="Resource" id="Resource_lwa4g"]
+script = ExtResource("6_vwojw")
+
+[sub_resource type="Resource" id="Resource_a1riu"]
+script = ExtResource("7_k5hcg")
+prop = "tree"
+size = 4.6
+color = Color(0.37254903, 0.5411765, 0.24313726, 1)
+
+[sub_resource type="Resource" id="Resource_32bjr"]
+script = ExtResource("7_k5hcg")
+prop = "pine"
+size = 5.4
+color = Color(0.23529412, 0.41960785, 0.27058825, 1)
+weight = 1.3
+
+[sub_resource type="Resource" id="Resource_1eo56"]
+script = ExtResource("8_jvcjt")
+pieces = Array[ExtResource("7_k5hcg")]([SubResource("Resource_a1riu"), SubResource("Resource_32bjr")])
+density = 14.0
+spacing = 90.0
+depth_near = 3.2
+depth_far = 9.0
+seed_offset = 2
+
+[sub_resource type="Resource" id="Resource_edkhn"]
+script = ExtResource("7_k5hcg")
+prop = "bush"
+size = 0.7
+color = Color(0.39215687, 0.5764706, 0.24705882, 1)
+weight = 2.0
+
+[sub_resource type="Resource" id="Resource_m55ow"]
+script = ExtResource("7_k5hcg")
+size = 0.5
+color = Color(0.49019608, 0.49803922, 0.47058824, 1)
+
+[sub_resource type="Resource" id="Resource_rsela"]
+script = ExtResource("7_k5hcg")
+prop = "mushroom"
+size = 0.5
+color = Color(0.7882353, 0.3372549, 0.24705882, 1)
+weight = 0.7
+
+[sub_resource type="Resource" id="Resource_8e51j"]
+script = ExtResource("8_jvcjt")
+pieces = Array[ExtResource("7_k5hcg")]([SubResource("Resource_edkhn"), SubResource("Resource_m55ow"), SubResource("Resource_rsela")])
+density = 5.0
+spacing = 90.0
+
+[sub_resource type="Resource" id="Resource_gylve"]
+script = ExtResource("7_k5hcg")
+prop = "grass"
+size = 0.45
+color = Color(0.49019608, 0.6784314, 0.29803923, 1)
+
+[sub_resource type="Resource" id="Resource_lwdfa"]
+script = ExtResource("8_jvcjt")
+pieces = Array[ExtResource("7_k5hcg")]([SubResource("Resource_gylve")])
+density = 22.0
+spacing = 26.0
+seed_offset = 1
+
+[sub_resource type="Resource" id="Resource_5jjtn"]
+script = ExtResource("9_pq6ja")
+rough_stone = true
+stone_color = Color(0.41960785, 0.34509805, 0.27450982, 1)
+top_color = Color(0.43529412, 0.6039216, 0.27058825, 1)
+rock_color = Color(0.36078432, 0.29803923, 0.24313726, 1)
+border_width = 30.0
+platform_height = 30.0
+ledge_blocks = false
+ledge_color = Color(0.32941177, 0.49019608, 0.21176471, 1)
+supports = false
+inner_color = Color(0.3019608, 0.25490198, 0.21176471, 1)
+arcade = false
+ruins = false
+ruin_color = Color(0.5294118, 0.5647059, 0.49803922, 1)
+haze_color = Color(0.6627451, 0.76862746, 0.7058824, 1)
+haze = 0.45
+separate_seeds = true
+rules = Array[ExtResource("1_xmcuu")]([SubResource("Resource_7hxx8"), SubResource("Resource_vslgu"), SubResource("Resource_5y1me"), SubResource("Resource_ttwai"), SubResource("Resource_lwa4g"), SubResource("Resource_1eo56"), SubResource("Resource_8e51j"), SubResource("Resource_lwdfa")])
+
+[resource]
+script = ExtResource("10_uk0x6")
+depth_back = 9.0
+kit = SubResource("Resource_5jjtn")
+metadata/mds25d_biome = "forest"

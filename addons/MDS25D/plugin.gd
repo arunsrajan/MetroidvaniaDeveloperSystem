@@ -31,6 +31,12 @@ func _enter_tree() -> void:
 	add_scene_post_import_plugin(importer)
 	preview = MDS25DPreview.new()
 	add_control_to_dock(DOCK_SLOT_RIGHT_BL, preview)
+	preview.biomes.undo = get_undo_redo()
+	preview.biomes.panel_world = _world_in_panel
+	# A room added to a world since its scene was opened is found when the dock is looked at.
+	preview.visibility_changed.connect(func() -> void:
+		if preview and preview.is_visible_in_tree():
+			_on_scene_changed(EditorInterface.get_edited_scene_root()))
 	scene_changed.connect(_on_scene_changed)
 	get_undo_redo().version_changed.connect(_on_edited)
 	_on_scene_changed(EditorInterface.get_edited_scene_root())
@@ -70,7 +76,18 @@ func _on_scene_changed(root: Node) -> void:
 
 func _on_edited() -> void:
 	if preview and preview.is_visible_in_tree():
+		if not preview.world:
+			_on_scene_changed(EditorInterface.get_edited_scene_root())
+			return
 		preview.show_room(EditorInterface.get_edited_scene_root())
+
+## The World panel's copy of the world at [param path] and how to save it: {world, save}; {} when it
+## has another one open.
+static func _world_in_panel(path: String) -> Dictionary:
+	var panel := _panel()
+	if panel and panel.world and panel.world_path == path:
+		return {"world": panel.world, "save": panel.mcp_save_world}
+	return {}
 
 static var _panel_found: MDSWorldPanel
 
@@ -89,6 +106,10 @@ static func _panel() -> MDSWorldPanel:
 static func _world_of(root: Node) -> MDSWorld:
 	if not root or root.scene_file_path.is_empty():
 		return null
+	# The World panel's first: it may hold a room its file doesn't have yet.
+	var panel := _panel()
+	if panel and panel.world and not panel.world.find_room_by_scene(root.scene_file_path).is_empty():
+		return panel.world
 	for path in MDSMcpContext.find_worlds():
 		var w := MDSWorld.load_world(path)
 		if not w.find_room_by_scene(root.scene_file_path).is_empty():

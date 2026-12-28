@@ -1,0 +1,171 @@
+{
+	"areas": {
+		"Green Wood": {
+			"color": "#5f8a3c",
+			"room_style_3d": "res://examples/biomes_demo/biomes/biomes_demo_area_green_wood.tres",
+			"title": "The Green Wood"
+		},
+		"Hollow": {
+			"color": "#565464",
+			"room_style_3d": "res://examples/biomes_demo/biomes/biomes_demo_area_hollow.tres",
+			"title": "The Hollow"
+		}
+	},
+	"format": "mds_world",
+	"layers": [
+		"Main"
+	],
+	"links": [],
+	"name": "Biomes Demo",
+	"pins": [],
+	"rooms": {
+		"Hollow_Deep": {
+			"area": "Hollow",
+			"gates": {
+				"left1": {
+					"pos": [
+						0,
+						512.0
+					],
+					"side": "left",
+					"to": "Hollow_Mouth",
+					"to_gate": "right1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				5760.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1920.0,
+					768.0
+				]
+			],
+			"scene": "res://examples/biomes_demo/rooms/hollow_deep.tscn",
+			"scene_path": "res://examples/biomes_demo/rooms/hollow_deep.tscn"
+		},
+		"Hollow_Mouth": {
+			"area": "Hollow",
+			"gates": {
+				"left1": {
+					"pos": [
+						0,
+						512.0
+					],
+					"side": "left",
+					"to": "Wood_Hill",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1920.0,
+						512.0
+					],
+					"side": "right",
+					"to": "Hollow_Deep",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				3840.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1920.0,
+					768.0
+				]
+			],
+			"scene": "res://examples/biomes_demo/rooms/hollow_mouth.tscn",
+			"scene_path": "res://examples/biomes_demo/rooms/hollow_mouth.tscn"
+		},
+		"Wood_Clearing": {
+			"area": "Green Wood",
+			"gates": {
+				"right1": {
+					"pos": [
+						1920.0,
+						512.0
+					],
+					"side": "right",
+					"to": "Wood_Hill",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				0.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1920.0,
+					768.0
+				]
+			],
+			"scene": "res://examples/biomes_demo/rooms/wood_clearing.tscn",
+			"scene_path": "res://examples/biomes_demo/rooms/wood_clearing.tscn"
+		},
+		"Wood_Hill": {
+			"area": "Green Wood",
+			"gates": {
+				"left1": {
+					"pos": [
+						0,
+						512.0
+					],
+					"side": "left",
+					"to": "Wood_Clearing",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						1920.0,
+						512.0
+					],
+					"side": "right",
+					"to": "Hollow_Mouth",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0,
+			"origin": [
+				1920.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1920.0,
+					768.0
+				]
+			],
+			"scene": "res://examples/biomes_demo/rooms/wood_hill.tscn",
+			"scene_path": "res://examples/biomes_demo/rooms/wood_hill.tscn"
+		}
+	},
+	"settings": {
+		"default_room_size": [
+			1152,
+			648
+		],
+		"grid": 32,
+		"map_style": "handdrawn",
+		"play_scene": "res://examples/biomes_demo/game.tscn",
+		"save_distance_warn": 4,
+		"view_25d": true,
+		"view_25d_from_start": true
+	},
+	"start_room": "Wood_Clearing",
+	"version": 1
+}

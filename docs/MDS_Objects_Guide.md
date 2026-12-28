@@ -6846,7 +6846,7 @@ With MDS-SRP running (`MDSPipeline`), the 3D world is drawn inside the pipeline'
 | `view_angle` | float (range) | `30.0` | The camera's perspective, top to bottom (degrees): small is flat, large is deep. |
 | `tilt` | float (range) | `0.0` | With ORTHOGRAPHIC: how far the camera looks down (degrees; 0 straight on). The 3D world is stretched up to match (`MDS25DMapping`), so the play plane still lines up with the 2D game. |
 | `art_style` | MDS25DArtStyle |  | One look for all the 3D: toon bands of light and an outline. Empty: Godot's own shading. |
-| `room_style` | MDS25DRoomStyle |  | How rooms without a 3D scene are built. |
+| `room_style` | MDS25DRoomStyle |  | How rooms without a 3D scene are built. A room, its area or the world can have its own (the value `room_style_3d`). |
 | `hide_2d_ground` | bool | `true` | Hide the room's flat ground (it still collides). |
 | `hide_2d_backgrounds` | bool | `true` | Hide the 2D backgrounds (parallax, animated backgrounds, backdrops): they would be drawn over the 3D world. The room's animated background comes back in 3D as the far sky of `background_3d`. |
 | `auto_models` | PackedStringArray | `["player", "enemy", "boss"]` | Bodies in these groups get an `MDS25DModel` (the built-in figure) if they have none. |
@@ -7174,6 +7174,9 @@ A kit of 3D pieces that dresses every room built from its collision, so rooms lo
 | `haze` | float (range) | `0.4` | How much the arcade (half) and the ruins (most) fade into `haze_color`. |
 | `back_depth` | float (range) | `22.0` | How far behind the play plane the back wall stands (m), in `haze_color`. |
 | `seed` | int | `1` | Picks the ruins and the ledge blocks; the same seed builds the same room. |
+| `separate_seeds` | bool | `false` | Each rule picks at random on its own, so changing one step (its ledges, say) leaves the others (the ruins) where they were. Off: the steps share one row of random picks, as kits always have; turning it on moves the ruins and ledge blocks of a room once. |
+| **Rules** | | | |
+| `rules` | Array[MDS25DRule] | `[]` | The steps that dress a room, run from first to last (`MDS25DRule`). Empty: the built-in ones (borders, ledges, supports, arcade, ruins). Give your own list to leave steps out, change their order or add rules of your own. The built-in rules read the settings above, and a step switched off there (such as `ledges`) stays off here too. |
 
 ### 246. `MDS25DArtStyle`
 

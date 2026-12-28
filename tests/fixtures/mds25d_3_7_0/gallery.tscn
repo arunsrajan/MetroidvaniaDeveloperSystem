@@ -1,0 +1,89 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_freeform.gd" id="1_lkcqf"]
+[ext_resource type="Script" path="res://addons/MDS25D/nodes/mds25d_path.gd" id="2_71eth"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="3_y5xke"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pvoln"]
+size = Vector2(760, 24)
+
+[sub_resource type="Image" id="Image_fliqp"]
+data = {
+"data": PackedByteArray("M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8zmUz/M5lM/zOZTP8="),
+"format": "RGBA8",
+"height": 32,
+"mipmaps": false,
+"width": 64
+}
+
+[sub_resource type="ImageTexture" id="ImageTexture_iduow"]
+image = SubResource("Image_fliqp")
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_rp7ia"]
+texture = SubResource("ImageTexture_iduow")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:0/0 = 0
+1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:0/0/physics_layer_0/polygon_0/one_way = true
+
+[sub_resource type="TileSet" id="TileSet_wfvty"]
+tile_size = Vector2i(32, 32)
+physics_layer_0/collision_layer = 1
+sources/0 = SubResource("TileSetAtlasSource_rp7ia")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ku7ra"]
+size = Vector2(48, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_6tppy"]
+size = Vector2(48, 128)
+
+[node name="Gallery" type="Node2D" unique_id=571253275]
+
+[node name="Rock" type="Node2D" parent="." unique_id=1365609753]
+script = ExtResource("1_lkcqf")
+points = PackedVector2Array(0, 700, 700, 660, 1300, 760, 2000, 700, 2880, 700, 2880, 1080, 0, 1080)
+edge_clumps = false
+
+[node name="Shelf" type="Node2D" parent="." unique_id=1521339473]
+script = ExtResource("1_lkcqf")
+points = PackedVector2Array(300, 440, 760, 440, 760, 470, 300, 470)
+smooth = false
+edge_clumps = false
+override_collision = true
+role = 1
+one_way = true
+
+[node name="Bridge" type="StaticBody2D" parent="." unique_id=326103384]
+
+[node name="Shape" type="CollisionShape2D" parent="Bridge" unique_id=1311408709]
+position = Vector2(2380, 472)
+shape = SubResource("RectangleShape2D_pvoln")
+one_way_collision = true
+
+[node name="Tiles" type="TileMapLayer" parent="." unique_id=71483865]
+tile_map_data = PackedByteArray("AAAiAA8AAAAAAAAAAAAiABAAAAAAAAAAAAAiABEAAAAAAAAAAAAjAA8AAAAAAAAAAAAjABAAAAAAAAAAAAAjABEAAAAAAAAAAAAkAA8AAAAAAAAAAAAkABAAAAAAAAAAAAAkABEAAAAAAAAAAAAlAA8AAAAAAAAAAAAlABAAAAAAAAAAAAAlABEAAAAAAAAAAAAmAA8AAAAAAAAAAAAmABAAAAAAAAAAAAAmABEAAAAAAAAAAAAnAA8AAAAAAAAAAAAnABAAAAAAAAAAAAAnABEAAAAAAAAAAAAoAA8AAAAAAAAAAAAoABAAAAAAAAAAAAAoABEAAAAAAAAAAAApAA8AAAAAAAAAAAApABAAAAAAAAAAAAApABEAAAAAAAAAAAAuAAwAAAABAAAAAAAvAAwAAAABAAAAAAAwAAwAAAABAAAAAAAxAAwAAAABAAAAAAAyAAwAAAABAAAAAAAzAAwAAAABAAAAAAA0AAwAAAABAAAAAAA1AAwAAAABAAAAAAA2AAwAAAABAAAAAAA3AAwAAAABAAAAAAA4AAwAAAABAAAAAAA5AAwAAAABAAAAAAA=")
+tile_set = SubResource("TileSet_wfvty")
+
+[node name="Path" type="Node2D" parent="." unique_id=540775223]
+script = ExtResource("2_71eth")
+bends = PackedVector3Array(1500, 35, 300)
+
+[node name="Gates" type="Node2D" parent="." unique_id=813652154]
+
+[node name="left1" type="Area2D" parent="Gates" unique_id=707176173]
+position = Vector2(0, 580)
+collision_layer = 0
+script = ExtResource("3_y5xke")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/left1" unique_id=361429145]
+shape = SubResource("RectangleShape2D_ku7ra")
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=1061801367]
+position = Vector2(2880, 580)
+collision_layer = 0
+script = ExtResource("3_y5xke")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=2133327286]
+shape = SubResource("RectangleShape2D_6tppy")

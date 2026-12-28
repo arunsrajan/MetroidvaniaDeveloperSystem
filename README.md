@@ -32,7 +32,7 @@ The addon lives in `addons/MetroidvaniaDeveloperSystem/`, so it installs into an
 
 - **From the editor's AssetLib tab or a GitHub ZIP:** download it, keep `addons/MetroidvaniaDeveloperSystem/` checked and install. The optional art packs in `asset_packs/mossgrove/`, `asset_packs/sunken_gardens/` and `asset_packs/painted_parallax/` come with it; uncheck them if you don't need them.
 - **By hand:** copy `addons/MetroidvaniaDeveloperSystem/` into your project's `addons/` folder, and the packs you want from `asset_packs/` into `asset_packs/`.
-- **MDS 2.5D (optional):** `addons/MDS25D/` is a second add-on that draws the same 2D game in 3D. Copy it too and see [its README](addons/MDS25D/README.md).
+- **MDS 2.5D (optional):** `addons/MDS25D/` is a second add-on that draws the same 2D game in 3D. Copy it too and see [its README](addons/MDS25D/README.md), which starts with [Your first 2.5D room](addons/MDS25D/README.md#your-first-25d-room). The guide to biomes, hand edits and baking is [Procedural 2.5D rooms](docs/MDS25D_Procedural_Rooms.md).
 
 Then enable **Metroidvania Developer System** in **Project Settings > Plugins**. A **MetDevSys** tab appears at the top of the editor, next to 2D / 3D / Script. Without MetSys installed, it starts in non-linear mode.
 
@@ -2459,6 +2459,13 @@ The GPU tests render real frames (the Looks, and a boss fight from the boss move
 ```bash
 xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 res://tests/gpu/run_gpu.tscn
 xvfb-run godot --path . --rendering-driver vulkan --resolution 320x180 --fixed-fps 60 res://tests/gpu/run_gpu.tscn -- boss_fight
+```
+
+A small project made with 3.7.0 is kept in `tests/fixtures/mds25d_3_7_0`, to see that old projects go on working: `test_mds25d_old_project` compares its 3D rooms with what 3.7.0 built, the first line below compares their pictures, and the second opens it in the editor and runs it as a project of its own:
+
+```sh
+xvfb-run godot --path . --rendering-driver vulkan --resolution 640x360 --fixed-fps 60 res://tests/gpu/mds25d_rooms.tscn
+tests/fixtures/mds25d_3_7_0/open_project.sh path/to/godot
 ```
 
 The boss fight runs on its own, with every frame a sixtieth of a second, so it takes the same steps on each run; the first command skips it.

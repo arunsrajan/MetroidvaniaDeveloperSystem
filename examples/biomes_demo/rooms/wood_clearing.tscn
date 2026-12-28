@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_dct06"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_freeform.gd" id="2_04bok"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_freeform_style.gd" id="3_qtkc7"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/environment/mds_bench.gd" id="4_svd86"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_4kg34"]
+size = Vector2(48, 128)
+
+[sub_resource type="Resource" id="Resource_yovuo"]
+script = ExtResource("3_qtkc7")
+
+[node name="WoodClearing" type="Node2D" unique_id=938107653]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=1111996330]
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=1682557810]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=1696192566]
+offset_right = 1920.0
+offset_bottom = 768.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=1376827465]
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=580620135]
+position = Vector2(1920, 512)
+collision_layer = 0
+script = ExtResource("1_dct06")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=1893626593]
+shape = SubResource("RectangleShape2D_4kg34")
+
+[node name="Freeform" type="Node2D" parent="." unique_id=1901295562]
+
+[node name="Ground1" type="Node2D" parent="Freeform" unique_id=990492213]
+script = ExtResource("2_04bok")
+points = PackedVector2Array(0, 576, 1920, 576, 1920, 768, 0, 768)
+style = SubResource("Resource_yovuo")
+smooth = false
+
+[node name="Ground2" type="Node2D" parent="Freeform" unique_id=1580652]
+script = ExtResource("2_04bok")
+points = PackedVector2Array(0, 0, 64, 0, 64, 576, 0, 576)
+style = SubResource("Resource_yovuo")
+smooth = false
+
+[node name="Ground3" type="Node2D" parent="Freeform" unique_id=781009140]
+script = ExtResource("2_04bok")
+points = PackedVector2Array(1240, 496, 1600, 496, 1600, 576, 1240, 576)
+style = SubResource("Resource_yovuo")
+smooth = false
+
+[node name="Ground4" type="Node2D" parent="Freeform" unique_id=1508236119]
+script = ExtResource("2_04bok")
+points = PackedVector2Array(420, 496, 660, 496, 660, 520, 420, 520)
+style = SubResource("Resource_yovuo")
+smooth = false
+override_collision = true
+role = 1
+one_way = true
+
+[node name="Ground5" type="Node2D" parent="Freeform" unique_id=1372469389]
+script = ExtResource("2_04bok")
+points = PackedVector2Array(720, 416, 1000, 416, 1000, 440, 720, 440)
+style = SubResource("Resource_yovuo")
+smooth = false
+override_collision = true
+role = 1
+one_way = true
+
+[node name="Bench" type="Node2D" parent="." unique_id=1497089816]
+z_index = -1
+position = Vector2(240, 576)
+script = ExtResource("4_svd86")
+rest_actions = PackedStringArray("interact", "ui_up", "move_up")
+leave_actions = PackedStringArray("ui_left", "ui_right", "ui_down", "move_left", "move_right", "move_down", "jump", "ui_accept", "ui_cancel")
+size = Vector2(300, 240)
+affect_groups = PackedStringArray("player")

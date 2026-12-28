@@ -11,6 +11,9 @@ extends RefCounted
 const SOLID := "solid"
 const PLATFORM := "platform"
 
+static var _room: Node ## the room whose kit is dressing it now
+static var _book: MDS25DPieceBook ## what names its pieces, or null
+
 ## What collides in [param room], in the 2D world's pixels (global): a list of
 ## {node, polygon: PackedVector2Array, kind: SOLID or PLATFORM, side: Color, top: Color, texture}.
 ## A room outside the tree is read with its own transform.
@@ -146,8 +149,9 @@ static func merge_cells(cells: Dictionary) -> Array[Rect2i]:
 ## MDS25DRoomStyle.chunk_size] square, per kind and texture, so the parts of a large room out of
 ## view are not drawn) and the back wall. [param bounds]: the room's rectangle in the 2D world (px),
 ## for the back wall; empty: the ground's. [param mapping]: where the 2D world is drawn in 3D (with
-## a tilt or a depth path); null: straight on, [param ppm] pixels to a metre.
-static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.DEFAULT_PPM, bounds := Rect2(), mapping: MDS25DMapping = null) -> Node3D:
+## a tilt or a depth path); null: straight on, [param ppm] pixels to a metre. [param book]: does the
+## changes made by hand to the kit's pieces, and lists the pieces (null: neither).
+static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.DEFAULT_PPM, bounds := Rect2(), mapping: MDS25DMapping = null, book: MDS25DPieceBook = null) -> Node3D:
 	if not style:
 		style = MDS25DRoomStyle.new()
 	if not mapping:
@@ -206,8 +210,19 @@ static func build(room: Node, style: MDS25DRoomStyle = null, ppm := MDS25DSpace.
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mi)
 	var room_rect := bounds if bounds.has_area() else all
+	if book:
+		book._begin(room, mapping)
+	var dressing := root
 	if kit:
-		root.add_child(kit.dress(solids, room_rect, style, mapping, cuts))
+		# Not arguments: a kit of your own may override dress() as it was.
+		_room = room
+		_book = book
+		dressing = kit.dress(solids, room_rect, style, mapping, cuts)
+		root.add_child(dressing)
+		_room = null
+		_book = null
+	if book:
+		book._end(dressing, solids)
 	if style.back_wall:
 		var wall := room_rect
 		if wall.has_area():

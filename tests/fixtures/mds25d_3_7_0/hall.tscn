@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_vfslf"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_8pkg4"]
+size = Vector2(1920, 440)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ii2se"]
+size = Vector2(420, 260)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bo200"]
+size = Vector2(520, 24)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_0c0tv"]
+size = Vector2(300, 24)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_v3nnw"]
+size = Vector2(360, 24)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_xldoh"]
+size = Vector2(48, 128)
+
+[node name="Hall" type="Node2D" unique_id=1867134736]
+
+[node name="Floor" type="StaticBody2D" parent="." unique_id=516430738]
+
+[node name="Shape" type="CollisionShape2D" parent="Floor" unique_id=1661456974]
+position = Vector2(960, 860)
+shape = SubResource("RectangleShape2D_8pkg4")
+
+[node name="Wall" type="StaticBody2D" parent="." unique_id=80324188]
+
+[node name="Shape" type="CollisionShape2D" parent="Wall" unique_id=1287454813]
+position = Vector2(1710, 510)
+shape = SubResource("RectangleShape2D_ii2se")
+
+[node name="Low" type="StaticBody2D" parent="." unique_id=109915422]
+
+[node name="Shape" type="CollisionShape2D" parent="Low" unique_id=1832072248]
+position = Vector2(660, 442)
+shape = SubResource("RectangleShape2D_bo200")
+one_way_collision = true
+
+[node name="High" type="StaticBody2D" parent="." unique_id=1609776171]
+
+[node name="Shape" type="CollisionShape2D" parent="High" unique_id=1028748447]
+position = Vector2(590, 242)
+shape = SubResource("RectangleShape2D_0c0tv")
+one_way_collision = true
+
+[node name="Lone" type="StaticBody2D" parent="." unique_id=1379061850]
+
+[node name="Shape" type="CollisionShape2D" parent="Lone" unique_id=764175915]
+position = Vector2(1180, 262)
+shape = SubResource("RectangleShape2D_v3nnw")
+one_way_collision = true
+
+[node name="Gates" type="Node2D" parent="." unique_id=1497271931]
+
+[node name="right1" type="Area2D" parent="Gates" unique_id=33415894]
+position = Vector2(1920, 320)
+collision_layer = 0
+script = ExtResource("1_vfslf")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/right1" unique_id=1025146683]
+shape = SubResource("RectangleShape2D_xldoh")

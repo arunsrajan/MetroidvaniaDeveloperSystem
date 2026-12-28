@@ -1,0 +1,93 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_gate.gd" id="1_57cb3"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_freeform.gd" id="2_6heoy"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/nodes/mds_freeform_style.gd" id="3_1sy7j"]
+[ext_resource type="PackedScene" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_walker.tscn" id="4_ysjkq"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/enemies/templates/mds_walker.gd" id="5_wllxx"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_diqmd"]
+size = Vector2(48, 128)
+
+[sub_resource type="Resource" id="Resource_gxnje"]
+script = ExtResource("3_1sy7j")
+
+[node name="HollowDeep" type="Node2D" unique_id=1359591674]
+
+[node name="Terrain" type="TileMapLayer" parent="." unique_id=1232140410]
+
+[node name="MapBounds" type="Node2D" parent="." unique_id=1992374011]
+metadata/_edit_lock_ = true
+
+[node name="Rect1" type="ReferenceRect" parent="MapBounds" unique_id=1123432330]
+offset_right = 1920.0
+offset_bottom = 768.0
+mouse_filter = 2
+border_color = Color(0.3, 0.9, 1, 1)
+border_width = 4.0
+
+[node name="Gates" type="Node2D" parent="." unique_id=2060007050]
+
+[node name="left1" type="Area2D" parent="Gates" unique_id=1227738221]
+position = Vector2(0, 512)
+collision_layer = 0
+script = ExtResource("1_57cb3")
+
+[node name="Shape" type="CollisionShape2D" parent="Gates/left1" unique_id=298397570]
+shape = SubResource("RectangleShape2D_diqmd")
+
+[node name="Freeform" type="Node2D" parent="." unique_id=1659183245]
+
+[node name="Ground1" type="Node2D" parent="Freeform" unique_id=275375512]
+script = ExtResource("2_6heoy")
+points = PackedVector2Array(0, 576, 1920, 576, 1920, 768, 0, 768)
+style = SubResource("Resource_gxnje")
+smooth = false
+
+[node name="Ground2" type="Node2D" parent="Freeform" unique_id=1961296455]
+script = ExtResource("2_6heoy")
+points = PackedVector2Array(0, 0, 1920, 0, 1920, 96, 0, 96)
+style = SubResource("Resource_gxnje")
+smooth = false
+
+[node name="Ground3" type="Node2D" parent="Freeform" unique_id=319131657]
+script = ExtResource("2_6heoy")
+points = PackedVector2Array(1856, 96, 1920, 96, 1920, 576, 1856, 576)
+style = SubResource("Resource_gxnje")
+smooth = false
+
+[node name="Ground4" type="Node2D" parent="Freeform" unique_id=1917305805]
+script = ExtResource("2_6heoy")
+points = PackedVector2Array(1300, 416, 1856, 416, 1856, 576, 1300, 576)
+style = SubResource("Resource_gxnje")
+smooth = false
+
+[node name="Ground5" type="Node2D" parent="Freeform" unique_id=244719308]
+script = ExtResource("2_6heoy")
+points = PackedVector2Array(1120, 496, 1300, 496, 1300, 576, 1120, 576)
+style = SubResource("Resource_gxnje")
+smooth = false
+
+[node name="Ground6" type="Node2D" parent="Freeform" unique_id=457929878]
+script = ExtResource("2_6heoy")
+points = PackedVector2Array(360, 496, 600, 496, 600, 520, 360, 520)
+style = SubResource("Resource_gxnje")
+smooth = false
+override_collision = true
+role = 1
+one_way = true
+
+[node name="Ground7" type="Node2D" parent="Freeform" unique_id=449795960]
+script = ExtResource("2_6heoy")
+points = PackedVector2Array(660, 416, 920, 416, 920, 440, 660, 440)
+style = SubResource("Resource_gxnje")
+smooth = false
+override_collision = true
+role = 1
+one_way = true
+
+[node name="Walker" type="CharacterBody2D" parent="." unique_id=1762961769 instance=ExtResource("4_ysjkq")]
+position = Vector2(700, 540)
+script = ExtResource("5_wllxx")
+appears_when = PackedStringArray()
+particle_palette = PackedColorArray()

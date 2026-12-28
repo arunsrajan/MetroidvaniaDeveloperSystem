@@ -5,9 +5,105 @@ movement, combat, collision, rooms, gates, saving and map, all unchanged) and is
 
 Needs the Metroidvania Developer System in `addons/MetroidvaniaDeveloperSystem/`.
 
+[Procedural 2.5D rooms: a guide](../../docs/MDS25D_Procedural_Rooms.md) goes through biomes, kits, hand edits and baking
+from a first room to a finished game.
+
 ## Try it
 
-Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` added.
+- `examples/biomes_demo/game.tscn`: a small world of two areas, each in one of the starter biomes, a
+  forest and a cave. Its rooms are plain rectangles in 2D.
+- `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` added.
+
+## Your first 2.5D room
+
+From an empty project to a room you can play in 3D, with no 3D program and no code.
+
+1. **Turn the add-ons on.** Copy `addons/MetroidvaniaDeveloperSystem/` and `addons/MDS25D/` into your
+   project's `addons/` folder. In **Project > Project Settings > Plugins**, enable **Metroidvania
+   Developer System**, then **MDS 2.5D**.
+2. **Make a world.** Open the **MetDevSys** tab at the top. In the world picker, choose **New world...**
+   and save it.
+3. **Draw a room.** Pick the **Room** tool (`R`) and drag a rectangle on the map.
+4. **Block it out.** With the room selected, click **Paint room**. Choose the **Terrain** brush and paint a floor, two
+   walls and a few steps to jump on. **Shape** has rectangles, which are quicker than the brush. A
+   jump reaches about 90 px high, nearly three tiles. Click **Save**.
+5. **Open the room.** Double-click it on the map, then click **2D** at the top of the editor.
+6. **Pick a biome.** The 2.5D dock (its tab reads **2_5D**, on the right) shows your room in 3D. Click
+   a picture in its gallery, **Forest** say.
+7. **Make it yours.** Move **Density**, **Ruins** and **Haze**, pick a **Main color**, and click **Shuffle**
+   until you like where things stand. **Ctrl+Z** takes any step back.
+8. **Turn the game 3D.** Tick **Play in 3D** in the dock.
+9. **Play.** Back in the **MetDevSys** tab, choose **Scenes > Create game scene...** and click **Create**, then
+   press **F6**. Arrow keys move, **Z** jumps.
+
+If something doesn't look right, read the lines at the bottom of the dock's **Biome** part: they say, for
+example, that a platform is too high up for pillars. The next section tells what each control does.
+
+## Biomes
+
+The **Biome** part of the 2.5D dock gives a place a complete look with one click. Six come with the add-on, made
+from built-in shapes: **Sandstone**, **Castle**, **Temple** (the room kit's presets), **Forest**, **Cave** and
+**Ruins**.
+
+- **What it is for:** the list over the gallery says whether you are changing this room, its area or the whole
+  world. A room's own biome wins over its area's, and an area's over the world's. **None** takes the
+  place's own away.
+- **Controls:** **Density** (how much grows and lies about; off for biomes that scatter nothing), **Ruins** (broken
+  stone far behind), **Haze**, **Main color** (the shades around it go with it) and **Shuffle**. **Advanced** has
+  the ledges, pillars, arches, rock, ground depth and haze color, and a button that opens the rest in the
+  Inspector.
+- **Play in 3D** makes the game show the world in 3D however it is started. It sets the world settings `view_25d`
+  and `view_25d_from_start`. A world with `view_25d` alone, as before, is in 3D when its game scene is opened
+  from another scene, such as a title screen or Play from here, and flat when the project starts with it.
+- **Files:** each place gets one of its own, `biomes/<world>_<place>.tres` beside the world file, named in the
+  world as `room_style_3d`. A room style you made yourself is never written: changing a control then makes a copy
+  for that place.
+- **Undo:** each click is one step for Ctrl+Z. If a biome's file was changed elsewhere since, undo leaves the file as it is
+  and says so.
+- **What it tells you:** platforms with no ground below them for pillars, a model that is too heavy, a room whose
+  own 3D scene hides its biome, a missing file.
+
+In code, `MDS25DBiome.make("forest")` gives the `MDS25DRoomStyle`, and `MDS25DRoomChecks.check()` the lines about a
+room. The gallery's pictures are taken by `tools/make_biome_icons.tscn`.
+
+## Changing single pieces
+
+Most of a room can come from its biome while one pillar or tree is as you want it. In the 2.5D dock, click a piece
+in the picture: a frame shows it, and its controls appear under the biome's.
+
+- **Move, turn, lean, size:** type or drag the numbers. **Show** puts another thing in its place, a built-in prop or
+  a 3D scene of yours. **Hide** leaves it out.
+- **Lock** keeps it as it looks now, where it is, whatever **Shuffle**, another seed or another biome make. What they
+  scatter keeps off it.
+- **Reset piece** puts it back as it was made. Ctrl+Z takes back each step.
+
+A change stays on its piece when the room is built again. The piece is known by the rule that makes it and where it
+stands on which 2D node, so changing the room elsewhere, or moving the whole platform, keeps it. When the ground under
+it goes, or the biome makes nothing there any more, the change is **lost, not deleted**: the dock lists it and says
+why, the game prints a warning, and it works again when its piece is back. Shuffle moves scattered pieces, so
+lock the ones you changed first.
+
+The changes are in a file for each room, `pieces/<world>_<room>.tres` (`MDS25DRoomEdits`), named by the room value
+`pieces_3d`. Like the rest, they never collide: the 2D room keeps the physics. A rule of your own can
+offer its pieces with `MDS25DBuildContext.piece()`; a kit that replaces `dress()` has none.
+
+## Baking a room
+
+**Bake** in the 2.5D dock saves the room's 3D to `baked/<world>_<room>.tscn` and sets the room value `scene_3d` to
+it, so the game loads it instead of building it. It looks the same. **Unbake** builds the room again and keeps the file.
+
+- **When it is out of date:** change the room, its biome, its pieces or the pixels per metre, and the dock says the bake
+  is out of date. The game goes on showing the old one until you click **Bake again**.
+- **To change a baked room,** Unbake it, or untick **Room's 3D scene** to see it live, then bake again.
+- **Your own files are safe.** A 3D scene you made is never written, and a room that shows one can't be baked. A
+  baked file you edited by hand counts as yours: the next bake goes in a new file beside it.
+- **What is in it:** the ground, the kit's pieces and the back wall. Props, objects, lights and water are added by the
+  view, as they are for every room.
+- **Tilt, rings and depth paths** come out right: the camera's tilt isn't baked in, the ring or path is. Where a bake can't be
+  right (shown at other pixels per metre, or bent another way as the neighbour of a room with a path), the
+  view builds the room from its 2D.
+- **It says no** to a room that isn't in the world, has no ground or size there, or has no biome or `room_style_3d` of
+  its own, its area's or the world's: a style set only on the game's `MDS25DView` isn't known in the editor.
 
 ## Use it in a game
 
@@ -160,6 +256,79 @@ Run `examples/mds25d_demo/game.tscn`: the gameplay demo with an `MDS25DView` add
   texture, or your own 3D scene or texture (`ledge_scene`, `support_scene`, `arch_scene`,
   `ruin_scenes`, `stone_texture`, `rock_texture`). Nothing in the kit collides: the 2D room still
   does the physics.
+- **A kit's rules:** a kit dresses a room in steps, each an `MDS25DRule`: borders, ledges, supports,
+  arcade and ruins. A kit whose `rules` list is empty, as every kit made before is, runs those five
+  from its own settings. Give it a list to leave steps out, change their order or add your own; the
+  built-in ones still read the kit's settings, and each rule has an `enabled` box. A step of your
+  own is a script that extends `MDS25DRule` and adds its pieces in `apply()`:
+
+  ```gdscript
+  @tool # so the 2.5D dock runs it too
+  class_name LanternRule
+  extends MDS25DRule
+
+  @export var lantern: PackedScene
+
+  func apply(ctx: MDS25DBuildContext) -> void:
+  	for edge: Dictionary in ctx.top_edges():
+  		var piece := lantern.instantiate() as Node3D
+  		piece.position = ctx.mapping.to_world((edge.a + edge.b) * 0.5, -0.5)
+  		ctx.root.add_child(piece)
+  ```
+
+  The `MDS25DBuildContext` a rule gets knows the room: `top_edges()`, `wall_edges()` and
+  `ceiling_edges()` (each found once for all rules), `open_parts()` of an edge other ground lies
+  against, `bounds`, `style`, `mapping`, `cuts` and the kit's materials. Rules can work together: one
+  leaves what it built with `publish()` and a later one reads it with `result()` (the supports
+  publish `pillars`), and `reserve()` keeps a place that later rules check with `is_free()` (the
+  supports reserve their pillars). The built-in rules don't check: they build what they always have.
+
+  **Scattering pieces:** `MDS25DScatterRule` strews rocks, grass, crystals, trees or your own scenes over
+  a room's floors, walls or ceilings, or behind it (`surface`). No kit has it by itself. Start a kit's
+  `rules` with the built-in ones and add one after them for each surface or kind of thing:
+
+  ```gdscript
+  kit.rules = MDS25DRoomKit.built_in_rules()
+  var rocks := MDS25DScatterRule.new()
+  var rock := MDS25DScatterPiece.new()
+  rock.prop = "rock" # or rock.scene = preload("res://...")
+  rock.size = 0.6
+  rocks.pieces = [rock]
+  rocks.density = 8.0 # per 1000 px
+  kit.rules.append(rocks)
+  ```
+
+  The kit's `scatter_amount` turns all its scatter rules up or down together (1: as they are).
+  Each `MDS25DScatterPiece` has a `weight`, how often it is picked next to the others. The rule sets how
+  many there are (`density`), how far apart (`spacing`) and from the ends of the floor
+  (`edge_distance`), how deep (`depth_near`, `depth_far`), and their size, turn and lean at random
+  (`scale_min`, `scale_max`, `turn`, `lean`). They stay behind where the player walks unless
+  `in_front` is on, keep off doors, benches, hazards and pickups (`keep_clear`) and the kit's pillars,
+  and never poke into other ground. They always pick on their own, so adding a rule moves nothing
+  else; give a second one on the same surface another `seed_offset`. Pieces made only of meshes are
+  drawn many at once (`MultiMesh`, one for each `chunk_size` square); those with scripts, animations or
+  lights are nodes of their own, so keep them few. Built-in props come in `variants`, each drawn on
+  its own. In a rule of your own, `ctx.objects()` lists the places of doors and the like,
+  `ctx.in_ground()` says whether a shape would poke into the ground, and `result(&"scatter")` has what
+  was strewn.
+
+  **A seed for each rule:** by default the steps share one row of random picks, so taking the ledges
+  away also moves the ruins. Turn on the kit's `separate_seeds` and each rule picks on its own, from
+  the kit's `seed`, what kind of rule it is and its `seed_offset`: changing or reordering the others
+  leaves it as it was. Give one rule another `seed_offset` to shuffle only that one. Turning it on
+  moves the ruins and ledge blocks once; a kit saved without it looks as it did. A rule of your own
+  draws from `ctx.rng`.
+
+  **A kit for each area:** save a room style with its kit as a `.tres` and name it with the value
+  `room_style_3d` on a room, an area or the world (`"room_style_3d": "res://areas/fen_style.tres"`,
+  or the `mds25d_place_style` MCP tool). A room's wins over its area's, that over the world's, and
+  that over the view's `room_style`. It goes for the room's water too. The 2.5D dock shows the room in
+  it, and names it under the picture. A file that isn't a room style gives a warning, and the next one
+  in that order is used. In code: `world.set_area_value("Fen", "room_style_3d", path)`, then
+  `MDS25DView.rebuild_rooms()`; `room_style_of(id)` says which one a room has.
+
+  `MDS25DRoomKit.built_in_rules()` gives the five, to start a list from in code. A script that
+  extends `MDS25DRoomKit` and overrides `dress()` works as before.
 - **Large rooms:** the ground is merged into chunks (`MDS25DRoomStyle.chunk_size`, 2048 px), each
   one mesh, so Godot can skip the chunks off screen; `draw_distance` (on the view or the style, m)
   stops drawing what is further from the camera than that.
@@ -344,7 +513,9 @@ view, and **Toon** tries the art style. When the room has its own 3D scene (the 
 `scene_3d`), the dock shows that scene, with the room's 2D collision drawn over it on the play plane
 (solid ground in cyan, one-way platforms in yellow) so you can line the model up with where the
 player walks. **Room's 3D scene** switches back to the ground built from collision, and
-**Collision** hides the outline. **Make collision** makes the room's collision from its 3D scene
+**Collision** hides the outline. A room built from its collision shows in the style and kit its
+place names (`room_style_3d`); one set only on the game's `MDS25DView` isn't known here, so such a
+room shows as plain blocks. **Make collision** makes the room's collision from its 3D scene
 (see Collision from the 3D scene above; Ctrl+Z takes it back). A missing file, or a scene that isn't 3D, falls back to the built
 ground with a note. `MDS25DPath`, `MDS25DProp` and `MDS25DObject` have their own
 icons, and paths and props draw where they are in the 2D editor.
@@ -365,14 +536,24 @@ the editor, `godot --headless --path . --script res://addons/MDS25D/mcp/mds25d_m
 - `mds25d_light`: the sun, 3D lights from MDS lights, and the Environment.
 - `mds25d_art_style`: toon, standard or off, and each of its values; `use` and `save_as` share a `.tres`.
 - `mds25d_room_style`: how rooms are built from collision; `reset`, `use` and `save_as`.
+- `mds25d_biome`: a starter biome for a room, an area or the world, with the dock's controls (`density`,
+  `ruins`, `haze`, `main_color`, `shuffle`, `seed`, `play_3d`); for a room it replies with what to know about it.
+- `mds25d_room_pieces`: the pieces a room's biome or kit makes, and changes to single ones (`move`, `move_depth`, `turn`,
+  `lean`, `scale`, `hidden`, `locked`, `swap`, `reset`); it lists the changes that found no piece, too.
+- `mds25d_room_bake`: bakes a room (`bake: true`), unbakes it (`false`), or tells whether its bake is out of date.
 - `mds25d_room_kit`: the room kit on the room style: a preset (`sandstone`, `castle`, `temple`, or
   `off`), each of its colors, sizes and switches, and your own 3D scenes or textures for its pieces
-  (`""` for the built-in one); `use` and `save_as` share a `.tres`.
+  (`""` for the built-in one); `rules` sets its steps (`[{"rule": "arcade"}, {"rule":
+  "res://lantern_rule.tres"}]`; `[]`: the built-in ones; `{"rule": "scatter", "surface": "floor", "pieces": [{"prop": "rock"}],
+  "density": 8}` strews pieces); `separate_seeds` gives each its own
+  random picks; `use` and `save_as` share a `.tres`.
 - `mds25d_room_scene`: a room's own 3D scene (`scene_3d`; `""` builds it from collision again).
 - `mds25d_room_collision`: a room's 2D collision made from its own 3D scene (`source`: auto,
   collision or meshes; `depth`: where the play plane is cut).
 - `mds25d_area`: an area as a ring (`ring`), the 3D scene behind its rooms (`backdrop`) and its own light
   (`look`), or a room's `look`.
+- `mds25d_place_style`: makes a room style (`path`, `set`, `kit`: a preset or a kit `.tres`) and gives
+  it to a room, an area or the world (`use`).
 - `mds25d_background`: the animated 3D background preset of a room, an area or the world
   (`auto`, `none`, or a preset), and what a room shows.
 - `mds25d_add_hazard`: a hazard in a room: its look, size, control (always, timed, flag, manual)

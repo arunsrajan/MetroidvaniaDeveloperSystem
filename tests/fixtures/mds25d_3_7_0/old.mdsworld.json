@@ -1,0 +1,133 @@
+{
+	"areas": {
+		"Ruins": {
+			"color": "#b39878",
+			"title": "The Old Ruins"
+		},
+		"Vaults": {
+			"color": "#6a5a8a",
+			"title": "The Vaults"
+		}
+	},
+	"format": "mds_world",
+	"layers": [
+		"Main"
+	],
+	"links": [],
+	"name": "New World",
+	"pins": [],
+	"rooms": {
+		"Gallery": {
+			"area": "Ruins",
+			"collectibles": [],
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						580.0
+					],
+					"side": "left",
+					"to": "Hall",
+					"to_gate": "right1"
+				},
+				"right1": {
+					"pos": [
+						2880.0,
+						580.0
+					],
+					"side": "right",
+					"to": "Vault",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0.0,
+			"origin": [
+				1920.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					2880.0,
+					1080.0
+				]
+			],
+			"scene": "res://tests/fixtures/mds25d_3_7_0/gallery.tscn",
+			"scene_path": "res://tests/fixtures/mds25d_3_7_0/gallery.tscn"
+		},
+		"Hall": {
+			"area": "Ruins",
+			"collectibles": [],
+			"gates": {
+				"right1": {
+					"pos": [
+						1920.0,
+						320.0
+					],
+					"side": "right",
+					"to": "Gallery",
+					"to_gate": "left1"
+				}
+			},
+			"layer": 0.0,
+			"origin": [
+				0.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1920.0,
+					1080.0
+				]
+			],
+			"scene": "res://tests/fixtures/mds25d_3_7_0/hall.tscn",
+			"scene_path": "res://tests/fixtures/mds25d_3_7_0/hall.tscn"
+		},
+		"Vault": {
+			"area": "Vaults",
+			"collectibles": [],
+			"gates": {
+				"left1": {
+					"pos": [
+						0.0,
+						580.0
+					],
+					"side": "left",
+					"to": "Gallery",
+					"to_gate": "right1"
+				}
+			},
+			"layer": 0.0,
+			"origin": [
+				4800.0,
+				0.0
+			],
+			"rects": [
+				[
+					0.0,
+					0.0,
+					1920.0,
+					1080.0
+				]
+			],
+			"scene": "res://tests/fixtures/mds25d_3_7_0/vault.tscn",
+			"scene_3d": "res://tests/fixtures/mds25d_3_7_0/vault_3d.tscn",
+			"scene_path": "res://tests/fixtures/mds25d_3_7_0/vault.tscn"
+		}
+	},
+	"settings": {
+		"default_room_size": [
+			1152.0,
+			648.0
+		],
+		"grid": 32.0,
+		"map_style": "handdrawn",
+		"save_distance_warn": 4.0,
+		"view_25d": true
+	},
+	"start_room": "Hall",
+	"version": 1.0
+}

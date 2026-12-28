@@ -1,0 +1,8 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tests/fixtures/mds25d_3_7_0/scripted_kit.gd" id="1_x8ow3"]
+
+[resource]
+script = ExtResource("1_x8ow3")
+pillars_above = false
+seed = 5
