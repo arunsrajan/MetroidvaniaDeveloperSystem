@@ -5,6 +5,9 @@ movement, combat, collision, rooms, gates, saving and map, all unchanged) and is
 
 Needs the Metroidvania Developer System in `addons/MetroidvaniaDeveloperSystem/`.
 
+[Procedural 2.5D rooms: a guide](../../docs/MDS25D_Procedural_Rooms.md) goes through biomes, kits, hand edits and baking
+from a first room to a finished game.
+
 ## Try it
 
 - `examples/biomes_demo/game.tscn`: a small world of two areas, each in one of the starter biomes, a
