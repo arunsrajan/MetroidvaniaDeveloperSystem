@@ -2056,6 +2056,33 @@ The kit's progress is saved in MDS's save file under `ext.gameplay`: items, curr
 
 **Options** (`MDSOptionsMenu`, saved in `user://mds_options.cfg`): volume per bus, rebinding for keyboard and gamepad, fullscreen and VSync, game speed 50–100%, assist mode (damage taken ×1, ×0.5 or ×0), screen shake and flash intensity, camera motion (*Cut, never glide*), text size 100/125/150%, text speed (Slow, Normal, Fast, Instant), keyboard or gamepad glyphs, and a glide toggled by a press instead of held, and the language once the game has a translation (*Auto* follows the system's). The screens are navigated with the focus (a keyboard or a gamepad), and they share `gameplay/ui/mds_gameplay_theme.tres`.
 
+### Menu themes: the map and the inventory
+
+The pause menu can wear one of ten themes, made for types of games, or one of your own. You pick it, and it is the only one players see: the game has no setting for it. A game without a theme has the menus it always had.
+
+![Ten menu themes: the map and the inventory of each](docs/menu_themes.png)
+
+**Scenes > Menu themes (map, inventory)...** in the World panel shows them all, drawn live, with a preview of your own world's map and of an inventory. **Use in this game** puts the theme in the world's settings (`menu_theme`), **Use no theme** takes it out.
+
+| For 2D games | Suits | For 2.5D games (with MDS 2.5D) | Suits |
+|---|---|---|---|
+| **Mapmaker's Journal** | Exploration and hand-drawn adventures | **Palace of Sand** | Acrobatic desert and palace adventures |
+| **Ironglass Cathedral** | Gothic action games, castles and curses | **Paper Theatre** | Storybook and cosy games |
+| **Canopy** | Nature and spirit platformers | **Brassworks** | Steampunk, clockwork and machine worlds |
+| **Deepscan** | Science fiction and lonely space stations | **Crystal Deep** | Glowing caves and dreamlike worlds |
+| **Cartridge** | Pixel art and retro games | **Neon District** | Cyberpunk cities and fast combat |
+
+**Design your own:** the ten are templates. **Copy it to design my own** makes a file in `res://menu_themes/` (an `MDSMenuTheme`) that you change on the right, with the preview beside it: colors, type, the frames of the panel, tabs, buttons and items, what the screen and the panel are made of, how the map draws rooms (ten ways), the player's mark, and how the inventory lays its items out (list, grid, honeycomb, shelves, cards, carousel or ring). Each change is saved, and **Undo the last change** takes it back. It is a resource like any other, so the Inspector and the MCP tools change it too.
+
+![The theme designer](docs/menu_theme_designer.png)
+
+- **Everything in the menu follows it:** the map and the inventory are drawn by the theme, and the other tabs (Equipment, Journal, Bestiary, Options, Quit) wear its colors, type and frames.
+- **Items without an icon** get a picture the theme draws, picked from the item's category and name. Your own icons show as they are.
+- **Text sizes** from the Options work in every theme, and every item can be reached with a keyboard or a gamepad.
+- **One menu alone** can have its own: `MDSPauseMenu.menu_theme` in the Inspector goes before the world's.
+- **Exporting:** the default *Export all resources* takes the theme along. With *selected scenes* or *selected resources*, add its file: the world file names it by its path, which the export doesn't follow. A theme that is missing leaves the menus as they are without one.
+- **Fonts:** the themes' fonts are under the SIL Open Font License, each beside its license (`gameplay/menu/fonts/`, `addons/MDS25D/menu_themes/fonts/`), and may ship with your game. They hold Latin letters; others come from the player's system fonts, so for a game in another script give your theme a font that has it.
+
 ### The game in the player's language
 
 Everything the kit shows the player (menus, notices, prompts, the HUD, the dialogue box) goes through Godot's translation in its main domain, the one your game's own translations are in (Project Settings > Localization), so one change of language turns all of it together. The kit ships its own text translated into Russian, Hindi and Tamil (beta, `locale/game/`), and adds those catalogs as the game starts (`MDSGameText`); a text with no translation shows as written.
@@ -2580,6 +2607,7 @@ addons/MetroidvaniaDeveloperSystem/
 │   ├── area_generate_dialog.gd # MDSAreaGenerateDialog: Generate area options and preview
 │   ├── map_import_dialog.gd # MDSMapImportDialog: Import map image options and preview
 │   ├── merge_rooms_dialog.gd # MDSMergeRoomsDialog: Merge rooms options
+│   ├── menu_theme_dialog.gd # MDSMenuThemeDialog: the menu themes, picking one and designing your own
 │   └── ui_util.gd         # MDSUi: shared controls, dialogs that fit the screen
 └── assets/                # Node icons (environment/: the effects')
 ```
@@ -2671,4 +2699,4 @@ The project settings (`interactive_dev_panel/...`) move to `metroidvania_develop
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The Mossgrove asset pack is under the same license.
+MIT, see [LICENSE](LICENSE). The Mossgrove asset pack is under the same license. The menu themes' fonts are under the SIL Open Font License 1.1, each with its license beside it.

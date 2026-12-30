@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="MDSMenuTheme" format=3]
+
+[ext_resource type="FontFile" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/fonts/spectral_medium.woff2" id="1_svyw1"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/mds_menu_theme.gd" id="2_r83pm"]
+[ext_resource type="FontFile" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/fonts/grenze_gotisch_semibold.woff2" id="3_ivc8y"]
+
+[resource]
+script = ExtResource("2_r83pm")
+title = "Ironglass Cathedral"
+suits = "Gothic action games, castles and curses"
+text = Color(0.9137255, 0.8862745, 0.8392157, 1)
+text_dim = Color(0.6901961, 0.6509804, 0.59607846, 1)
+accent = Color(0.8901961, 0.7058824, 0.36078432, 1)
+panel = Color(0.09019608, 0.07450981, 0.105882354, 0.9647059)
+panel_tone = Color(0.19607843, 0.16470589, 0.22745098, 1)
+panel_glow = Color(0.7529412, 0.28235295, 0.41568628, 1)
+screen = Color(0.043137256, 0.03529412, 0.05490196, 1)
+screen_tone = Color(0.16862746, 0.14509805, 0.19607843, 1)
+screen_glow = Color(0.8509804, 0.63529414, 0.2901961, 1)
+button = Color(0.16470589, 0.13333334, 0.1882353, 1)
+button_text = Color(0.9137255, 0.8862745, 0.8392157, 1)
+tab = Color(0.10980392, 0.09019608, 0.12941177, 1)
+tab_text = Color(0.72156864, 0.6784314, 0.6156863, 1)
+tab_open = Color(0.2901961, 0.09411765, 0.14901961, 1)
+tab_open_text = Color(0.9647059, 0.8352941, 0.54901963, 1)
+slot = Color(0.13725491, 0.10980392, 0.16078432, 1)
+slot_line = Color(0.49019608, 0.41568628, 0.2901961, 1)
+item = Color(0.8235294, 0.654902, 0.34509805, 1)
+item_accent = Color(0.70980394, 0.1882353, 0.29803923, 1)
+focus = Color(1, 0.8117647, 0.41960785, 1)
+title_font = ExtResource("3_ivc8y")
+body_font = ExtResource("1_svyw1")
+title_size = 25
+panel_frame = 7
+tab_frame = 3
+button_frame = 8
+slot_frame = 3
+corner = 22.0
+line = Color(0.627451, 0.49803922, 0.27058825, 1)
+line_width = 2.5
+double_line = true
+ornament = 1
+ornament_color = Color(0.76862746, 0.6039216, 0.32156864, 1)
+ornament_size = 26.0
+shadow = 0.9
+tabs = 1
+screen_surface = 2
+panel_surface = 2
+panel_strength = 0.22
+screen_cover = 1.0
+motion = 0.7
+rooms = 2
+room_saturation = 1.35
+room_lightness = 0.78
+room_line = Color(0.03529412, 0.02745098, 0.043137256, 1)
+player_mark = 2
+player_color = Color(1, 0.60784316, 0.23921569, 1)
+layout = 1
+slot_size = Vector2(92, 104)
+show_names = false
+empty_places = true
+details = 1

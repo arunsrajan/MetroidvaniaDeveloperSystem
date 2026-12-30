@@ -43,6 +43,15 @@ msgstr ""
 msgid "Quest complete: %s"
 msgstr ""
 
+#: gameplay/menu/mds_menu_inventory.gd
+#: gameplay/ui/mds_inventory_screen.gd
+msgid "Nothing yet."
+msgstr ""
+
+#: gameplay/menu/mds_menu_inventory.gd
+msgid "Accept: use"
+msgstr ""
+
 #: gameplay/npc/mds_npc.gd
 msgid "Talk"
 msgstr ""
@@ -124,10 +133,6 @@ msgstr ""
 #. Items the player picks up.
 #: gameplay/ui/mds_inventory_screen.gd
 msgid "Collectibles"
-msgstr ""
-
-#: gameplay/ui/mds_inventory_screen.gd
-msgid "Nothing yet."
 msgstr ""
 
 #: gameplay/ui/mds_map_pin_editor.gd

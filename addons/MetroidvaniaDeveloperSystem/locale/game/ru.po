@@ -34,6 +34,12 @@ msgstr "Начато задание: %s"
 msgid "Quest complete: %s"
 msgstr "Задание выполнено: %s"
 
+msgid "Nothing yet."
+msgstr "Пока ничего."
+
+msgid "Accept: use"
+msgstr "Принять: использовать"
+
 msgid "Talk"
 msgstr "Говорить"
 
@@ -93,9 +99,6 @@ msgstr "Улучшения"
 
 msgid "Collectibles"
 msgstr "Коллекция"
-
-msgid "Nothing yet."
-msgstr "Пока ничего."
 
 msgid "New pin"
 msgstr "Новая метка"

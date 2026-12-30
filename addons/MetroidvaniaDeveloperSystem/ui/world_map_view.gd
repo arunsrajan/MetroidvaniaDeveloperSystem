@@ -68,6 +68,14 @@ signal marker_focused(id: String)
 		reveal_all = value
 		queue_redraw()
 @export var show_area_names := true
+## How it is drawn: a menu theme ([MDSMenuTheme]), null for the map's own look. [MDSPauseMenu] gives
+## its map the game's.
+@export var menu_theme: MDSMenuTheme:
+	set(value):
+		menu_theme = value
+		if not value and material is ShaderMaterial and (material as ShaderMaterial).shader == MDSMenuMap.FADE:
+			material = null
+		queue_redraw()
 @export var show_room_names := false
 ## Draw the current area's objective under the map ([member objective], set by
 ## MDSWorldGame).
@@ -509,11 +517,16 @@ func set_save_data(save: Dictionary) -> void:
 func is_room_revealed(id: String) -> bool:
 	return reveal_all or visited_rooms.has(id) or mapped_areas.has(world.get_room_area(id))
 
+## The objective as the map writes it.
+func objective_line() -> String:
+	return ("Done: " if objective_done else "Objective: ") + objective
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), background)
-	if show_objective and not objective.is_empty():
+	if not menu_theme:
+		draw_rect(Rect2(Vector2.ZERO, size), background)
+	if show_objective and not objective.is_empty() and not menu_theme:
 		var f := get_theme_default_font()
-		var line := ("Done: " if objective_done else "Objective: ") + objective
+		var line := objective_line()
 		draw_string(f, Vector2(padding * 0.5, size.y - padding * 0.35), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - padding, 12, Color(0.65, 1.0, 0.6) if objective_done else Color(0.95, 0.9, 0.75))
 	if not world:
 		return
@@ -546,6 +559,10 @@ func _draw() -> void:
 		offset = size / 2.0 - focus * scale
 	_offset = offset
 	_scale = scale
+	if menu_theme:
+		MDSMenuMap.draw(self, shown, offset, scale)
+		_draw_frame()
+		return
 	var to_screen := func(p: Vector2) -> Vector2: return offset + p * scale
 	var border := clampf(scale * 40.0, 1.5, 4.0)
 	# Same tileset as the editor map (world setting "map_style").

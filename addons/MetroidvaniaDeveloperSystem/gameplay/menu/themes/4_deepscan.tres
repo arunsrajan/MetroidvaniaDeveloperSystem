@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="MDSMenuTheme" format=3]
+
+[ext_resource type="FontFile" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/fonts/vt323.woff2" id="1_7lvra"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/mds_menu_theme.gd" id="2_bs2al"]
+
+[resource]
+script = ExtResource("2_bs2al")
+title = "Deepscan"
+suits = "Science fiction and lonely space stations"
+text = Color(0.7882353, 1, 0.8862745, 1)
+text_dim = Color(0.4862745, 0.8117647, 0.6509804, 1)
+accent = Color(1, 0.7019608, 0.2784314, 1)
+panel = Color(0.015686275, 0.078431375, 0.05882353, 0.9607843)
+panel_tone = Color(0.050980393, 0.22745098, 0.16862746, 1)
+panel_glow = Color(0.28627452, 0.9490196, 0.627451, 1)
+screen = Color(0.007843138, 0.03137255, 0.023529412, 1)
+screen_tone = Color(0.02745098, 0.13333334, 0.09803922, 1)
+screen_glow = Color(0.28627452, 0.9490196, 0.627451, 1)
+button = Color(0.039215688, 0.16470589, 0.1254902, 1)
+button_text = Color(0.7882353, 1, 0.8862745, 1)
+tab = Color(0.023529412, 0.09803922, 0.05882353, 1)
+tab_text = Color(0.49803922, 0.8392157, 0.67058825, 1)
+tab_open = Color(0.28627452, 0.9490196, 0.627451, 1)
+tab_open_text = Color(0.011764706, 0.08235294, 0.050980393, 1)
+slot = Color(0.03137255, 0.14509805, 0.105882354, 1)
+slot_line = Color(0.18431373, 0.5411765, 0.39215687, 1)
+item = Color(0.42745098, 1, 0.7294118, 1)
+item_accent = Color(1, 0.7019608, 0.2784314, 1)
+focus = Color(1, 0.8235294, 0.24705882, 1)
+title_font = ExtResource("1_7lvra")
+body_font = ExtResource("1_7lvra")
+title_size = 25
+body_size = 22
+capitals = true
+panel_frame = 1
+tab_frame = 1
+button_frame = 1
+slot_frame = 1
+corner = 14.0
+line = Color(0.23529412, 0.8117647, 0.54901963, 1)
+line_width = 1.5
+ornament = 4
+ornament_color = Color(1, 0.7019608, 0.2784314, 1)
+ornament_size = 20.0
+shadow = 0.0
+screen_surface = 4
+panel_surface = 4
+panel_strength = 0.9
+screen_cover = 1.0
+rooms = 4
+room_saturation = 0.95
+room_lightness = 0.95
+room_mix = Color(0.28627452, 0.9490196, 0.627451, 1)
+room_mix_amount = 0.3
+room_line = Color(0.28627452, 0.9490196, 0.627451, 1)
+player_mark = 4
+player_color = Color(1, 0.7019608, 0.2784314, 1)
+slot_size = Vector2(80, 80)
+details = 2
+pictures = 1

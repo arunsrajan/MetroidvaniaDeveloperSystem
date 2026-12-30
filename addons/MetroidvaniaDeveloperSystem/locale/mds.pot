@@ -1876,6 +1876,7 @@ msgid "No MapData.txt found. Use the map picker to browse for one."
 msgstr ""
 
 #: metsys_panel.gd
+#: ui/menu_theme_dialog.gd
 msgid "Map"
 msgstr ""
 
@@ -2185,6 +2186,7 @@ msgid "Name"
 msgstr ""
 
 #: metsys_panel.gd
+#: ui/menu_theme_dialog.gd
 #: world_panel.gd
 msgid "Type"
 msgstr ""
@@ -3946,6 +3948,7 @@ msgid "Character animations"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
+#: ui/menu_theme_dialog.gd
 #: ui/parallax_tester.gd
 msgid "Close"
 msgstr ""
@@ -4076,6 +4079,7 @@ msgid "Drag over the frames, in order. Shift adds to those picked, Ctrl+wheel zo
 msgstr ""
 
 #: ui/character_animation_dialog.gd
+#: ui/menu_theme_dialog.gd
 msgid "Frames"
 msgstr ""
 
@@ -4320,6 +4324,7 @@ msgid "Save the animations"
 msgstr ""
 
 #: ui/character_animation_dialog.gd
+#: ui/menu_theme_dialog.gd
 msgid "Could not save %s."
 msgstr ""
 
@@ -5294,6 +5299,72 @@ msgstr ""
 msgid "Glowing areas (atlas)"
 msgstr ""
 
+#: ui/menu_theme_dialog.gd
+msgid "Inventory"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "Surface"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+#: ui/trace_dialog.gd
+msgid "Colors"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "Menu themes: map and inventory"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "The game's Map and Inventory tabs get this look. Players see it and can't change it"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "Use in this game"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "Copy it to design my own"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "Use no theme"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "The game keeps the kit's own dark and gold menus"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "Design your own"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "The templates stay as they are. Copy the one nearest to what you want, then change its colors, type, frames, map and inventory here, and see each change at once."
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "Undo the last change"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "Puts back what the last change on this theme was before"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "This game has %s."
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+#: ui/parallax_tester.gd
+msgid "On"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
+msgid "The project's font"
+msgstr ""
+
 #: ui/merge_rooms_dialog.gd
 #: world_panel.gd
 msgid "Merge rooms"
@@ -5860,10 +5931,6 @@ msgstr ""
 
 #: ui/parallax_tester.gd
 msgid "Off"
-msgstr ""
-
-#: ui/parallax_tester.gd
-msgid "On"
 msgstr ""
 
 #: ui/parallax_tester.gd
@@ -7858,10 +7925,6 @@ msgid "How the drawing goes into the room"
 msgstr ""
 
 #: ui/trace_dialog.gd
-msgid "Colors"
-msgstr ""
-
-#: ui/trace_dialog.gd
 msgid "Stretch over the room's box"
 msgstr ""
 
@@ -8393,6 +8456,10 @@ msgid "Sound bank"
 msgstr ""
 
 #: world_panel.gd
+msgid "Menu themes (map, inventory)..."
+msgstr ""
+
+#: world_panel.gd
 msgid "Make or open the game's sound effects (MDSSoundBank) in the Inspector: every event the game asks for, silent until you give it a sound"
 msgstr ""
 
@@ -8737,11 +8804,11 @@ msgid "What the area's ground is made of, for the player's steps on it: the soun
 msgstr ""
 
 #: world_panel.gd
-msgid "Ground"
+msgid "e.g. sand"
 msgstr ""
 
 #: world_panel.gd
-msgid "e.g. sand"
+msgid "Ground"
 msgstr ""
 
 #: world_panel.gd

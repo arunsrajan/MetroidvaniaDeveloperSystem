@@ -14,6 +14,11 @@ extends MDSGameplayScreen
 ## title, a short description, a kind): a click on the map opens it for a pin there, Pin where I am
 ## (a gamepad's way) for one where the player stands, and a click on one of their own pins to change
 ## it or Remove it. Markers the game put (a boss room, a quest's target) only show.
+## [b]Its look.[/b] A game's developer can give it a menu theme ([MDSMenuTheme]): the world setting
+## [code]menu_theme[/code] (Scenes > Menu themes... in the World panel), or [member menu_theme] on this
+## node. The game shows that one, and the player has no way to change it. With none it has the
+## kit's own look.
+##
 ## The map zooms and moves ([member MDSWorldMapView.zoomable]): the wheel or RT / LT zoom (out
 ## below the whole map too), a drag or the right stick moves it, and it opens on the player. A
 ## marker pointed at (the mouse over it, or in the middle of the map) shows its description.
@@ -24,6 +29,12 @@ const TAB_NAMES: PackedStringArray = ["Map", "Inventory", "Equipment", "Journal"
 
 ## The scene Quit goes to (a title scene). Empty: the game's [MDSTitleScreen], else quit the game.
 @export_file("*.tscn") var quit_scene := ""
+## This menu's own look. Null: the one picked for the world ([constant MDSMenuTheme.SETTING]).
+@export var menu_theme: MDSMenuTheme:
+	set(value):
+		menu_theme = value
+		if is_node_ready():
+			_dress()
 
 var tabs: TabContainer
 var map: MDSWorldMapView
@@ -34,8 +45,13 @@ var _journal_list: VBoxContainer
 var _journal_text: Label
 var _bestiary_list: VBoxContainer
 var _quit_box: VBoxContainer
+var _dim: ColorRect
+var _skin: MDSMenuSkin
+var _look: MDSMenuTheme ## the theme it wears now
+var _dressed := false
 ## Pin where I am, under the map.
 var pin_here: Button
+var _map_help: Label
 ## How far the player got ([method MDSWorldGame.completion]), over the map (hidden when the world
 ## has nothing to count).
 var completion_label: Label
@@ -54,6 +70,7 @@ func _ready() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
+	_dim = dim
 	tabs = TabContainer.new()
 	tabs.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
@@ -98,8 +115,9 @@ func _ready() -> void:
 			var here := game.world.get_room_layer(game.current_room) if game.world and game.world.has_room(game.current_room) else map.layer
 			pin_editor.open_new(game.player.global_position, here)
 			map.pins_editable = false)
-	MDSGameplayUi.label(pin_row, "Click: write a pin, or change yours   Point at a marker to read it   Wheel, LT / RT: zoom   Drag, right stick: move", 14, MDSGameplayUi.DIM)
+	_map_help = MDSGameplayUi.label(pin_row, "Click: write a pin, or change yours   Point at a marker to read it   Wheel, LT / RT: zoom   Drag, right stick: move", 14, MDSGameplayUi.DIM)
 	map_box.add_child(pin_row)
+	pin_row.resized.connect(_fit_map_help)
 	_add_tab(map_box, Tab.MAP)
 	inventory = MDSInventoryScreen.new()
 	_add_tab(inventory, Tab.INVENTORY)
@@ -123,12 +141,72 @@ func _ready() -> void:
 	MDSGameplayUi.button(_quit_box, "Quit to title" if not quit_scene.is_empty() else "Quit", quit)
 	_add_tab(_quit_box, Tab.QUIT)
 
+# --- Its look ---------------------------------------------------------------------------------------
+
+## The menu theme it wears: its own ([member menu_theme]), else the one picked for the game's world,
+## else null (the kit's own look).
+func get_menu_theme() -> MDSMenuTheme:
+	return _look
+
+func _pick_look() -> MDSMenuTheme:
+	if menu_theme:
+		return menu_theme
+	var game := MDSGameplayUi.game_for(self)
+	return MDSMenuTheme.of_world(game.world) if game else null
+
+func _dress() -> void:
+	var look := _pick_look()
+	if look == _look and _dressed:
+		return
+	_dressed = true
+	if not look and not _look:
+		return
+	_look = look
+	map.menu_theme = look
+	inventory.set_menu_theme(look)
+	_dim.visible = look == null
+	if not look:
+		_skin.queue_free()
+		_skin = null
+		tabs.theme = null
+		tabs.tab_alignment = TabBar.ALIGNMENT_LEFT
+		MDSMenuSkin.retint(tabs, null)
+		_name_tabs()
+		_fit_map_help()
+		return
+	if not _skin:
+		_skin = MDSMenuSkin.new()
+		add_child(_skin)
+		move_child(_skin, tabs.get_index())
+	_skin.setup(tabs, look)
+	_name_tabs()
+	_fit_map_help()
+
+## In a theme the help under the map goes on a second line when it has no room on one.
+func _fit_map_help() -> void:
+	var row := _map_help.get_parent() as Control
+	if _look:
+		row.add_theme_constant_override(&"separation", 14)
+	else:
+		row.remove_theme_constant_override(&"separation")
+	var room := row.size.x - pin_here.get_combined_minimum_size().x - 16.0
+	var wide := _map_help.get_theme_font(&"font").get_string_size(_map_help.atr(_map_help.text), HORIZONTAL_ALIGNMENT_LEFT, -1, _map_help.get_theme_font_size(&"font_size")).x + 2.0
+	var tight := _look != null and room > 100.0 and wide > room
+	_map_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if tight else TextServer.AUTOWRAP_OFF
+	_map_help.custom_minimum_size.x = room if tight else 0.0
+	pin_here.size_flags_vertical = Control.SIZE_SHRINK_CENTER if _look else Control.SIZE_FILL
+
+func _name_tabs() -> void:
+	for i in tabs.get_tab_count():
+		tabs.set_tab_title(i, _look.heading(MDSGameText.t(TAB_NAMES[i])) if _look and _look.capitals else TAB_NAMES[i])
+
 func _add_tab(c: Control, tab: Tab) -> void:
 	c.name = TAB_NAMES[tab]
 	tabs.add_child(c)
 
 ## Opens it on [param tab].
 func open(tab: Tab = Tab.INVENTORY) -> void:
+	_dress()
 	open_screen()
 	tabs.current_tab = tab
 	_on_tab_changed(tab)

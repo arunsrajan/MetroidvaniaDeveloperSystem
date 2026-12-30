@@ -104,6 +104,9 @@ static func label(parent: Node, text := "", size := BASE_FONT_SIZE, color := TEX
 	l.add_theme_color_override(&"font_color", color)
 	if parent:
 		parent.add_child(l)
+		var look := MDSMenuSkin.look_for(parent)
+		if look:
+			MDSMenuSkin.tint_label(l, look)
 	return l
 
 static func button(parent: Node, text: String, on_pressed: Callable = Callable()) -> Button:
@@ -116,6 +119,9 @@ static func button(parent: Node, text: String, on_pressed: Callable = Callable()
 		b.pressed.connect(on_pressed)
 	if parent:
 		parent.add_child(b)
+		var look := MDSMenuSkin.look_for(parent)
+		if look:
+			MDSMenuSkin.size_button(b, look)
 	return b
 
 ## A VBox in a ScrollContainer that keeps the focused control in view.

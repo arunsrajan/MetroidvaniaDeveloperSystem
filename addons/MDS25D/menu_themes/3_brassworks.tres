@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="MDSMenuTheme" format=3]
+
+[ext_resource type="FontFile" path="res://addons/MDS25D/menu_themes/fonts/rajdhani_semibold.woff2" id="1_lfn27"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/mds_menu_theme.gd" id="2_tql87"]
+[ext_resource type="FontFile" path="res://addons/MDS25D/menu_themes/fonts/bevan.woff2" id="3_hleqg"]
+
+[resource]
+script = ExtResource("2_tql87")
+title = "Brassworks"
+suits = "Steampunk, clockwork and machine worlds"
+made_for = 1
+text = Color(0.96862745, 0.90588236, 0.7764706, 1)
+text_dim = Color(0.8039216, 0.7058824, 0.5372549, 1)
+accent = Color(0.9490196, 0.72156864, 0.29411766, 1)
+panel = Color(0.14117648, 0.101960786, 0.078431375, 1)
+panel_tone = Color(0.41960785, 0.2901961, 0.16470589, 1)
+panel_glow = Color(1, 0.8117647, 0.47843137, 1)
+screen = Color(0.105882354, 0.07058824, 0.050980393, 1)
+screen_tone = Color(0.6039216, 0.41568628, 0.20392157, 1)
+screen_glow = Color(1, 0.75686276, 0.3882353, 1)
+button = Color(0.2901961, 0.19607843, 0.1254902, 1)
+button_text = Color(0.96862745, 0.90588236, 0.7764706, 1)
+tab = Color(0.35686275, 0.24705882, 0.14901961, 1)
+tab_text = Color(0.9254902, 0.827451, 0.63529414, 1)
+tab_open = Color(0.8235294, 0.6039216, 0.27058825, 1)
+tab_open_text = Color(0.14117648, 0.08627451, 0.043137256, 1)
+slot = Color(0.2, 0.14117648, 0.101960786, 1)
+slot_line = Color(0.6627451, 0.48235294, 0.24705882, 1)
+item = Color(0.8509804, 0.63529414, 0.29803923, 1)
+item_accent = Color(0.30980393, 0.68235296, 0.62352943, 1)
+focus = Color(1, 0.8784314, 0.5411765, 1)
+title_font = ExtResource("3_hleqg")
+body_font = ExtResource("1_lfn27")
+title_size = 17
+body_size = 20
+panel_frame = 8
+tab_frame = 8
+button_frame = 8
+slot_frame = 8
+corner = 16.0
+line = Color(0.7254902, 0.5294118, 0.2627451, 1)
+line_width = 5.0
+double_line = true
+ornament = 2
+ornament_color = Color(0.8784314, 0.6901961, 0.3882353, 1)
+ornament_size = 20.0
+depth = 9.0
+depth_color = Color(0.2901961, 0.18431373, 0.08627451, 1)
+shadow = 0.9
+tabs = 1
+screen_surface = 8
+panel_surface = 8
+panel_strength = 0.2
+screen_cover = 1.0
+rooms = 8
+room_lightness = 0.62
+room_mix = Color(0.7529412, 0.5647059, 0.2901961, 1)
+room_mix_amount = 0.12
+room_line = Color(0.10980392, 0.07058824, 0.039215688, 1)
+room_depth = 9.0
+player_mark = 8
+player_color = Color(1, 0.47843137, 0.23529412, 1)
+layout = 5
+slot_size = Vector2(190, 190)
+details = 2

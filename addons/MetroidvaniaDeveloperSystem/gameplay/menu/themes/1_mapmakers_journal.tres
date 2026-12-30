@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="MDSMenuTheme" format=3]
+
+[ext_resource type="FontFile" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/fonts/alegreya_medium.woff2" id="1_isui5"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/mds_menu_theme.gd" id="2_caa5a"]
+[ext_resource type="FontFile" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/fonts/im_fell_english_sc.woff2" id="3_33gn1"]
+
+[resource]
+script = ExtResource("2_caa5a")
+title = "Mapmaker's Journal"
+suits = "Exploration and hand-drawn adventures"
+text = Color(0.22745098, 0.16470589, 0.10980392, 1)
+text_dim = Color(0.37254903, 0.2901961, 0.20392157, 1)
+accent = Color(0.4862745, 0.1764706, 0.10980392, 1)
+panel = Color(0.9019608, 0.827451, 0.65882355, 1)
+panel_tone = Color(0.73333335, 0.58431375, 0.3764706, 1)
+panel_glow = Color(1, 0.9529412, 0.8156863, 1)
+screen = Color(0.16470589, 0.11372549, 0.078431375, 1)
+screen_tone = Color(0.31764707, 0.21960784, 0.13725491, 1)
+screen_glow = Color(0.9098039, 0.72156864, 0.40784314, 1)
+button = Color(0.84705883, 0.7490196, 0.54901963, 1)
+button_text = Color(0.22745098, 0.16470589, 0.10980392, 1)
+tab = Color(0.76862746, 0.6509804, 0.44705883, 1)
+tab_text = Color(0.27450982, 0.2, 0.12156863, 1)
+tab_open = Color(0.91764706, 0.8509804, 0.69803923, 1)
+tab_open_text = Color(0.4862745, 0.1764706, 0.10980392, 1)
+slot = Color(0.9372549, 0.8784314, 0.73333335, 1)
+slot_line = Color(0.47843137, 0.36078432, 0.22745098, 1)
+item = Color(0.65882355, 0.46666667, 0.21960784, 1)
+item_accent = Color(0.6392157, 0.23137255, 0.14901961, 1)
+focus = Color(0.5882353, 0.15294118, 0.05882353, 1)
+title_font = ExtResource("3_33gn1")
+body_font = ExtResource("1_isui5")
+title_size = 22
+body_size = 19
+panel_frame = 2
+tab_frame = 2
+button_frame = 2
+slot_frame = 2
+corner = 6.0
+line = Color(0.41960785, 0.29803923, 0.17254902, 1)
+line_width = 1.5
+shadow = 0.8
+screen_surface = 6
+panel_surface = 1
+screen_strength = 0.12
+screen_cover = 1.0
+motion = 0.0
+rooms = 1
+room_saturation = 0.9
+room_lightness = 0.55
+room_mix = Color(0.6627451, 0.4745098, 0.24705882, 1)
+room_mix_amount = 0.12
+room_line = Color(0.2, 0.13725491, 0.101960786, 1)
+player_mark = 1
+player_color = Color(0.7019608, 0.1882353, 0.101960786, 1)
+layout = 1
+slot_size = Vector2(104, 96)
+pictures = 1
