@@ -446,6 +446,13 @@ it, so the game loads it instead of building it. It looks the same. **Unbake** b
   fog and light shafts apply to it. `MDS25DGlow.mark()` (or `MDS25DModel.glow`) makes 3D glow with
   MDS-SRP's bloom.
 
+## Menu themes
+
+Five themes for the pause menu's map and inventory come with this add-on, drawn with depth to suit a 2.5D game:
+Palace of Sand, Paper Theatre, Brassworks, Crystal Deep and Neon District. Pick one, or copy one to design your
+own, in the World panel: **Scenes > Menu themes (map, inventory)...**. Players see only the one you pick. The
+MDS README tells more under "Menu themes: the map and the inventory".
+
 ## Painted places
 
 What an open-air game needs around the rooms: a sky and light of its own for each area, wind that can

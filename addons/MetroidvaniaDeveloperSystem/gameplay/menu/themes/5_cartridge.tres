@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="MDSMenuTheme" format=3]
+
+[ext_resource type="FontFile" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/fonts/jersey_10.woff2" id="1_vepmi"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/mds_menu_theme.gd" id="2_fg8op"]
+
+[resource]
+script = ExtResource("2_fg8op")
+title = "Cartridge"
+suits = "Pixel art and retro games"
+text = Color(0.96862745, 0.9529412, 0.8901961, 1)
+text_dim = Color(0.7254902, 0.7137255, 0.84705883, 1)
+accent = Color(1, 0.81960785, 0.4, 1)
+panel = Color(0.14509805, 0.13333334, 0.2901961, 1)
+panel_tone = Color(0.21568628, 0.2, 0.47843137, 1)
+panel_glow = Color(1, 1, 1, 1)
+screen = Color(0.078431375, 0.07058824, 0.16862746, 1)
+screen_tone = Color(0.23137255, 0.18431373, 0.41960785, 1)
+screen_glow = Color(0.96862745, 0.9529412, 0.8901961, 1)
+button = Color(0.24705882, 0.23137255, 0.5019608, 1)
+button_text = Color(0.96862745, 0.9529412, 0.8901961, 1)
+tab = Color(0.18431373, 0.16862746, 0.38039216, 1)
+tab_text = Color(0.7647059, 0.7529412, 0.8862745, 1)
+tab_open = Color(0.83137256, 0.18431373, 0.3529412, 1)
+tab_open_text = Color(1, 1, 1, 1)
+slot = Color(0.101960786, 0.09411765, 0.21960784, 1)
+slot_line = Color(0.41568628, 0.39215687, 0.72156864, 1)
+item = Color(1, 0.81960785, 0.4, 1)
+item_accent = Color(0.9372549, 0.2784314, 0.43529412, 1)
+focus = Color(1, 1, 1, 1)
+title_font = ExtResource("1_vepmi")
+body_font = ExtResource("1_vepmi")
+title_size = 26
+body_size = 24
+panel_frame = 5
+tab_frame = 5
+button_frame = 5
+slot_frame = 5
+line = Color(0.96862745, 0.9529412, 0.8901961, 1)
+line_width = 4.0
+shadow = 0.0
+screen_surface = 5
+screen_cover = 1.0
+motion = 0.6
+rooms = 5
+room_saturation = 1.25
+room_lightness = 0.85
+room_line = Color(0.050980393, 0.043137256, 0.12156863, 1)
+player_mark = 5
+player_color = Color(0.9372549, 0.2784314, 0.43529412, 1)
+layout = 1
+show_names = false
+empty_places = true
+details = 2
+pictures = 2

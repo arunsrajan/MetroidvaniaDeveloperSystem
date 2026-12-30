@@ -34,6 +34,12 @@ msgstr "தேடல் தொடங்கியது: %s"
 msgid "Quest complete: %s"
 msgstr "தேடல் முடிந்தது: %s"
 
+msgid "Nothing yet."
+msgstr "இன்னும் எதுவும் இல்லை."
+
+msgid "Accept: use"
+msgstr "ஏற்க: பயன்படுத்து"
+
 msgid "Talk"
 msgstr "பேசு"
 
@@ -93,9 +99,6 @@ msgstr "மேம்பாடுகள்"
 
 msgid "Collectibles"
 msgstr "சேகரிப்புகள்"
-
-msgid "Nothing yet."
-msgstr "இன்னும் எதுவும் இல்லை."
 
 msgid "New pin"
 msgstr "புதிய குறி"

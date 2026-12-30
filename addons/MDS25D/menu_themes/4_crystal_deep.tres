@@ -1,0 +1,63 @@
+[gd_resource type="Resource" script_class="MDSMenuTheme" format=3]
+
+[ext_resource type="FontFile" path="res://addons/MDS25D/menu_themes/fonts/exo2_medium.woff2" id="1_1dpbx"]
+[ext_resource type="Script" path="res://addons/MetroidvaniaDeveloperSystem/gameplay/menu/mds_menu_theme.gd" id="2_nrb8d"]
+[ext_resource type="FontFile" path="res://addons/MDS25D/menu_themes/fonts/jura_bold.woff2" id="3_pqokm"]
+
+[resource]
+script = ExtResource("2_nrb8d")
+title = "Crystal Deep"
+suits = "Glowing caves and dreamlike worlds"
+made_for = 1
+text = Color(0.93333334, 0.94509804, 1, 1)
+text_dim = Color(0.7019608, 0.7411765, 0.91764706, 1)
+accent = Color(0.56078434, 0.9411765, 1, 1)
+panel = Color(0.07450981, 0.05882353, 0.21176471, 0.9019608)
+panel_tone = Color(0.23137255, 0.16470589, 0.5254902, 1)
+panel_glow = Color(0.5411765, 0.84705883, 1, 1)
+screen = Color(0.039215688, 0.02745098, 0.1254902, 1)
+screen_tone = Color(0.23921569, 0.16470589, 0.54901963, 1)
+screen_glow = Color(0.49803922, 0.8901961, 1, 1)
+button = Color(0.16470589, 0.12941177, 0.40784314, 1)
+button_text = Color(0.93333334, 0.94509804, 1, 1)
+tab = Color(0.10980392, 0.08627451, 0.3137255, 1)
+tab_text = Color(0.7372549, 0.77254903, 0.9490196, 1)
+tab_open = Color(0.2901961, 0.23137255, 0.6901961, 1)
+tab_open_text = Color(0.84705883, 0.9843137, 1, 1)
+slot = Color(0.13725491, 0.105882354, 0.36078432, 0.8784314)
+slot_line = Color(0.49803922, 0.54901963, 0.9411765, 1)
+item = Color(0.56078434, 0.84705883, 1, 1)
+item_accent = Color(1, 0.56078434, 0.84705883, 1)
+focus = Color(1, 1, 1, 1)
+title_font = ExtResource("3_pqokm")
+body_font = ExtResource("1_1dpbx")
+title_size = 21
+panel_frame = 9
+tab_frame = 9
+button_frame = 9
+slot_frame = 9
+corner = 26.0
+line = Color(0.5764706, 0.7058824, 1, 1)
+ornament = 6
+ornament_color = Color(0.68235296, 0.95686275, 1, 1)
+ornament_size = 18.0
+depth = 10.0
+depth_color = Color(0.27450982, 0.20392157, 0.65882355, 0.7529412)
+shadow = 0.6
+tabs = 1
+screen_surface = 9
+panel_surface = 9
+panel_strength = 0.26
+screen_cover = 1.0
+rooms = 9
+room_saturation = 1.05
+room_lightness = 0.8
+room_mix = Color(0.41568628, 0.4862745, 1, 1)
+room_mix_amount = 0.12
+room_line = Color(0.039215688, 0.02745098, 0.1254902, 1)
+room_depth = 20.0
+player_mark = 9
+player_color = Color(1, 0.9647059, 0.65882355, 1)
+layout = 6
+slot_size = Vector2(132, 132)
+details = 2

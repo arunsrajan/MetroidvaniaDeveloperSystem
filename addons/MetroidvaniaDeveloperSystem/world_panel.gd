@@ -31,7 +31,7 @@ const SECTION_FULL := "Full view"
 enum WorldItem { NEW = 1000, OPEN, IMPORT_METSYS, RELOAD, IMPORT_IMAGE }
 enum ViewItem { LABELS, AREA_LABELS, TERRAIN, PREVIEWS, GATES, MARKERS, PINS, ISSUES, GRID, LEGEND, EXPLORED }
 enum ExportItem { JSON, PNG, DOT, MARKDOWN, GAME_TEXT }
-enum ScenesItem { RESCAN, ADD_SCENES, AUTO_CONNECT, SETTINGS, GAME_SCENE, AUTO_DOORS, SOUND_BANK }
+enum ScenesItem { RESCAN, ADD_SCENES, AUTO_CONNECT, SETTINGS, GAME_SCENE, AUTO_DOORS, SOUND_BANK, MENU_THEMES }
 enum ContextItem { OPEN, PLAY_HERE, RUN_SCENE, CREATE_SCENE, ASSIGN_SCENE, FIT, SET_START, ROUTE, LINK, DUPLICATE, DELETE, ADD_ROOM, ADD_PIN, REMOVE_PIN, ADD_GATE, COPY_ID, PAINT_ROOM, GENERATE_AREA, SELECT_AREA, AREA_CAVES, EDIT_ROOMS, MERGE_ROOMS, EDIT_AREA, MERGE_AREA, IMPORT_IMAGE, FULL_VIEW, MERGE_NEIGHBOURS }
 
 # Data
@@ -85,6 +85,7 @@ var pin_dialog: ConfirmationDialog
 var pin_text: LineEdit
 var pin_kind: OptionButton
 var settings_dialog: AcceptDialog
+var menu_theme_dialog: MDSMenuThemeDialog
 var generate_dialog: MDSAreaGenerateDialog
 var dungeon_dialog: MDSDungeonGenerateDialog
 var world_dialog: MDSWorldGenerateDialog
@@ -206,6 +207,7 @@ func _build_ui() -> void:
 	sp.add_item("Create game scene (MDSWorldGame)...", ScenesItem.GAME_SCENE)
 	sp.add_item("World settings...", ScenesItem.SETTINGS)
 	sp.add_item("Sound bank", ScenesItem.SOUND_BANK)
+	sp.add_item("Menu themes (map, inventory)...", ScenesItem.MENU_THEMES)
 	sp.set_item_tooltip(sp.get_item_index(ScenesItem.SOUND_BANK), "Make or open the game's sound effects (MDSSoundBank) in the Inspector: every event the game asks for, silent until you give it a sound")
 	# MDS-SRP's tools (the same as Project > Tools > MDS Rendering).
 	var rendering := MDSRenderingTools.make_menu(_set_status)
@@ -2950,6 +2952,8 @@ func _on_scenes_menu(item: int) -> void:
 			_set_status("Connected %d facing gate pair(s) within %d px." % [n, world.get_grid() * 3])
 		ScenesItem.SETTINGS:
 			_show_settings()
+		ScenesItem.MENU_THEMES:
+			open_menu_themes()
 		ScenesItem.GAME_SCENE:
 			var default_p := world_path.get_base_dir().path_join("game.tscn") if not world_path.is_empty() else "res://game.tscn"
 			if game_scene_path_edit:
@@ -2958,6 +2962,17 @@ func _on_scenes_menu(item: int) -> void:
 				MDSUi.popup_fitted(game_scene_dialog, 450)
 			else:
 				_open_file_dialog("game_scene", EditorFileDialog.FILE_MODE_SAVE_FILE, ["*.tscn ; Scene"], default_p)
+
+## Opens the menu themes on this world ([MDSMenuThemeDialog]).
+func open_menu_themes() -> MDSMenuThemeDialog:
+	if not menu_theme_dialog:
+		menu_theme_dialog = MDSMenuThemeDialog.new()
+		add_child(menu_theme_dialog)
+		menu_theme_dialog.theme_used.connect(func(p: String) -> void:
+			var t := MDSMenuTheme.load_from(p)
+			_set_status("The game's map and inventory now have the theme %s. Players see only this one." % t.title if t else "The game's map and inventory have no theme: they are as the kit makes them."))
+	menu_theme_dialog.edit(world)
+	return menu_theme_dialog
 
 ## Makes the project's sound bank (or adds the default events it lacks) and opens it in the
 ## Inspector.

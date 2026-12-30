@@ -4,9 +4,9 @@ extends MDSMcpTools
 ## Worlds and maps: rooms, areas and gates, on [MDSWorld].
 
 ## The settings an agent may change: what the panel's Settings shows for a world.
-const SETTINGS: PackedStringArray = ["auto_gate_nodes", "backdrop", "background", "boss_background", "brightness", "camera", "dark_room_share", "default_room_size", "depth_25d", "depth_style", "geometry_checks", "grid", "light_groups", "look", "map_style", "notch_fill_style", "paint_cell", "parallax", "play_scene", "player", "render_quality", "room_tileset", "save_distance_warn", "scene_folder", "scene_template", "weather"]
+const SETTINGS: PackedStringArray = ["auto_gate_nodes", "backdrop", "background", "boss_background", "brightness", "camera", "dark_room_share", "default_room_size", "depth_25d", "depth_style", "geometry_checks", "grid", "light_groups", "look", "map_style", "menu_theme", "notch_fill_style", "paint_cell", "parallax", "play_scene", "player", "render_quality", "room_tileset", "save_distance_warn", "scene_folder", "scene_template", "weather"]
 ## Those that name a file or folder, which must stay inside the project.
-const PATH_SETTINGS: PackedStringArray = ["notch_fill_style", "play_scene", "room_tileset", "scene_folder", "scene_template"]
+const PATH_SETTINGS: PackedStringArray = ["menu_theme", "notch_fill_style", "play_scene", "room_tileset", "scene_folder", "scene_template"]
 ## What the panel's Inspect tab sets on a room, besides its place on the map.
 const ROOM_VALUES: PackedStringArray = ["name", "status", "boss", "grants", "notes", "parallax", "background", "backdrop", "weather", "darkness", "look", "look_override", "camera_zoom", "ambience", "ambience_volume_db", "surface"]
 ## What the panel's Areas tab sets on an area.
@@ -111,6 +111,8 @@ func _apply_settings(world: MDSWorld, settings: Dictionary) -> Dictionary:
 			return ctx.fail("unknown_setting", "%s is not a world setting." % key, "Settings: %s." % ", ".join(SETTINGS))
 		if key in PATH_SETTINGS and settings[key] != null and MDSMcpGuard.normalize(str(settings[key])).is_empty():
 			return ctx.fail("path_not_allowed", "%s is not a path inside res://." % settings[key])
+		if key == MDSMenuTheme.SETTING and settings[key] != null and not (MDSMenuTheme.is_theme(MDSMcpGuard.normalize(str(settings[key])))):
+			return ctx.fail("not_found", "%s isn't a menu theme." % settings[key], "mds_resource_find with class MDSMenuTheme finds them; null: none.")
 		if settings[key] == null:
 			(world.data.settings as Dictionary).erase(key)
 		else:

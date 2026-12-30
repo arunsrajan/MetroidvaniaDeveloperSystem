@@ -520,3 +520,15 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   condition can't be met by a name typed wrong. `at_start` is how a switch says what is so from the start.
 - **The kit's sounds are found, not wired.** `MDSSfx` listens to what enters the tree and maps signals to
   events by kind. An `MDSSoundEmitter` on an object silences only the signals it names.
+
+## Menu themes
+
+- **A theme is the developer's, not the player's.** It is a world setting and never one of the player's
+  options, so what a game looks like is decided once, by who makes it.
+- **No theme is the old menu, untouched.** The themed map and inventory are drawn by classes of their own; without
+  a theme none of them is made, and existing games look as they did.
+- **Drawn in code, not from pictures.** Frames, surfaces, rooms and item pictures are shapes and shaders, so a
+  designer can change any color or size, and they stay sharp at every resolution.
+- **The templates are only read.** A theme of one's own is a copy in the project, so updating the add-on never
+  changes it.
+- **The 2.5D themes come with MDS 2.5D**, and the kit finds them by folder: neither add-on needs the other.

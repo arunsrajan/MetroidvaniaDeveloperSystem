@@ -85,6 +85,23 @@ func _run() -> void:
 	var auto: Dictionary = await ok("mds_gates_auto", {"world": WORLD, "mode": "touching"})
 	check(auto.made >= 0, "auto gates run")
 
+	# Menu themes.
+	var themes: Dictionary = await ok("mds_resource_find", {"class": "MDSMenuTheme"})
+	check(themes.resources.size() >= 10, "the menu themes are found: %d" % themes.resources.size())
+	await refused("mds_world_update", {"world": WORLD, "settings": {"menu_theme": "res://nope.tres"}}, "not_found")
+	await refused("mds_world_update", {"world": WORLD, "settings": {"menu_theme": WORLD}}, "not_found")
+	var template := MDSMenuTheme.templates()[2]
+	await ok("mds_world_update", {"world": WORLD, "settings": {"menu_theme": template}})
+	check(MDSMenuTheme.of_world(MDSWorld.load_world(WORLD)).resource_path == template, "the world's menu theme")
+	var mine := WORLD.get_base_dir().path_join("mine.tres")
+	await ok("mds_resource_copy", {"from": template, "path": mine})
+	await ok("mds_resource_update", {"path": mine, "set": {"corner": 3.0, "title": "Mine"}})
+	await ok("mds_world_update", {"world": WORLD, "settings": {"menu_theme": mine}})
+	var own := MDSMenuTheme.of_world(MDSWorld.load_world(WORLD))
+	check(own.title == "Mine" and own.corner == 3.0 and own.title_font != null, "a menu theme of one's own, from a template")
+	await ok("mds_world_update", {"world": WORLD, "settings": {"menu_theme": null}})
+	check(MDSMenuTheme.of_world(MDSWorld.load_world(WORLD)) == null, "no menu theme again")
+
 	# Atomic writes leave no temporary file.
 	check(not FileAccess.file_exists(WORLD + ".tmp"), "no temporary file left")
 	end_server()

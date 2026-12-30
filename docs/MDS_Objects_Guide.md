@@ -754,6 +754,7 @@ With `follow_player` it is a minimap: a corner of the screen showing the rooms a
 | `layer` | int | `0` | The map layer shown (follows the player's room). |
 | `reveal_all` | bool | `false` | Show every room (for debugging or a "full map" item). |
 | `show_area_names` | bool | `true` | Write area names on the map. |
+| `menu_theme` | MDSMenuTheme | `null` | How it is drawn: a menu theme, null for the map's own look. `MDSPauseMenu` gives its map the game's. |
 | `show_room_names` | bool | `false` | Write room names on the map. |
 | `show_objective` | bool | `true` | Draw the current area's objective under the map (`objective`, set by MDSWorldGame). |
 | `background` |  | `Color(0.08, 0.07, 0.07, 0.92)` | _(not documented)_ |
@@ -4512,6 +4513,7 @@ On the map the player writes pins of their own (`pin_editor`, an `MDSMapPinEdito
 | Property | Type | Default | What it does |
 |---|---|---|---|
 | `quit_scene` | String (file) | `""` | The scene Quit goes to (a title scene). Empty: the game's `MDSTitleScreen`, else quit the game. |
+| `menu_theme` | MDSMenuTheme | `null` | This menu's own look. Null: the one picked for the world (the world setting `menu_theme`, **Scenes > Menu themes (map, inventory)...** in the World panel), else the kit's own look. Players can't change it. |
 
 ### 147. `MDSMapPinEditor`
 
@@ -7461,6 +7463,7 @@ These build the MetDevSys dock and the Room view inside the Godot editor. You ne
 - `MDS25DPreview`: The 2.5D preview dock: the room open in the 2D editor, shown in 3D as the game will show it (its own 3D scene when the world names one...
 - `MDSCutsceneInspectorPlugin`: Inspector plugin for `MDSCutscenePlayer` and `MDSCutsceneTrigger`: a "Preview cutscene" button at the top that plays the room from here (as "Play from here"...
 - `MDSSoundInspectorPlugin`: Inspector plugin for `MDSSoundEvent`: a "Play" button at the top that plays the event as the game would (a stream picked at random, at its volume, with a pitch...
+- `MDSMenuThemeDialog`: The menu themes, opened with **Scenes > Menu themes (map, inventory)...**: the ten templates and your own drawn live, picking the one the game shows, and designing your own from a copy.
 - `MDSMcpEditor`: The MCP server's life in the editor, a child of the plugin.
 
 ## Appendix B: code helpers (no Inspector, called from scripts)
@@ -7491,6 +7494,7 @@ Plain classes (`RefCounted`) you call from your own scripts or tools. A few usef
 - `MDSMapImageImporter`: Import map image: turns a picture of a map (a PNG exported from MDS or MetSys, a map made in another tool or drawn in a paint program, a screenshot of a game's map) into rooms on the world map, its areas and the doors between them
 - `MDSMapModel`: Parsed, analysis-friendly view of a MetSys MapData.txt file.  Mirrors MetSys' own loader (MapData.gd): cells are grouped into rooms by flood-filling across "no border" (-1) edges, so irregular multi-cell rooms (L, T, U shapes...) keep their exact footprint
 - `MDSMapStyle`: How rooms are drawn on the non-linear map, in the editor and in-game (MDSWorldMapView).  Rooms are drawn cell by cell on the world's paint grid, each cell picking the tile that matches which of its sides are room edges, tinted with the room's area color: - Built-in tilesets ("handdrawn", "blueprint", "chunky") are generated in code. - "tileset:res://path.png": your own tileset
+- `MDSMenuTheme`: How the pause menu looks, its map and inventory first of all: colors, fonts, frames, surfaces, how rooms are drawn and items laid out. A resource; `templates` lists the ten that come with MDS and MDS 2.5D, `of_world` gives the one picked for a world.
 - `MDSNotchFill`: Fill outside shape: an irregular room's scene covers its bounding box, but the cells of the box outside the room's shape on the map (its notches) belong to the neighbouring rooms
 - `MDSOptions`: The player's options, kept in `path` (`user://mds_options.cfg`) and applied when the game starts (`MDSGameplay` loads them) and whenever `MDSOptionsMenu` changes one: bus volumes, key and button bindings, window mode, and accessibility: game speed, assist mode (damage taken ×1, ×0.5 or ×0), screen shake and flash intensity (0 turns them off), camera motion (MDS's Glide or Cut, never glide), text size, how fast dialogue text comes (Slow to Instant), input glyphs, toggled glide and the language (`language`, Auto by default: the system's).
 - `MDSPathStamps`: Lays the sprites of an `MDSStampSet` along a drawn path: the Stamps tool's Along a path mode and `mds_room_stamp_path`. Pieces go end to end or every `spacing` px, turned with the path (`align`, at most `max_tilt`), picked by steepness (`flat`, `slope` and `wall` categories, or `by_slope` matching the set's category names), upright and stacked on walls, standing on the stroke or hanging from it (`stand`); with `random` off, one sprite (`pick`). `place` returns where the pieces go, `describe` what was made of them

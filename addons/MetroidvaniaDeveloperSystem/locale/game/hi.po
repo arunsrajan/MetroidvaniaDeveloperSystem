@@ -34,6 +34,12 @@ msgstr "खोज शुरू: %s"
 msgid "Quest complete: %s"
 msgstr "खोज पूरी: %s"
 
+msgid "Nothing yet."
+msgstr "अभी कुछ नहीं।"
+
+msgid "Accept: use"
+msgstr "स्वीकार: इस्तेमाल करें"
+
 msgid "Talk"
 msgstr "बात करें"
 
@@ -93,9 +99,6 @@ msgstr "उन्नयन"
 
 msgid "Collectibles"
 msgstr "संग्रह"
-
-msgid "Nothing yet."
-msgstr "अभी कुछ नहीं।"
 
 msgid "New pin"
 msgstr "नया पिन"
