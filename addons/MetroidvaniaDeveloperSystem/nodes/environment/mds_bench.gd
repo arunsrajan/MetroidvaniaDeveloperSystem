@@ -238,12 +238,16 @@ func _tick(delta: float) -> void:
 	set_param(&"pulse", _pulse)
 	if _label:
 		_saved_for = maxf(0.0, _saved_for - delta)
+		var words := _label.text
 		if _saved_for > 0.0 and not saved_text.is_empty():
 			_label.text = saved_text
 			_label.modulate.a = minf(1.0, _saved_for * 2.0)
 		else:
 			_label.text = prompt_text
 			_label.modulate.a = _near if not prompt_text.is_empty() else 0.0
+		if words != _label.text and not Engine.is_editor_hint():
+			MDSMenuSkin.dress_prompt(_label, self)
+			MDSMenuSkin.place_prompt(_label, Vector2(0, -get_bench_width() * 0.95 - 8.0))
 
 func _exit_tree() -> void:
 	# A sitter held still is let go when the bench goes (its room unloads).

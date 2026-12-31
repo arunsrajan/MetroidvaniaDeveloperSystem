@@ -521,6 +521,13 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
 - **The kit's sounds are found, not wired.** `MDSSfx` listens to what enters the tree and maps signals to
   events by kind. An `MDSSoundEmitter` on an object silences only the signals it names.
 
+## The health bar
+
+- **Points stay, health is finer.** Everything is authored in points, as it was for marks; `health_unit` only says
+  what one is worth to the player. So turning marks into a bar changes no fight, and no scene has to be edited.
+- **Marks stay the default**, and `health_unit` 1: no game changes until its developer says so.
+- **A save carries its unit**, so the unit can be changed in a game that people already play.
+
 ## Menu themes
 
 - **A theme is the developer's, not the player's.** It is a world setting and never one of the player's
@@ -531,4 +538,7 @@ itself, closest to how MDS already behaves. Newest at the bottom of each section
   designer can change any color or size, and they stay sharp at every resolution.
 - **The templates are only read.** A theme of one's own is a copy in the project, so updating the add-on never
   changes it.
+- **A theme is for the whole game** (`whole_game`), as a game with two looks has none. What stands over the
+  world itself (the names of areas, the money) is written light on dark even by a theme that writes dark on
+  light, for there is no telling what is behind it.
 - **The 2.5D themes come with MDS 2.5D**, and the kit finds them by folder: neither add-on needs the other.

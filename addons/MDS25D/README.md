@@ -448,10 +448,10 @@ it, so the game loads it instead of building it. It looks the same. **Unbake** b
 
 ## Menu themes
 
-Five themes for the pause menu's map and inventory come with this add-on, drawn with depth to suit a 2.5D game:
+Five themes for a game's menus, health bar, dialogue and other screens come with this add-on, drawn with depth to suit a 2.5D game:
 Palace of Sand, Paper Theatre, Brassworks, Crystal Deep and Neon District. Pick one, or copy one to design your
-own, in the World panel: **Scenes > Menu themes (map, inventory)...**. Players see only the one you pick. The
-MDS README tells more under "Menu themes: the map and the inventory".
+own, in the World panel: **Scenes > Menu themes (menus, health bar, dialogue)...**. Players see only the one you pick. The
+MDS README tells more under "Menu themes: the whole game's look".
 
 ## Painted places
 
@@ -500,7 +500,7 @@ in the world and nodes in the rooms, with no code.
 - **Arenas with open sky:** an `MDS25DArenaKeep` under an `MDSBossArena` stands an unseen wall over its
   closed doors, so nobody glides out of the fight, and opens them for a player who is outside all the same.
 - **Health in the game's own shape:** `MDS25DHud`, an `MDSHud` whose marks are seeds, leaves, drops,
-  flames or your own pictures.
+  flames or your own pictures. With `health_look` on **Bar** it is one flowing bar, as `MDSHud`'s.
 - **Titles and credits:** an `MDS25DTitle` beside an `MDSTitleScreen` opens the title as the game
   starts, with the live 3D world behind it: the camera rests on `look_at`, the `logo` stands over it and
   the nodes in `hide` wait. When `credits_when` holds (`flag:the_end`) it rolls `credits` over the world

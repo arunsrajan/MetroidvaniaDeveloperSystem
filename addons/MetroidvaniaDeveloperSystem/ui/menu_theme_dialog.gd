@@ -1,8 +1,8 @@
 @tool
 class_name MDSMenuThemeDialog
 extends AcceptDialog
-## Menu themes (the World panel's Scenes menu): the looks a game's Map and Inventory tabs can have
-## ([MDSMenuTheme]), five for 2D games and five for 2.5D ones, and the developer's own. The one used
+## Menu themes (the World panel's Scenes menu): the looks a game's menus, health bar, dialogue and
+## everything else it shows a player can have ([MDSMenuTheme]), five for 2D games and five for 2.5D ones, and the developer's own. The one used
 ## in the game is the world's setting; players see that one and can't change it. A template is
 ## never changed: a copy of it, in [constant MDSMenuTheme.OWN_DIR], can be, with the panel on the
 ## right, and every change shows at once.
@@ -13,7 +13,7 @@ signal theme_used(path: String)
 const GAME_SIZE := Vector2i(1152, 648)
 ## The panel's pages: [title, the resource's groups].
 # l10n: text
-const PAGES: PackedStringArray = ["Colors", "Type", "Frames", "Surface", "Map", "Inventory"]
+const PAGES: PackedStringArray = ["Colors", "Type", "Frames", "Surface", "In the game", "Map", "Inventory"]
 
 var world: MDSWorld
 var path := "" ## the theme shown
@@ -24,6 +24,7 @@ var _view: SubViewport
 var _preview: MDSMenuPreview
 var _map_tab: Button
 var _items_tab: Button
+var _game_tab: Button
 var _name: Label
 var _about: Label
 var _use: Button
@@ -42,7 +43,7 @@ var _thumbs: Array[String] = []
 var _busy := false
 
 func _init() -> void:
-	title = "Menu themes: map and inventory"
+	title = "Menu themes: health bar, dialogue, map, inventory"
 	ok_button_text = "Close"
 	var k := MDSUi.editor_scale()
 	var all := HBoxContainer.new()
@@ -70,6 +71,7 @@ func _init() -> void:
 	var group := ButtonGroup.new()
 	_map_tab = _toggle(top, "Map", group, func() -> void: _preview.show_tab(MDSPauseMenu.Tab.MAP))
 	_items_tab = _toggle(top, "Inventory", group, func() -> void: _preview.show_tab(MDSPauseMenu.Tab.INVENTORY))
+	_game_tab = _toggle(top, "In the game", group, func() -> void: _preview.show_game())
 	_map_tab.button_pressed = true
 	var frame := AspectRatioContainer.new()
 	frame.ratio = float(GAME_SIZE.x) / GAME_SIZE.y
@@ -90,7 +92,7 @@ func _init() -> void:
 	middle.add_child(_about)
 	var row := HBoxContainer.new()
 	middle.add_child(row)
-	_use = MDSUi.button("Use in this game", "The game's Map and Inventory tabs get this look. Players see it and can't change it")
+	_use = MDSUi.button("Use in this game", "The game's menus, health bar, dialogue and other screens get this look. Players see it and can't change it")
 	_use.pressed.connect(func() -> void: use(path))
 	row.add_child(_use)
 	_copy = MDSUi.button("Copy it to design my own", "Makes a theme of your own from this one, in res://menu_themes, to change on the right")
@@ -105,7 +107,7 @@ func _init() -> void:
 	all.add_child(side)
 	_locked = VBoxContainer.new()
 	_locked.add_child(MDSUi.title("Design your own"))
-	var how := MDSUi.hint("The templates stay as they are. Copy the one nearest to what you want, then change its colors, type, frames, map and inventory here, and see each change at once.")
+	var how := MDSUi.hint("The templates stay as they are. Copy the one nearest to what you want, then change its colors, type, frames, bars, map and inventory here, and see each change at once.")
 	how.custom_minimum_size = Vector2(320, 0) * k
 	_locked.add_child(how)
 	side.add_child(_locked)

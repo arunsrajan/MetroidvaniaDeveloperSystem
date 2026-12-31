@@ -289,6 +289,9 @@ msgstr "अज्ञात"
 msgid "%s  ·  HP %d/%d  ·  Time %s"
 msgstr "%s  ·  HP %d/%d  ·  समय %s"
 
+msgid "%s  ·  Time %s"
+msgstr "%s  ·  समय %s"
+
 msgid "Continue"
 msgstr "जारी रखें"
 

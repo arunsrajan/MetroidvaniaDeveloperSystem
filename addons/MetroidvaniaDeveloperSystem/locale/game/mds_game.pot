@@ -392,6 +392,10 @@ msgid "%s  ·  HP %d/%d  ·  Time %s"
 msgstr ""
 
 #: gameplay/ui/mds_title_screen.gd
+msgid "%s  ·  Time %s"
+msgstr ""
+
+#: gameplay/ui/mds_title_screen.gd
 msgid "Continue"
 msgstr ""
 

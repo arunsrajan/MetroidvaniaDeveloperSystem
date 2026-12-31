@@ -106,7 +106,9 @@ func _show_prompt(on: bool) -> void:
 	if on and not _label:
 		_label = MDSElevator.prompt_label(MDSGameText.t(prompt), Vector2(-40, -size.y * 0.5 - 30))
 		add_child(_label)
+		MDSMenuSkin.dress_prompt(_label, self)
 	if _label:
+		MDSMenuSkin.place_prompt(_label, Vector2(0, -size.y * 0.5 - 8))
 		_label.visible = on
 
 ## A prompt over something the player can use.
@@ -192,7 +194,9 @@ class CallSwitch extends Area2D:
 			if on and not _label:
 				_label = MDSElevator.prompt_label(MDSGameText.t(elevator.call_prompt), Vector2(-24, -48))
 				add_child(_label)
+				MDSMenuSkin.dress_prompt(_label, self)
 			if _label:
+				MDSMenuSkin.place_prompt(_label, Vector2(0, -26))
 				_label.visible = on
 
 	func _unhandled_input(event: InputEvent) -> void:

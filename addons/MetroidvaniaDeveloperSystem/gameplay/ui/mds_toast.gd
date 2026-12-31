@@ -20,6 +20,7 @@ var _queue: PackedStringArray = []
 var _left := 0.0
 var _current := ""
 var _rooms_at_save := -1
+var _look: MDSMenuTheme
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -48,6 +49,19 @@ func _connect() -> void:
 			_rooms_at_save = game.visited_rooms.size())
 		game.game_loaded.connect(func() -> void: _rooms_at_save = game.visited_rooms.size())
 
+## The menu theme it wears ([MDSMenuTheme], the game's), null for its own look.
+func get_menu_theme() -> MDSMenuTheme:
+	return _look
+
+func _dress() -> void:
+	var look := MDSMenuTheme.of_game(self)
+	if not look and not _look:
+		return
+	_look = look
+	_panel.theme = look.get_theme() if look else null
+	MDSMenuBoard.dress(_panel, look, Vector2(22, 9), true)
+	MDSMenuSkin.retint(_panel, look)
+
 ## Shows [param text] (after the notices before it).
 func show_text(text: String) -> void:
 	if text.is_empty():
@@ -71,6 +85,7 @@ func get_queue() -> PackedStringArray:
 	return _queue.duplicate()
 
 func _show(text: String) -> void:
+	_dress()
 	_current = text
 	_label.text = text
 	_left = show_time

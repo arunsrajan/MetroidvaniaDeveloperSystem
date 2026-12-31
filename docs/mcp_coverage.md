@@ -22,7 +22,7 @@ Scenes can inherit from others (`mds_scene_create` with `inherits`), which is ho
 | In the panel | Tool |
 |---|---|
 | New world, Open world, World settings | `mds_world_create`, `mds_world_list`, `mds_world_get`, `mds_world_update`, `mds_editor_open` |
-| Menu themes: the look of the game's map and inventory | `mds_resource_find` (class `MDSMenuTheme`) lists them, `mds_world_update` (`menu_theme`) picks one, `mds_resource_copy` and `mds_resource_update` make one of your own |
+| Menu themes: the look of the game's menus, health bar, dialogue and other screens | `mds_resource_find` (class `MDSMenuTheme`) lists them, `mds_world_update` (`menu_theme`) picks one, `mds_resource_copy` and `mds_resource_update` make one of your own |
 | New room here, Draw room, Delete room | `mds_room_add`, `mds_room_remove` |
 | Paint and Erase cells | `mds_room_cells` |
 | Duplicate room | `mds_room_duplicate` |

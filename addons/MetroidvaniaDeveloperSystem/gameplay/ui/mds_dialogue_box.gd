@@ -98,6 +98,15 @@ func _ready() -> void:
 	_portrait_right.visible = false
 	row.add_child(_portrait_right)
 
+func _on_dress(look: MDSMenuTheme) -> void:
+	# Choices that need more room than the box has make it grow up, not off the screen.
+	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if look else Control.GROW_DIRECTION_END
+	var board := MDSMenuBoard.dress(_panel, look, Vector2(30, 18))
+	if board:
+		board.cover = 0.94
+		MDSMenuBoard.dress(_panel, look, Vector2(30, 18))
+	_name.add_theme_font_size_override(&"font_size", MDSGameplayUi.font(maxi(20, look.title_size)) if look else MDSGameplayUi.font(20))
+
 ## Starts [param p_data] (said by [param speaker], an [MDSNPC] or any node). Await
 ## [signal finished] for its end.
 func start(p_data: MDSDialogueData, speaker: Node = null) -> void:

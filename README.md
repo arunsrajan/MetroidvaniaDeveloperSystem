@@ -1616,7 +1616,7 @@ Game (MDSWorldGame)
 ├── RoomCamera (MDSRoomCamera), Music (MDSMusic), Sfx (MDSSfx)
 └── UI
     ├── Map (MDSWorldMapView), AreaTitle, ObjectiveBanner     (MDS's own)
-    ├── Hud (MDSHud)                health masks, mana, currency, boss bar
+    ├── Hud (MDSHud)                health (masks or a bar), mana, currency, boss bar
     ├── Toast (MDSToast)            "Red Key", "Requires Dash", "Map updated"
     ├── AbilityPopup (MDSAbilityPopup)
     ├── PauseMenu (MDSPauseMenu)    Map (with pins), Inventory, Equipment, Journal, Bestiary, Options, Quit
@@ -2056,13 +2056,29 @@ The kit's progress is saved in MDS's save file under `ext.gameplay`: items, curr
 
 **Options** (`MDSOptionsMenu`, saved in `user://mds_options.cfg`): volume per bus, rebinding for keyboard and gamepad, fullscreen and VSync, game speed 50–100%, assist mode (damage taken ×1, ×0.5 or ×0), screen shake and flash intensity, camera motion (*Cut, never glide*), text size 100/125/150%, text speed (Slow, Normal, Fast, Instant), keyboard or gamepad glyphs, and a glide toggled by a press instead of held, and the language once the game has a translation (*Auto* follows the system's). The screens are navigated with the focus (a keyboard or a gamepad), and they share `gameplay/ui/mds_gameplay_theme.tres`.
 
-### Menu themes: the map and the inventory
+### A health bar
 
-The pause menu can wear one of ten themes, made for types of games, or one of your own. You pick it, and it is the only one players see: the game has no setting for it. A game without a theme has the menus it always had.
+The HUD shows the player's health as marks. Set `health_look` on the `MDSHud` to **Bar** for one flowing bar instead, with the mana and the boss's health drawn the same way:
+
+- **A hit** takes its piece off at once; the piece stays a moment in another color, then drains away, so the player sees what it cost.
+- **Healing** shows how far it will go, and the bar flows up to there.
+- **With little left** (`low_health`) it changes color and beats.
+- **An upgrade** makes the bar longer (`bar_px` for each point, up to `bar_max_length`). Small marks along its edge (`bar_marks`) show the points.
+- **A boss's bar** is marked where its phases begin.
+
+With five health a bar would move in fifths only. `health_unit` on `MDSGameplay` says how much health a point is worth: at 20 the player has 100, and a hit of one point takes 20. Everything is still given in points (damage, healing, upgrades, charms, levels), so fights take as many hits as before, and assist mode's half damage really is half. Saves made with another unit are brought over as they load.
+
+`MDSHealthBar` also stands on its own: give it a size and call `show_value(current, maximum)`.
+
+### Menu themes: the whole game's look
+
+Everything the kit shows a player can wear one of ten themes, made for types of games, or one of your own. You pick it, and it is the only one players see: the game has no setting for it. A game without a theme looks as it always did.
 
 ![Ten menu themes: the map and the inventory of each](docs/menu_themes.png)
 
-**Scenes > Menu themes (map, inventory)...** in the World panel shows them all, drawn live, with a preview of your own world's map and of an inventory. **Use in this game** puts the theme in the world's settings (`menu_theme`), **Use no theme** takes it out.
+![The same ten over a game: the health and mana bars, a notice, a prompt, a boss's bar and dialogue](docs/menu_themes_in_game.png)
+
+**Scenes > Menu themes (menus, health bar, dialogue)...** in the World panel shows them all, drawn live, with a preview of your own world's map, of an inventory and of what stands over the game (**In the game**). **Use in this game** puts the theme in the world's settings (`menu_theme`), **Use no theme** takes it out.
 
 | For 2D games | Suits | For 2.5D games (with MDS 2.5D) | Suits |
 |---|---|---|---|
@@ -2076,6 +2092,7 @@ The pause menu can wear one of ten themes, made for types of games, or one of yo
 
 ![The theme designer](docs/menu_theme_designer.png)
 
+- **Outside the menu too:** the health, mana and boss bars, the dialogue box, the shop, the ability popup, notices, objectives, the names of areas, prompts in the world, the small map, the title with its save slots and options, and MDS 2.5D's credits. Turn **Whole Game** off (`MDSMenuTheme.whole_game`) for a theme that dresses only the pause menu.
 - **Everything in the menu follows it:** the map and the inventory are drawn by the theme, and the other tabs (Equipment, Journal, Bestiary, Options, Quit) wear its colors, type and frames.
 - **Items without an icon** get a picture the theme draws, picked from the item's category and name. Your own icons show as they are.
 - **Text sizes** from the Options work in every theme, and every item can be reached with a keyboard or a gamepad.

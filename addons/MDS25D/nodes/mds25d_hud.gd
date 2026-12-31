@@ -24,7 +24,7 @@ enum Mark { MASK, SEED, LEAF, DROP, FLAME }
 
 func _draw_mask(c: Vector2, full: bool) -> void:
 	var s := mask_size * 0.5
-	var color := full_color if full else empty_color
+	var color := _full() if full else _empty()
 	if full and glow_color.a > 0.0:
 		for i in 3:
 			draw_circle(c, s * (1.9 - i * 0.3), Color(glow_color, glow_color.a * 0.4))

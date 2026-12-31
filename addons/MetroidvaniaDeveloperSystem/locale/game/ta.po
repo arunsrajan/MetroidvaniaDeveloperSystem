@@ -289,6 +289,9 @@ msgstr "தெரியாதது"
 msgid "%s  ·  HP %d/%d  ·  Time %s"
 msgstr "%s  ·  HP %d/%d  ·  நேரம் %s"
 
+msgid "%s  ·  Time %s"
+msgstr "%s  ·  நேரம் %s"
+
 msgid "Continue"
 msgstr "தொடர்"
 

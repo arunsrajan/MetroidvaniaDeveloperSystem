@@ -2,7 +2,8 @@
 class_name MDSMenuPreview
 extends Control
 ## A menu theme shown as the pause menu shows it, without a game: its tabs, its map with rooms of a
-## world on it, its inventory with items to look at. The Menu themes dialog puts it in a viewport.
+## world on it, its inventory with items to look at, and what stands over the game itself
+## ([MDSMenuGamePreview]). The Menu themes dialog puts it in a viewport.
 
 ## Items to show the look with: [name, category, count, description].
 # l10n: skip
@@ -16,6 +17,7 @@ var tabs: TabContainer
 var map: MDSWorldMapView
 var inventory: MDSMenuInventory
 var skin: MDSMenuSkin
+var in_game: MDSMenuGamePreview
 var _title: Label
 var _pin: Button
 var _hint: Label
@@ -48,6 +50,9 @@ func _init() -> void:
 		var page: Control = map_box if i == MDSPauseMenu.Tab.MAP else (inventory if i == MDSPauseMenu.Tab.INVENTORY else Control.new())
 		page.name = MDSPauseMenu.TAB_NAMES[i]
 		tabs.add_child(page)
+	in_game = MDSMenuGamePreview.new()
+	in_game.visible = false
+	add_child(in_game)
 
 ## Shows theme [param theme_data] (again after a change to it).
 func show_theme(theme_data: MDSMenuTheme) -> void:
@@ -60,9 +65,19 @@ func show_theme(theme_data: MDSMenuTheme) -> void:
 	inventory.setup(theme_data)
 	inventory.show_entries(sample_entries())
 	pick_item(picked)
+	in_game.show_theme(theme_data)
+
+## What stands over the game: health, dialogue, a notice, a prompt, a boss.
+func show_game() -> void:
+	in_game.visible = true
+	tabs.visible = false
+	skin.visible = false
 
 ## The Map tab or the Inventory tab.
 func show_tab(tab: MDSPauseMenu.Tab) -> void:
+	in_game.visible = false
+	tabs.visible = true
+	skin.visible = true
 	tabs.current_tab = tab
 	pick_item(focused_item())
 

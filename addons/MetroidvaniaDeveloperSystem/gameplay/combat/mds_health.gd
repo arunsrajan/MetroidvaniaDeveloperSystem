@@ -12,6 +12,11 @@ extends Node
 ## every tick, slow and freeze change how its owner moves ([method get_speed_factor],
 ## [method is_frozen]), and the owner is tinted while one lasts. A hit carrying a status
 ## ([member MDSDamageInfo.status]) applies it. They end on death and [method revive].
+##
+## [b]Points and health.[/b] Damage and healing are given in points. A point is one health unless
+## [member unit] says it is more: a player whose [member MDSGameplay.health_unit] is 20 has 100
+## health where it had 5, and a hit of one point takes 20 of them. [member current] and
+## [method get_max] count health.
 
 signal damaged(info: MDSDamageInfo)
 signal healed(amount: int)
@@ -42,6 +47,8 @@ const FLASH_SHADER := "res://addons/MetroidvaniaDeveloperSystem/gameplay/shaders
 ## 0 to 1: how bright hit flashes are, for everyone (the options' flash slider; 0: none).
 static var flash_scale := 1.0
 
+## How much health a point of damage or healing is ([member MDSGameplay.health_unit] on the player).
+var unit := 1
 var current := 5
 var _max := 5
 var _iframes := 0.0
@@ -123,6 +130,10 @@ func apply_damage(info: MDSDamageInfo, multiplier := 1.0) -> int:
 	var dmg := compute(info.amount, info.damage_type, stats, multiplier * damage_taken_multiplier)
 	if info.status_tick:
 		dmg = roundi(info.amount * damage_taken_multiplier)
+	if unit > 1:
+		# The same whole points as ever, then what assist mode leaves of them: half a point counts too.
+		var points := info.amount if info.status_tick else compute(info.amount, info.damage_type, stats, multiplier)
+		dmg = maxi(1, roundi(points * unit * damage_taken_multiplier))
 	if damage_taken_multiplier <= 0.0:
 		dmg = 0
 	current = maxi(0, current - dmg)
@@ -155,11 +166,12 @@ func mds_environment_hurt(amount: float, effect: Node) -> int:
 	info.respawn = effect is MDSLava or effect is MDSLavaFall
 	return apply_damage(info)
 
+## Gives back [param amount] points of health.
 func heal(amount: int) -> void:
 	if _dead or amount <= 0 or current >= _max:
 		return
 	var before := current
-	current = mini(_max, current + amount)
+	current = mini(_max, current + amount * unit)
 	healed.emit(current - before)
 	health_changed.emit(current, _max)
 

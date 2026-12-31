@@ -207,7 +207,7 @@ func _build_ui() -> void:
 	sp.add_item("Create game scene (MDSWorldGame)...", ScenesItem.GAME_SCENE)
 	sp.add_item("World settings...", ScenesItem.SETTINGS)
 	sp.add_item("Sound bank", ScenesItem.SOUND_BANK)
-	sp.add_item("Menu themes (map, inventory)...", ScenesItem.MENU_THEMES)
+	sp.add_item("Menu themes (menus, health bar, dialogue)...", ScenesItem.MENU_THEMES)
 	sp.set_item_tooltip(sp.get_item_index(ScenesItem.SOUND_BANK), "Make or open the game's sound effects (MDSSoundBank) in the Inspector: every event the game asks for, silent until you give it a sound")
 	# MDS-SRP's tools (the same as Project > Tools > MDS Rendering).
 	var rendering := MDSRenderingTools.make_menu(_set_status)
