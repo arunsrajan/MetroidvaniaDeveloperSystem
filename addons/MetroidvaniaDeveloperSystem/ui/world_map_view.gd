@@ -482,6 +482,20 @@ func _pin_click(at: Vector2) -> void:
 	elif _scale > 0.0:
 		pin_requested.emit(screen_to_world(at), layer)
 
+## A game's small map wears the game's menu theme ([MDSMenuTheme], for the whole game), on a board of
+## its own; the pause menu gives its big one the theme itself.
+func _ready() -> void:
+	if follow_player and not Engine.is_editor_hint():
+		_wear_game_theme.call_deferred()
+
+func _wear_game_theme() -> void:
+	var look := MDSMenuTheme.of_game(self) if is_inside_tree() and not menu_theme else null
+	if not look:
+		return
+	menu_theme = look
+	frame_color = Color(0, 0, 0, 0)
+	MDSMenuBoard.behind(self, look)
+
 func get_save_data() -> Dictionary:
 	var points: Dictionary = {}
 	for id in save_points:

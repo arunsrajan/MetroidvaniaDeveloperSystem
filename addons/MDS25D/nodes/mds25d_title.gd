@@ -197,6 +197,9 @@ func open_options() -> void:
 		panel.anchor_right = 0.78
 		panel.anchor_top = 0.08
 		panel.anchor_bottom = 0.92
+		# Moving an anchor keeps the panel where it was, which here is nowhere yet.
+		for side in 4:
+			panel.set_offset(side, 0.0)
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override(&"separation", 12)
 		panel.add_child(box)
@@ -205,6 +208,7 @@ func open_options() -> void:
 		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_options.closed.connect(title.focus_first)
 	_options.open_screen()
+	MDSMenuBoard.dress(_options.get_child(0) as PanelContainer, _options.get_menu_theme(), Vector2(34, 26))
 
 func _music(stream: AudioStream) -> void:
 	if not _game:
@@ -290,6 +294,14 @@ func roll() -> void:
 	_roll.text = credits
 	_roll.theme = title.theme if title and title.theme else MDSGameplayUi.get_theme()
 	_roll.add_theme_font_size_override(&"font_size", credits_font_size)
+	var look := MDSMenuTheme.of_game(self)
+	if look:
+		# Over the world, in the game's own menu theme.
+		var ink := MDSMenuSkin.world_ink(look)
+		_roll.add_theme_font_override(&"font", look.get_title_font())
+		_roll.add_theme_color_override(&"font_color", ink[0])
+		_roll.add_theme_color_override(&"font_outline_color", ink[1])
+		_roll.add_theme_constant_override(&"outline_size", 6)
 	_roll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var screen := get_viewport().get_visible_rect().size
 	_roll.size.x = screen.x

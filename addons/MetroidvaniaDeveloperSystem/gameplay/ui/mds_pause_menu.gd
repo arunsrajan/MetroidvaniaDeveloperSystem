@@ -47,7 +47,6 @@ var _bestiary_list: VBoxContainer
 var _quit_box: VBoxContainer
 var _dim: ColorRect
 var _skin: MDSMenuSkin
-var _look: MDSMenuTheme ## the theme it wears now
 var _dressed := false
 ## Pin where I am, under the map.
 var pin_here: Button
@@ -146,7 +145,7 @@ func _ready() -> void:
 ## The menu theme it wears: its own ([member menu_theme]), else the one picked for the game's world,
 ## else null (the kit's own look).
 func get_menu_theme() -> MDSMenuTheme:
-	return _look
+	return super()
 
 func _pick_look() -> MDSMenuTheme:
 	if menu_theme:
@@ -242,6 +241,15 @@ func _focus_tab() -> void:
 	if not c or not MDSGameplayUi.focus_first(c):
 		# Nothing to focus (the map): the tab bar keeps the gamepad's place.
 		tabs.get_tab_bar().grab_focus()
+	elif _look:
+		# The tab was not laid out yet, and followed the focus past its first heading.
+		for sc: ScrollContainer in c.find_children("*", "ScrollContainer", true, false):
+			_to_top.call_deferred(sc)
+
+func _to_top(sc: ScrollContainer) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(sc):
+		sc.scroll_vertical = 0
 
 func focus_first() -> void:
 	if is_open():

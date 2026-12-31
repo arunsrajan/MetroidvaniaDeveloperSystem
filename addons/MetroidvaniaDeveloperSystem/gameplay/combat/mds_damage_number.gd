@@ -46,6 +46,9 @@ func _ready() -> void:
 	label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.85))
 	label.add_theme_constant_override(&"outline_size", 4)
 	add_child(label)
+	var look := MDSMenuTheme.of_game(self)
+	if look:
+		label.add_theme_font_override(&"font", look.get_title_font())
 	label.position = -label.get_combined_minimum_size() * 0.5
 	var tw := create_tween().set_parallel()
 	tw.tween_property(self, "position:y", position.y - rise, lifetime).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)

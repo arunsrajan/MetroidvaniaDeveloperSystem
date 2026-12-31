@@ -36,6 +36,8 @@ var shown_heading := ""
 var _head: Label
 var _body: Label
 var _tween: Tween
+var _panel: PanelContainer
+var _look: MDSMenuTheme
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -56,6 +58,7 @@ func _ready() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel)
+	_panel = panel
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(box)
@@ -120,7 +123,20 @@ func _on_completed(area: String) -> void:
 func show_objective(text: String, done := false) -> void:
 	_show(done_heading if done else heading, text, done)
 
+## Puts it in the game's menu theme ([MDSMenuTheme], for the whole game), when it has one.
+func _dress() -> void:
+	var look := MDSMenuTheme.of_game(self)
+	if look == _look or not look:
+		return
+	_look = look
+	MDSMenuBoard.dress(_panel, look, Vector2(26, 12), true)
+	_head.add_theme_font_override(&"font", look.get_title_font())
+	_body.add_theme_font_override(&"font", look.get_body_font())
+	_head.add_theme_font_size_override(&"font_size", MDSGameplayUi.font(maxi(15, look.body_size - 3)))
+	_body.add_theme_font_size_override(&"font_size", MDSGameplayUi.font(look.body_size + 1))
+
 func _show(head: String, text: String, done: bool) -> void:
+	_dress()
 	shown_heading = head
 	shown_text = text
 	shown_done = done
@@ -128,6 +144,9 @@ func _show(head: String, text: String, done: bool) -> void:
 	_head.add_theme_color_override("font_color", done_color if done else text_color.darkened(0.25))
 	_body.text = ("✓ " if done else "") + text
 	_body.add_theme_color_override("font_color", done_color if done else text_color)
+	if _look:
+		_head.add_theme_color_override("font_color", _look.accent)
+		_body.add_theme_color_override("font_color", _look.text)
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()

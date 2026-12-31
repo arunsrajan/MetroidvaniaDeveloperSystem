@@ -15,6 +15,8 @@ signal slot_selected(slot_index: int, is_new: bool)
 var _slots_container: VBoxContainer
 var _title_label: Label
 var _confirm_dialog: ConfirmationDialog
+var _page: PanelContainer
+var _surface: Control
 
 func _init() -> void:
 	super._init()
@@ -108,10 +110,34 @@ func delete_slot(slot_index: int) -> void:
 func _on_open() -> void:
 	_refresh_slots()
 
+func _on_dress(look: MDSMenuTheme) -> void:
+	MDSMenuSkin.over_world(_title_label, look, true)
+	if look:
+		_title_label.uppercase = look.capitals
+	# A page of its own unless something else stands behind it (MDS 2.5D's title shows the world).
+	if look and not _surface and not _page.has_theme_stylebox_override(&"panel"):
+		_surface = Control.new()
+		_surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_surface.draw.connect(func() -> void:
+			(_surface.material as ShaderMaterial).set_shader_parameter(&"area", _surface.size)
+			_surface.draw_rect(Rect2(Vector2.ZERO, _surface.size), Color.WHITE))
+		add_child(_surface)
+		move_child(_surface, 0)
+		_page.add_theme_stylebox_override(&"panel", StyleBoxEmpty.new())
+	elif not look and _surface:
+		_surface.queue_free()
+		_surface = null
+		_page.remove_theme_stylebox_override(&"panel")
+	if look and _surface:
+		_surface.material = look.make_surface(true)
+		(_surface.material as ShaderMaterial).set_shader_parameter(&"cover", 1.0)
+
 func _build_ui() -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(panel)
+	_page = panel
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -152,6 +178,7 @@ func _refresh_slots() -> void:
 	if not _slots_container:
 		return
 	MDSGameplayUi.clear(_slots_container)
+	var game_of := MDSGameplayUi.game_for(self)
 
 	for i in range(1, slot_count + 1):
 		var card := PanelContainer.new()
@@ -159,6 +186,8 @@ func _refresh_slots() -> void:
 		card_box.add_theme_constant_override(&"separation", 4)
 		card.add_child(card_box)
 		_slots_container.add_child(card)
+		if _look:
+			MDSMenuBoard.dress(card, _look, Vector2(20, 8), true)
 
 		var data := read_slot(i)
 		var has_data := not data.is_empty()
@@ -177,6 +206,20 @@ func _refresh_slots() -> void:
 			var time_str := MDSGameplayUi.format_time(time_sec)
 
 			var info := MDSGameText.tf("%s  ·  HP %d/%d  ·  Time %s", [room_name, hp, max_hp, time_str])
+			var kit := MDSGameplay.find(game_of) if game_of else null
+			if kit and kit.health_unit > 1:
+				# A game whose health is a bar shows it as one.
+				info = MDSGameText.tf("%s  ·  Time %s", [room_name, time_str])
+				var gap := Control.new()
+				gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				header_row.add_child(gap)
+				var bar := MDSHealthBar.new()
+				bar.look = _look
+				bar.custom_minimum_size = Vector2(170, 10)
+				bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				header_row.add_child(bar)
+				var from := int(ext.get("health_unit", 1))
+				bar.show_value(kit.rescaled(hp, from), kit.rescaled(max_hp, from), true)
 			# Saves since completion was counted have a summary ([method MDSWorldGame.save_summary]).
 			var summary: Variant = data.get("summary", {})
 			if summary is Dictionary and (summary as Dictionary).has("percent"):

@@ -245,7 +245,9 @@ func _show_prompt(on: bool) -> void:
 		_label.add_theme_color_override(&"font_outline_color", Color.BLACK)
 		_label.position = Vector2(-40, -size.y - 30)
 		add_child(_label)
+		MDSMenuSkin.dress_prompt(_label, self)
 	if _label:
+		MDSMenuSkin.place_prompt(_label, Vector2(0, -size.y - 8))
 		_label.visible = on
 
 ## The time of a TIMED switch, which runs on while the plane of the room it is in is out of the world

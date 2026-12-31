@@ -10,6 +10,8 @@ var _list: VBoxContainer
 var _title: Label
 var _desc: Label
 var _money: Label
+var _dim: ColorRect
+var _panel: PanelContainer
 
 func _ready() -> void:
 	super()
@@ -19,11 +21,13 @@ func _ready() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
+	_dim = dim
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(720, 420)
 	panel.position = -panel.custom_minimum_size * 0.5
 	add_child(panel)
+	_panel = panel
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override(&"separation", 10)
 	panel.add_child(col)
@@ -41,6 +45,11 @@ func _ready() -> void:
 	_desc.custom_minimum_size = Vector2(240, 0)
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	MDSGameplayUi.button(col, "Leave", close)
+
+func _on_dress(look: MDSMenuTheme) -> void:
+	_dim.color = Color(look.screen.darkened(0.3), 0.6) if look else Color(0, 0, 0, 0.55)
+	MDSMenuBoard.dress(_panel, look, Vector2(28, 22))
+	_desc.size_flags_vertical = Control.SIZE_FILL if look else Control.SIZE_SHRINK_CENTER
 
 ## Opens on [param p_shop]'s wares.
 func open(p_shop: MDSShop) -> void:

@@ -289,6 +289,9 @@ msgstr "Неизвестно"
 msgid "%s  ·  HP %d/%d  ·  Time %s"
 msgstr "%s  ·  ОЗ %d/%d  ·  Время %s"
 
+msgid "%s  ·  Time %s"
+msgstr "%s  ·  Время %s"
+
 msgid "Continue"
 msgstr "Продолжить"
 

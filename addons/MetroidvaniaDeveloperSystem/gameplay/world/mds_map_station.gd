@@ -104,6 +104,8 @@ func _show_prompt(on: bool) -> void:
 		_label.add_theme_color_override(&"font_color", MDSGameplayUi.GOLD)
 		_label.add_theme_font_size_override(&"font_size", 14)
 		add_child(_label)
+		MDSMenuSkin.dress_prompt(_label, self)
+		MDSMenuSkin.place_prompt(_label, Vector2(0, -size.y - 6))
 	elif not on and _label:
 		_label.queue_free()
 		_label = null

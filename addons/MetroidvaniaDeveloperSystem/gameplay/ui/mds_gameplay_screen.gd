@@ -5,7 +5,8 @@ extends Control
 ## covers the screen, pauses the game while open ([member pause_game]; screens opened over one
 ## another unpause it when the last one closes), keeps running while paused, gives the focus to
 ## its first control (every screen works with only a gamepad or keyboard) and closes on
-## [member close_actions].
+## [member close_actions]. In a game with a menu theme for the whole game ([MDSMenuTheme]) it wears
+## that; the player has no way to change it.
 
 signal opened
 signal closed
@@ -19,6 +20,8 @@ static var _pausing := 0
 static var _paused_before := false
 
 var _open := false
+var _look: MDSMenuTheme ## the theme it wears now
+var _own_theme: Theme
 
 func _init() -> void:
 	visible = false
@@ -33,11 +36,37 @@ func _ready() -> void:
 func is_open() -> bool:
 	return _open
 
+# --- Its look ---------------------------------------------------------------------------------------
+
+## The menu theme it wears, null for its own look.
+func get_menu_theme() -> MDSMenuTheme:
+	return _look
+
+## The menu theme it should wear.
+func _pick_look() -> MDSMenuTheme:
+	return MDSMenuTheme.of_game(self)
+
+func _dress() -> void:
+	var look := _pick_look()
+	if not look and not _look:
+		return
+	if not _look:
+		_own_theme = theme
+	_look = look
+	theme = look.get_theme() if look else _own_theme
+	MDSMenuSkin.retint(self, look)
+	_on_dress(look)
+
+## Puts theme [param _theme_data] on what a [Theme] can't reach (subclasses); null: its own look again.
+func _on_dress(_theme_data: MDSMenuTheme) -> void:
+	pass
+
 ## Opens it (its contents are built by [method _on_open]).
 func open_screen() -> void:
 	if _open:
 		return
 	_open = true
+	_dress()
 	visible = true
 	if pause_game and is_inside_tree():
 		if _pausing == 0:

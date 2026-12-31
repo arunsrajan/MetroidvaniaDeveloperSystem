@@ -66,6 +66,12 @@ static var MIGRATIONS: Dictionary = {
 @export var game: MDSWorldGame
 ## The player's base health and mana (empty: 5 health, 33 mana).
 @export var stats: MDSCombatStats
+## How much health one point is worth. At 1 the player has as many health as points (5 marks). At 20
+## it has 100 and a hit of one point takes 20, so fights are as hard as before while a health bar
+## ([member MDSHud.health_look]) has something to move by: assist mode's half damage takes half a
+## point, for one. Damage, healing, upgrades, charms and levels are still given in points, and a
+## save made with another value is brought over as it loads.
+@export_range(1, 100) var health_unit := 1
 ## Equipment slots a new game starts with ([MDSEquipmentData], [MDSSlotUpgrade] adds more).
 @export var starting_equip_slots := 3
 ## Health fragments ([MDSHealthUpgrade]) that make one more health.
@@ -172,6 +178,14 @@ func get_game() -> MDSWorldGame:
 
 func _ready() -> void:
 	game = get_game()
+	if health_unit > 1:
+		max_health = get_stats().max_health * health_unit
+		health = max_health
+		var h := MDSHealth.of(_player())
+		if h:
+			# The player was there before: it counted five.
+			h.unit = health_unit
+			h.set_max(player_max_health(), true)
 	for d in items_database:
 		register_item(d)
 	for d in abilities_database:
@@ -521,11 +535,11 @@ func set_health(current: int, maximum := -1) -> void:
 ## The player's maximum health: [member max_health] (the upgrades), with what equipment and
 ## levels add.
 func player_max_health() -> int:
-	return max_health + int(equipment_mods().get("max_health", 0.0)) + level_health_bonus()
+	return max_health + (int(equipment_mods().get("max_health", 0.0)) + level_health_bonus()) * health_unit
 
-## Raises maximum health by [param n] (an upgrade) and fills it.
+## Raises maximum health by [param n] points (an upgrade) and fills it.
 func raise_max_health(n := 1) -> void:
-	max_health += n
+	max_health += n * health_unit
 	var h := MDSHealth.of(_player())
 	if h:
 		h.set_max(player_max_health(), true)
@@ -533,6 +547,11 @@ func raise_max_health(n := 1) -> void:
 		set_health(max_health)
 	player_health_changed.emit(player_max_health(), player_max_health())
 	_changed()
+
+## [param amount] of health saved with [param from_unit] a point, in this game's
+## [member health_unit].
+func rescaled(amount: int, from_unit: int) -> int:
+	return amount if from_unit == health_unit else roundi(float(amount) * health_unit / maxi(1, from_unit))
 
 ## The player's maximum mana: [member max_mana] (the upgrades), with what equipment adds.
 func player_max_mana() -> int:
@@ -968,6 +987,7 @@ func mds_get_save_data() -> Dictionary:
 		"flags": flags.duplicate(true),
 		"health": health,
 		"max_health": max_health,
+		"health_unit": health_unit,
 		"mana": mana,
 		"max_mana": max_mana,
 		"rest_defeated": rest_defeated.keys(),
@@ -996,8 +1016,11 @@ func mds_set_save_data(data: Dictionary) -> void:
 		equipped.append(normalize_id(str(id)))
 	equip_slots = int(d.get("equip_slots", starting_equip_slots))
 	flags = (d.get("flags", {}) as Dictionary).duplicate(true) if d.get("flags", {}) is Dictionary else {}
-	max_health = int(d.get("max_health", max_health))
-	health = clampi(int(d.get("health", max_health)), 0, max_health)
+	# Health is kept in the unit it was saved in (1 before there was one).
+	var saved_unit := maxi(1, int(d.get("health_unit", 1)))
+	if d.has("max_health"):
+		max_health = rescaled(int(d.max_health), saved_unit)
+	health = clampi(rescaled(int(d.health), saved_unit), 0, max_health) if d.has("health") else max_health
 	max_mana = int(d.get("max_mana", max_mana))
 	mana = clampi(int(d.get("mana", max_mana)), 0, max_mana)
 	for id in d.get("rest_defeated", []):
@@ -1031,7 +1054,7 @@ func _reset() -> void:
 	equip_slots = starting_equip_slots
 	flags.clear()
 	var s := get_stats()
-	max_health = s.max_health
+	max_health = s.max_health * health_unit
 	health = max_health
 	max_mana = s.max_mana
 	mana = max_mana
@@ -1049,8 +1072,10 @@ func _reset() -> void:
 func _after_load() -> void:
 	var h := MDSHealth.of(_player())
 	if h:
+		# The new maximum tells the kit the health the player had: the loaded one is kept from that.
+		var loaded := health
 		h.set_max(player_max_health(), false)
-		h.set_current(health)
+		h.set_current(loaded)
 	player_health_changed.emit(health, player_max_health())
 	player_mana_changed.emit(mana, player_max_mana())
 	currency_changed.emit(currency)

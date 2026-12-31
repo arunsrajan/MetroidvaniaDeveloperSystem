@@ -146,11 +146,69 @@ static func tint_label(l: Label, theme_data: MDSMenuTheme) -> void:
 		l.add_theme_font_override(&"font", theme_data.get_title_font())
 		l.uppercase = theme_data.capitals
 
-## The menu theme of the pause menu [param node] is in, null for none.
+## The menu theme of the kit screen [param node] is in (its get_menu_theme()), null for none.
 static func look_for(node: Node) -> MDSMenuTheme:
 	var n := node
 	while n:
-		if n is MDSPauseMenu:
-			return (n as MDSPauseMenu).get_menu_theme()
+		if n is Control and n.has_method(&"get_menu_theme"):
+			return n.call(&"get_menu_theme")
 		n = n.get_parent()
 	return null
+
+# --- Over the game ----------------------------------------------------------------------------------
+
+## The ink of words that stand over the game itself in [param theme_data], not on a panel, and the
+## outline that keeps them apart from it: [ink, outline]. A theme that writes dark on light turns
+## the two around there.
+static func world_ink(theme_data: MDSMenuTheme) -> Array[Color]:
+	if theme_data.text.get_luminance() > 0.45:
+		return [theme_data.text, Color(Color(theme_data.panel, 1.0).darkened(0.35), 0.9)]
+	return [Color(theme_data.panel, 1.0).lightened(0.35), Color(theme_data.text.darkened(0.25), 0.92)]
+
+## Writes label [param l], which stands over the game, as [param theme_data] does ([param strong]: with
+## its title font and its headings' color); null gives it back its own look.
+static func over_world(l: Label, theme_data: MDSMenuTheme, strong := false) -> void:
+	if not theme_data:
+		if l.has_meta(ROLE):
+			tint_label(l, null)
+			for c in [&"font_outline_color"]:
+				l.remove_theme_color_override(c)
+			l.remove_theme_constant_override(&"outline_size")
+			l.remove_theme_font_override(&"font")
+		return
+	tint_label(l, theme_data)
+	var ink := world_ink(theme_data)
+	var light := theme_data.text.get_luminance() > 0.45
+	l.add_theme_color_override(&"font_color", theme_data.accent if strong and light else ink[0])
+	l.add_theme_color_override(&"font_outline_color", ink[1])
+	l.add_theme_constant_override(&"outline_size", 6)
+	l.add_theme_font_override(&"font", theme_data.get_title_font() if strong else theme_data.get_body_font())
+
+## A prompt over something in the world ("Talk", "Read"), as the game's theme writes it: on a small
+## board of its own, centred where [param l] stood. Without a theme it stays as it is.
+static func dress_prompt(l: Label, node: Node) -> void:
+	var theme_data := MDSMenuTheme.of_game(node)
+	if theme_data and not l.has_meta(&"mds_prompt"):
+		wear_prompt(l, theme_data)
+
+## Writes [param l] as a prompt of [param theme_data].
+static func wear_prompt(l: Label, theme_data: MDSMenuTheme) -> void:
+	l.set_meta(&"mds_prompt", true)
+	var b := theme_data.chip_box()
+	l.add_theme_stylebox_override(&"normal", b)
+	l.add_theme_font_override(&"font", theme_data.get_body_font())
+	l.add_theme_font_size_override(&"font_size", MDSGameplayUi.font(maxi(14, theme_data.body_size - 3)))
+	l.add_theme_color_override(&"font_color", theme_data.text)
+	l.add_theme_constant_override(&"outline_size", 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.z_index = maxi(l.z_index, 40)
+
+## Puts themed prompt [param l] with the middle of its lower edge on [param at] (its parent's px).
+## Does nothing to one without a theme.
+static func place_prompt(l: Label, at: Vector2) -> void:
+	if not l.has_meta(&"mds_prompt"):
+		return
+	l.size = Vector2.ZERO
+	l.reset_size()
+	l.position = at - Vector2(l.size.x * 0.5, l.size.y)

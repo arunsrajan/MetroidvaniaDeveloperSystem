@@ -1,8 +1,10 @@
 @tool
 class_name MDSMenuTheme
 extends Resource
-## A look for the pause menu's Map and Inventory tabs, and for the tabs beside them: colors, type,
-## frames, what the screen and the panel are made of, how rooms are drawn on the map and how the
+## A look for everything the kit shows a player: the pause menu's Map and Inventory tabs and the tabs
+## beside them, and with [member whole_game] the health bar, the boss's, the dialogue box, the shop,
+## the title and its options, notices, prompts and names of areas. Colors, type, frames, what the
+## screen and the panel are made of, what fills the bars, how rooms are drawn on the map and how the
 ## items are laid out.
 ##
 ## The game's developer picks one, in the World panel (Scenes > Menu themes...) or with the world
@@ -127,6 +129,29 @@ enum Tabs { LEFT, CENTER, RIGHT }
 ## How fast they move (0: still).
 @export_range(0.0, 1.0) var motion := 1.0
 
+@export_group("In the game")
+## The whole game wears it: health, dialogue, shop, title, notices and prompts. Off: only the pause
+## menu does, and the rest keeps the kit's own look.
+@export var whole_game := true
+## What fills the health, mana and boss bars.
+@export var bar_surface := Surface.PLAIN
+@export var bar_frame := MDSMenuArt.Frame.HEX
+## The place of a bar, where there is nothing left.
+@export var bar_empty := Color(0.08, 0.07, 0.1, 0.9)
+## Health, from its beginning to its end.
+@export var health_deep := Color(0.62, 0.12, 0.17)
+@export var health := Color(0.92, 0.32, 0.29)
+## What a hit just took, before it drains away.
+@export var health_lost := Color(1.0, 0.86, 0.62)
+## Health when little is left.
+@export var health_low := Color(1.0, 0.24, 0.16)
+@export var mana_deep := Color(0.17, 0.3, 0.62)
+@export var mana := Color(0.5, 0.72, 1.0)
+@export var boss_deep := Color(0.42, 0.08, 0.2)
+@export var boss := Color(0.82, 0.24, 0.3)
+## The player's mark on the map also stands at the head of the health bar.
+@export var show_emblem := true
+
 @export_group("Map")
 @export var rooms := Rooms.FLAT
 ## The areas' own colors, made to fit the theme: how much color, how light, and a color they all
@@ -218,6 +243,13 @@ func free_path() -> String:
 		n += 1
 	return p
 
+## The theme everything outside the pause menu wears in the game [param node] is in: its world's, when
+## that is for the [member whole_game], else null (the kit's own look).
+static func of_game(node: Node) -> MDSMenuTheme:
+	var game := MDSGameplayUi.game_for(node)
+	var look := of_world(game.world) if game else null
+	return look if look and look.whole_game else null
+
 # --- What it gives ------------------------------------------------------------------------------
 
 ## [param heading] as tabs and headings write it.
@@ -275,6 +307,19 @@ func slot_box(picked := false) -> MDSMenuStyleBox:
 		b.shadow = Color(focus, 0.22)
 		b.shadow_size = 8.0
 		b.shadow_offset = Vector2.ZERO
+	return b
+
+## The small board under words in the world: prompts, what a body dropped.
+func chip_box() -> MDSMenuStyleBox:
+	var chip := button_frame
+	if chip in [MDSMenuArt.Frame.ARCH, MDSMenuArt.Frame.DOME, MDSMenuArt.Frame.CIRCLE]:
+		chip = MDSMenuArt.Frame.PLATE
+	var b := _box(chip, Color(panel, 0.93), line, maxf(1.2, line_width * 0.6), Vector2(16, 5) if chip in [MDSMenuArt.Frame.HEX, MDSMenuArt.Frame.SLANT] else Vector2(12, 5), minf(corner, 9.0))
+	b.shadow = Color(0, 0, 0, shadow * 0.4)
+	b.shadow_size = 4.0
+	b.shadow_offset = Vector2(0, 2)
+	b.depth = minf(depth * 0.3, 3.0)
+	b.side = depth_color
 	return b
 
 ## A material that draws what the screen ([param for_screen]) or the panel is made of.

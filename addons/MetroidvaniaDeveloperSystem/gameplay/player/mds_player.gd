@@ -279,8 +279,10 @@ func _bind_game() -> void:
 		health.health_changed.connect(func(c: int, _m: int) -> void: gameplay.set_health(c))
 	_apply_stats()
 	if gameplay:
+		health.unit = maxi(1, gameplay.health_unit)
+		var now := gameplay.health
 		health.set_max(gameplay.player_max_health(), false)
-		health.set_current(gameplay.health)
+		health.set_current(now)
 
 # --- Every frame ---------------------------------------------------------------------------------
 

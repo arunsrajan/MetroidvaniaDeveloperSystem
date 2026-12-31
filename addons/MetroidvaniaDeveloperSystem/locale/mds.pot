@@ -5304,6 +5304,10 @@ msgid "Inventory"
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
+msgid "In the game"
+msgstr ""
+
+#: ui/menu_theme_dialog.gd
 msgid "Surface"
 msgstr ""
 
@@ -5313,11 +5317,11 @@ msgid "Colors"
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
-msgid "Menu themes: map and inventory"
+msgid "Menu themes: health bar, dialogue, map, inventory"
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
-msgid "The game's Map and Inventory tabs get this look. Players see it and can't change it"
+msgid "The game's menus, health bar, dialogue and other screens get this look. Players see it and can't change it"
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
@@ -5329,11 +5333,11 @@ msgid "Copy it to design my own"
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
-msgid "Use no theme"
+msgid "The game keeps the kit's own dark and gold menus"
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
-msgid "The game keeps the kit's own dark and gold menus"
+msgid "Use no theme"
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
@@ -5341,7 +5345,7 @@ msgid "Design your own"
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
-msgid "The templates stay as they are. Copy the one nearest to what you want, then change its colors, type, frames, map and inventory here, and see each change at once."
+msgid "The templates stay as they are. Copy the one nearest to what you want, then change its colors, type, frames, bars, map and inventory here, and see each change at once."
 msgstr ""
 
 #: ui/menu_theme_dialog.gd
@@ -8456,7 +8460,7 @@ msgid "Sound bank"
 msgstr ""
 
 #: world_panel.gd
-msgid "Menu themes (map, inventory)..."
+msgid "Menu themes (menus, health bar, dialogue)..."
 msgstr ""
 
 #: world_panel.gd

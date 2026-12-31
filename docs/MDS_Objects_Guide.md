@@ -184,7 +184,7 @@ Within each group the ones you need first come first. The two optional groups, M
 | 140 | `MDSTextReveal` | NPCs, dialogue, shops and equipment | How a line of dialogue comes onto the screen in an `MDSDialogueBox` |
 | 141 | `MDSTextRevealLetters` | NPCs, dialogue, shops and equipment | Types the line out letter by letter (a typewriter), with a beat after punctuation. |
 | 142 | `MDSTextRevealWords` | NPCs, dialogue, shops and equipment | Shows the line a word at a time, with a beat after the words that end in punctuation |
-| 143 | `MDSHud` | Game UI (the Gameplay Kit's screens) | The heads-up display, in the game's UI layer: the player's health as masks, its mana as a bar, its currency (and level, with LEVELS progression) top... |
+| 143 | `MDSHud` | Game UI (the Gameplay Kit's screens) | The heads-up display, in the game's UI layer: the player's health as marks, one a point, or as a bar (`health_look`), its mana as a bar, its currency (and level, with LEVELS progression) top... |
 | 144 | `MDSToast` | Game UI (the Gameplay Kit's screens) | Short notices at the top of the screen, one after another: what the kit announces (`MDSGameplay.notice`: an item picked up, "Requires Dash" when a... |
 | 145 | `MDSAbilityPopup` | Game UI (the Gameplay Kit's screens) | Shown when the player gains an ability (`MDSGameplay` calls `show_ability`): its icon, its name, what it does and the key or button of its input... |
 | 146 | `MDSPauseMenu` | Game UI (the Gameplay Kit's screens) | The pause menu: `pause` (Esc, Start) opens it and closes it, `map` (Tab, Back) opens it on the map |
@@ -471,6 +471,7 @@ Kit nodes find it with `find` (or `find_from`); it finds the game as its parent,
 | `stats` | MDSCombatStats |  | The player's base health and mana (empty: 5 health, 33 mana). |
 | `starting_equip_slots` | int | `3` | Equipment slots a new game starts with (`MDSEquipmentData`, `MDSSlotUpgrade` adds more). |
 | `fragments_per_upgrade` | int | `4` | Health fragments (`MDSHealthUpgrade`) that make one more health. |
+| `health_unit` | int | `1` | How much health one point is for the player. Damage, healing, upgrades and stats stay written in points; 20 shows 5 points as 100 health, so half a hit can be half. For a health bar (`MDSHud.health_look`). An older save is converted when it loads. |
 | `mana_fragments_per_upgrade` | int | `3` | Mana fragments (`MDSManaUpgrade`) that make more mana, and how much. |
 | `mana_per_upgrade` | int | `33` | Maximum mana gained per completed mana upgrade. |
 | `items_database` | Array[MDSItemData] | `[]` | Items and abilities known by id (their names, icons and effects for the HUD, the inventory, popups and "Requires ..." notices). Items picked up are added, and the built-in abilities (`DATA_DIR`) are always known. |
@@ -4439,16 +4440,17 @@ Create game scene with *Include gameplay kit* adds these under the game's UI Can
 
 **Is a:** `MDSHud` → `Control` · **File:** `addons/MetroidvaniaDeveloperSystem/gameplay/ui/mds_hud.gd`
 
-The heads-up display, in the game's UI layer: the player's health as masks, its mana as a bar, its currency (and level, with LEVELS progression) top left, and the boss's name and health at the bottom while a boss fight is on (`MDSGameplay.boss_started` to `MDSGameplay.boss_ended`). MDS's minimap stays where Create game scene put it. It reads the game through `MDSGameplayUi.game_for`; delete it to use your own.
+The heads-up display, in the game's UI layer: the player's health as marks, one a point, or as a bar (`health_look`), its mana as a bar, its currency (and level, with LEVELS progression) top left, and the boss's name and health at the bottom while a boss fight is on (`MDSGameplay.boss_started` to `MDSGameplay.boss_ended`). MDS's minimap stays where Create game scene put it. It reads the game through `MDSGameplayUi.game_for`; delete it to use your own.
 
 **Add it in Godot:** Under a `CanvasLayer` of the game (Create game scene puts the UI in `UI`): Scene dock > **Add Child Node** (Ctrl+A) > search `MDSHud`.
 
-**Use it in your game:** Health masks, mana bar, currency, a boss health bar during fights. Restyle with its colours and sizes.
+**Use it in your game:** Health marks or a health bar, mana bar, currency, a boss health bar during fights. Restyle with its colours and sizes, or pick a menu theme for the world: the HUD wears it too. For a health bar set `health_look` to Bar and `MDSGameplay.health_unit` to 20 or so.
 
 **Inspector properties**:
 
 | Property | Type | Default | What it does |
 |---|---|---|---|
+| `health_look` | HealthLook | `MARKS` | Marks: one for each point. Bar: one long bar that drains and fills (`MDSHealthBar`). |
 | `mask_size` | float | `26.0` | _(not documented)_ |
 | `mask_gap` | float | `6.0` | _(not documented)_ |
 | `full_color` |  | `Color(0.95, 0.93, 0.88)` | _(not documented)_ |
@@ -4459,6 +4461,11 @@ The heads-up display, in the game's UI layer: the player's health as masks, its 
 | `boss_bar_size` |  | `Vector2(560, 14)` | _(not documented)_ |
 | `show_statuses` | bool | `true` | Show the player's statuses (`MDSStatusEffect`) under the mana bar, each with its time left. |
 | `status_icon_size` | float | `22.0` | _(not documented)_ |
+| `bar_px` | float | `54.0` | Length of the health bar for each point of maximum health, so an upgrade makes it longer. |
+| `bar_height` | float | `16.0` | _(not documented)_ |
+| `bar_max_length` | float | `620.0` | It grows no longer than this. |
+| `low_health` | float | `0.3` | At this share of health and under it the bar changes color and beats (0: never). |
+| `bar_marks` | bool | `true` | A small mark at each point along the bar's lower edge. |
 
 ### 144. `MDSToast`
 
@@ -4513,7 +4520,7 @@ On the map the player writes pins of their own (`pin_editor`, an `MDSMapPinEdito
 | Property | Type | Default | What it does |
 |---|---|---|---|
 | `quit_scene` | String (file) | `""` | The scene Quit goes to (a title scene). Empty: the game's `MDSTitleScreen`, else quit the game. |
-| `menu_theme` | MDSMenuTheme | `null` | This menu's own look. Null: the one picked for the world (the world setting `menu_theme`, **Scenes > Menu themes (map, inventory)...** in the World panel), else the kit's own look. Players can't change it. |
+| `menu_theme` | MDSMenuTheme | `null` | This menu's own look. Null: the one picked for the world (the world setting `menu_theme`, **Scenes > Menu themes (menus, health bar, dialogue)...** in the World panel), else the kit's own look. Players can't change it. |
 
 ### 147. `MDSMapPinEditor`
 
@@ -7463,7 +7470,7 @@ These build the MetDevSys dock and the Room view inside the Godot editor. You ne
 - `MDS25DPreview`: The 2.5D preview dock: the room open in the 2D editor, shown in 3D as the game will show it (its own 3D scene when the world names one...
 - `MDSCutsceneInspectorPlugin`: Inspector plugin for `MDSCutscenePlayer` and `MDSCutsceneTrigger`: a "Preview cutscene" button at the top that plays the room from here (as "Play from here"...
 - `MDSSoundInspectorPlugin`: Inspector plugin for `MDSSoundEvent`: a "Play" button at the top that plays the event as the game would (a stream picked at random, at its volume, with a pitch...
-- `MDSMenuThemeDialog`: The menu themes, opened with **Scenes > Menu themes (map, inventory)...**: the ten templates and your own drawn live, picking the one the game shows, and designing your own from a copy.
+- `MDSMenuThemeDialog`: The menu themes, opened with **Scenes > Menu themes (menus, health bar, dialogue)...**: the ten templates and your own drawn live, picking the one the game shows, and designing your own from a copy.
 - `MDSMcpEditor`: The MCP server's life in the editor, a child of the plugin.
 
 ## Appendix B: code helpers (no Inspector, called from scripts)
@@ -7490,11 +7497,13 @@ Plain classes (`RefCounted`) you call from your own scripts or tools. A few usef
 - `MDSGameplayUi`: What the kit's screens share: the theme (`THEME_PATH`, a `Theme` a developer can swap for their own), text sizes scaled by the options, small widget builders, finding the game and the kit from a UI node, and `add_to`, which puts every kit screen under a game's UI layer (Create game scene uses it).
 - `MDSGeometry`: Polygon helpers shared by the freeform tools (repair, Convert to freeform, Decorate, Fill outside shape) and the room checks
 - `MDSGraph`: Mode-independent room graph consumed by `MDSAnalysis`.  Built from a MetSys map (`from_metsys`) or a non-linear world (`from_world`), so progression, save distance, routes and design checks work the same in both modes.
+- `MDSHealthBar`: A bar of health in one piece, for the player, mana or a boss: a hit's piece stays a moment and drains, healing flows in, low health beats, a higher maximum makes it longer. `MDSHud` uses it; it can stand anywhere else (`show_value`).
 - `MDSLegacy`: The names the plugin used before 3.1, from its first name, Interactive Dev Panel (IDP), so projects made with them keep working
 - `MDSMapImageImporter`: Import map image: turns a picture of a map (a PNG exported from MDS or MetSys, a map made in another tool or drawn in a paint program, a screenshot of a game's map) into rooms on the world map, its areas and the doors between them
 - `MDSMapModel`: Parsed, analysis-friendly view of a MetSys MapData.txt file.  Mirrors MetSys' own loader (MapData.gd): cells are grouped into rooms by flood-filling across "no border" (-1) edges, so irregular multi-cell rooms (L, T, U shapes...) keep their exact footprint
 - `MDSMapStyle`: How rooms are drawn on the non-linear map, in the editor and in-game (MDSWorldMapView).  Rooms are drawn cell by cell on the world's paint grid, each cell picking the tile that matches which of its sides are room edges, tinted with the room's area color: - Built-in tilesets ("handdrawn", "blueprint", "chunky") are generated in code. - "tileset:res://path.png": your own tileset
-- `MDSMenuTheme`: How the pause menu looks, its map and inventory first of all: colors, fonts, frames, surfaces, how rooms are drawn and items laid out. A resource; `templates` lists the ten that come with MDS and MDS 2.5D, `of_world` gives the one picked for a world.
+- `MDSMenuBoard`: The panel of a menu theme behind a `PanelContainer`'s contents, as the dialogue box, the shop and notices have it (`dress`).
+- `MDSMenuTheme`: How the game's screens look, the pause menu's map and inventory first of all, then (`whole_game`) the health and mana bars, dialogue, shops, notices, prompts and the title screen: colors, fonts, frames, surfaces, how rooms are drawn and items laid out. A resource; `templates` lists the ten that come with MDS and MDS 2.5D, `of_world` gives the one picked for a world.
 - `MDSNotchFill`: Fill outside shape: an irregular room's scene covers its bounding box, but the cells of the box outside the room's shape on the map (its notches) belong to the neighbouring rooms
 - `MDSOptions`: The player's options, kept in `path` (`user://mds_options.cfg`) and applied when the game starts (`MDSGameplay` loads them) and whenever `MDSOptionsMenu` changes one: bus volumes, key and button bindings, window mode, and accessibility: game speed, assist mode (damage taken ×1, ×0.5 or ×0), screen shake and flash intensity (0 turns them off), camera motion (MDS's Glide or Cut, never glide), text size, how fast dialogue text comes (Slow to Instant), input glyphs, toggled glide and the language (`language`, Auto by default: the system's).
 - `MDSPathStamps`: Lays the sprites of an `MDSStampSet` along a drawn path: the Stamps tool's Along a path mode and `mds_room_stamp_path`. Pieces go end to end or every `spacing` px, turned with the path (`align`, at most `max_tilt`), picked by steepness (`flat`, `slope` and `wall` categories, or `by_slope` matching the set's category names), upright and stacked on walls, standing on the stroke or hanging from it (`stand`); with `random` off, one sprite (`pick`). `place` returns where the pieces go, `describe` what was made of them

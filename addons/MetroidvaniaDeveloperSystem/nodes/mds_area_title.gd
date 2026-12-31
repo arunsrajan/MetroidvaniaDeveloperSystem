@@ -28,6 +28,8 @@ var shown_area := ""
 var _title: Label
 var _subtitle: Label
 var _tween: Tween
+var _look: MDSMenuTheme
+var _rule: Control
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -69,6 +71,41 @@ func _on_area_changed(_from: String, area: String) -> void:
 		return
 	show_title(area)
 
+## Writes it in the game's menu theme ([MDSMenuTheme], for the whole game), when it has one.
+func _dress() -> void:
+	var look := MDSMenuTheme.of_game(self)
+	if look == _look or not look:
+		return
+	_look = look
+	var ink := MDSMenuSkin.world_ink(look)
+	for l: Label in [_title, _subtitle]:
+		l.add_theme_font_override(&"font", look.get_title_font() if l == _title else look.get_body_font())
+		l.add_theme_color_override(&"font_outline_color", ink[1])
+		l.add_theme_color_override(&"font_color", ink[0])
+	if not _rule:
+		_rule = Control.new()
+		_rule.custom_minimum_size = Vector2(0, 18)
+		_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_rule.draw.connect(_draw_rule)
+		_title.add_sibling(_rule)
+	_rule.queue_redraw()
+
+## A line under the name, with the theme's own ornament in its middle.
+func _draw_rule() -> void:
+	var rid := _rule.get_canvas_item()
+	var mid := _rule.size * 0.5
+	var ink := MDSMenuSkin.world_ink(_look)
+	var bright := _look.ornament_color if _look.text.get_luminance() > 0.45 or _look.ornament_color.get_luminance() > 0.4 else ink[0]
+	var reach := clampf(_title.get_theme_font(&"font").get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _title.get_theme_font_size(&"font_size")).x * 0.5, 90.0, 320.0)
+	for side: float in [-1.0, 1.0]:
+		var from := mid + Vector2(side * 14.0, 0)
+		var to := mid + Vector2(side * reach, 0)
+		RenderingServer.canvas_item_add_line(rid, from, to, ink[1], 5.0, true)
+		RenderingServer.canvas_item_add_polyline(rid, PackedVector2Array([from, to]), PackedColorArray([bright, Color(bright, 0.0)]), 2.0, true)
+	var gem := PackedVector2Array([mid + Vector2(0, -7), mid + Vector2(7, 0), mid + Vector2(0, 7), mid + Vector2(-7, 0)])
+	MDSMenuArt.line(rid, gem, ink[1], 4.0)
+	MDSMenuArt.fill(rid, gem, bright)
+
 ## Shows [param area]'s title now.
 func show_title(area: String) -> void:
 	var data: Dictionary = game.world.get_areas().get(area, {}) if game and game.world else {}
@@ -77,6 +114,9 @@ func show_title(area: String) -> void:
 	_subtitle.text = MDSGameText.t(str(data.get("subtitle", ""))) # l10n: skip
 	_subtitle.visible = not _subtitle.text.is_empty()
 	shown_area = area
+	_dress()
+	if _rule:
+		_rule.queue_redraw()
 	shown.emit(area)
 	if _tween:
 		_tween.kill()

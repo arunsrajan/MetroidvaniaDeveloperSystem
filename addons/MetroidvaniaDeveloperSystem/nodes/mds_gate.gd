@@ -178,8 +178,10 @@ func _show_prompt(on: bool) -> void:
 		_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
 		_prompt.z_index = 40
 		add_child(_prompt)
+		MDSMenuSkin.dress_prompt(_prompt, self)
 	if _prompt:
 		_prompt.text = MDSGameText.t(prompt).replace("{to}", MDSGameText.t(destination_name()))
 		_prompt.reset_size()
 		_prompt.position = Vector2(-_prompt.size.x / 2.0, -110.0)
+		MDSMenuSkin.place_prompt(_prompt, Vector2(0, -84))
 		_prompt.visible = on

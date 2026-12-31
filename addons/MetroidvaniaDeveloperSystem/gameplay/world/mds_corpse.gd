@@ -45,6 +45,8 @@ func _ready() -> void:
 	_label.position = Vector2(-30, -radius - 34)
 	_label.size = Vector2(60, 20)
 	add_child(_label)
+	MDSMenuSkin.dress_prompt(_label, self)
+	MDSMenuSkin.place_prompt(_label, Vector2(0, -radius - 12))
 	body_entered.connect(_on_body_entered)
 
 func _on_body_entered(body: Node) -> void:

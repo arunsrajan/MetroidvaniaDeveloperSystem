@@ -128,10 +128,12 @@ func _show_prompt(on: bool) -> void:
 		_label.add_theme_color_override(&"font_outline_color", Color.BLACK)
 		_label.z_index = 40
 		add_child(_label)
+		MDSMenuSkin.dress_prompt(_label, self)
 	if _label:
 		_label.text = prompt
 		_label.reset_size()
 		_label.position = Vector2(-_label.size.x / 2.0, -size.y - 30.0)
+		MDSMenuSkin.place_prompt(_label, Vector2(0, -size.y - 8))
 		_label.visible = on
 
 func _draw() -> void:
