@@ -300,6 +300,41 @@ func _trigger() -> void:
 	check(again.is_spent() and replayed[0] == 0, "after a save and a load it doesn't play again")
 	p.global_position = room.to_global(Vector2(500, at.y - 30))
 	again.free()
+	await _late_condition(room, c, at)
+
+## Its condition comes true while the player already stands in it.
+func _late_condition(room: Node2D, c: MDSCutscene, at: Vector2) -> void:
+	var p := game.player as MDSPlayer
+	var home := room.to_global(Vector2(500, at.y - 30))
+	kit.set_flag("lamp_lit", false)
+	var t := MDSCutsceneTrigger.new()
+	t.cutscene = c
+	t.once = false
+	t.condition = "flag:lamp_lit"
+	t.position = at
+	var played := [0]
+	t.triggered.connect(func(_c: MDSCutscene) -> void: played[0] += 1)
+	room.add_child(t)
+	await physics_frames(3)
+	p.global_position = t.global_position + Vector2(0, -30)
+	await physics_frames(5)
+	check(played[0] == 0, "with its condition unmet, walking in plays nothing")
+	kit.set_flag("lamp_lit", true)
+	await physics_frames(5)
+	check(played[0] == 1, "once it is met it plays, the player standing there already")
+	await physics_frames(20)
+	check(played[0] == 1, "...one time, though it can play again (%d)" % played[0])
+	p.global_position = home
+	kit.set_flag("lamp_lit", false)
+	await physics_frames(5)
+	p.global_position = t.global_position + Vector2(0, -30)
+	await physics_frames(5)
+	p.global_position = home
+	await physics_frames(5)
+	kit.set_flag("lamp_lit", true)
+	await physics_frames(5)
+	check(played[0] == 1, "met after the player has left, it waits for the next visit")
+	t.free()
 
 func _parallel() -> void:
 	var cp := MDSCutscenePlayer.new()

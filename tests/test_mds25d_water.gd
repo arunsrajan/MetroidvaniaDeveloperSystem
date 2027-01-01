@@ -11,6 +11,7 @@ const PPM := 64.0
 func _run() -> void:
 	_sources()
 	_pools()
+	_comes_and_goes()
 	_falls()
 	_machines()
 	_spinning()
@@ -70,6 +71,39 @@ func _pools() -> void:
 	check_near(tb.end.y, tilted.to_world(Vector2(640, 512)).y, 0.01, "with a tilt the surface lines up with the mapped water")
 	made.free()
 	t.free()
+	room.free()
+
+## Water under an MDSAppears is seen in 3D while it is there in 2D.
+func _comes_and_goes() -> void:
+	var room := Node2D.new()
+	add_child(room)
+	var river := Node2D.new()
+	river.add_child(MDSAppears.new())
+	river.add_child(_water(Rect2(0, 0, 100, 50)))
+	river.visible = false
+	room.add_child(river)
+	var spring := _water(Rect2(200, 0, 100, 50))
+	spring.add_child(MDSAppears.new())
+	spring.visible = false
+	room.add_child(spring)
+	var made := MDS25DWater.make(room, MDS25DMapping.new(PPM))
+	check(made and made.get_child_count() == 2, "water that isn't there yet is built too")
+	if not made or made.get_child_count() != 2:
+		room.free()
+		return
+	add_child(made)
+	var a := made.get_child(0) as Node3D
+	var b := made.get_child(1) as Node3D
+	check(not a.visible and not b.visible, "...and not seen")
+	river.visible = true
+	check(a.visible and not b.visible, "it is seen when what it stands under appears")
+	spring.visible = true
+	check(b.visible, "...or when it does itself")
+	river.visible = false
+	check(not a.visible, "and goes with it")
+	made.free()
+	river.visible = true
+	check(river.visibility_changed.get_connections().is_empty(), "nothing is left listening once the 3D is gone")
 	room.free()
 
 func _falls() -> void:

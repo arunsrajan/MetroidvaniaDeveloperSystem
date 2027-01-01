@@ -27,6 +27,7 @@ func _run() -> void:
 	game.player.global_position = pickup.global_position
 	await physics_frames(4)
 	check(game.has_ability("dash") and not is_instance_valid(pickup), "touching the pickup grants dash, and it is gone")
+	_from_below()
 	# The wall: needs double_jump, then breaks with an attack that breaks walls.
 	var hit := MDSDamageInfo.make(1)
 	hit.breaks = PackedStringArray(["wall"])
@@ -130,3 +131,24 @@ func _add_objects() -> void:
 	check(save_scene(root, path) == OK, "Garden_01 saved with its objects")
 	root.free()
 	load_fresh(path)
+
+## A cracked floor that also gives way to a blow from underneath.
+func _from_below() -> void:
+	var slab := MDSBreakable.new()
+	slab.kind = "cracked_floor"
+	slab.size = Vector2(128, 32)
+	slab.position = Vector2(300, 200)
+	game.room_node.add_child(slab)
+	var who := Node2D.new()
+	game.room_node.add_child(who)
+	var blow := MDSDamageInfo.make(1)
+	blow.breaks = PackedStringArray(["wall"])
+	blow.source = who
+	who.global_position = slab.global_position + Vector2(0, 60)
+	check(not slab.can_break_with(blow), "a cracked floor holds against a blow from below")
+	slab.breaks_from_below = true
+	check(slab.can_break_with(blow), "with breaks_from_below it gives way")
+	who.global_position = slab.global_position - Vector2(0, 60)
+	check(not slab.can_break_with(blow), "...but not to a blow from above")
+	slab.free()
+	who.free()

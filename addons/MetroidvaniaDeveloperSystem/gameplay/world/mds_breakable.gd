@@ -24,6 +24,9 @@ signal deflected(info: MDSDamageInfo)
 		kind = v
 		queue_redraw()
 @export var hits := 1
+## It also breaks under any attack that breaks walls when the blow comes from underneath: for a
+## cracked floor a player without the ground pound can end up below, and has to get out.
+@export var breaks_from_below := false
 @export var requires: PackedStringArray = []:
 	set(v):
 		requires = v
@@ -82,9 +85,14 @@ func _fit_shapes() -> void:
 		hb.name = "Hurtbox"
 		add_child(hb)
 
-## Whether [param info] can damage it: it lists its kind, and the requirement is met.
+func _is_struck_from_below(info: MDSDamageInfo) -> bool:
+	return info.breaks.has("wall") and is_instance_valid(info.source) and info.source is Node2D \
+			and (info.source as Node2D).global_position.y > global_position.y + size.y * 0.5
+
+## Whether [param info] can damage it: it lists its kind (or comes from underneath, with
+## [member breaks_from_below]), and the requirement is met.
 func can_break_with(info: MDSDamageInfo) -> bool:
-	if not info.breaks.has(kind):
+	if not info.breaks.has(kind) and not (breaks_from_below and _is_struck_from_below(info)):
 		return false
 	if requires.is_empty():
 		return true

@@ -5,7 +5,8 @@ extends Area2D
 ## Starts [member cutscene] when the player walks in (TOUCH) or presses [code]interact[/code]
 ## while standing in it (INTERACT, showing [member prompt]). With [member once] it plays the
 ## first time only (kept like a collected item, also after a save and load). While
-## [member condition] (an MDS condition string) is unmet it does nothing. It plays through its
+## [member condition] (an MDS condition string) is unmet it does nothing; when it comes true with
+## the player already standing there, it starts (or shows its prompt) then. It plays through its
 ## own [MDSCutscenePlayer] child, made when the game runs if it has none. Its area of
 ## [member size] stands on its origin.
 
@@ -29,9 +30,12 @@ enum Trigger { TOUCH, INTERACT }
 		queue_redraw()
 
 var _inside: Node2D
+## The player came in while [member condition] was unmet, and is still there.
+var _waiting := false
 var _label: Label
 
 func _ready() -> void:
+	set_physics_process(false)
 	queue_redraw()
 	if Engine.is_editor_hint():
 		return
@@ -50,6 +54,7 @@ func _ready() -> void:
 		if not b.is_in_group(&"player") or not b is Node2D:
 			return
 		_inside = b
+		_wait_for_condition(not _is_condition_met())
 		if trigger == Trigger.TOUCH:
 			start()
 		else:
@@ -57,7 +62,23 @@ func _ready() -> void:
 	body_exited.connect(func(b: Node) -> void:
 		if b == _inside:
 			_inside = null
+			_wait_for_condition(false)
 			_show_prompt(false))
+
+func _wait_for_condition(on: bool) -> void:
+	_waiting = on
+	set_physics_process(on)
+
+func _physics_process(_delta: float) -> void:
+	if not _waiting or not _is_condition_met():
+		return
+	_wait_for_condition(false)
+	if not is_instance_valid(_inside):
+		return
+	if trigger == Trigger.TOUCH:
+		start()
+	else:
+		_show_prompt(can_start())
 
 ## What its cutscene gives (abilities, story flags), for the world's analysis.
 func _update_grants() -> void:
@@ -91,8 +112,9 @@ func can_start() -> bool:
 	if cutscene == null or is_spent() or not is_inside_tree():
 		return false
 	var p := get_cutscene_player()
-	if p.playing:
-		return false
+	return not p.playing and _is_condition_met()
+
+func _is_condition_met() -> bool:
 	if condition.strip_edges().is_empty():
 		return true
 	var kit := MDSGameplay.find_from(self)

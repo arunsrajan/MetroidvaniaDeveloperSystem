@@ -25,11 +25,12 @@ const DEPTH_META := &"mds25d_depth"
 const BACK_FALL := -1.6
 const FRONT_FALL := 1.0
 
-## The water nodes under [param room] that are shown in 3D.
+## The water nodes under [param room] that are shown in 3D. Water that an [MDSAppears] of its own has
+## hidden for now is one of them.
 static func sources(room: Node) -> Array:
 	var out: Array = []
 	for c in room.find_children("*", "Node2D", true, false):
-		if is_water(c) and (c as CanvasItem).visible:
+		if is_water(c) and ((c as CanvasItem).visible or _comes_and_goes(c)):
 			out.append(c)
 	return out
 
@@ -54,7 +55,32 @@ static func make(room: Node, map: MDS25DMapping, back := 3.0, front := 0.6, fall
 			holder = Node3D.new()
 			holder.name = "Water"
 		holder.add_child(made)
+		_follow(made, w)
 	return holder
+
+static func _comes_and_goes(n: Node) -> bool:
+	return n.get_children().any(func(c: Node) -> bool: return c is MDSAppears)
+
+## Water with an [MDSAppears] on it, or on something it stands under (a river back in its bed),
+## comes and goes in 3D as well.
+static func _follow(made: Node3D, w: Node) -> void:
+	var over: Array[CanvasItem] = []
+	var n := w
+	while n is CanvasItem:
+		if _comes_and_goes(n):
+			over.append(n)
+		n = n.get_parent()
+	if over.is_empty():
+		return
+	var look := func() -> void:
+		made.visible = over.all(func(c: CanvasItem) -> bool: return c.visible)
+	look.call()
+	for c in over:
+		c.visibility_changed.connect(look)
+	made.tree_exiting.connect(func() -> void:
+		for c: Variant in over:
+			if is_instance_valid(c) and c.visibility_changed.is_connected(look):
+				c.visibility_changed.disconnect(look))
 
 ## The rectangle [param e] covers, in 2D world px.
 static func rect_of(e: Node2D) -> Rect2:
