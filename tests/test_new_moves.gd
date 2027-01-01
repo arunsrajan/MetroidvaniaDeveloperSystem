@@ -155,6 +155,17 @@ func _wind() -> void:
 	await run_move(gust, ctx, 120)
 	check(player.global_position.x >= 14.0, "but never through a wall (%.0f)" % player.global_position.x)
 	check(player_hits == 0, "wind does no damage")
+	# Held still while the room changes, the player is out of the physics space.
+	player.global_position = Vector2(400, FLOOR_Y - 32.0)
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	await physics_frames(2)
+	from = player.global_position.x
+	var errors := ErrorCount.new()
+	OS.add_logger(errors)
+	MDSMoveWind.push(player, Vector2(600, 0), 0.1)
+	OS.remove_logger(errors)
+	check(not PhysicsServer2D.body_get_space(player.get_rid()).is_valid() and player.global_position.x == from and errors.count == 0, "wind leaves a player alone who is held still")
+	player.process_mode = Node.PROCESS_MODE_INHERIT
 
 func _trail() -> void:
 	await make_stage(Vector2(300, FLOOR_Y - 40.0))
@@ -232,3 +243,10 @@ func _cleared() -> void:
 	check(ctx.hidden, "burrowed")
 	dig.end(ctx)
 	check(not ctx.hidden, "a burrow cut short comes back up")
+
+## Counts the errors reported while it listens.
+class ErrorCount extends Logger:
+	var count := 0
+
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		count += 1

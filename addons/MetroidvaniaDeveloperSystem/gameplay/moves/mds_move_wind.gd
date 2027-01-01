@@ -59,10 +59,13 @@ func _stop(ctx: MDSMoveContext) -> void:
 		(mark as Node).queue_free()
 
 ## Moves [param body] along [param velocity] for this frame, never through a wall (as
-## [method MDSEnvironmentEffect.push_body] does).
+## [method MDSEnvironmentEffect.push_body] does). A body outside a physics space (the player, held
+## still while the room changes) isn't moved.
 static func push(body: Node2D, velocity: Vector2, delta: float) -> void:
 	if body.has_method(&"mds_environment_push"):
 		body.call(&"mds_environment_push", velocity, delta, null)
+	elif body is PhysicsBody2D and not PhysicsServer2D.body_get_space((body as PhysicsBody2D).get_rid()).is_valid():
+		return
 	elif body is CharacterBody2D:
 		(body as CharacterBody2D).move_and_collide(velocity * delta)
 	else:

@@ -51,9 +51,34 @@ func rebuild() -> bool:
 	var nav := NavigationPolygon.new()
 	nav.agent_radius = agent_radius
 	NavigationServer2D.bake_from_source_geometry_data(nav, source)
+	_weld(nav)
 	navigation_polygon = nav
 	built.emit()
 	return nav.get_polygon_count() > 0
+
+## Puts the corners of [param nav] on whole pixels and leaves out the polygons that closes up. The
+## bake can leave slivers a hundredth of a pixel wide; the edges on either side of one count as the
+## same place, and Godot can't join them ("navigation region synchronization had edge errors").
+static func _weld(nav: NavigationPolygon) -> void:
+	var index := {} # a corner -> its place in corners
+	var corners := PackedVector2Array()
+	var polygons: Array[PackedInt32Array] = []
+	var old := nav.vertices
+	for i in nav.get_polygon_count():
+		var poly := PackedInt32Array()
+		for v in nav.get_polygon(i):
+			var at := old[v].round()
+			if not index.has(at):
+				index[at] = corners.size()
+				corners.append(at)
+			if not poly.has(index[at]):
+				poly.append(index[at])
+		if poly.size() >= 3:
+			polygons.append(poly)
+	nav.clear_polygons()
+	nav.vertices = corners
+	for poly in polygons:
+		nav.add_polygon(poly)
 
 ## The room's navigation, made under [param room] when it has none.
 static func ensure(room: Node) -> MDSRoomNavigation:

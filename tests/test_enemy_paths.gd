@@ -9,6 +9,7 @@ const WALL_GAP_TOP := 520.0
 func _run() -> void:
 	MDSGameplaySetup.ensure_runtime_actions()
 	_solids()
+	_slivers()
 	await _steering()
 	await _flyer_around_wall(true)
 	await _flyer_around_wall(false)
@@ -46,6 +47,21 @@ func _solids() -> void:
 			wall = true
 	check(polys.size() == 5 and wall, "the room's solids are the static bodies' shapes, in the room's coordinates")
 	room.free()
+
+## The bake can leave slivers a hundredth of a pixel wide between two polygons.
+func _slivers() -> void:
+	var nav := NavigationPolygon.new()
+	nav.vertices = PackedVector2Array([Vector2(0, 0), Vector2(100, 0), Vector2(100, 100), Vector2(100.01, 0), Vector2(200, 0), Vector2(200, 100)])
+	nav.add_polygon(PackedInt32Array([0, 1, 2]))
+	nav.add_polygon(PackedInt32Array([1, 3, 2]))
+	nav.add_polygon(PackedInt32Array([3, 4, 5, 2]))
+	MDSRoomNavigation._weld(nav)
+	var shared := 0
+	if nav.get_polygon_count() == 2:
+		for v in nav.get_polygon(0):
+			if nav.get_polygon(1).has(v):
+				shared += 1
+	check(nav.get_polygon_count() == 2 and shared == 2, "a sliver in the navigation is closed up, and what is on either side of it is joined")
 
 func _with_navigation(room: Node2D) -> MDSRoomNavigation:
 	var nav := MDSRoomNavigation.ensure(room)
