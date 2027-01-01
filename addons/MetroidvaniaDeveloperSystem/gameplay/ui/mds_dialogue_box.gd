@@ -15,6 +15,9 @@ extends MDSGameplayScreen
 ## named by its [code]get_dialogue_name()[/code]. Lines [member MDSDialogueLine.from_player] are
 ## the player's, named [member player_name] with [member player_portrait] on the right. They find
 ## it in group [code]mds_dialogue_box[/code]. The game is paused while it is open.
+##
+## A line with a [member MDSDialogueLine.voice] is spoken as it comes up. Showing the rest of its
+## text lets it speak on; the next line or the end of the conversation stops it.
 
 signal line_shown(index: int, line: MDSDialogueLine)
 signal choice_made(index: int, choice: Dictionary)
@@ -37,6 +40,12 @@ signal finished
 @export var player_name := "You"
 ## The portrait beside the player's lines, on the right (a line's own portrait wins).
 @export var player_portrait: Texture2D
+@export_group("Voice")
+## The audio bus spoken lines play on. In a project without it they play on SFX (else Master); add
+## a bus of this name to the project's bus layout and the options list its volume with the others.
+@export var voice_bus: StringName = &"Voice"
+## How loud spoken lines are (dB).
+@export_range(-60.0, 12.0, 0.5, "suffix:dB") var voice_volume_db := 0.0
 
 var data: MDSDialogueData
 var speaker_node: Node
@@ -45,6 +54,7 @@ var line_index := -1
 ## How the line shown comes onto the screen.
 var line_reveal: MDSTextReveal
 var _elapsed := 0.0
+var _voice: AudioStreamPlayer
 var _panel: PanelContainer
 var _portrait: TextureRect
 var _portrait_right: TextureRect
@@ -153,6 +163,41 @@ func reveal_for(line: MDSDialogueLine) -> MDSTextReveal:
 func _speed() -> float:
 	return MDSOptions.text_speed_scale() if use_text_speed_option else 1.0
 
+## Whether the line shown has a voice of its own (also once it has been said).
+func is_voiced() -> bool:
+	return data != null and line_index >= 0 and line_index < data.lines.size() and data.lines[line_index].voice != null
+
+## Whether the line shown is being spoken now.
+func is_speaking() -> bool:
+	return is_instance_valid(_voice) and _voice.playing
+
+## Speaks [param line], in place of the one before it.
+func _speak(line: MDSDialogueLine) -> void:
+	_hush()
+	if not line.voice:
+		return
+	_voice = AudioStreamPlayer.new()
+	_voice.name = "Voice"
+	_voice.stream = line.voice
+	_voice.volume_db = voice_volume_db
+	_voice.bus = voice_bus if AudioServer.get_bus_index(voice_bus) >= 0 else MDSSfx.bus_or_master(&"SFX")
+	add_child(_voice)
+	_voice.play()
+
+## Stops the voice, over a moment so that it doesn't click.
+func _hush() -> void:
+	if not is_instance_valid(_voice):
+		return
+	var v := _voice
+	_voice = null
+	if not v.playing or not v.is_inside_tree():
+		v.queue_free()
+		return
+	v.name = "VoiceBefore"
+	var tw := v.create_tween()
+	tw.tween_property(v, "volume_db", -60.0, 0.08)
+	tw.tween_callback(v.queue_free)
+
 ## The text on screen now (as much as is typed).
 func get_visible_text() -> String:
 	return _text.text.substr(0, _text.visible_characters) if _text.visible_characters >= 0 else _text.text
@@ -209,6 +254,7 @@ func _go_to(index: int) -> void:
 	_hint.text = ""
 	var kit := MDSGameplayUi.kit_for(self)
 	line.apply(kit)
+	_speak(line)
 	line_shown.emit(i, line)
 	_text.visible_characters = 0
 	_reveal_more(0.0)
@@ -251,6 +297,7 @@ func advance() -> void:
 
 ## Ends the conversation.
 func end() -> void:
+	_hush()
 	line_index = -1
 	MDSGameplayUi.clear(_choices)
 	close()

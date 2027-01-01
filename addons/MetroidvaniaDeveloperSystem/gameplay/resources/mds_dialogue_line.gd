@@ -14,6 +14,9 @@ extends Resource
 @export var speaker := ""
 @export_multiline var text := ""
 @export var portrait: Texture2D
+## The line spoken: a recording that plays as the line comes up ([member MDSDialogueBox.voice_bus]),
+## in place of the letters' typing sound. It ends early when the player goes on to the next line.
+@export var voice: AudioStream
 ## The player says it (named and pictured on the right), not the one talked to.
 @export var from_player := false
 ## How it comes onto the screen ([MDSTextRevealLetters], [MDSTextRevealWords]...). Empty: the

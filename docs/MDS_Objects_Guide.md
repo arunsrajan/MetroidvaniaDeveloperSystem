@@ -2064,6 +2064,7 @@ An ancient stone tablet that can be inspected by the player. Reading it adds a J
 | `tablet_id` | String | `""` | _(not documented)_ |
 | `title` | String | `""` | _(not documented)_ |
 | `text` | String (multiline) | `""` | _(not documented)_ |
+| `voice` | AudioStream |  | The text read aloud, as `MDSDialogueLine.voice`. |
 | `prompt` | String | `"Inspect"` | _(not documented)_ |
 | `size` |  | `Vector2(32, 48)` | _(not documented)_ |
 | `tablet_color` |  | `Color(0.6, 0.62, 0.65)` | _(not documented)_ |
@@ -4047,6 +4048,7 @@ A line `from_player` is the player's side of the conversation: the dialogue box 
 | `speaker` | String | `""` | Who says it. |
 | `text` | String (multiline) | `""` | What is said. |
 | `portrait` | Texture2D |  | _(not documented)_ |
+| `voice` | AudioStream |  | The line spoken: a recording that plays as the line comes up, in place of the letters' typing sound. It ends early when the player goes on to the next line. |
 | `from_player` | bool | `false` | The player says it (named and pictured on the right), not the one talked to. |
 | `reveal` | MDSTextReveal |  | How it comes onto the screen (`MDSTextRevealLetters`, `MDSTextRevealWords`...). Empty: the conversation's, else the dialogue box's. |
 | `condition` | String | `""` | Shown only when this condition is met (`flag:x`, `item:y`...). |
@@ -4564,6 +4566,9 @@ The other side of the conversation is whoever started it: an `MDSNPC` or `MDSSho
 | **Player** | | | |
 | `player_name` | String | `"You"` | The name over the player's lines (`MDSDialogueLine.from_player`). |
 | `player_portrait` | Texture2D |  | The portrait beside the player's lines, on the right (a line's own portrait wins). |
+| **Voice** | | | |
+| `voice_bus` | StringName | `&"Voice"` | The audio bus spoken lines play on. In a project without it they play on SFX (else Master); add a bus of this name to the project's bus layout and the options list its volume with the others. |
+| `voice_volume_db` | float | `0.0` | How loud spoken lines are (dB). |
 
 **Signals** (Node dock > Signals, to connect): `line_shown(index: int, line: MDSDialogueLine)`, `choice_made(index: int, choice: Dictionary)`, `characters_shown(count: int)`, `finished`
 

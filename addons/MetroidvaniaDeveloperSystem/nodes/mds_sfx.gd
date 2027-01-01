@@ -424,7 +424,9 @@ func _hook(n: Node) -> void:
 		bench.rested.connect(func(_body: Node2D) -> void: play_event(&"bench_save", bench))
 	elif n is MDSDialogueBox:
 		var box := n as MDSDialogueBox
-		box.characters_shown.connect(func(_count: int) -> void: play_event(dialogue_event(box.current_speaker())))
+		box.characters_shown.connect(func(_count: int) -> void:
+			if not box.is_voiced():
+				play_event(dialogue_event(box.current_speaker())))
 	if n is MDSGameplayScreen:
 		var screen := n as MDSGameplayScreen
 		screen.opened.connect(func() -> void: _last_focus = null)
