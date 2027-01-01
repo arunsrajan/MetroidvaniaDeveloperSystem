@@ -92,6 +92,8 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **A cutscene whose condition comes true while the player already stands in its trigger starts** (`MDSCutsceneTrigger`): it waited until the player left and came back.
 - **MDS 2.5D: water that comes and goes** (`MDSAppears` on it or on what it stands under) does so in 3D too. It stayed in sight while it wasn't there in 2D.
 - **MDS 2.5D: nothing in the first room begins before the game does.** The room behind the title (`MDS25DTitle`) runs while its screen fades in, and the player set off a conversation or a cutscene there: it showed (and was heard) over the title, and a new game went on in the middle of it. The title now holds the player still. A conversation due as the player arrives (`MDSDialogueTrigger`, on touch) also waits while the game is paused.
+- **Wind moves leave a player alone who is held still** (`MDSMoveWind`): one blowing while the room changed reported an error every frame. `test_new_moves` checks it.
+- **Rooms' navigation is joined everywhere** (`MDSRoomNavigation`): the bake could leave slivers a hundredth of a pixel wide, whose sides Godot couldn't join ("Navigation region synchronization had edge errors"). `test_enemy_paths` checks it.
 
 ## [3.7.0] - 2026-12-23
 
