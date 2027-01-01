@@ -9,6 +9,7 @@ const DIR := TMP + "/mds25d_title"
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	await _title()
+	await _waits_for_the_game()
 	await _shake()
 	await _objects()
 
@@ -131,6 +132,50 @@ func _title() -> void:
 		await get_tree().process_frame
 	check(t.rolling, "a game begun anew has its credits at its own end")
 	t.end_credits()
+	screen.delete_slot(3)
+	get_tree().paused = false
+	game.queue_free()
+	await get_tree().process_frame
+
+## The room behind the title runs while its screen fades in. What a player sets off in it (the
+## story's first words, a cutscene) waits for the game to begin.
+func _waits_for_the_game() -> void:
+	Fixture.build()
+	var game := Fixture.make_game()
+	game.fade_time = 0.4
+	var layer := CanvasLayer.new()
+	game.add_child(layer)
+	var screen := MDSTitleScreen.new()
+	layer.add_child(screen)
+	var t := MDS25DTitle.new()
+	t.title = screen
+	game.add_child(t)
+	var said := []
+	game.room_placed.connect(func(_id: String) -> void:
+		var talk := MDSDialogueTrigger.new()
+		talk.trigger = MDSDialogueTrigger.Trigger.TOUCH
+		talk.dialogue = MDSDialogueData.make("waking", "", ["Wake up."])
+		talk.started.connect(func(_d: MDSDialogueData) -> void: said.append("talk"))
+		var scene := MDSCutsceneTrigger.new()
+		scene.cutscene = MDSCutscene.new()
+		scene.triggered.connect(func(_c: MDSCutscene) -> void: said.append("cutscene"))
+		for area: Area2D in [talk, scene]:
+			area.set(&"size", Vector2(1200, 1200))
+			game.room_node.add_child(area)
+			area.global_position = game.player.global_position + Vector2(0, 600))
+	add_child(game)
+	for i in 600:
+		await get_tree().physics_frame
+		if screen.is_open():
+			break
+	await physics_frames(200)
+	check(screen.is_open() and said.is_empty(), "nothing in the room begins before the game does (%s)" % [said])
+	check(game.player.process_mode == Node.PROCESS_MODE_INHERIT, "...and the player is free again under the title")
+	screen.select_slot_new(3)
+	await _settled(game)
+	await physics_frames(300) # this player never lands, and the talk waits a while for that
+	said.sort()
+	check(said == ["cutscene", "talk"], "a new game: each begins, once (%s)" % [said])
 	screen.delete_slot(3)
 	get_tree().paused = false
 	game.queue_free()

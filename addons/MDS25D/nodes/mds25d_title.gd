@@ -6,7 +6,8 @@ extends Node
 ## scene it opens the title as the game starts, with the world behind it instead of a dark page: the
 ## camera rests on a place of the starting room ([member look_at]) while the wind goes on, a
 ## [member logo] or the title stands over it, and the game's own displays ([member hide]) wait.
-## A slot chosen, the camera goes to the player.
+## Until then the player is held still: nothing in the starting room (a conversation, a cutscene, an
+## enemy) meets a player whose game hasn't begun. A slot chosen, the camera goes to the player.
 ##
 ## When all of [member credits_when] hold (conditions such as [code]flag:the_end[/code]) it rolls
 ## [member credits] up the screen over the world, then saves and shows the title again. A press skips
@@ -63,6 +64,8 @@ var _rolled := false
 var _naming := false
 var _logo_rect: TextureRect
 var _options: MDSGameplayScreen
+var _held: Node ## the player, held still until the title stands
+var _held_mode := Node.PROCESS_MODE_INHERIT
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
@@ -76,6 +79,8 @@ func _begin() -> void:
 	if not title:
 		title = get_tree().get_first_node_in_group(&"mds_title_screen") as MDSTitleScreen
 	if _game and _game.current_room.is_empty():
+		if title and at_start:
+			_game.room_placed.connect(_hold_player, CONNECT_ONE_SHOT)
 		await _game.room_loaded
 	# Its screen fades in: the title would stop that halfway.
 	while _game and (_game.changing_room or _covered()):
@@ -96,6 +101,21 @@ func _begin() -> void:
 					_name_rooms.call_deferred())
 		if at_start:
 			title.show_title()
+			_free_player()
+
+## Out of the world as soon as it is put in it: the room is running while its screen fades in.
+func _hold_player(_room: String) -> void:
+	if not _game.player:
+		return
+	_held = _game.player
+	_held_mode = _held.process_mode
+	_held.process_mode = Node.PROCESS_MODE_DISABLED
+
+## The open title holds the whole game still, the player with it.
+func _free_player() -> void:
+	if is_instance_valid(_held):
+		_held.process_mode = _held_mode
+	_held = null
 
 ## Whether the game's black curtain is still (partly) down.
 func _covered() -> bool:

@@ -176,6 +176,19 @@ func _talk() -> void:
 	for i in 60:
 		await get_tree().physics_frame
 	check(game.current_room == "Only" and (talks.get("seen") as Array).is_empty(), "it doesn't follow a player who left before it began (%s)" % [talks.get("seen")])
+	# The game stands still (a title, a menu) before the player has landed.
+	await game.load_room("Hall")
+	check(not player.is_on_floor(), "the player is still falling")
+	get_tree().paused = true
+	for i in 200:
+		await get_tree().physics_frame
+	check((talks.get("seen") as Array).is_empty(), "nothing is said while the game is paused (%s)" % [talks.get("seen")])
+	get_tree().paused = false
+	for i in 120:
+		await get_tree().physics_frame
+		if not (talks.get("seen") as Array).is_empty():
+			break
+	check(talks.get("seen") == [[true, true]], "...it is once the game goes on (%s)" % [talks.get("seen")])
 	game.queue_free()
 	talks.queue_free()
 	await get_tree().process_frame
