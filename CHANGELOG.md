@@ -75,6 +75,7 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **Fixed: a step switch the player already stands on as they come into its room** (from a hole in the floor, say) worked no more once an unsolved `MDSPuzzle` there had reset its flag; it goes on again.
 - **Puzzles of broken things**: `MDSPuzzle.solved_when` is looked at again as something is collected or broken for good (`object:Room_09/Nest1`).
 - **`MDSAppears`**: put under any object, it is only there while its conditions are met: a reward that lies there once the fight is won.
+- **A cracked floor that breaks from below too** (`MDSBreakable.breaks_from_below`, off by default): any attack that breaks walls opens it from underneath, for where a player without the ground pound can end up below it.
 
 ### Fixed
 
@@ -86,6 +87,9 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 - **The HUD, messages and screens fill the screen** when they are saved in the game's scene. They were given anchors but no size, so a boss's health bar was drawn off the screen and long messages were cut at its left edge.
 - **MDS 2.5D**: a player swimming from one streamed room into the next stays in the water (`MDS25DDeepWater`), and a shortcut door with a 3D look of its own no longer shows bars or a switch inside it.
 - **MDS 2.5D**: an object or enemy that is gone in the frame it came (a room left at once) no longer makes the 3D view report an error.
+- **A row of grapple points can be climbed.** Pressed again in the air, the grapple took the point it had just let go of, always the nearest. It now goes on to another, a higher one first, and takes the same one again only when there is no other. From the ground it takes the nearest, as before.
+- **A cutscene whose condition comes true while the player already stands in its trigger starts** (`MDSCutsceneTrigger`): it waited until the player left and came back.
+- **MDS 2.5D: water that comes and goes** (`MDSAppears` on it or on what it stands under) does so in 3D too. It stayed in sight while it wasn't there in 2D.
 
 ## [3.7.0] - 2026-12-23
 

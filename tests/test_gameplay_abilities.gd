@@ -420,8 +420,32 @@ func _grapple() -> void:
 		var d := player.global_position.distance_to(room.global_position + Vector2(600, 260))
 		await physics_frames(4)
 		check(player.global_position.distance_to(room.global_position + Vector2(600, 260)) < d - 40.0, "pulled toward the grapple ring")
+		await _row_of_rings()
 	_forget("grapple")
 	await physics_frames(40)
+
+## One ring above another: the next pull goes on up, not back to the ring just let go of.
+func _row_of_rings() -> void:
+	var state := player.machine.states[&"Grapple"] as MDSPlayerGrappleState
+	var low := room.global_position + Vector2(600, 260)
+	await _put(Vector2(600, 300))
+	player.buffer.press("grapple")
+	check(player.machine.transition_to(&"Grapple") and state.target.global_position == low, "a pull to the ring")
+	await physics_frames(10)
+	check(player.machine.get_state() != &"Grapple" and player.global_position.distance_to(low) < MDSPlayerGrappleState.LET_GO, "...which it reaches and lets go of")
+	check(state.find_point() != null and state.find_point().global_position == low, "with no other ring, it can take the same one again")
+	var high := MDSGrapplePoint.new()
+	high.position = Vector2(600, 90)
+	room.add_child(high)
+	check(state.find_point() == high, "with one above, the next pull goes up to that")
+	var beside := MDSGrapplePoint.new()
+	beside.position = Vector2(600, 400)
+	room.add_child(beside)
+	check(state.find_point() == high, "...also with one below that is nearer")
+	await _put(Vector2(600, 500), true)
+	check(player.is_on_floor() and state.find_point() == beside, "on the ground it starts anew: the nearest")
+	high.free()
+	beside.free()
 
 func _ground_pound() -> void:
 	var setup := func() -> void:

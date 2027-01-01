@@ -925,6 +925,7 @@ It writes `requires` as `mds_requires` metadata, so the scanner ties it to the n
 |---|---|---|---|
 | `kind` | String | `"wall"` | Which attacks break it: `wall` (any), `cracked_floor` (ground pound), `reinforced` (super attack), or your own. |
 | `hits` | int | `1` | Hits needed to break it. |
+| `breaks_from_below` | bool | `false` | It also breaks under any attack that breaks walls when the blow comes from underneath: for a cracked floor a player without the ground pound can end up below, and has to get out. |
 | `requires` | PackedStringArray | `[]` | Conditions to meet before hits count. |
 | `break_effect` | PackedScene |  | A scene spawned where it breaks (debris). |
 | `size` |  | `Vector2(64, 128)` | The block's size (px), centred on the node. |
