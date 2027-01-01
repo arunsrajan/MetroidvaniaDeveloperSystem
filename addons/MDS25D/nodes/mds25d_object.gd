@@ -4,8 +4,8 @@ class_name MDS25DObject
 extends Node
 ## A 3D look for an MDS gameplay object, under it: pickups (a spinning gem, a coin, a heart, a
 ## glowing orb for an ability), benches, checkpoints, map boards, switches, doors, arena bars,
-## barriers, breakable walls, NPCs, lore tablets, bars and ropes to swing on, run walls, rising ground, the
-## thrown blade and the player's shadow. The 2D object still does everything (it is
+## barriers, breakable walls, NPCs, lore tablets, bars and ropes to swing on, run walls, rising ground, platforms that
+## move, crumble or come and go, the thrown blade and the player's shadow. The 2D object still does everything (it is
 ## collected, sat on, opened, broken); this only follows it every frame, shows its state (a door
 ## opening, a switch thrown) and hides its 2D drawing. [MDS25DView] gives one to every object it
 ## knows ([method kind_of]) unless [member MDS25DView.auto_objects] is off; add your own to set a
@@ -33,7 +33,7 @@ extends Node
 
 ## Kinds, and the classes that are each.
 const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch",
-	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "none"]
+	"door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "platform", "none"]
 
 ## A 3D scene to show. Empty: the built-in shape of [member kind] (or [member MDS25DView.object_models]).
 ## A node named [code]Moving[/code] under its root is what opens: an arena door's goes up by the door's
@@ -45,7 +45,7 @@ const KINDS := ["ability", "health", "coin", "gem", "bench", "checkpoint", "map_
 		if is_inside_tree() and not Engine.is_editor_hint():
 			rebuild()
 ## The built-in shape. auto: picked from the object's class ([method kind_of]).
-@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "none") var kind := "auto"
+@export_enum("auto", "ability", "health", "coin", "gem", "bench", "checkpoint", "map_station", "switch", "door", "bars", "barrier", "breakable", "npc", "tablet", "swing", "run_wall", "blade", "shadow", "hazard", "rising_ground", "current", "wind", "platform", "none") var kind := "auto"
 ## The part of the room's own 3D scene that is this object, by node name ([code]*[/code] for any
 ## ending, for several), instead of a shape of its own.
 @export var part := ""
@@ -131,6 +131,8 @@ static func kind_of(n: Node) -> String:
 		return "rising_ground"
 	if n is MDSCurrent:
 		return "current"
+	if (n is MDSMovingPlatform or n is MDSCrumblingPlatform or n is MDSTimedPlatform) and not _moved_by_clip(n):
+		return "platform"
 	if n is MDSReturningWeapon:
 		return "blade"
 	if n is MDSPlayerShadow:
@@ -327,6 +329,33 @@ static func make_shape(p_kind: String, n: Node, ppm: float) -> Node3D:
 			var oc: Variant = n.get(&"off_color")
 			lever.add_child(S.mesh(S.cylinder(0.03, 0.03, h * 0.6), S.mat(Color(0.5, 0.45, 0.4)), Vector3(0, h * 0.3, 0)))
 			lever.add_child(S.mesh(S.sphere(0.07), S.mat(oc if oc is Color else Color(0.85, 0.5, 0.35), 0.4), Vector3(0, h * 0.6, 0), Vector3.ZERO, Vector3.ONE, "Knob"))
+		"platform":
+			# One that travels, breaks or comes and goes: it can't be part of the room's own stone, which stays.
+			var slab := Node3D.new()
+			slab.name = "Moving"
+			root.add_child(slab)
+			var stone := S.mat(c, 0.85)
+			stone.albedo_texture = MDS25DRoomKit.builtin_stone()
+			stone.albedo_color = Color(c * 1.5, 1.0)
+			stone.uv1_triplanar = true
+			stone.uv1_scale = Vector3.ONE * 0.6
+			var deep := 1.9
+			if n is MDSCrumblingPlatform:
+				var count := maxi(2, roundi(w / 0.7))             # broken through already, and lying side by side
+				for i in count:
+					var x := lerpf(-w * 0.5, w * 0.5, (i + 0.5) / count)
+					var low := 0.07 * float((i * 7) % 3)
+					slab.add_child(S.mesh(S.box(Vector3(w / count - 0.05, h + low, deep - 0.25 * float((i * 5) % 3))), stone, Vector3(x, -low * 0.5, 0), Vector3(0, 0.05 * float((i * 3) % 3 - 1), 0.0)))
+			elif n is MDSTimedPlatform:
+				var lit := S.mat(c, 0.3, c, 0.9)
+				slab.add_child(S.mesh(S.box(Vector3(w, h, deep)), lit, Vector3.ZERO))
+				for x in [-w * 0.5, w * 0.5]:                     # where it will be again
+					root.add_child(S.mesh(S.box(Vector3(0.07, h * 1.5, deep)), S.mat(c.darkened(0.5), 0.5, c, 0.3), Vector3(x, 0, 0)))
+			else:
+				slab.add_child(S.mesh(S.box(Vector3(w, h, deep)), stone, Vector3.ZERO))
+				slab.add_child(S.mesh(S.box(Vector3(w * 0.96, 0.1, deep * 0.9)), S.mat(Color(0.3, 0.24, 0.2), 0.5), Vector3(0, -h * 0.5 - 0.05, 0)))
+				for x in [-w * 0.4, w * 0.4]:
+					slab.add_child(S.mesh(S.cylinder(0.14, 0.14, deep + 0.1, 12), S.mat(Color(0.85, 0.65, 0.3), 0.35), Vector3(x, -h * 0.5 - 0.08, 0), Vector3(PI * 0.5, 0, 0)))
 		"door":
 			var frame := S.mat(Color(0.32, 0.3, 0.3))
 			var dw := maxf(w, 0.8)
@@ -542,7 +571,11 @@ func sync(delta := -1.0) -> void:
 		_show_clip()
 	if player and _kind == "npc":
 		_turn(dt)
-	if moving and (not player or clip_for("Open").is_empty()):
+	if _kind == "platform" and moving and _object is MDSPlatform:
+		var q := _object as MDSPlatform
+		moving.visible = q.is_there() and _object.modulate.a > 0.9
+		moving.position = Vector3(q.shake.x, -q.shake.y, 0.0) / ppm
+	elif moving and (not player or clip_for("Open").is_empty()):
 		_show_state(ppm, dt)
 
 ## The animation of its scene that shows [param state] ("Idle", "Open", "Ring", "Talk"...), "" when it has none.

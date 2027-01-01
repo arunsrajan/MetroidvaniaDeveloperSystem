@@ -56,7 +56,8 @@ func state_names() -> PackedStringArray:
 	return out
 
 func _fight_roots() -> Array:
-	var out: Array = phases.duplicate()
+	var out: Array = []                                        # not typed as the phases are: on_death goes in too
+	out.append_array(phases)
 	var last: MDSMove = on_death
 	if out.is_empty():
 		if not recipe.is_empty() or not style.is_empty():
@@ -65,7 +66,7 @@ func _fight_roots() -> Array:
 			stand_in.recipe = recipe
 			stand_in.style = style
 			stand_in._apply_recipe()
-			out = stand_in.phases.duplicate()
+			out.append_array(stand_in.phases)
 			if stand_in.on_death:
 				last = stand_in.on_death
 			stand_in.free()

@@ -376,6 +376,9 @@ it, so the game loads it instead of building it. It looks the same. **Unbake** b
   lights up. `object_models` (kind -> scene) or an `MDS25DObject` you add yourself sets your own.
   Its `part` names a part of the room's own 3D scene to be the object (it moves with a platform,
   stretches with rising ground), and kind `none` gives it no look.
+- **Platforms:** one that stays is part of the room's stone. One that moves, crumbles or comes and goes
+  (`MDSMovingPlatform`, `MDSCrumblingPlatform`, `MDSTimedPlatform`) is an object of its own (kind
+  `platform`), in the platform's `color`: it travels, shakes and vanishes as the 2D one does.
 - **Acrobatics:** swing bars and ropes (`MDSSwingPoint`) are 3D poles and ropes, and a held rope
   sways with the player, who tilts with the swing around their hands. Run walls (`MDSRunWall`) are
   worn stone panels on the back wall. Rising ground (`MDSRisingGround`) is a block of its colour that

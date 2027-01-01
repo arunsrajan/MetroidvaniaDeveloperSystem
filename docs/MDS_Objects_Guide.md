@@ -6970,7 +6970,7 @@ Something held or worn by an `MDS25DModel`: a sword in the hand, a lantern on th
 
 **Is a:** `MDS25DObject` → `Node` · **File:** `addons/MDS25D/nodes/mds25d_object.gd`
 
-A 3D look for an MDS gameplay object, under it: pickups (a spinning gem, a coin, a heart, a glowing orb for an ability), benches, checkpoints, map boards, switches, doors, arena bars, barriers, breakable walls, NPCs, lore tablets, bars and ropes to swing on, run walls, rising ground, the thrown blade and the player's shadow. The 2D object still does everything (it is collected, sat on, opened, broken); this only follows it every frame, shows its state (a door opening, a switch thrown) and hides its 2D drawing. `MDS25DView` gives one to every object it knows (`kind_of`) unless `MDS25DView.auto_objects` is off; add your own to set a `scene`.
+A 3D look for an MDS gameplay object, under it: pickups (a spinning gem, a coin, a heart, a glowing orb for an ability), benches, checkpoints, map boards, switches, doors, arena bars, barriers, breakable walls, NPCs, lore tablets, bars and ropes to swing on, run walls, rising ground, platforms that move, crumble or come and go, the thrown blade and the player's shadow. The 2D object still does everything (it is collected, sat on, opened, broken); this only follows it every frame, shows its state (a door opening, a switch thrown) and hides its 2D drawing. `MDS25DView` gives one to every object it knows (`kind_of`) unless `MDS25DView.auto_objects` is off; add your own to set a `scene`.
 
 In a room with a 3D scene of its own (`scene_3d`) the object can be made there: give it an `MDS25DObject` whose `part` names that part. It moves as the object moves (a platform), or stretches with it (`MDSRisingGround`: the part as made is the ground at its highest, its origin on its bottom). Kind `none` gives an object no look at all: the room's scene shows it.
 
@@ -6985,7 +6985,7 @@ What swings out of the play plane (an `MDSPendulum` in DEPTH) is drawn out there
 | Property | Type | Default | What it does |
 |---|---|---|---|
 | `scene` | PackedScene |  | A 3D scene to show. Empty: the built-in shape of `kind` (or `MDS25DView.object_models`). |
-| `kind` | String (enum) | `"auto"` | The built-in shape. auto: picked from the object's class (`kind_of`). One of: `auto`, `ability`, `health`, `coin`, `gem`, `bench`, `checkpoint`, `map_station`, `switch`, `door`, `bars`, `barrier`, `breakable`, `npc`, `tablet`, `swing`, `run_wall`, `blade`, `shadow`, `hazard`, `rising_ground`, `none`. |
+| `kind` | String (enum) | `"auto"` | The built-in shape. auto: picked from the object's class (`kind_of`). One of: `auto`, `ability`, `health`, `coin`, `gem`, `bench`, `checkpoint`, `map_station`, `switch`, `door`, `bars`, `barrier`, `breakable`, `npc`, `tablet`, `swing`, `run_wall`, `blade`, `shadow`, `hazard`, `rising_ground`, `current`, `wind`, `platform`, `none`. |
 | `part` | String | `""` | The part of the room's own 3D scene that is this object, by node name (`*` for any ending, for several), instead of a shape of its own. |
 | `depth` | float (range) | `0.0` | How far in front of (+) or behind (-) the play plane it stands (m). |
 | `hide_2d` | bool | `true` | Hides the object's 2D drawing while the 3D shows. |

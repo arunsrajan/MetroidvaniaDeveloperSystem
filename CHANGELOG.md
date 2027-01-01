@@ -80,6 +80,8 @@ All notable changes to the Metroidvania Developer System. Versions follow [Seman
 
 ### Fixed
 
+- **MDS 2.5D: platforms that move, crumble or come and go** (`MDSMovingPlatform`, `MDSCrumblingPlatform`, `MDSTimedPlatform`) leave no ledge of stone behind. They were built into the room's 3D where they started, which stayed there. Each now has a 3D look of its own (`MDS25DObject`, the new kind `platform`) that travels, shakes and vanishes with it. Bake rooms that have them again. `test_mds25d_platforms` checks it.
+- **A pair's fight moves are listed** (`MDSMoveBoss`): with a move of its own for when it dies (`on_death`), asking a boss for its animation names reported an error and left that move out.
 - **A loaded game keeps the health it was saved with.** The player came back with full health whatever the save said (`MDSGameplay`).
 - **MDS 2.5D: the options on the title screen show.** The page `MDS25DTitle` opened over the title had no size, so only its Back button was seen.
 - **The game no longer stops for good between big 3D rooms**: starting in, or walking up to, a room with many big neighbours could freeze it. Rooms loaded in the background took every thread Godot loads with, while the drawing waited for one of them. They now wait in line (`MDSBackgroundLoad.most_at_once()`, one fewer than there are threads for it), the rooms next door first.

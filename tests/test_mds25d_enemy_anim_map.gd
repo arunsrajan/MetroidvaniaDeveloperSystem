@@ -44,6 +44,9 @@ func _fight_names() -> void:
 	slam.animation = &"slam"
 	b.phases = [MDSMovePhase.of(1.0, MDSMoveKit.seq([slam, MDSMoveWait.of(1.0)]), 1.0, MDSMoveDash.new())]
 	check(b.fight_animation_names() == PackedStringArray(["slam", "wait", "dash"]), "a boss's phases give theirs, its opening too (%s)" % b.fight_animation_names())
+	b.on_death = MDSMoveSummon.new()
+	check(b.fight_animation_names().has("summon"), "...and what it does when it dies (%s)" % b.fight_animation_names())
+	b.on_death = null
 	b.phases = []
 	b.recipe = "showman"
 	var shown := b.fight_animation_names()
