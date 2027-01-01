@@ -109,16 +109,17 @@ func can_talk() -> bool:
 	return not talking and not is_spent() and condition_met(condition) and get_dialogue() != null
 
 ## Starts now, or once the room the player is just arriving in is seen and the player has landed: it
-## pauses the game, and would hold the room dark and the player in the air. A player who left the room
-## meanwhile hears nothing (it starts as they come again).
+## pauses the game, and would hold the room dark and the player in the air. It waits while the game is
+## paused, too (the title, a menu). A player who left the room meanwhile hears nothing (it starts as
+## they come again).
 func _start_when_seen() -> void:
 	var game := MDSWorldGame.instance
 	if game and not game.is_room_shown():
 		var here := _in_current_room(game)
 		var left := 180
-		while is_inside_tree() and is_instance_valid(game) and (not game.is_room_shown() or (left > 0 and game.player is CharacterBody2D and not (game.player as CharacterBody2D).is_on_floor())):
+		while is_inside_tree() and is_instance_valid(game) and (not game.is_room_shown() or get_tree().paused or (left > 0 and game.player is CharacterBody2D and not (game.player as CharacterBody2D).is_on_floor())):
 			await get_tree().physics_frame
-			if is_instance_valid(game) and game.is_room_shown():
+			if is_instance_valid(game) and game.is_room_shown() and not get_tree().paused:
 				left -= 1
 		if not is_inside_tree() or (here and is_instance_valid(game) and not _in_current_room(game)):
 			return
