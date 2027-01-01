@@ -2047,6 +2047,7 @@ A `Visual` node of your own, an `AnimationPlayer` or a `SpriteFrames` (the resou
   ```
 
   The player's **Text speed** option (Slow, Normal, Fast, Instant) scales every style (`use_text_speed_option` off ignores it), and `characters_shown` tells a typing sound when to play. Lines with `from_player` are the player's: named `player_name`, with `player_portrait` on the right. The other side is named by whoever started the conversation (`get_dialogue_name()`: an NPC's or shop's `npc_name`, a boss's `boss_name`, a trigger's).
+- **Spoken lines:** give a line a recording (`MDSDialogueLine.voice`) and it is spoken as the line comes up, in place of the typing sound; going on to the next line stops it. An `MDSLoreTablet` has a `voice` too. Voices play on the audio bus named in `MDSDialogueBox.voice_bus`, **Voice**: add a bus of that name to your bus layout (the Audio panel at the bottom of the editor) and players get a volume for it in the options. Without one they play on SFX.
 
 ### Death, saving and settings
 

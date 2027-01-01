@@ -5,7 +5,8 @@ extends "res://tests/test_case.gd"
 ## option scales it (Instant: whole lines); the player's lines are named and pictured on the right;
 ## the other side is named after who speaks: an NPC, a boss (its intro as the fight starts, its
 ## defeat as it falls), an MDSDialogueTrigger on any object (interact or touch, once, conditions,
-## story alternatives), with flags set even without a dialogue box.
+## story alternatives), with flags set even without a dialogue box. Lines and tablets with a voice
+## are spoken, one at a time, and make no typing sound.
 
 const Fixture := preload("res://tests/game_fixture.gd")
 
@@ -36,6 +37,7 @@ func _run() -> void:
 	_box_styles()
 	_text_speed()
 	_player_lines()
+	await _voices()
 	await _npc_and_trigger()
 	await _boss()
 	await _without_box()
@@ -138,6 +140,65 @@ func _player_lines() -> void:
 	check(box._portrait_right.visible and box._portrait_right.texture == face and not box._portrait.visible, "with the player's portrait on the right")
 	box.end()
 	npc.queue_free()
+
+func _recording(seconds: float) -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 22050
+	var bytes := PackedByteArray()
+	bytes.resize(int(seconds * 22050) * 2)
+	w.data = bytes
+	return w
+
+func _voices() -> void:
+	var sfx := MDSSfx.new()
+	sfx.bank = MDSSoundBank.make_default()
+	game.add_child(sfx)
+	await get_tree().process_frame
+	var blips: Array[int] = [0]
+	sfx.requested.connect(func(event: StringName, _at: Vector2, _played: bool) -> void:
+		if event == &"dialogue_blip":
+			blips[0] += 1)
+	var d := MDSDialogueData.make("spoken", "Elder", ["Listen to me.", "And to me.", "I only write."])
+	d.lines[0].voice = _recording(30.0)
+	d.lines[1].voice = _recording(20.0)
+	_talk(d)
+	check(box.is_voiced() and box.is_speaking() and box._voice.stream == d.lines[0].voice, "a line with a voice is spoken as it comes up")
+	check(box._voice.bus == &"SFX", "on SFX in a project without a Voice bus (%s)" % box._voice.bus)
+	box._reveal_more(0.1)
+	check(box.get_visible_text().length() > 0 and blips[0] == 0, "with no typing sound under it (%d)" % blips[0])
+	box.advance()
+	check(not box.is_typing() and box.is_speaking() and box.line_index == 0, "showing the rest of the text lets it speak on")
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, "Voice")
+	box.voice_volume_db = -3.0
+	box.advance()
+	check(box.line_index == 1 and box._voice.stream == d.lines[1].voice and box._voice.bus == &"Voice" and is_equal_approx(box._voice.volume_db, -3.0), "the next line speaks in its place, on the Voice bus once there is one")
+	AudioServer.remove_bus(AudioServer.get_bus_index("Voice"))
+	box.voice_volume_db = 0.0
+	box.advance()
+	box.advance()
+	check(box.line_index == 2 and not box.is_voiced() and not box.is_speaking(), "a line without a voice is silent")
+	box._reveal_more(0.1)
+	check(blips[0] > 0, "and types with its sound")
+	box.end()
+	_talk(d)
+	box.end()
+	check(not box.is_speaking(), "the end of the conversation stops the voice")
+	await get_tree().create_timer(0.3).timeout
+	check(box.find_children("Voice*", "AudioStreamPlayer", true, false).is_empty(), "and nothing is left of it")
+	var tablet := MDSLoreTablet.new()
+	tablet.tablet_id = "old_stone"
+	tablet.text = "Here it ended."
+	tablet.voice = _recording(10.0)
+	game.room_node.add_child(tablet)
+	tablet.inspect()
+	check(box.is_open() and box.is_speaking() and box._voice.stream == tablet.voice, "a tablet's text is read aloud")
+	box.end()
+	await get_tree().process_frame
+	tablet.queue_free()
+	sfx.queue_free()
+	await get_tree().process_frame
 
 func _npc_and_trigger() -> void:
 	# A dialogue trigger on a statue: talking to the statue, by the statue's name.

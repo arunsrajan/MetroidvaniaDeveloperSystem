@@ -15,6 +15,8 @@ signal read_tablet
 			title = tablet_id.capitalize()
 @export var title := ""
 @export_multiline var text := ""
+## The text read aloud, as [member MDSDialogueLine.voice].
+@export var voice: AudioStream
 # l10n: game
 @export var prompt := "Inspect"
 @export var size := Vector2(32, 48):
@@ -97,6 +99,7 @@ func inspect() -> void:
 		var line := MDSDialogueLine.new()
 		line.speaker = heading
 		line.text = content
+		line.voice = voice
 		data.lines = [line]
 		box.start(data, self)
 		await box.finished
